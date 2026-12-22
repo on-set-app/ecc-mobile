@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 
 import {
+  Button,
   Input,
   ListGroup,
   SheetHeader,
@@ -23,6 +24,7 @@ import {
 } from '@/src/lib/application-note-client';
 import {
   canAddNote,
+  noteDeleteWasGone,
   noteTimeLabel,
   sortNotesNewestFirst,
   trimmedNote,
@@ -32,6 +34,16 @@ import {
 import { publishNoteCount } from '@/src/lib/applicant-notes-events';
 import { isApplicationClosedError } from '@/src/lib/application-error-codes';
 import { isolate } from '@/src/lib/bidi';
+import { readApplicantProject } from '@/src/lib/applicant-project';
+import { getApplication } from '@/src/lib/application-client';
+import {
+  canDeleteNote,
+  isProjectTeamRefusal,
+  noteAuthorLabel,
+  noteIsPrivate,
+  notesHaveTeammates,
+  projectPermissionOf,
+} from '@/src/lib/project-team';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { appDeferredCommits, UNDO_COMMIT_DELAY_MS } from '@/src/lib/deferred-commit';
@@ -42,18 +54,27 @@ import {
   APPLICATION_NOTE_MAX_LENGTH,
   type ApplicationNoteView,
 } from '@/src/shared/dto/application-note';
+import { projectPermissionAllows } from '@/src/shared/constants/project-team';
+import type { ProjectPermission } from '@/src/shared/enums';
 
 // =============================================================================
-// R-16 Private notes (producer) — a modal sheet over R-12.
+// R-16 Team notes (producer) — a modal sheet over R-12.
 // -----------------------------------------------------------------------------
-// `?id=<applicationId>&name=<first name>`. Cancel leading, Add trailing
+// `?id=<applicationId>&name=<first name>&projectId=<a hint>`. Cancel
+// leading, Add trailing
 // (disabled while the field is blank or saving). Add saves, dismisses and
 // says "Note added". Below the field, the producer's notes newest first, each
 // with a trash button: the row goes at once and the delete is held for the
 // Undo window (appDeferredCommits), then sent; a failed delete puts it back.
 //
-// Private: the server returns these to the owning producer only, and never to
-// the talent. The helper under the field says so, once.
+// Private from the talent: the server returns them to the project team only
+// (UX phase B6), never to the talent. The helper under the field says so,
+// once. Once a teammate has written, each row names its author ("You" or
+// their company). A viewer reads without the field; the trash shows on the
+// caller's own notes, and on everyone's for the owner (the matrix). The
+// sheet reads the permission itself (application, then its project): until
+// then neither the field nor a trash shows, and a failed read stays
+// read-only with Try again.
 // =============================================================================
 
 type Load =
@@ -61,10 +82,12 @@ type Load =
   | { status: 'error'; message: string }
   | { status: 'ready' };
 
-const NOT_FOUND_STATUS = 404;
-
 function ApplicantNotesSheet() {
-  const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
+  const { id, name, projectId } = useLocalSearchParams<{
+    id: string;
+    name?: string;
+    projectId?: string;
+  }>();
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -75,6 +98,11 @@ function ApplicantNotesSheet() {
   const [notes, setNotes] = useState<ApplicationNoteView[]>([]);
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
+  // The caller's permission on the applicant's project: null until read.
+  const [permission, setPermission] = useState<ProjectPermission | null>(null);
+  const [permissionFailed, setPermissionFailed] = useState(false);
+  const [permissionRead, setPermissionRead] = useState(0);
+  const canWrite = permission !== null && projectPermissionAllows(permission, 'NOTE_WRITE');
 
   // A delete can finish after the sheet has gone (unmount flushes pending
   // commits); results then only feed the count R-12 shows.
@@ -121,6 +149,24 @@ function ApplicantNotesSheet() {
     };
   }, [id, t]);
 
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    getApplication(id)
+      .then((app) => readApplicantProject(app.roleId, projectId ?? null))
+      .then((found) => {
+        if (!active) return;
+        setPermission(found ? projectPermissionOf(found.project) : null);
+        setPermissionFailed(found === null);
+      })
+      .catch(() => {
+        if (active) setPermissionFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, projectId, permissionRead]);
+
   const adjustServerCount = useCallback(
     (delta: number) => {
       if (!id || serverCountRef.current === null) return;
@@ -145,8 +191,8 @@ function ApplicantNotesSheet() {
             deleteApplicationNote(id, created.id)
               .then(() => adjustServerCount(-1))
               .catch((err: unknown) => {
-                if (err instanceof ApiError && err.status === NOT_FOUND_STATUS) return;
-                toast.showError(t('applicantNotes.errors.delete'));
+                if (noteDeleteWasGone(err)) adjustServerCount(-1);
+                else toast.showError(t('applicantNotes.errors.delete'));
               });
           },
         },
@@ -161,8 +207,9 @@ function ApplicantNotesSheet() {
               audience: API_ERROR_AUDIENCES.PRODUCER,
             }),
       );
-      // A block closed the application: back to it, which re-reads on focus.
-      if (isApplicationClosedError(err)) close();
+      // A block closed the application, or the caller's permission changed:
+      // back to it, which re-reads on focus.
+      if (isApplicationClosedError(err) || isProjectTeamRefusal(err)) close();
     } finally {
       if (mountedRef.current) setSaving(false);
     }
@@ -179,8 +226,12 @@ function ApplicantNotesSheet() {
         await deleteApplicationNote(id, note.id);
         adjustServerCount(-1);
       } catch (err) {
-        // Already gone on the server: the list is right as it is.
-        if (err instanceof ApiError && err.status === NOT_FOUND_STATUS) return;
+        // Gone for this reader (deleted, or one they can't see): the list is
+        // right as it is, and the count drops with it. No error.
+        if (noteDeleteWasGone(err)) {
+          adjustServerCount(-1);
+          return;
+        }
         putBack(note);
         toast.showError(t('applicantNotes.errors.delete'));
       }
@@ -201,6 +252,7 @@ function ApplicantNotesSheet() {
     });
   };
 
+  const showAuthors = notesHaveTeammates(notes);
   const title = name
     ? t('applicantNotes.title', { name: isolate(name) })
     : t('applicantNotes.titleNoName');
@@ -211,12 +263,16 @@ function ApplicantNotesSheet() {
         title={title}
         titleIcon={<LockGlyph color={theme.text.primary} />}
         leftAction={{ label: t('common.cancel'), onPress: close }}
-        rightAction={{
-          label: t('applicantNotes.add'),
-          emphasized: true,
-          disabled: !canAddNote(draft, saving),
-          onPress: () => void onAdd(),
-        }}
+        rightAction={
+          canWrite
+            ? {
+                label: t('applicantNotes.add'),
+                emphasized: true,
+                disabled: !canAddNote(draft, saving),
+                onPress: () => void onAdd(),
+              }
+            : undefined
+        }
       />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -234,16 +290,40 @@ function ApplicantNotesSheet() {
         >
           <Stack gap={6}>
             <WithPageIllustration kind="notebook">
-              <Input
-                label={t('applicantNotes.fieldLabel')}
-                placeholder={t('applicantNotes.placeholder')}
-                helper={t('applicantNotes.helper')}
-                value={draft}
-                onChangeText={setDraft}
-                multiline
-                maxLength={APPLICATION_NOTE_MAX_LENGTH}
-                editable={!saving}
-              />
+              {canWrite ? (
+                <Input
+                  label={t('applicantNotes.fieldLabel')}
+                  placeholder={t('applicantNotes.placeholder')}
+                  helper={t('applicantNotes.helper')}
+                  value={draft}
+                  onChangeText={setDraft}
+                  multiline
+                  maxLength={APPLICATION_NOTE_MAX_LENGTH}
+                  editable={!saving}
+                />
+              ) : permissionFailed ? (
+                <View accessibilityLiveRegion="polite" style={{ gap: space[2], alignItems: 'flex-start' }}>
+                  <Text variant="callout" tone="secondary">
+                    {t('applications.producer.contextFailed')}
+                  </Text>
+                  <Button
+                    label={t('common.retry')}
+                    variant="secondary"
+                    size="sm"
+                    onPress={() => {
+                      setPermissionFailed(false);
+                      setPermissionRead((n) => n + 1);
+                    }}
+                  />
+                </View>
+              ) : permission !== null ? (
+                <Text variant="callout" tone="secondary">
+                  {t('applicantNotes.readOnly')}
+                </Text>
+              ) : (
+                // Reading the permission: room for the field, nothing to act on.
+                <View />
+              )}
             </WithPageIllustration>
             {load.status === 'loading' ? (
               <ActivityIndicator color={theme.text.secondary} />
@@ -257,8 +337,12 @@ function ApplicantNotesSheet() {
                   <NoteRow
                     key={note.id}
                     body={note.body}
+                    author={noteAuthorLabel(note, showAuthors, t)}
                     when={noteTimeLabel(note.createdAt, lang, t)}
-                    onDelete={() => onDelete(note)}
+                    onDelete={
+                      permission !== null && canDeleteNote(note, permission) ? () => onDelete(note) : undefined
+                    }
+                    privateToAuthor={noteIsPrivate(note)}
                   />
                 ))}
               </ListGroup>

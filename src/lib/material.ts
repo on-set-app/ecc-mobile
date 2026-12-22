@@ -71,3 +71,20 @@ export function materialKind(
 export function putsChildrenOnGlass(kind: MaterialKind): boolean {
   return kind !== MaterialKinds.Solid;
 }
+
+const RGBA = /^rgba\(\s*(\d+(?:\.\d+)?),\s*(\d+(?:\.\d+)?),\s*(\d+(?:\.\d+)?),\s*([\d.]+)\s*\)$/;
+
+/**
+ * The flat colour halfway along a veil's two stops, as `rgba()` with whole
+ * channels. A surface drawn one row at a time (ListGroupCell) uses it in
+ * place of the diagonal gradient, which would restart at every row and
+ * stripe the card at each separator. A stop that is not `rgba()` is returned
+ * as it is (the start stop).
+ */
+export function veilMidpoint(veil: readonly [string, string]): string {
+  const [start, end] = veil.map((stop) => RGBA.exec(stop));
+  if (!start || !end) return veil[0];
+  const channel = (i: number) => Math.round((Number(start[i]) + Number(end[i])) / 2);
+  const alpha = Math.round(((Number(start[4]) + Number(end[4])) / 2) * 1000) / 1000;
+  return `rgba(${channel(1)}, ${channel(2)}, ${channel(3)}, ${alpha})`;
+}

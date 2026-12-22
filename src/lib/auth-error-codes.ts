@@ -35,10 +35,31 @@ export const AUTH_ERROR_CODES = {
   AuthBusy: 'AUTH_BUSY',
   /** 404 — POST /auth/apple or /auth/google, sign-in: no account for that Apple ID / Google account. */
   AccountNotFound: 'ACCOUNT_NOT_FOUND',
-  /** 400/410 — POST /auth/password/reset: the link is not one we sent, or was used. */
-  ResetTokenInvalid: 'RESET_TOKEN_INVALID',
-  /** 400/410 — POST /auth/password/reset: the link is too old. */
-  ResetTokenExpired: 'RESET_TOKEN_EXPIRED',
+  // ---------------------------------------------------------------------------
+  // B1: reset and verification by a 6-digit code, the account type after
+  // sign-up.
+  // ---------------------------------------------------------------------------
+  /** 400 — POST /auth/password/reset: any code failure (one answer on purpose). */
+  ResetCodeInvalid: 'RESET_CODE_INVALID',
+  /** 409 — POST /auth/email/verify/send: nothing to verify. */
+  EmailAlreadyVerified: 'EMAIL_ALREADY_VERIFIED',
+  /** 429 — POST /auth/email/verify/send within 30 s of the last send; `params.retryAfterSeconds`. */
+  OtpResendCooldown: 'OTP_RESEND_COOLDOWN',
+  /** 400 — POST /auth/email/verify: wrong code (or the address's wrong-code budget is spent). */
+  OtpInvalid: 'OTP_INVALID',
+  /** 400 — POST /auth/email/verify: no live code; ask for a new one. */
+  OtpExpired: 'OTP_EXPIRED',
+  /**
+   * 429 — without `params.retryAfterSeconds`: five wrong tries, the code is
+   * gone (ask for a new one). With it: the auth rate limit ("429 limit").
+   */
+  OtpTooManyAttempts: 'OTP_TOO_MANY_ATTEMPTS',
+  /** 403 — any route that needs a type, for an account that has none yet. */
+  AccountTypeRequired: 'ACCOUNT_TYPE_REQUIRED',
+  /** 409 — POST /auth/account-type: the account already has another type; `params.type`. */
+  AccountTypeAlreadySet: 'ACCOUNT_TYPE_ALREADY_SET',
+  /** 403 — POST /auth/account-type GUARDIAN while that type is switched off. */
+  AccountTypeUnavailable: 'ACCOUNT_TYPE_UNAVAILABLE',
 } as const satisfies Record<string, string>;
 
 export type AuthErrorCode = (typeof AUTH_ERROR_CODES)[keyof typeof AUTH_ERROR_CODES];
@@ -57,6 +78,21 @@ function asStatusError(value: unknown): StatusError | null {
 
 export function isAuthError(value: unknown, code: AuthErrorCode): boolean {
   return asStatusError(value)?.code === code;
+}
+
+/**
+ * `params.retryAfterSeconds` of a 429, or null when the server sent none
+ * (OTP_TOO_MANY_ATTEMPTS without it means the code is used up, not a wait).
+ */
+export function retryAfterSeconds(value: unknown): number | null {
+  const seconds = asStatusError(value)?.params?.retryAfterSeconds;
+  return typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : null;
+}
+
+/** `params.reason` of a WEAK_PASSWORD (B1: TOO_SHORT, TOO_LONG, BLANK), or null. */
+export function weakPasswordReason(value: unknown): string | null {
+  const reason = asStatusError(value)?.params?.reason;
+  return typeof reason === 'string' ? reason : null;
 }
 
 /** HTTP status of a failed request, or null when it never reached the server. */

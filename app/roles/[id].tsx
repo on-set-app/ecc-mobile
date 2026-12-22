@@ -67,6 +67,9 @@ import {
 } from '@/src/lib/role-apply-gate';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
+import { CONSENT_TICKS_FOR } from '@/src/lib/consent-ticks';
+import { ConsentTicks, useConsentTicks } from '@/src/screens/consents/ConsentTicks';
+import type { ConsentItem } from '@/src/shared/dto/consent';
 import { DetailSection, FactsRow, SectionCard } from '@/src/screens/detail/DetailCards';
 import { DetailTopBar, useDetailTopInset } from '@/src/screens/detail/DetailTopBar';
 import { ProducerTrustRow } from '@/src/screens/detail/ProducerTrustRow';
@@ -357,7 +360,7 @@ function RoleDetailScreen() {
     focused,
   ]);
 
-  const onSubmit = async () => {
+  const onSubmit = async (consents: ConsentItem[] | undefined) => {
     if (!id || submitting) return;
     setSubmitting(true);
     try {
@@ -365,6 +368,7 @@ function RoleDetailScreen() {
       const application = await applyToRole(id, {
         note: sentNote,
         selectedMediaIds: [],
+        consents,
       });
       setSheetOpen(false);
       setNote('');
@@ -721,13 +725,22 @@ function ApplySheet({
   note: string;
   onNoteChange: (next: string) => void;
   submitting: boolean;
-  onSubmit: () => void;
+  onSubmit: (consents: ConsentItem[] | undefined) => void;
   conflict: ConflictInfo | null;
   context: string;
 }) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
+  // Contract B5: the two apply ticks; Send waits for both. They clear
+  // whenever the sheet closes, however it closed (Cancel, a sent
+  // application, or a refusal that closes it), never on a failed send.
+  const ticks = useConsentTicks(CONSENT_TICKS_FOR.apply);
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (wasVisible !== visible) {
+    setWasVisible(visible);
+    if (!visible) ticks.reset();
+  }
   return (
     <Modal
       visible={visible}
@@ -830,14 +843,18 @@ function ApplySheet({
                     </Text>
                   </View>
                 </Stack>
+                <ConsentTicks ticks={ticks} disabled={submitting} />
                 <Button
                   label={submitting ? t('applications.submitting') : t('roles.apply.send')}
                   variant="primary"
                   size="lg"
                   fullWidth
                   loading={submitting}
-                  disabled={submitting}
-                  onPress={onSubmit}
+                  disabled={submitting || !ticks.complete}
+                  accessibilityHint={ticks.complete ? undefined : t('consents.tickToContinue')}
+                  onPress={() => {
+                    if (ticks.complete) onSubmit(ticks.consents());
+                  }}
                 />
               </Stack>
             </ScrollView>

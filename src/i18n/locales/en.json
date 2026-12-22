@@ -148,35 +148,6 @@
   "locale": {
     "toggle": "العربية"
   },
-  "intro": {
-    "skip": "Skip",
-    "skipA11y": "Skip intro",
-    "getStarted": "Get Started",
-    "next": "Next",
-    "pageOf": "Slide {{current}} of {{total}}",
-    "slide1": {
-      "title": "Your next role starts here",
-      "body": "Casting calls from across Egypt, all in one place."
-    },
-    "slide2": {
-      "title": "Apply in two taps",
-      "body": "Your profile does the talking, and you can follow every application."
-    },
-    "slide3": {
-      "title": "Verified people, safe bookings",
-      "body": "Verified talent and producers, and you book on the platform."
-    }
-  },
-  "welcome": {
-    "adult": {
-      "title": "Talent",
-      "sub": "Actor, model, creator, extra"
-    },
-    "agent": {
-      "title": "Producer / Agency",
-      "sub": "Production company, casting director or talent agent"
-    }
-  },
   "auth": {
     "signup": {
       "title": "What's your name?",
@@ -188,33 +159,34 @@
       "stageHelp": "If different from your legal name"
     },
     "welcome": {
-      "tagline": "Casting in Egypt, in one app.",
-      "joinTalent": "Join as talent",
-      "joinProducer": "Join as producer",
-      "signInLink": "Already have an account? Sign in",
-      "noAccount": "We couldn't find an ON-SET account for that sign-in. If you used email before, sign in with your email, or tap Forgot password? on Sign in. New here? Join as talent or producer."
-    },
-    "join": {
-      "titleTalent": "Join as talent",
-      "titleProducer": "Join as producer"
+      "skip": "Skip",
+      "skipA11y": "Skip to Create account",
+      "pageOf": "Slide {{current}} of {{total}}",
+      "getStarted": "Get started",
+      "slide1": {
+        "title": "Some have a project",
+        "body": "Get discovered for your talent, wherever you are in Egypt."
+      },
+      "slide2": {
+        "title": "Some are what's missing",
+        "body": "Explore film, advertising, modeling and creative projects across Egypt."
+      },
+      "slide3": {
+        "title": "Time to meet, ON-SET",
+        "body": "Connect directly with emerging talent and build your next project."
+      },
+      "pager": "Welcome slides"
     },
     "social": {
       "appleBusy": "Continuing with Apple…",
       "google": "Continue with Google",
-      "email": "Continue with email",
       "failed": "We couldn't finish that sign-in. Try again, or use your email.",
       "notConfigured": "This sign-in isn't available yet. Use your email for now."
     },
     "legal": {
-      "lead": "By continuing, you agree to the",
       "terms": "Terms",
-      "and": "and",
       "privacy": "Privacy Policy",
       "end": "."
-    },
-    "emailSignup": {
-      "title": "Sign up with email",
-      "signInInstead": "Sign in with this email"
     },
     "form": {
       "password": "Password",
@@ -224,7 +196,6 @@
       "showA11y": "Show password",
       "hideA11y": "Hide password",
       "createAccount": "Create account",
-      "editReferral": "Edit code",
       "errors": {
         "emailRequired": "Enter your email.",
         "emailInvalid": "Enter a valid email, like name@example.com.",
@@ -242,36 +213,28 @@
       "cta": "Sign in",
       "errors": {
         "invalidCredentials": "That email and password don't match. Check them and try again. If you joined with Apple or Google, continue with it, or tap Forgot password? to set a password."
-      }
+      },
+      "lead": "Welcome back to ON-SET.",
+      "newHere": "New to ON-SET?"
     },
     "forgot": {
-      "askEmail": "Enter your email above, then tap Forgot password? again.",
-      "sent": "If an account exists for {{email}}, we've sent a reset link. Check your inbox."
+      "title": "Forgot password",
+      "lead": "Enter your email and we'll send you a 6-digit code to set a new password.",
+      "send": "Send reset code"
     },
     "notices": {
-      "passwordReset": "Your new password is saved. Sign in with it.",
-      "resetLinkInvalid": "That link has expired or was already used. Enter your email and tap Forgot password? to get a new one.",
-      "resetLinkIncomplete": "That link was incomplete. Enter your email and tap Forgot password? to get a new one.",
-      "socialEmailUnverified": "We couldn't confirm the email on that Apple or Google account. Use your email and a password instead."
-    },
-    "resetSignedIn": {
-      "title": "Set a new password?",
-      "bodyEmail": "You're signed in as {{email}}. Sign out to set a new password?",
-      "body": "You're signed in. Sign out to set a new password?",
-      "signOut": "Sign out",
-      "signOutFailed": "We couldn't sign you out. Try again."
+      "socialEmailUnverified": "We couldn't confirm the email on that Apple or Google account. Use your email and a password instead.",
+      "noAccount": "We couldn't find an ON-SET account for that sign-in. Create one below, or if you used email before, go back and sign in with it.",
+      "resetLinkRetired": "Reset links don't work any more. Enter your email and we'll send you a code instead."
     },
     "reset": {
-      "title": "Set a new password",
+      "title": "Reset password",
       "password": "New password",
-      "save": "Save",
-      "sendNewLink": "Send a new link",
+      "save": "Save password",
       "errors": {
-        "expired": "This link has expired. Reset links work for 60 minutes.",
-        "invalid": "This link isn't valid, or it was already used.",
-        "missing": "This link is incomplete. Ask for a new one from Sign in."
+        "codeInvalid": "That code is wrong or has expired. Check it or ask for a new one."
       },
-      "savedKeptSession": "Your new password is saved. You're still signed in to the account you were using."
+      "lead": "If an account exists for {{email}}, we've sent it a 6-digit code. Enter it with your new password."
     },
     "name": {
       "saveFailed": "We couldn't save your name. Try again.",
@@ -290,27 +253,66 @@
     "emailPh": "name@example.com",
     "phoneHelper": "Shared only with the other side of a booking, once it's accepted. Nobody sees it before that.",
     "phoneInUse": "This number is on another account. Contact support if it's yours.",
-    "phoneSaveFailed": "We couldn't save the number. Try again."
-  },
-  "role": {
-    "title": "How will you use the app?",
-    "subtitle": "Pick the account that fits you.",
-    "talent": {
-      "title": "I'm a talent",
-      "subtitle": "Actor, model, creator, or extra."
+    "phoneSaveFailed": "We couldn't save the number. Try again.",
+    "signUp": {
+      "title": "Create account",
+      "fullName": "Full name",
+      "signInInstead": "Sign in with this email",
+      "haveAccount": "Already have an account?",
+      "terms": {
+        "lead": "I agree to the",
+        "joiner": "and"
+      },
+      "adult": "I am 18 or older",
+      "childNote": "For children, a parent or legal guardian creates and manages the account.",
+      "errors": {
+        "ticks": "Tick both boxes to create your account."
+      }
     },
-    "producer": {
-      "title": "I'm a producer",
-      "subtitle": "Casting for a film, series, ad, or event."
+    "code": {
+      "label": "6-digit code",
+      "resend": "Send a new code",
+      "resendIn": "Send a new code in {{seconds}} s",
+      "sentAgain": "We've sent a new code. Check your inbox.",
+      "errors": {
+        "required": "Enter the code from the email.",
+        "incomplete": "The code has 6 digits."
+      },
+      "waitSeconds": "You've asked for too many codes. Try again in {{seconds}} s.",
+      "waitMinutes": "You've asked for too many codes. Try again in {{minutes}} min.",
+      "resendInMinutes": "Send a new code in {{minutes}} min"
     },
-    "errors": {
-      "generic": "Couldn't set your role. Try again."
-    }
-  },
-  "roleSplash": {
-    "confirm": {
-      "title": "Is this right?",
-      "subtitle": "We pre-filled your choice."
+    "verify": {
+      "title": "Verify your email",
+      "lead": "We've sent a 6-digit code to {{email}}. Enter it below.",
+      "leadNoEmail": "We've sent a 6-digit code to your email. Enter it below.",
+      "submit": "Verify",
+      "skip": "Skip for now",
+      "errors": {
+        "invalid": "That code isn't right. Check it and try again.",
+        "expired": "That code has expired. Ask for a new one.",
+        "used": "Too many wrong tries for that code. Ask for a new one."
+      }
+    },
+    "accountType": {
+      "title": "Choose your account",
+      "subtitle": "Pick the one that fits you. You choose once.",
+      "TALENT": {
+        "title": "Talent",
+        "sub": "Actor, model, creator or voice talent"
+      },
+      "PRODUCER": {
+        "title": "Producer",
+        "sub": "Cast and manage creative projects"
+      },
+      "GUARDIAN": {
+        "title": "Parent / guardian",
+        "sub": "Manage a child profile safely"
+      },
+      "comingSoon": "Coming soon",
+      "errors": {
+        "unavailable": "This account type isn't open yet. Choose Talent or Producer."
+      }
     }
   },
   "funnel": {
@@ -573,20 +575,6 @@
         "selfReportedNoteViewer": "Paid-on-time is reported by talent who worked with them, not verified by us. It stays hidden until enough people have answered for no single answer to be identifiable.",
         "licenceCheckedNoNumber": "Checked {{date}}",
         "licenceVerified": "Checked by ON-SET"
-      },
-      "plan": {
-        "label": "Plan",
-        "name": "ON-SET Pro",
-        "previewTag": "Preview",
-        "price": "{{amount}} / month",
-        "priceUnset": "Pricing isn't final yet.",
-        "noPurchaseNote": "Nothing to buy yet — this is a preview of what's coming.",
-        "features": {
-          "unlimitedProjects": "Unlimited projects",
-          "prioritySupport": "Priority support",
-          "advancedSearch": "Advanced talent search",
-          "teamSeats": "Seats for your team"
-        }
       },
       "accountType": "Account type",
       "contactPerson": "Contact person",
@@ -2021,7 +2009,8 @@
         "rejected": "Fix verification",
         "expired": "Renew verification"
       }
-    }
+    },
+    "sharedBy": "Shared by {{owner}} · {{permission}}"
   },
   "applications": {
     "tabTitle": "Applications",
@@ -2185,7 +2174,9 @@
         "fitMissing": "Not given",
         "hits": "{{hits}} of {{total}}",
         "openA11y": "Open {{name}}"
-      }
+      },
+      "contextFailed": "Couldn't load this project, so its actions are hidden for now.",
+      "messageCta": "Message {{name}}"
     }
   },
   "applicantNotes": {
@@ -2194,12 +2185,12 @@
     "privateLabel": "Private",
     "fieldLabel": "New note",
     "placeholder": "What stood out?",
-    "helper": "Only you can see your notes. The talent never does.",
+    "helper": "Shared within project only",
     "add": "Add",
     "added": "Note added",
     "deleted": "Note deleted",
     "deleteLabel": "Delete note",
-    "rowTitle": "Private notes",
+    "rowTitle": "Team notes",
     "addPrompt": "Add a note",
     "count_one": "1 note",
     "count_other": "{{count}} notes",
@@ -2211,7 +2202,112 @@
       "save": "Couldn't save the note. Try again.",
       "delete": "Couldn't delete the note, so it's back in the list.",
       "limit": "This applicant has as many notes as they can hold. Delete one to add another."
+    },
+    "byYou": "You",
+    "readOnly": "Your role on this project lets you read notes, not write them.",
+    "privateMark": "Only visible to this account"
+  },
+  "projectTeam": {
+    "title": "Project team",
+    "rowSubtitle": "Producers who work on this project with you",
+    "youAre": "You're {{permission}} on this project",
+    "inviteA11y": "Invite to the team",
+    "you": "You",
+    "permission": {
+      "OWNER": "Owner",
+      "EDITOR": "Editor",
+      "REVIEWER": "Reviewer",
+      "VIEWER": "Viewer"
+    },
+    "permissionHint": {
+      "EDITOR": "Edits the project and its roles, decides on applicants, sends offers and messages talent.",
+      "REVIEWER": "Reviews applicants, shortlists them and writes notes.",
+      "VIEWER": "Sees the project, its applicants and notes, and changes nothing."
+    },
+    "placesUsed": "{{used}} of {{max}} places used, invitations included.",
+    "invitesHeader": "Invitations",
+    "inviteExpires": "{{permission}} · Expires {{date}}",
+    "inviteExpired": "{{permission}} · Expired",
+    "inviteDeclined": "{{permission}} · Declined",
+    "emptyHint": "Invite producers to work on this project with you. They act for the project: talent sees your company, not theirs.",
+    "actsForProject": "Everyone here acts for the project: talent sees {{owner}}.",
+    "memberMenuMessage": "Change their role, or remove them from the project.",
+    "roleChanged": "Role changed to {{permission}}",
+    "removeCta": "Remove from project",
+    "removeTitle": "Remove {{name}}?",
+    "removeBody": "They lose access to this project right away. Their notes and messages stay.",
+    "removed": "Removed from the project",
+    "resendCta": "Send again",
+    "resent": "Invitation sent again",
+    "cancelInviteCta": "Cancel invitation",
+    "cancelInviteTitle": "Cancel the invitation to {{email}}?",
+    "cancelInviteBody": "They can't join with it any more. You can invite them again later.",
+    "keepInvite": "Keep it",
+    "inviteCancelled": "Invitation cancelled",
+    "leaveCta": "Leave project",
+    "leaveTitle": "Leave this project?",
+    "leaveBody": "You lose access right away. Your notes and messages stay, and the owner can invite you again.",
+    "left": "You left the project",
+    "inviteSheet": {
+      "title": "Invite to project",
+      "emailLabel": "Email",
+      "emailPlaceholder": "name@company.com",
+      "roleLabel": "Role",
+      "send": "Send",
+      "footnote_one": "We email them an invitation. They join from ON-SET with a producer account on this email. It lasts {{count}} day.",
+      "footnote_other": "We email them an invitation. They join from ON-SET with a producer account on this email. It lasts {{count}} days.",
+      "sent": "Invitation sent to {{email}}"
+    },
+    "errors": {
+      "load": "Couldn't load the team. Try again.",
+      "invite": "Couldn't send the invitation. Try again.",
+      "update": "Couldn't change the role. Try again.",
+      "remove": "Couldn't remove them. Try again.",
+      "resend": "Couldn't send it again. Try again.",
+      "cancelInvite": "Couldn't cancel the invitation. Try again.",
+      "leave": "Couldn't leave the project. Try again.",
+      "permissionDenied": "Your role on this project doesn't allow that.",
+      "ownerUnavailable": "The project owner's account is on hold, so for now the team can only look and leave.",
+      "inviteExists": "This email already has an invitation. Send it again from the list.",
+      "memberExists": "They're already on this project.",
+      "teamFull_one": "The team is full: {{count}} place, invitations included. Cancel an invitation or remove someone first.",
+      "teamFull_other": "The team is full: {{count}} places, invitations included. Cancel an invitation or remove someone first.",
+      "notPending": "This invitation was already answered or cancelled.",
+      "sendDaily_one": "You've sent {{count}} invitation in 24 hours, the most there is. Try again tomorrow.",
+      "sendDaily_other": "You've sent {{count}} invitations in 24 hours, the most there is. Try again tomorrow.",
+      "sendCooldown_one": "You just sent this one. Try again in {{count}} minute.",
+      "sendCooldown_other": "You just sent this one. Try again in {{count}} minutes.",
+      "sendMaxSends_one": "This invitation was sent {{count}} time, the most there is. Cancel it and invite them again.",
+      "sendMaxSends_other": "This invitation was sent {{count}} times, the most there is. Cancel it and invite them again.",
+      "emailUnverified": "Confirm your sign-in email first: sign in with a code sent to it, then invite.",
+      "profileRequired": "Finish your producer profile first, then accept."
     }
+  },
+  "projectInvites": {
+    "title": "Project invitations",
+    "row_one": "{{count}} project invitation",
+    "row_other": "{{count}} project invitations",
+    "rowSubtitle": "Producers invited you onto their projects",
+    "invitedAs": "{{owner}} invited you as {{permission}}",
+    "expires": "Expires {{date}}.",
+    "accept": "Accept",
+    "decline": "Decline",
+    "acceptA11y": "Accept the invitation to {{project}}",
+    "declineA11y": "Decline the invitation to {{project}}",
+    "joined": "You joined {{project}}",
+    "declineTitle": "Decline this invitation?",
+    "declineBody": "{{owner}} can invite you again later.",
+    "declined": "Invitation declined",
+    "empty": "No invitations right now",
+    "emptyHint": "When a producer invites you onto a project, it shows up here.",
+    "unverified": "Confirm your email to see invitations",
+    "unverifiedHint": "Invitations go to your sign-in email. Sign in once with a code sent to it, and they show up here.",
+    "errors": {
+      "load": "Couldn't load your invitations. Try again.",
+      "accept": "Couldn't accept the invitation. Try again.",
+      "decline": "Couldn't decline the invitation. Try again."
+    },
+    "alreadyMember": "You're already on this project."
   },
   "clientLinks": {
     "title": "Client links",
@@ -2479,36 +2575,55 @@
   },
   "messaging": {
     "title": "Messages",
+    "searchPlaceholder": "Search people, projects or messages",
+    "searchClear": "Clear search",
     "empty": "No conversations yet",
     "emptyHint": "When a producer shortlists you, the conversation lands here.",
-    "emptyFiltered": "No conversations match this filter.",
+    "emptySearch": {
+      "title": "No results for “{{query}}”",
+      "hint": "Try a name, a project or a word from the chat."
+    },
+    "emptyUnread": {
+      "title": "You're all caught up",
+      "hint": "Conversations with new messages show up here."
+    },
+    "emptyPinned": {
+      "title": "No pinned conversations",
+      "hint": "Press and hold a conversation to pin it to the top."
+    },
     "unreadSubtitle": "{{count}} unread",
+    "markAllRead": {
+      "cta": "Mark all as read",
+      "done": "All caught up",
+      "nothing": "Nothing unread. You're up to date."
+    },
+    "pin": {
+      "pin": "Pin conversation",
+      "unpin": "Unpin",
+      "mark": "Pinned",
+      "errors": {
+        "pin": "Couldn't pin the conversation.",
+        "unpin": "Couldn't unpin the conversation."
+      }
+    },
     "filter": {
       "ALL": "All",
-      "PENDING": "Pending",
-      "CONFIRMED": "Booked",
-      "ARCHIVED": "Archived"
+      "UNREAD": "Unread",
+      "PINNED": "Pinned"
     },
     "rowStatus": {
       "CONFIRMED": "Booked",
       "ARCHIVED": "Closed"
-    },
-    "status": {
-      "PENDING": "Pending",
-      "CONFIRMED": "Confirmed",
-      "ARCHIVED": "Archived"
     },
     "archivedBar": "This conversation is archived",
     "lock": {
       "youBlocked": "You blocked this producer",
       "closed": "This conversation is closed"
     },
-    "shootDates": "Shoot {{dates}}",
     "emptyThread": "No messages yet. Say hello and get the conversation going.",
     "openThreadA11y": "Open conversation with {{name}}",
     "composerPlaceholder": "Type a message…",
     "sendCta": "Send",
-    "closedComposerHint": "This conversation is closed.",
     "contactRedactionRule": "Contact details are hidden until a booking is confirmed.",
     "contactSharingOpen": "Booking confirmed — you can share contact details here.",
     "errors": {
@@ -2516,7 +2631,8 @@
       "loadThread": "Couldn't load conversation.",
       "sendFailed": "Couldn't send message.",
       "threadBlocked": "You can't send messages in this conversation any more.",
-      "onlyContact": "That message was only contact details, so it wasn't sent. Contact details stay hidden until a booking is confirmed."
+      "onlyContact": "That message was only contact details, so it wasn't sent. Contact details stay hidden until a booking is confirmed.",
+      "markAllRead": "Couldn't mark your messages as read."
     },
     "quickReply": {
       "interested": {
@@ -2558,7 +2674,20 @@
     "today": "Today",
     "yesterday": "Yesterday",
     "openApplicantA11y": "Open {{name}}'s application",
-    "openRoleA11y": "Open the role {{role}}"
+    "openProducerA11y": "Open {{name}}'s profile",
+    "openRoleA11y": "Open the role {{role}}",
+    "openProjectA11y": "Open the project {{project}}",
+    "reply": {
+      "action": "Reply",
+      "toThem": "Replying to {{name}}",
+      "toYou": "Replying to your message",
+      "cancel": "Cancel reply",
+      "quoteA11y": "In reply to: {{excerpt}}",
+      "errors": {
+        "notInThread": "That message can't be replied to any more, so the quote was removed. Your text is still here.",
+        "systemMessage": "Updates from ON-SET can't be replied to, so the quote was removed. Your text is still here."
+      }
+    }
   },
   "discover": {
     "title": "Talent",
@@ -2876,7 +3005,8 @@
       "suspended": "Your account is suspended, so it can't be deleted from the app. Contact ON-SET support at {{email}}.",
       "suspendedTitle": "Your account is suspended"
     },
-    "supportEmail": "support@on-set.app"
+    "supportEmail": "support@on-set.app",
+    "deleteConfirmProducer": "Closing your account also removes your project teams and your memberships on other producers' projects, and turns off the client links you made. Memberships don't come back if the account is restored."
   },
   "reminders": {
     "title": "Keep your profile current",
@@ -3572,6 +3702,91 @@
       "browse": "Browse talent",
       "remove": "Remove from saved",
       "removed": "Removed {{name}} from saved"
+    }
+  },
+  "consents": {
+    "ticks": {
+      "APPLY_AVAILABLE_FOR_DATES": {
+        "2026-12-21": "I am available for the stated shoot dates."
+      },
+      "APPLY_SHARE_PROFILE": {
+        "2026-12-21": "I agree to share my public profile with this project owner."
+      },
+      "PROJECT_LEGITIMATE_CASTING": {
+        "2026-12-21": "I confirm this is a legitimate casting call and all details are accurate."
+      },
+      "OFFER_NO_PAYMENTS_OR_CONTRACTS": {
+        "2026-12-21": "I understand ON-SET does not handle payments or contracts."
+      },
+      "REPORT_GOOD_FAITH": {
+        "2026-12-21": "I confirm this report is submitted in good faith."
+      },
+      "PLAN_CONFIRMATION": {
+        "2026-12-21": "I confirm my plan selection."
+      }
+    },
+    "tickToContinue": "Tick the agreement to continue.",
+    "errors": {
+      "kindNotAllowed": "This agreement isn't accepted here. Update the app and try again.",
+      "versionUnknown": "This wording of the agreement isn't accepted any more. Update the app and try again."
+    },
+    "kinds": {
+      "TERMS": "Terms of Service",
+      "PRIVACY": "Privacy Policy",
+      "APPLY_AVAILABLE_FOR_DATES": "Available for the shoot dates",
+      "APPLY_SHARE_PROFILE": "Share my profile with the project owner",
+      "PROJECT_LEGITIMATE_CASTING": "A real casting call with accurate details",
+      "OFFER_NO_PAYMENTS_OR_CONTRACTS": "ON-SET handles no payments or contracts",
+      "REPORT_GOOD_FAITH": "Report made in good faith",
+      "PLAN_CONFIRMATION": "Plan choice confirmed",
+      "unknown": "Another agreement"
+    },
+    "contexts": {
+      "APPLICATION": "For an application",
+      "PROJECT": "For a project",
+      "BOOKING": "For an offer",
+      "REPORT": "For a report",
+      "PLAN_CHANGE": "For a plan change"
+    },
+    "list": {
+      "title": "Your agreements",
+      "footer": "Every agreement you've given, newest first.",
+      "empty": "No agreements yet.",
+      "more": "Show more",
+      "errors": {
+        "load": "Couldn't load your agreements. Try again."
+      }
+    }
+  },
+  "plan": {
+    "title": "Plan",
+    "lead": "You're on {{plan}}. Plans are free: nothing is charged.",
+    "chooseTitle": "Choose a plan",
+    "current": "Current plan",
+    "choose": "Switch to {{plan}}",
+    "plans": {
+      "FREE": {
+        "name": "Free",
+        "body": "Everything in ON-SET, as it is today."
+      },
+      "PRO": {
+        "name": "Pro",
+        "body": "The same as Free."
+      }
+    },
+    "confirm": {
+      "title": "Confirm plan",
+      "planLabel": "Plan",
+      "chargeLabel": "Charge",
+      "chargeValue": "Nothing, it's free",
+      "footer": "No payment is taken, and you can switch back any time."
+    },
+    "errors": {
+      "save": "Couldn't change your plan. Try again."
+    },
+    "updated": {
+      "title": "Plan updated",
+      "body": "You're on {{plan}} now. Nothing was charged."
     }
   },
   "values": {

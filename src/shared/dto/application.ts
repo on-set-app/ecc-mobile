@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { ApplicationStatusValues, ShootModeValues } from '../enums';
+import { ConsentsInput } from './consent';
 
 // =============================================================================
 // Application — Sprint 4 marketplace loop.
@@ -20,6 +21,9 @@ export const CreateApplicationInput = z.object({
   // verifies ownership (talent must own each id). Cap at 6 to keep the
   // application card scannable.
   selectedMediaIds: z.array(z.string().min(1)).max(6).default([]),
+  // Contract B5: the two apply ticks (APPLY_AVAILABLE_FOR_DATES,
+  // APPLY_SHARE_PROFILE), sent only when ticked.
+  consents: ConsentsInput.optional(),
 });
 export type CreateApplicationInput = z.infer<typeof CreateApplicationInput>;
 

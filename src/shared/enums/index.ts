@@ -573,6 +573,11 @@ export const NotificationTypeValues = [
   // {role} on {project} was cancelled.") and never says why. Opens
   // /applications/<applicationId>.
   'PRODUCER_BOOKING_CANCELLED',
+  // UX phase B6 (project team): to the invitee, opens /project-invites; and
+  // to the owner when someone joins, opens /projects/<id>/team. Both have
+  // subjectType 'project' and are rendered by the server.
+  'PROJECT_TEAM_INVITE',
+  'PROJECT_TEAM_JOINED',
 ] as const;
 export type NotificationType = (typeof NotificationTypeValues)[number];
 
@@ -911,3 +916,64 @@ export const RoleAgeGroups = {
 // --- ON-SET Phase 2: legal consent. Mirror backend ----------------------
 export const ConsentDocValues = ['TERMS', 'PRIVACY'] as const;
 export type ConsentDoc = (typeof ConsentDocValues)[number];
+
+// --- UX phase B6: project team. Mirror backend src/shared/enums ---------
+// A project's owner brings other producer accounts on as editors, reviewers
+// or viewers. OWNER is implicit (the project's producer) and only ever on
+// the wire; members are stored with one of the other three.
+export const ProjectPermissionValues = ['OWNER', 'EDITOR', 'REVIEWER', 'VIEWER'] as const;
+export type ProjectPermission = (typeof ProjectPermissionValues)[number];
+
+export const ProjectPermissions = {
+  Owner: 'OWNER',
+  Editor: 'EDITOR',
+  Reviewer: 'REVIEWER',
+  Viewer: 'VIEWER',
+} as const satisfies Record<string, ProjectPermission>;
+
+/** What an invite or a member row can hold: never OWNER. */
+export const ProjectMemberPermissionValues = ['EDITOR', 'REVIEWER', 'VIEWER'] as const satisfies readonly ProjectPermission[];
+export type ProjectMemberPermission = (typeof ProjectMemberPermissionValues)[number];
+
+/** EXPIRED is also reported for a PENDING row past its expiresAt. */
+export const ProjectInviteStatusValues = ['PENDING', 'ACCEPTED', 'DECLINED', 'REVOKED', 'EXPIRED'] as const;
+export type ProjectInviteStatus = (typeof ProjectInviteStatusValues)[number];
+
+export const ProjectInviteStatuses = {
+  Pending: 'PENDING',
+  Accepted: 'ACCEPTED',
+  Declined: 'DECLINED',
+  Revoked: 'REVOKED',
+  Expired: 'EXPIRED',
+} as const satisfies Record<string, ProjectInviteStatus>;
+
+/** The actions of the permission matrix (src/shared/constants/project-team.ts). */
+export const ProjectActionValues = [
+  'PROJECT_VIEW',
+  'APPLICATIONS_MARK_SEEN',
+  'PROJECT_EDIT',
+  'PROJECT_SUBMIT',
+  'PROJECT_CLOSE',
+  'PROJECT_DELETE',
+  'ROLE_EDIT',
+  'APPLICANT_VIEW',
+  'APPLICANT_SHORTLIST',
+  'APPLICANT_DECIDE',
+  'NOTE_VIEW',
+  'NOTE_WRITE',
+  'NOTE_DELETE_ANY',
+  'BOOKING_VIEW',
+  'OFFER_SEND',
+  'BOOKING_MANAGE',
+  'TALENT_INVITE',
+  'CLIENT_LINK_MANAGE',
+  'MESSAGE',
+  'TEAM_VIEW',
+  'TEAM_MANAGE',
+  'TEAM_LEAVE',
+] as const;
+export type ProjectAction = (typeof ProjectActionValues)[number];
+
+/** Which side wrote a message (MessageView.fromSide). */
+export const MessageSideValues = ['TALENT', 'PRODUCER'] as const;
+export type MessageSide = (typeof MessageSideValues)[number];

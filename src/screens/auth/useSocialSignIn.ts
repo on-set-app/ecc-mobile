@@ -2,28 +2,28 @@ import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { appleSignIn, googleSignIn, talentDeviceId } from '@/src/lib/auth-client';
-import { AUTH_NOTICES, AUTH_ROUTES, SIGNED_OUT_ENTRY_ROUTE } from '@/src/lib/auth-routes';
+import { appleSignIn, googleSignIn } from '@/src/lib/auth-client';
+import { AUTH_NOTICES, AUTH_ROUTES } from '@/src/lib/auth-routes';
 import { signInWithAppleSheet, signInWithGoogleSheet } from '@/src/lib/native-sign-in';
 import { socialAuthOutcome, type SocialAuthOutcome } from '@/src/lib/post-auth';
-import type { SignupRole } from '@/src/lib/signup-flow';
-import { LEGAL_DOC_VERSIONS } from '@/src/shared/constants/legal';
+import { AGE_CONFIRMATION_VERSION, LEGAL_DOC_VERSIONS } from '@/src/shared/constants/legal';
 import type { SocialAuthIntentValue, TokenPair } from '@/src/shared/dto/auth';
 
 import { SOCIAL_PROVIDERS, type SocialProvider } from './SocialButtons';
 import { AUTH_FINISH_ERROR_KEY, isAuthFinishError, useAuthFinish } from './useAuthFinish';
 
 // =============================================================================
-// Apple / Google, sign-up or sign-in (2026-12-17): the native sheet, then
-// POST /v1/auth/apple or /v1/auth/google, then useAuthFinish. A sign-up
-// carries the role, the talent's referral code and device id, and the
-// consent that continuing gave. What comes back that is not a session:
+// Apple / Google, sign-up or sign-in (B1; 2026-12-17): the native sheet,
+// then POST /v1/auth/apple or /v1/auth/google, then useAuthFinish. A sign-up
+// carries the consent Create account's two ticks gave (Terms and Privacy,
+// "I am 18 or older"); no type, no referral code: B1 asks the type after
+// sign-up and sends the code with it. What comes back that is not a session:
 //   * the sheet closed → nothing;
-//   * ACCOUNT_NOT_FOUND (sign-in) → Welcome, saying there is no account;
+//   * ACCOUNT_NOT_FOUND (sign-in) → Create account, saying there is no
+//     account;
 //   * SOCIAL_EMAIL_UNVERIFIED → Sign in (email and password), saying the
-//     provider's email could not be confirmed; from the join screen and from
+//     provider's email could not be confirmed; from Create account and from
 //     Sign in alike (Sign in opens afresh with the notice);
-//   * a refused referral code → the caller's field;
 //   * anything else → the caller's form message.
 // =============================================================================
 
@@ -47,7 +47,7 @@ async function sheet<T>(open: () => Promise<T>): Promise<T> {
   }
 }
 
-export function useSocialSignIn(options: { intent: SocialAuthIntentValue; role?: SignupRole }) {
+export function useSocialSignIn(options: { intent: SocialAuthIntentValue }) {
   const { i18n } = useTranslation();
   const router = useRouter();
   const { finish, hasPending, retryPending } = useAuthFinish();
@@ -55,24 +55,17 @@ export function useSocialSignIn(options: { intent: SocialAuthIntentValue; role?:
   // `busy` is state: two taps in one frame both read it as null.
   const inFlight = useRef(false);
 
-  async function request(
-    provider: SocialProvider,
-    referralCode: string | undefined,
-  ): Promise<{ pair: TokenPair; fullName?: string } | null> {
-    const signUp = options.intent === 'signup';
+  async function request(provider: SocialProvider): Promise<{ pair: TokenPair; fullName?: string } | null> {
     const locale: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-    const deviceId = signUp ? await talentDeviceId(options.role) : undefined;
     const common = {
       intent: options.intent,
-      ...(signUp && options.role ? { role: options.role } : {}),
-      ...(signUp && referralCode ? { referralCode } : {}),
-      ...(deviceId ? { deviceId } : {}),
-      ...(signUp
+      ...(options.intent === 'signup'
         ? {
             consent: {
               termsVersion: LEGAL_DOC_VERSIONS.TERMS,
               privacyVersion: LEGAL_DOC_VERSIONS.PRIVACY,
               locale,
+              ageConfirmationVersion: AGE_CONFIRMATION_VERSION,
             },
           }
         : {}),
@@ -95,12 +88,9 @@ export function useSocialSignIn(options: { intent: SocialAuthIntentValue; role?:
 
   /**
    * Run one provider. Resolves to null when there is nothing to show (signed
-   * in, closed, or sent to Welcome), else the failure for the caller.
+   * in, closed, or sent to another screen), else the failure for the caller.
    */
-  async function run(
-    provider: SocialProvider,
-    extras: { referralCode?: string } = {},
-  ): Promise<SocialFailure | null> {
+  async function run(provider: SocialProvider): Promise<SocialFailure | null> {
     if (inFlight.current) return null;
     inFlight.current = true;
     setBusy(provider);
@@ -111,15 +101,12 @@ export function useSocialSignIn(options: { intent: SocialAuthIntentValue; role?:
       }
       let answer: Awaited<ReturnType<typeof request>>;
       try {
-        answer = await request(provider, extras.referralCode);
+        answer = await request(provider);
       } catch (error) {
         if (error instanceof SheetError) return { kind: 'message', key: SHEET_FAILED_KEY };
         const outcome = socialAuthOutcome(error);
         if (outcome.kind === 'noAccount') {
-          router.dismissTo({
-            pathname: SIGNED_OUT_ENTRY_ROUTE,
-            params: { notice: AUTH_NOTICES.NoAccount },
-          } as never);
+          router.replace({ pathname: AUTH_ROUTES.SignUp, params: { notice: AUTH_NOTICES.NoAccount } } as never);
           return null;
         }
         if (outcome.kind === 'emailUnverified') {

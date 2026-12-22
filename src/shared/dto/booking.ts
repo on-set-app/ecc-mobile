@@ -7,6 +7,7 @@ import {
 } from '../enums';
 
 import { ConflictInfo } from './availability';
+import { ConsentsInput } from './consent';
 
 // =============================================================================
 // Booking — Sprint 5 aggregate.
@@ -34,6 +35,8 @@ import { ConflictInfo } from './availability';
  */
 export const IssueBookingInput = z.object({
   note: z.string().trim().max(1000).optional(),
+  // Contract B5: OFFER_NO_PAYMENTS_OR_CONTRACTS, sent only when ticked.
+  consents: ConsentsInput.optional(),
 });
 export type IssueBookingInput = z.infer<typeof IssueBookingInput>;
 

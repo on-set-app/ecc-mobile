@@ -28,7 +28,6 @@ import { accountTypeLabel } from '@/src/lib/producer-account-types';
 import {
   getOwnProducerProfile,
   getProducerLifetimeStats,
-  getProducerPlan,
 } from '@/src/lib/producer-client';
 import {
   producerVerificationRow,
@@ -55,7 +54,8 @@ import {
 import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import { ProducerLifetimeTiles } from '@/src/screens/producer/ProducerLifetimeTiles';
-import { ProducerPlanCard } from '@/src/screens/producer/ProducerPlanCard';
+import { useSessionPlan } from '@/src/screens/plan/use-account-plan';
+import { planCopyKeys } from '@/src/lib/plan';
 import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
 import { useInviteFriendsRow } from '@/src/screens/referral/useInviteFriendsRow';
 import { ProducerVerificationRow } from '@/src/screens/verification/ProducerVerificationRow';
@@ -70,7 +70,6 @@ import type { CreditView } from '@/src/shared/dto/credits';
 import type {
   ProducerLifetimeStats,
   ProducerOwnView,
-  ProducerPlanView,
 } from '@/src/shared/dto/producer';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import { Roles } from '@/src/shared/enums';
@@ -307,29 +306,29 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
   const router = useRouter();
   const [load, setLoad] = useState<ProducerLoad>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
-  // Independent fetches that fall back to null: a verification, stats or
-  // plan hiccup never blocks rendering the account.
+  // Independent fetches that fall back to null: a verification or stats
+  // hiccup never blocks rendering the account.
   const [checks, setChecks] = useState<VerificationCheckRow[]>([]);
   const [summary, setSummary] = useState<ProducerVerificationSummary | null>(null);
   const [stats, setStats] = useState<ProducerLifetimeStats | null>(null);
-  const [plan, setPlan] = useState<ProducerPlanView | null>(null);
+  // FREE or PRO (contract B4), as the session holds it: no request here;
+  // Plan and Settings check it with the server.
+  const plan = useSessionPlan();
   const hasLoadedRef = useRef(false);
 
   const load_ = useCallback(async () => {
     try {
-      const [profile, verifications, verificationSummary_, lifetime, planView] = await Promise.all([
+      const [profile, verifications, verificationSummary_, lifetime] = await Promise.all([
         getOwnProducerProfile(),
         listOwnVerifications().catch(() => []),
         // Null on a server without the summary: the row reads the checks.
         loadProducerVerificationSummaryQuietly(),
         getProducerLifetimeStats().catch(() => null),
-        getProducerPlan().catch(() => null),
       ]);
       setLoad({ status: 'ready', profile });
       setChecks(parseVerificationChecks(verifications));
       setSummary(verificationSummary_);
       setStats(lifetime);
-      setPlan(planView);
       hasLoadedRef.current = true;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -443,7 +442,13 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
           </ListGroup>
 
           <ProducerLifetimeTiles stats={stats} />
-          <ProducerPlanCard plan={plan} />
+          <ListGroup>
+            <ListRow
+              title={t('plan.title')}
+              value={t(planCopyKeys(plan).name)}
+              onPress={() => router.push('/plan' as never)}
+            />
+          </ListGroup>
         </ScrollView>
       </SafeAreaView>
     </View>

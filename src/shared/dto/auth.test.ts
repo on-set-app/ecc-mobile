@@ -1,4 +1,5 @@
 import {
+  AccountTypeInput,
   AppleAuthInput,
   ForgotPasswordInput,
   GoogleAuthInput,
@@ -12,6 +13,8 @@ import {
   SetPhoneInput,
   TokenPair,
   UpdateMyNameInput,
+  VerifyEmailInput,
+  VerifyEmailResult,
 } from './auth';
 
 // The app must send exactly what the server accepts, or the user sees a 400
@@ -41,6 +44,17 @@ describe('PasswordSignupInput', () => {
     const parsed = PasswordSignupInput.parse({ ...base, referralCode: '7KQ4M2XA', deviceId: 'abc' });
     expect(parsed.referralCode).toBe('7KQ4M2XA');
     expect(parsed.deviceId).toBe('abc');
+  });
+
+  it('leaves the role out (B1: the type is chosen after sign-up)', () => {
+    const { role: _role, ...typeless } = base;
+    expect(PasswordSignupInput.safeParse(typeless).success).toBe(true);
+  });
+
+  it('carries the optional 18+ confirmation version in the consent', () => {
+    const consent = { ...CONSENT, ageConfirmationVersion: '2026-12-21' };
+    expect(PasswordSignupInput.parse({ ...base, consent }).consent.ageConfirmationVersion).toBe('2026-12-21');
+    expect(PasswordSignupInput.safeParse({ ...base, consent: { ...CONSENT, ageConfirmationVersion: 'v'.repeat(41) } }).success).toBe(false);
   });
 
   it('refuses a short password, an admin role and a missing consent', () => {
@@ -87,9 +101,35 @@ describe('forgot and reset', () => {
     expect(ForgotPasswordInput.parse({ email: 'A@B.co', locale: 'en' })).toEqual({ email: 'a@b.co', locale: 'en' });
   });
 
-  it('reset takes the token and an 8+ character password', () => {
-    expect(ResetPasswordInput.safeParse({ token: 'tok', password: '12345678' }).success).toBe(true);
-    expect(ResetPasswordInput.safeParse({ token: 'tok', password: '1234' }).success).toBe(false);
+  it('reset takes the email, the 6-digit code and an 8+ character password', () => {
+    const body = { email: 'A@B.co', code: '123456', newPassword: '12345678' };
+    expect(ResetPasswordInput.parse(body)).toEqual({ ...body, email: 'a@b.co' });
+    expect(ResetPasswordInput.safeParse({ ...body, newPassword: '1234' }).success).toBe(false);
+    expect(ResetPasswordInput.safeParse({ ...body, code: '12345' }).success).toBe(false);
+    expect(ResetPasswordInput.safeParse({ ...body, code: '١٢٣٤٥٦' }).success).toBe(false);
+    expect(ResetPasswordInput.safeParse({ token: 'tok', password: '12345678' }).success).toBe(false);
+  });
+});
+
+describe('email verification', () => {
+  it('sends six ASCII digits', () => {
+    expect(VerifyEmailInput.safeParse({ code: '123456' }).success).toBe(true);
+    expect(VerifyEmailInput.safeParse({ code: '123 456' }).success).toBe(false);
+  });
+
+  it('reads the answer with and without a new session', () => {
+    expect(VerifyEmailResult.parse({ emailVerified: true }).session).toBeUndefined();
+    const session = { accessToken: 'a', refreshToken: 'r', expiresIn: 900, user: { id: 'u', role: 'TALENT', roleConfirmed: true, locale: 'ar' } };
+    expect(VerifyEmailResult.parse({ emailVerified: true, session }).session?.accessToken).toBe('a');
+  });
+});
+
+describe('AccountTypeInput', () => {
+  it('takes Talent, Producer and Guardian, and nothing else', () => {
+    for (const type of ['TALENT', 'PRODUCER', 'GUARDIAN']) {
+      expect(AccountTypeInput.safeParse({ type }).success).toBe(true);
+    }
+    expect(AccountTypeInput.safeParse({ type: 'ADMIN' }).success).toBe(false);
   });
 });
 
@@ -118,6 +158,11 @@ describe('TokenPair', () => {
     const bare = TokenPair.parse(pair);
     expect(bare.isNewAccount).toBeUndefined();
     expect(bare.user.fullName).toBeUndefined();
+  });
+
+  it('reads emailVerified when sent, and works without it', () => {
+    expect(TokenPair.parse({ ...pair, user: { ...pair.user, emailVerified: false } }).user.emailVerified).toBe(false);
+    expect(TokenPair.parse(pair).user.emailVerified).toBeUndefined();
   });
 });
 

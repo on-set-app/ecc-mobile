@@ -15,7 +15,7 @@ Company identity + about + Productions panel (verified work history). Replaced t
 - "ABOUT" card: localized company type ("Production studio" / "Casting agency" / "Freelance producer" / "Brand / advertiser") + accent website line if set.
 - UX phase B3b: the governorate of a producer outside Egypt is free text and shows as stored (`governorateLabel` keeps an unlisted value as it is). A Country fact row (an unknown code shows as the code) and the portfolio links when the server sends them. Only an https link opens; anything else shows as plain text.
 - **ProductionsPanel**: verified productions list with total ("{{count}} through ECC"; empty copy "New on ECC — no productions yet.").
-- Owns **ReportSheet** (`subjectType: 'PRODUCER_PROFILE'`).
+- Owns **ReportSheet** (`subjectType: 'PRODUCER_PROFILE'`): reason chips, optional details, and the stored tick "I confirm this report is submitted in good faith."; Send waits for a reason and the tick, and `POST /reports` carries `consents` REPORT_GOOD_FAITH.
 
 ## States
 - Loading spinner; error (first load only): centered message.

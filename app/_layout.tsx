@@ -28,6 +28,7 @@ import { AccessibilitySettingsProvider } from '@/hooks/use-accessibility-setting
 import { ConfirmSheetProvider, ToastProvider } from '@/src/design/components';
 import { ThemePreferenceProvider, useTheme } from '@/src/design/theme';
 import { color, fontFamilyFor } from '@/src/design/tokens';
+import { setAccountTypeRequiredHandler } from '@/src/lib/account-type-required';
 import { hydrateIntroSeen, noteSessionStatus } from '@/src/lib/intro';
 import { clearLegacyTakes } from '@/src/lib/legacy-takes-device';
 import { NOTIFICATION_PRIMER_ROUTE, isPrimerMoment } from '@/src/lib/notification-primer';
@@ -37,7 +38,9 @@ import { usePushTapHandler } from '@/src/lib/push-tap-handler';
 import { useWatchPushPermission } from '@/src/lib/use-push-permission';
 import { getSyncedLocale, setSyncedLocale, shouldSyncLocale } from '@/src/lib/locale-preference';
 import { setUserLocale } from '@/src/lib/users-client';
-import { getSessionStatus, hydrateSession, useSession } from '@/src/store/session';
+import { SIGNED_IN_GATE_HREF } from '@/src/lib/route-access';
+import { hydrateEmailVerifyOffer } from '@/src/store/email-verify-offer';
+import { getSessionStatus, hydrateSession, markAccountTypeRequired, useSession } from '@/src/store/session';
 import {
   hydrateProducerAccountTypes,
   refreshProducerAccountTypes,
@@ -112,6 +115,8 @@ function RootLayoutInner() {
       hydrateProducerAccountTypes(),
       hydrateProjectTypes(),
       hydrateIntroSeen(),
+      // B1: "Verify your email" still offered after a password sign-up here.
+      hydrateEmailVerifyOffer(),
       // The Motion effects switch, so the first screen enters (or not) as set.
       hydrateMotionEffects(),
     ]).then(() => setSessionReady(true));
@@ -163,6 +168,20 @@ function RootLayoutInner() {
   // start (app killed → tap → launch + route) and warm-tap (app
   // backgrounded → tap → resume + route).
   const router = useRouter();
+
+  // B1: any call answered 403 ACCOUNT_TYPE_REQUIRED means the account has
+  // no type yet: the session says so, and the root gate opens Choose your
+  // account (src/lib/account-type-required.ts). A refusal made with an
+  // older token (the type was chosen since), or one that finds the session
+  // typeless already, changes nothing and moves nobody.
+  useEffect(() => {
+    setAccountTypeRequiredHandler(async (refusedAccessToken) => {
+      if (!(await markAccountTypeRequired(refusedAccessToken))) return;
+      if (router.canDismiss()) router.dismissAll();
+      router.replace(SIGNED_IN_GATE_HREF as never);
+    });
+    return () => setAccountTypeRequiredHandler(null);
+  }, [router]);
 
   // Push registration with the A-16 primer. A user who already granted
   // permission registers silently on every signed-in start, exactly as
@@ -277,14 +296,14 @@ function RootStack() {
       }}
     >
       <Stack.Screen name="index" />
-      <Stack.Screen name="intro" options={{ animation: 'fade', gestureEnabled: false }} />
-      {/* The signed-out entry: Sign up / Sign in. */}
+      {/* The signed-out entry: the photo slides, Get started and Sign in. */}
       <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
       <Stack.Screen name="funnel/cats" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="funnel/skills" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="legal" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="auth" />
-      <Stack.Screen name="role" options={{ animation: 'fade' }} />
+      <Stack.Screen name="role" options={{ animation: 'fade', gestureEnabled: false }} />
+      <Stack.Screen name="verify-email" options={{ animation: forwardAnimation, gestureEnabled: false }} />
       <Stack.Screen name="talent-onboarding" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="producer-onboarding" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
@@ -316,6 +335,8 @@ function RootStack() {
       <Stack.Screen name="saved-searches/edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="projects/[id]/client-links/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="projects/[id]/client-links" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="projects/[id]/team" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="project-invites" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="client-links/[id]" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="bookings/[id]" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="threads/[id]" options={{ animation: forwardAnimation }} />
@@ -338,6 +359,12 @@ function RootStack() {
       <Stack.Screen name="profile-complete" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="reminders" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="settings" options={{ animation: forwardAnimation }} />
+      {/* Plans (FREE / PRO, no charge): the list, the confirmation, and the end. */}
+      <Stack.Screen name="plan/index" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="plan/confirm" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="plan/updated" options={{ animation: 'fade', gestureEnabled: false }} />
+      {/* Your agreements: the stored ticks, read-only. */}
+      <Stack.Screen name="agreements" options={{ animation: forwardAnimation }} />
       {/* Talent referral program: Invite friends, and the invite link (no screen of its own). */}
       <Stack.Screen name="invite-friends" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="i/[code]" options={{ animation: 'none' }} />
