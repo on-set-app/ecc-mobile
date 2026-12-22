@@ -5,7 +5,15 @@ import { Keyboard, Linking, Modal, Platform, StyleSheet, View } from 'react-nati
 import MapView, { type Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, HeaderTextButton, SearchField, Stack, Text } from '@/src/design/components';
+import {
+  Button,
+  HeaderTextButton,
+  KeyboardAvoider,
+  SearchField,
+  Stack,
+  Text,
+  useKeyboardVisible,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import {
@@ -88,6 +96,7 @@ function PickerBody({ initialPin, governorate, onCancel, onConfirm }: Omit<Props
   const { t, i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const insets = useSafeAreaInsets();
+  const keyboardVisible = useKeyboardVisible();
   const mapRef = useRef<MapView>(null);
   const [initialRegion] = useState<Region>(() => initialMapRegion(initialPin, governorate));
   const centerRef = useRef<LatLng>({
@@ -220,6 +229,9 @@ function PickerBody({ initialPin, governorate, onCancel, onConfirm }: Omit<Props
         </View>
       </View>
 
+      {/* The keyboard rule (DESIGN.md, Keyboard): the map and its search
+          results shrink above the keyboard and the panel rides on it. */}
+      <KeyboardAvoider>
       <View style={{ flex: 1 }}>
         {/* Any touch on the map puts the search away. */}
         <View style={StyleSheet.absoluteFill} onTouchStart={collapseSearch}>
@@ -269,7 +281,8 @@ function PickerBody({ initialPin, governorate, onCancel, onConfirm }: Omit<Props
           backgroundColor: theme.surface,
           paddingHorizontal: space[4],
           paddingTop: space[4],
-          paddingBottom: insets.bottom + space[3],
+          // The keyboard covers the home indicator: no double gap on it.
+          paddingBottom: (keyboardVisible ? 0 : insets.bottom) + space[3],
         }}
       >
         <Stack gap={3}>
@@ -313,6 +326,7 @@ function PickerBody({ initialPin, governorate, onCancel, onConfirm }: Omit<Props
           />
         </Stack>
       </View>
+      </KeyboardAvoider>
     </View>
   );
 }

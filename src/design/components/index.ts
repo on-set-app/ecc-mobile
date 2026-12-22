@@ -55,6 +55,8 @@ export { MediaPanel } from './MediaPanel';
 export { NativeHeader, type HeaderAction } from './NativeHeader';
 export {
   KeyboardAvoider,
+  KeyboardScrollView,
+  type KeyboardScrollViewProps,
   useKeyboardVisible,
   useSheetBottomPadding,
 } from './KeyboardAvoider';

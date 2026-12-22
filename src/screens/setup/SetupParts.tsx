@@ -6,6 +6,7 @@ import {
   BackGlyph,
   FieldError,
   KeyboardAvoider,
+  KeyboardScrollView,
   RoundButton,
   ScreenShell,
   Text,
@@ -70,7 +71,7 @@ export function SetupScreen({ title, onBack, actions, scrollRef, children }: Set
         {actions ? <View style={{ flexDirection: 'row', gap: space[1] }}>{actions}</View> : null}
       </View>
       <KeyboardAvoider>
-        <ScrollView
+        <KeyboardScrollView
           ref={scrollRef}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
@@ -81,7 +82,7 @@ export function SetupScreen({ title, onBack, actions, scrollRef, children }: Set
           }}
         >
           {children}
-        </ScrollView>
+        </KeyboardScrollView>
       </KeyboardAvoider>
     </ScreenShell>
   );
