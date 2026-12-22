@@ -18,7 +18,9 @@ import {
   nameSaveOutcome,
   postAuthDestination,
   signedInStep,
+  failureReference,
   socialAuthOutcome,
+  socialFailureLine,
 } from './post-auth';
 
 const err = (status: number, code?: string, params?: Record<string, unknown>) => ({ status, code, params });
@@ -205,7 +207,7 @@ describe('Apple / Google refusals', () => {
   });
 
   it('says anything else as a message', () => {
-    expect(socialAuthOutcome(err(500))).toEqual({ kind: 'message', key: 'auth.errors.generic' });
+    expect(socialAuthOutcome(err(500))).toEqual({ kind: 'message', key: 'auth.errors.generic', reference: '500' });
     expect(socialAuthOutcome(new TypeError('Network request failed'))).toEqual({
       kind: 'message',
       key: 'auth.errors.network',
@@ -258,5 +260,40 @@ describe('retired routes', () => {
     expect(legacyAuthRedirect({ route: LEGACY_AUTH_ROUTES.AccountType, intent: 'signin' })).toEqual({
       pathname: SIGNED_OUT_ENTRY_ROUTE,
     });
+  });
+});
+
+describe('social sign-in failure reference', () => {
+  it('tags an unexpected refusal with its status and code', () => {
+    expect(socialAuthOutcome(err(401, 'INVALID_ID_TOKEN'))).toEqual({
+      kind: 'message',
+      key: 'auth.errors.generic',
+      reference: '401 · INVALID_ID_TOKEN',
+    });
+  });
+
+  it('leaves the known messages untagged', () => {
+    expect(socialAuthOutcome(err(503, 'AUTH_PROVIDER_NOT_CONFIGURED'))).not.toHaveProperty('reference');
+    expect(socialAuthOutcome(err(429))).not.toHaveProperty('reference');
+    expect(socialAuthOutcome(err(0))).not.toHaveProperty('reference');
+  });
+
+  it('tags a native sheet failure with the SDK code', () => {
+    expect(failureReference({ code: 'ERR_REQUEST_UNKNOWN' })).toBe('SDK · ERR_REQUEST_UNKNOWN');
+    expect(failureReference({ code: 10 })).toBe('SDK · 10');
+  });
+
+  it('never shows anything that is not a plain code', () => {
+    expect(failureReference({ status: 400, code: 'someone@example.com is bad' })).toBe('400');
+    expect(failureReference({ code: 'a'.repeat(60) })).toBeNull();
+    expect(failureReference(new Error('token abc'))).toBeNull();
+    expect(failureReference(null)).toBeNull();
+  });
+
+  it('puts the reference after the message', () => {
+    expect(socialFailureLine('Something went wrong. Try again.', '401 · X')).toBe(
+      'Something went wrong. Try again. (401 · X)',
+    );
+    expect(socialFailureLine('Message', undefined)).toBe('Message');
   });
 });
