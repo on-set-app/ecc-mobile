@@ -32,8 +32,9 @@ function contrast(a: Hex, b: Hex): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-/** An `rgba(r, g, b, a)` veil composited over an opaque backdrop, as hex. */
+/** An `rgba(r, g, b, a)` veil composited over an opaque backdrop, as hex (an opaque hex passes through). */
 function over(rgba: string, backdrop: Hex): Hex {
+  if (rgba.startsWith('#')) return rgba;
   const m = /rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\s*\)/.exec(rgba);
   if (!m) throw new Error(`not an rgba() colour: ${rgba}`);
   const a = Number(m[4]);
@@ -108,6 +109,25 @@ const fixedPairs: [string, Duo, string, Duo, Pair['level']][] = [
   )),
 ];
 
+/** The inks each glass tone carries (DESIGN.md, Materials). */
+const glassInks: Record<keyof typeof color.glass, string[]> = {
+  card: ['text.primary', 'text.secondary', 'accentText'],
+  control: ['text.primary', 'text.secondary'],
+  chip: ['text.primary', 'text.secondary'],
+  chipAccent: ['accentText'],
+  chipSuccess: ['successInk'],
+  button: ['text.primary', 'accentText'],
+  bar: ['text.primary', 'text.secondary'],
+  sheet: ['text.primary', 'text.secondary', 'accentText'],
+};
+const inks: Record<string, Duo> = { ...textOnGrounds, successInk: color.successInk };
+function inkOf(name: string): Duo {
+  const ink = inks[name];
+  if (!ink) throw new Error(`unknown ink: ${name}`);
+  return ink;
+}
+const BACKDROPS = ['#000000', '#FFFFFF'] as const;
+
 const schemes: Scheme[] = ['light', 'dark'];
 const pairs: Pair[] = schemes.flatMap((sc) => [
   ...Object.entries(grounds).flatMap(([g, gv]) =>
@@ -129,24 +149,54 @@ const pairs: Pair[] = schemes.flatMap((sc) => [
   ...fixedPairs.map(([f, fv, g, gv, level]) => ({
     label: `${f} on ${g} (${sc})`, fg: fv[sc], bg: gv[sc], level,
   })),
-  // Labels on floating glass, glass fully clear (iOS 27): the veil alone
-  // over the worst photos, pure black and pure white.
-  ...(['#000000', '#FFFFFF'] as const).flatMap((photo) => [
-    {
-      label: `text.primary on chromeVeil over ${photo} (${sc})`,
-      fg: color.text.primary[sc],
-      bg: over(color.chromeVeil[sc], photo),
+  // Glass surfaces. The solid twin carries its ink like any ground; over
+  // glass, each stop of the veil is checked with the glass fully clear (iOS
+  // 27 clear-to-tinted) over the worst backdrops, pure black and pure white.
+  ...Object.entries(glassInks).flatMap(([tone, inks]) => {
+    const material = color.glass[tone as keyof typeof color.glass];
+    const fills: [string, Hex][] = [
+      [`glass.${tone}.solid`, material.solid[sc]],
+      ...material.veil.flatMap((stop, i) =>
+        BACKDROPS.map((photo): [string, Hex] => [
+          `glass.${tone}.veil[${i}] over ${photo}`,
+          over(stop[sc], photo),
+        ]),
+      ),
+    ];
+    return fills.flatMap(([ground, bg]) =>
+      inks.map((ink) => ({
+        label: `${ink} on ${ground} (${sc})`,
+        fg: inkOf(ink)[sc],
+        bg,
+        level: 'normal' as const,
+      })),
+    );
+  }),
+  // The tab lens rides on the bar: its ink over the lens composited on each
+  // bar fill (veil stops over black and white, and the solid twin), and on
+  // the lens's own solid twin.
+  ...[
+    color.glass.bar.solid[sc],
+    ...color.glass.bar.veil.flatMap((stop) => BACKDROPS.map((photo) => over(stop[sc], photo))),
+  ].flatMap((bar, i) =>
+    [color.lens.start[sc], color.lens.end[sc]].map((lens, j) => ({
+      label: `lens.ink on lens[${j}] over bar fill ${i} (${sc})`,
+      fg: color.lens.ink[sc],
+      bg: over(lens, bar),
       level: 'normal' as const,
-    },
-    {
-      label: `accentContrast on chromeVeilAccent over ${photo} (${sc})`,
-      fg: color.accentContrast[sc],
-      bg: over(color.chromeVeilAccent[sc], photo),
-      level: 'normal' as const,
-    },
-  ]),
+    })),
+  ),
+  { label: `lens.ink on lens.solid (${sc})`, fg: color.lens.ink[sc], bg: color.lens.solid[sc], level: 'normal' as const },
+  // The amber primary: its label on both ends of the gradient.
+  { label: `accentContrast on accentGradient.start (${sc})`, fg: color.accentContrast[sc], bg: color.accentGradient.start[sc], level: 'normal' as const },
+  { label: `accentContrast on accentGradient.end (${sc})`, fg: color.accentContrast[sc], bg: color.accentGradient.end[sc], level: 'normal' as const },
+  // A row's icon box; the selected segment's thumb.
+  { label: `accentText on iconBox (${sc})`, fg: color.accentText[sc], bg: color.iconBox[sc], level: 'ui' as const },
+  { label: `text.primary on segmentThumb (${sc})`, fg: color.text.primary[sc], bg: color.segmentThumb[sc], level: 'normal' as const },
   // Pressed neutral chrome (glass and solid) swaps to the pressed fill.
   { label: `text.primary on pressedFill (${sc})`, fg: color.text.primary[sc], bg: color.pressedFill[sc], level: 'normal' as const },
+  { label: `accentText on pressedFill (${sc})`, fg: color.accentText[sc], bg: color.pressedFill[sc], level: 'normal' as const },
+  { label: `successInk on pressedFill (${sc})`, fg: color.successInk[sc], bg: color.pressedFill[sc], level: 'normal' as const },
   { label: `slatePaper on slateInk (${sc})`, fg: color.slatePaper, bg: color.slateInk, level: 'normal' as const },
 ]);
 

@@ -16,7 +16,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Avatar, HeaderTextButton, Text } from '@/src/design/components';
 import { CheckGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
-import { fontFamilyFor, MIN_TOUCH_TARGET, motion, space } from '@/src/design/tokens';
+import { MIN_TOUCH_TARGET, motion, space } from '@/src/design/tokens';
 import { useIsRtl } from '@/src/i18n/layout-direction-context';
 import {
   claimsSwipe,
@@ -369,17 +369,12 @@ function SwipeRow({
 // The role title: a pull-down to switch role
 // -----------------------------------------------------------------------------
 
-const ROLE_TITLE_WEIGHT = '700';
-
 export function RoleTitle({ title, onPress }: { title: string; onPress?: () => void }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const theme = useTheme();
-  // The screen's one display line: Plex Sans Condensed (Plex Sans Arabic in
-  // Arabic), at the title1 size.
-  const display = { fontFamily: fontFamilyFor(i18n.language === 'en' ? 'en' : 'ar', ROLE_TITLE_WEIGHT, 'display') };
   if (!onPress) {
     return (
-      <Text variant="title1" accessibilityRole="header" uiDirection numberOfLines={2} style={display}>
+      <Text variant="title1" accessibilityRole="header" uiDirection numberOfLines={2}>
         {title}
       </Text>
     );
@@ -399,7 +394,7 @@ export function RoleTitle({ title, onPress }: { title: string; onPress?: () => v
         maxWidth: '100%',
       }}
     >
-      <Text variant="title1" uiDirection numberOfLines={2} style={[display, { flexShrink: 1 }]}>
+      <Text variant="title1" uiDirection numberOfLines={2} style={{ flexShrink: 1 }}>
         {title}
       </Text>
       <Svg width={ROLE_CHEVRON} height={ROLE_CHEVRON} viewBox="0 0 24 24" fill="none">

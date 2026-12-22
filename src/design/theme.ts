@@ -16,7 +16,7 @@ import {
   THEME_PREFERENCES,
   type ThemePreference,
 } from '../lib/theme-preference';
-import { color, fontFamilyFor } from './tokens';
+import { color, fontFamilyFor, type GlassTone } from './tokens';
 
 export type Scheme = 'light' | 'dark';
 export type RoleMode = 'talent' | 'producer';
@@ -42,6 +42,24 @@ export interface ProjectTypeTheme {
   musicLive: ProjectTypeSwatch;
 }
 
+/** One glass tone, resolved for the scheme (tokens `color.glass`). */
+export interface GlassToneTheme {
+  /** Fill of the solid twin. */
+  solid: string;
+  /** Rim of the surface. */
+  edge: string;
+  /** The veil over Liquid Glass, start to end. */
+  veil: readonly [string, string];
+}
+
+export interface LensTheme {
+  start: string;
+  end: string;
+  edge: string;
+  solid: string;
+  ink: string;
+}
+
 export interface ShadowTheme {
   sm: string;
   md: string;
@@ -65,16 +83,22 @@ export interface Theme {
   /** Outline that identifies a control (fields, unselected checkboxes). */
   borderControl: string;
   focusRing: string;
+  /** The icon box at the start of a row. */
+  iconBox: string;
   /** Dim behind a sheet or dialog. */
   scrimSheet: string;
-  /** Translucent floor under labels on neutral floating glass. */
-  chromeVeil: string;
-  /** Translucent floor under the amber-tinted primary's label. */
-  chromeVeilAccent: string;
+  /** Glass tones: solid twin, rim and veil per kind of surface. */
+  glass: Record<GlassTone, GlassToneTheme>;
+  /** The tab bar's sliding highlight. */
+  lens: LensTheme;
+  /** The press ripple. */
+  ripple: string;
 
   // The one accent. `accent` is a FILL; text in amber uses `accentText`.
   accent: string;
   accentPressed: string;
+  /** The primary button's gradient (top to bottom) and rim. */
+  accentGradient: { start: string; end: string; edge: string };
   /** Ink on an accent fill. */
   accentContrast: string;
   accentSoft: string;
@@ -100,8 +124,6 @@ export interface Theme {
 
   // Casting-domain semantics
   verified: string;
-  minor: string;
-  seasonHighlight: string;
   booking: BookingTheme;
   /** Project-type tiles (ProjectTypeTile): tint + icon per type group. */
   projectType: ProjectTypeTheme;
@@ -115,7 +137,7 @@ export interface Theme {
     tertiary: string;
   };
 
-  /** Regular-weight body face for the locale (Plex Sans / Plex Sans Arabic). */
+  /** Regular-weight body face for the locale (Inter / Plex Sans Arabic). */
   fontFamily: string;
 }
 
@@ -184,6 +206,17 @@ type SchemedSwatch = {
   icon: { light: string; dark: string };
 };
 
+function glassTone(tone: GlassTone, scheme: Scheme): GlassToneTheme {
+  const source = color.glass[tone];
+  return {
+    solid: source.solid[scheme],
+    edge: source.edge[scheme],
+    veil: [source.veil[0][scheme], source.veil[1][scheme]],
+  };
+}
+
+const GLASS_TONES = Object.keys(color.glass) as GlassTone[];
+
 function swatch(source: SchemedSwatch, scheme: Scheme): ProjectTypeSwatch {
   return { tint: source.tint[scheme], icon: source.icon[scheme] };
 }
@@ -210,12 +243,27 @@ export function useTheme(localeFontKey: 'ar' | 'en' = 'ar'): Theme {
       border: color.border[scheme],
       borderControl: color.borderControl[scheme],
       focusRing: color.focusRing[scheme],
+      iconBox: color.iconBox[scheme],
       scrimSheet: color.scrimSheet[scheme],
-      chromeVeil: color.chromeVeil[scheme],
-      chromeVeilAccent: color.chromeVeilAccent[scheme],
+      glass: Object.fromEntries(
+        GLASS_TONES.map((tone) => [tone, glassTone(tone, scheme)]),
+      ) as Record<GlassTone, GlassToneTheme>,
+      ripple: color.ripple[scheme],
+      lens: {
+        start: color.lens.start[scheme],
+        end: color.lens.end[scheme],
+        edge: color.lens.edge[scheme],
+        solid: color.lens.solid[scheme],
+        ink: color.lens.ink[scheme],
+      },
 
       accent: color.accent[scheme],
       accentPressed: color.accentPressed[scheme],
+      accentGradient: {
+        start: color.accentGradient.start[scheme],
+        end: color.accentGradient.end[scheme],
+        edge: color.accentGradient.edge[scheme],
+      },
       accentContrast: color.accentContrast[scheme],
       accentSoft: color.accentSoft[scheme],
       accentText: color.accentText[scheme],
@@ -234,8 +282,6 @@ export function useTheme(localeFontKey: 'ar' | 'en' = 'ar'): Theme {
       tally: color.tally,
 
       verified: color.verified[scheme],
-      minor: color.minor[scheme],
-      seasonHighlight: color.seasonHighlight[scheme],
       booking: {
         pending: color.booking.pending[scheme],
         active: color.booking.active[scheme],

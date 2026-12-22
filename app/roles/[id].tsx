@@ -379,7 +379,7 @@ function RoleDetailScreen() {
       // C2: the applications tab may now offer its notifications-off tip.
       noteApplicationSent();
       // Route to "my applications" so talent sees their newly-submitted app.
-      router.replace('/(tabs)/applications' as never);
+      router.replace('/my-applications' as never);
     } catch (err) {
       if (isApplyProducerBlockedError(err)) {
         // Step 2: the talent blocked this producer. Say so, and offer the
@@ -427,7 +427,7 @@ function RoleDetailScreen() {
                 await withdrawApplication(applicationId);
                 toast.showSuccess(t('applications.withdrawSuccess'));
                 // Back to the applications list, which refetches on focus.
-                safeBack(router, '/(tabs)/applications');
+                safeBack(router, '/my-applications');
               } catch (err) {
                 toast.showError(
                   apiErrorCopy(err, t, { fallbackKey: 'applications.errors.withdrawFailed' }),

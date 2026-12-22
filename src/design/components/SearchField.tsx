@@ -1,6 +1,7 @@
 import { Platform, Pressable, TextInput, type TextInputProps, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { MaterialSurface } from '@/components/ui/chrome-material';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 
 import { inputTextAlign } from '../../i18n/direction';
@@ -9,14 +10,14 @@ import { fontFamilyFor, MIN_TOUCH_TARGET, radius, space, typography } from '../t
 import { useTheme } from '../theme';
 
 // =============================================================================
-// SearchField — the iOS search field in ON-SET 2 colours.
+// SearchField — the search field (DESIGN.md, Shared parts).
 // -----------------------------------------------------------------------------
-// Chip-filled capsule-ish field with a leading magnifying glass and a clear
-// button once there is text. No border: the fill identifies it, as the
-// system search bar does. The caller owns the value and any debounce.
+// The `control` glass tone (solid twin: the surface with its rim), radius 18,
+// a leading magnifying glass and a clear button once there is text. The
+// caller owns the value and any debounce.
 // =============================================================================
 
-const FIELD_HEIGHT = 44;
+const FIELD_HEIGHT = 48;
 const ICON_SIZE = 18;
 
 export interface SearchFieldProps
@@ -41,19 +42,18 @@ export function SearchField({
   const direction = useLayoutDirection();
 
   return (
-    <View
+    <MaterialSurface
+      tone="control"
+      cornerRadius={radius.search}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
         minHeight: FIELD_HEIGHT,
-        borderRadius: radius.md,
-        backgroundColor: theme.chip,
-        overflow: 'hidden',
         paddingStart: space[3],
-        gap: space[2],
+        gap: space[2] + 2,
       }}
     >
-      <IconSymbol name="magnifyingglass" size={ICON_SIZE} color={theme.text.secondary} />
+      <IconSymbol name="magnifyingglass" size={ICON_SIZE} color={theme.text.primary} />
       <TextInput
         {...rest}
         value={value}
@@ -101,6 +101,6 @@ export function SearchField({
       ) : (
         <View style={{ width: space[3] }} />
       )}
-    </View>
+    </MaterialSurface>
   );
 }

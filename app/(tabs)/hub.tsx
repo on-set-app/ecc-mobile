@@ -87,9 +87,9 @@ type Load =
       rolesFailed: boolean;
     };
 
-/** Today's invitations row opens the Apps tab on its Invitations segment. */
+/** Today's invitations row opens My applications on its Invitations segment. */
 const APPS_INVITATIONS = {
-  pathname: '/(tabs)/applications',
+  pathname: '/my-applications',
   params: { segment: 'invitations' },
 } as const;
 

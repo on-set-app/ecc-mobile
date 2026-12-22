@@ -15,7 +15,7 @@ The "contract" view for one booking: frozen terms, counterparty, lifecycle actio
 
 ## UI structure
 Detail shape from the UI pass (RoleDetail board). The navigation bar is hidden; the edge swipe still goes back, and Android hardware back with no history takes the same fallback as the round Back. A solid strip sits behind the status bar (`StatusBarBackdrop`), and the round buttons come first in screen-reader order.
-- **Round Back** (`DetailTopBar`, chrome kit `RoundButton`, mirrored in RTL) floats top-leading (`safeBack`; with no history a producer lands on `/(tabs)/projects`, a talent on `/(tabs)/applications`). The producer's **round "…"** floats top-trailing while the booking is ISSUED or ACCEPTED: a menu with "Cancel booking", then the reason sheet.
+- **Round Back** (`DetailTopBar`, chrome kit `RoundButton`, mirrored in RTL) floats top-leading (`safeBack`; with no history a producer lands on `/(tabs)/projects`, a talent on `/my-applications`). The producer's **round "…"** floats top-trailing while the booking is ISSUED or ACCEPTED: a menu with "Cancel booking", then the reason sheet.
 - The "booked" illustration (ACCEPTED), then the headline sentence saying where the booking stands.
 - **The ticket** (`BookingOfferCard`, static, no status pill): the lead card with the head word (Offer / Booking) and reference, the role title, project · producer, the facts (shoot dates, fee, where), the producer's note and any decline / cancel / block reason.
 - The schedule check (`ConflictNotice`) on the talent's read of an ISSUED offer.

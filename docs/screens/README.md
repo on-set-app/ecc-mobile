@@ -68,9 +68,9 @@ flowchart TD
 | [tabs-layout](tabs-layout.md) | `/(tabs)` | all (role-gated tabs) |
 | [tabs-explore](tabs-explore.md) | `/(tabs)/explore` | both roles |
 | [tabs-discover](tabs-discover.md) | `/(tabs)/discover` | producer |
-| [tabs-applications](tabs-applications.md) | `/(tabs)/applications` | talent |
+| [tabs-applications](tabs-applications.md) | `/my-applications` (old `/(tabs)/applications` redirects) | talent |
 | [tabs-messages](tabs-messages.md) | `/(tabs)/messages` | both roles |
-| [tabs-bookings](tabs-bookings.md) | `/(tabs)/bookings` | retired: redirects (producer → Projects, talent → Applications) |
+| [tabs-bookings](tabs-bookings.md) | `/(tabs)/bookings` | retired: redirects (producer → Projects, talent → My applications) |
 | [tabs-projects](tabs-projects.md) | `/(tabs)/projects` | producer |
 | [tabs-profile](tabs-profile.md) | `/(tabs)/` (index) | both (renders per role) |
 

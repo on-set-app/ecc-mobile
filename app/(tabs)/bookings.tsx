@@ -12,7 +12,8 @@ import { useSession } from '@/src/store/session';
 // A project's bookings live on its board's Booked segment (app/projects/[id]),
 // one project at a time, so a booking appears in exactly one place. The route
 // stays registered because stored notification routes and old links name it:
-// a producer lands on Projects, a talent on Applications (their BOOKED rows).
+// a producer lands on Projects, a talent on My applications (their BOOKED
+// rows).
 // A single booking is still /bookings/[id].
 // =============================================================================
 
@@ -33,5 +34,5 @@ export default function RetiredBookingsTab() {
   }
 
   const isProducer = session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
-  return <Redirect href={(isProducer ? '/(tabs)/projects' : '/(tabs)/applications') as never} />;
+  return <Redirect href={(isProducer ? '/(tabs)/projects' : '/my-applications') as never} />;
 }

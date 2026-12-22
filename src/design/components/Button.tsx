@@ -1,40 +1,34 @@
-import {
-  ActivityIndicator,
-  Pressable,
-  type PressableProps,
-  StyleSheet,
-  View,
-} from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import { ActivityIndicator, Pressable, type PressableProps, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
-import { MIN_TOUCH_TARGET, motion, radius, size as controlSize, space } from '../tokens';
+import { AccentSurface, MaterialSurface } from '@/components/ui/chrome-material';
+
+import { MIN_TOUCH_TARGET, radius, size as controlSize, space, type GlassTone } from '../tokens';
 import { useTheme } from '../theme';
+import { usePressFeedback } from './Ripple';
 import { Text } from './Text';
 
 // =============================================================================
-// Button — ON-SET 2.
+// Button (DESIGN.md, Shared parts).
 // -----------------------------------------------------------------------------
-//   primary     — Slate Amber fill + ink label. One per screen (DESIGN.md).
-//   secondary   — chip fill + ink label, no border.
-//   tinted      — accentSoft fill + accentText label: a highlighted secondary
-//                 action ("View role") that does not compete with the
-//                 primary. `accentOutline` is its v1 name.
-//   outline     — surface fill, hairline border, ink label: a second in-page
-//                 action beside the primary ("Preview profile" beside "Edit
-//                 profile"), solid, never glass.
-//   ghost       — text button: ink label, no fill, never underlined.
-//   destructive — danger fill + dangerContrast label.
-//   success     — success morph ("Saved"): successSoft fill + successInk.
+//   primary     — the amber gradient (AccentSurface) with a dark ink label.
+//                 One per screen.
+//   secondary   — the `button` glass tone, ink label.
+//   outline     — the same glass button: the action beside the primary
+//                 ("Preview profile" beside "Edit profile").
+//   tinted      — the amber `chipAccent` tone with the amber ink label.
+//   ghost       — a text button: amber ink, no fill, never underlined.
+//   destructive — the soft danger fill with the danger label.
+//   success     — the success morph ("Saved"): green soft fill and ink.
 //
-// Heights: sm 36 (hit area padded to 48), md 50, lg 52 (the one bottom
-// action). Label 17 semibold, 15 for sm. Radius 14 (concentric with 16 cards).
-// Disabled is a state swap (chip fill + tertiary label), never an opacity fade.
-// Press feedback starts on touch-down: scale 0.97 and the pressed fill.
+// Buttons sit in rows and cards (an Apply in every role row), so a button
+// never mounts its own glass view: it draws the tone's veil where glass is
+// allowed. `glass` opts one in, for a lone button standing on a screen.
+//
+// Pill radius (25), heights sm 40, md 50, lg 53. Pressed: the pressed fill
+// (or the darker amber), a ripple and a slight scale; the last two only with
+// motion allowed. Disabled is a state swap (chip fill, muted label), never an
+// opacity fade.
 // =============================================================================
 
 type Variant =
@@ -44,9 +38,7 @@ type Variant =
   | 'outline'
   | 'ghost'
   | 'destructive'
-  | 'success'
-  /** @deprecated v1 name of `tinted`. */
-  | 'accentOutline';
+  | 'success';
 type Size = 'sm' | 'md' | 'lg';
 
 interface Props extends Omit<PressableProps, 'style' | 'children'> {
@@ -56,6 +48,8 @@ interface Props extends Omit<PressableProps, 'style' | 'children'> {
   loading?: boolean;
   fullWidth?: boolean;
   leadingIcon?: React.ReactNode;
+  /** A lone button standing on a screen may own glass. Never in a row or list. */
+  glass?: boolean;
 }
 
 const HEIGHTS: Record<Size, number> = {
@@ -63,14 +57,14 @@ const HEIGHTS: Record<Size, number> = {
   md: controlSize.control,
   lg: controlSize.controlLg,
 };
-const PADDING: Record<Size, number> = { sm: space[4], md: space[5], lg: space[5] };
+const PADDING: Record<Size, number> = { sm: space[3] + 2, md: space[4], lg: space[5] };
 
-interface ButtonPalette {
-  bg: string;
-  pressedBg: string;
-  ink: string;
-  border?: string;
-}
+/** Variants drawn on a glass tone. */
+const GLASS_VARIANTS: Partial<Record<Variant, GlassTone>> = {
+  secondary: 'button',
+  outline: 'button',
+  tinted: 'chipAccent',
+};
 
 export function Button({
   label,
@@ -79,102 +73,116 @@ export function Button({
   loading = false,
   fullWidth = false,
   leadingIcon,
+  glass = false,
   disabled,
   onPressIn,
   onPressOut,
   ...rest
 }: Props) {
   const theme = useTheme();
-  const reduceMotion = useReducedMotion();
-  const pressed = useSharedValue(0);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: reduceMotion ? 1 : 1 - pressed.value * 0.03 }],
-  }));
-
+  const corner = radius.button;
+  const press = usePressFeedback(corner);
   const h = HEIGHTS[size];
-  const px = PADDING[size];
   const inactive = Boolean(disabled);
 
-  const palette: ButtonPalette = (() => {
-    if (inactive) {
-      const bg = variant === 'ghost' ? 'transparent' : theme.chip;
-      return { bg, pressedBg: bg, ink: theme.text.tertiary };
+  const ink = inactive
+    ? theme.text.tertiary
+    : variant === 'primary'
+      ? theme.accentContrast
+      : variant === 'tinted' || variant === 'ghost'
+        ? theme.accentText
+        : variant === 'destructive'
+          ? theme.danger
+          : variant === 'success'
+            ? theme.successInk
+            : theme.text.primary;
+
+  const box = {
+    minHeight: h,
+    paddingHorizontal: PADDING[size],
+    paddingVertical: space[2],
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: space[2],
+  } as const;
+
+  const content = loading ? (
+    <ActivityIndicator size="small" color={ink} />
+  ) : (
+    <>
+      {leadingIcon ? <View>{leadingIcon}</View> : null}
+      {/* One line; long translations shrink slightly instead of clipping
+          when the button is constrained (half width). */}
+      <Text
+        variant={size === 'sm' ? 'subhead' : 'label'}
+        weight="700"
+        compact
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.85}
+        style={{ flexShrink: 1, textAlign: 'center', color: ink }}
+      >
+        {label}
+      </Text>
+    </>
+  );
+
+  const surface = (pressed: boolean) => {
+    const tone = GLASS_VARIANTS[variant];
+    if (variant === 'primary') {
+      return (
+        <AccentSurface pressed={pressed} disabled={inactive} shadow="float" cornerRadius={corner} style={box}>
+          {content}
+          {press.layer}
+        </AccentSurface>
+      );
     }
-    switch (variant) {
-      case 'destructive':
-        return { bg: theme.danger, pressedBg: theme.danger, ink: theme.dangerContrast };
-      case 'success':
-        return { bg: theme.successSoft, pressedBg: theme.successSoft, ink: theme.successInk };
-      case 'secondary':
-        return { bg: theme.chip, pressedBg: theme.pressedFill, ink: theme.text.primary };
-      case 'tinted':
-      case 'accentOutline':
-        return { bg: theme.accentSoft, pressedBg: theme.accentSoft, ink: theme.accentText };
-      case 'outline':
-        return {
-          bg: theme.surface,
-          pressedBg: theme.pressedFill,
-          ink: theme.text.primary,
-          border: theme.border,
-        };
-      case 'ghost':
-        return { bg: 'transparent', pressedBg: theme.pressedFill, ink: theme.text.primary };
-      case 'primary':
-      default:
-        return { bg: theme.accent, pressedBg: theme.accentPressed, ink: theme.accentContrast };
+    if (tone && !inactive) {
+      return (
+        <MaterialSurface tone={tone} pressed={pressed} ownGlass={glass} cornerRadius={corner} style={box}>
+          {content}
+          {press.layer}
+        </MaterialSurface>
+      );
     }
-  })();
+    const fill = inactive
+      ? variant === 'ghost'
+        ? 'transparent'
+        : theme.chip
+      : variant === 'destructive'
+        ? theme.dangerSoft
+        : variant === 'success'
+          ? theme.successSoft
+          : pressed
+            ? theme.pressedFill
+            : 'transparent';
+    return (
+      <View style={[box, { borderRadius: corner, backgroundColor: fill }]}>
+        {content}
+        {press.layer}
+      </View>
+    );
+  };
 
   return (
-    <Animated.View style={[animatedStyle, fullWidth && { alignSelf: 'stretch' }]}>
+    <Animated.View style={[press.style, fullWidth && { alignSelf: 'stretch' }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled: Boolean(disabled || loading), busy: loading }}
         disabled={disabled || loading}
         onPressIn={(e) => {
-          pressed.value = withTiming(1, { duration: motion.duration.instant });
+          press.onPressIn(e);
           onPressIn?.(e);
         }}
         onPressOut={(e) => {
-          pressed.value = withTiming(0, { duration: motion.duration.fast });
+          press.onPressOut();
           onPressOut?.(e);
         }}
-        style={({ pressed: isPressed }) => ({
-          minHeight: h,
-          paddingHorizontal: px,
-          paddingVertical: space[2],
-          borderRadius: radius.button,
-          backgroundColor: isPressed ? palette.pressedBg : palette.bg,
-          borderWidth: palette.border ? StyleSheet.hairlineWidth : 0,
-          borderColor: palette.border,
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexDirection: 'row',
-          gap: space[2],
-        })}
         hitSlop={h < MIN_TOUCH_TARGET ? (MIN_TOUCH_TARGET - h) / 2 : undefined}
         {...rest}
       >
-        {loading ? (
-          <ActivityIndicator size="small" color={palette.ink} />
-        ) : (
-          <>
-            {leadingIcon ? <View>{leadingIcon}</View> : null}
-            {/* One line; long translations shrink slightly instead of
-                clipping when the button is constrained (half width). */}
-            <Text
-              variant={size === 'sm' ? 'label' : 'headline'}
-              compact
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.85}
-              style={{ flexShrink: 1, textAlign: 'center', color: palette.ink }}
-            >
-              {label}
-            </Text>
-          </>
-        )}
+        {({ pressed }) => surface(pressed)}
       </Pressable>
     </Animated.View>
   );

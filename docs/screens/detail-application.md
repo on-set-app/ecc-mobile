@@ -11,7 +11,7 @@ Full talent preview + cover note for a single application; the producer drives t
 - Notification actionRoutes (`/applications/:id`).
 
 ## UI structure
-- Header: back chevron + "Back" (`safeBack` → `/(tabs)/applications`).
+- Header: back chevron + "Back" (`safeBack` → `/my-applications`).
 - Hero: 120pt Avatar, talent display name, meta (gender · age · city, governorate), "View profile" accent link → talent public profile, then status Tag + optional "Minor" warning Tag.
 - Sections (each with uppercase eyebrow): Categories tags, Skills tags, "Cover note" card (if any), "Attachments" card showing "{{count}} files attached" (gallery deferred).
 - Sticky **ProducerActionBar** (status-dependent):

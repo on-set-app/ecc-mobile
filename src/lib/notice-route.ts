@@ -1,6 +1,11 @@
 import { NotificationTypes, Roles } from '../shared/enums';
 import { INVITE_FRIENDS_ROUTE } from './referral-routes';
-import { isRetiredTapeNoticeType, isRetiredTapeRoute, RETIRED_TAPES_ROUTE } from './retired-tape-routes';
+import {
+  isRetiredTapeNoticeType,
+  isRetiredTapeRoute,
+  RETIRED_TAPES_ROUTE,
+  TALENT_APPLICATIONS_ROUTE,
+} from './retired-tape-routes';
 import { homeHrefForRole } from './route-access';
 import { VERIFICATION_STATUS_ROUTES } from './verification-routes';
 
@@ -32,8 +37,16 @@ import { VERIFICATION_STATUS_ROUTES } from './verification-routes';
  */
 export const RETIRED_CALENDAR_ROUTE = '/calendar';
 
-const RETIRED_ROUTES: readonly { route: string; landing: string }[] = [
+/**
+ * The talent Applications tab, retired with the four-tab bar: the list is
+ * now My applications, reached from Roles. Its query (?segment=invitations)
+ * is kept. The tab route itself still redirects, for links that skip this.
+ */
+export const RETIRED_APPLICATIONS_TAB_ROUTE = '/(tabs)/applications';
+
+const RETIRED_ROUTES: readonly { route: string; landing: string; keepQuery?: boolean }[] = [
   { route: RETIRED_CALENDAR_ROUTE, landing: homeHrefForRole(Roles.TALENT) },
+  { route: RETIRED_APPLICATIONS_TAB_ROUTE, landing: TALENT_APPLICATIONS_ROUTE, keepQuery: true },
 ];
 
 function isRouteOrUnder(route: string, base: string): boolean {
@@ -42,7 +55,9 @@ function isRouteOrUnder(route: string, base: string): boolean {
 
 function retiredRouteLanding(route: string): string | null {
   for (const retired of RETIRED_ROUTES) {
-    if (isRouteOrUnder(route, retired.route)) return retired.landing;
+    if (!isRouteOrUnder(route, retired.route)) continue;
+    const query = route.indexOf('?');
+    return retired.keepQuery && query >= 0 ? `${retired.landing}${route.slice(query)}` : retired.landing;
   }
   return null;
 }

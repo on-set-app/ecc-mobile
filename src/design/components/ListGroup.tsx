@@ -2,6 +2,9 @@ import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { MaterialSurface, useRimWidth } from '@/components/ui/chrome-material';
+import { IconSymbol, type IconSymbolName } from '@/components/ui/icon-symbol';
+
 import { mirrorForDirection } from '../../i18n/direction';
 import { useLayoutDirection } from '../../i18n/layout-direction-context';
 import { radius, size, space } from '../tokens';
@@ -9,11 +12,11 @@ import { useTheme } from '../theme';
 import { Text } from './Text';
 
 // =============================================================================
-// ListGroup / ListRow — the iOS inset grouped list (Settings, Mail, Calendar).
+// ListGroup / ListRow — the section card of rows (DESIGN.md, Shared parts).
 // -----------------------------------------------------------------------------
-// DESIGN.md: secondary facts and settings are an inset grouped list — label
-// leading, value trailing, hairline separators inset to the text. Hierarchy
-// comes from grouping, not from boxes around each fact.
+// A `card` glass surface holding rows: an optional icon box (41, amber ink
+// on a warm tint) or avatar leading, title and subtitle, value or chevron
+// trailing, hairline separators between rows.
 //
 //   <ListGroup header="Shoot details" footer="Contact details unlock after you accept.">
 //     <ListRow title="Call time" value="07:30" />
@@ -22,8 +25,9 @@ import { Text } from './Text';
 //
 // Header: footnote, secondary, sentence case (never small caps).
 // Footer: footnote, secondary — the one place for a helper sentence.
-// Row: min 52 high, rowTitle 17 medium (or callout for a fact label), value
-// trailing in secondary, chevron when it drills in, never a glyph per fact.
+// Row: min 63 high, row title 15 bold, subtitle 13 muted, chevron when it
+// drills in. A fact row (`kind="fact"`) is 44 high: label leading in muted,
+// value trailing in semibold ink, no glyph.
 // =============================================================================
 
 interface ListGroupProps {
@@ -35,6 +39,7 @@ interface ListGroupProps {
 
 export function ListGroup({ header, footer, children, style }: ListGroupProps) {
   const theme = useTheme();
+  const rimWidth = useRimWidth();
   const rows = Children.toArray(children).filter(isValidElement);
   return (
     <View style={[{ gap: space[2] }, style]}>
@@ -43,7 +48,10 @@ export function ListGroup({ header, footer, children, style }: ListGroupProps) {
           {header}
         </Text>
       ) : null}
-      <View style={{ backgroundColor: theme.surface, borderRadius: radius.lg, overflow: 'hidden' }}>
+      {/* Repeated per screen and per list: never owns glass. The clip is on
+          an inner view so the solid twin's shadow is not cut off on iOS. */}
+      <MaterialSurface tone="card" shadow="card" ownGlass={false} cornerRadius={radius.lg}>
+        <View style={{ borderRadius: radius.lg - rimWidth, borderCurve: 'continuous', overflow: 'hidden' }}>
         {rows.map((row, i) => (
           <Fragment key={row.key ?? i}>
             {i > 0 ? (
@@ -58,7 +66,8 @@ export function ListGroup({ header, footer, children, style }: ListGroupProps) {
             {row}
           </Fragment>
         ))}
-      </View>
+        </View>
+      </MaterialSurface>
       {footer ? (
         <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
           {footer}
@@ -80,6 +89,8 @@ export interface ListRowProps {
   tone?: 'primary' | 'danger' | 'accent';
   /** Leading element (avatar, thumbnail). Facts never get a glyph. */
   leading?: ReactNode;
+  /** A leading icon box with this symbol (amber ink on a warm tint). Instead of `leading`. */
+  icon?: IconSymbolName;
   /** Inline mark after the title, e.g. <VerifiedMark size={16} /> beside a name. */
   titleAccessory?: ReactNode;
   /** Trailing element replacing value + chevron (a Switch, a Tag). */
@@ -107,6 +118,7 @@ export function ListRow({
   chevron,
   tone = 'primary',
   leading,
+  icon,
   titleAccessory,
   trailing,
   trailingAction,
@@ -122,17 +134,17 @@ export function ListRow({
 
   const body = (
     <>
-      {leading}
+      {icon ? <IconBox name={icon} /> : leading}
       <View style={{ flex: 1, gap: 2 }}>
         {titleAccessory ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-            <Text variant={kind === 'fact' ? 'callout' : 'rowTitle'} tone={disabled ? 'tertiary' : titleTone} style={{ flexShrink: 1 }}>
+            <Text variant={kind === 'fact' ? 'subhead' : 'rowTitle'} tone={disabled ? 'tertiary' : kind === 'fact' ? 'secondary' : titleTone} style={{ flexShrink: 1 }}>
               {title}
             </Text>
             {titleAccessory}
           </View>
         ) : (
-          <Text variant={kind === 'fact' ? 'callout' : 'rowTitle'} tone={disabled ? 'tertiary' : titleTone}>
+          <Text variant={kind === 'fact' ? 'subhead' : 'rowTitle'} tone={disabled ? 'tertiary' : kind === 'fact' ? 'secondary' : titleTone}>
             {title}
           </Text>
         )}
@@ -144,7 +156,13 @@ export function ListRow({
       </View>
       {trailing ??
         (value ? (
-          <Text variant="callout" tone="secondary" align="end" style={{ flexShrink: 1, maxWidth: '60%' }}>
+          <Text
+            variant={kind === 'fact' ? 'subhead' : 'callout'}
+            tone={kind === 'fact' ? 'primary' : 'secondary'}
+            weight={kind === 'fact' ? '600' : undefined}
+            align="end"
+            style={{ flexShrink: 1, maxWidth: '60%' }}
+          >
             {value}
           </Text>
         ) : null)}
@@ -153,12 +171,12 @@ export function ListRow({
   );
 
   const rowStyle: ViewStyle = {
-    minHeight: size.row,
+    minHeight: kind === 'fact' ? size.factRow : size.row,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[3],
-    paddingHorizontal: space[4],
-    paddingVertical: space[3],
+    paddingHorizontal: space[3] + 2,
+    paddingVertical: kind === 'fact' ? space[2] + 2 : space[3] + 1,
   };
 
   if (!onPress) {
@@ -190,6 +208,27 @@ export function ListRow({
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       {row}
       <View style={{ paddingEnd: space[2] }}>{trailingAction}</View>
+    </View>
+  );
+}
+
+/** The icon box at the start of a row: 41 pt, radius 13, amber ink on a warm tint. */
+export function IconBox({ name }: { name: IconSymbolName }) {
+  const theme = useTheme();
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        width: size.iconBox,
+        height: size.iconBox,
+        borderRadius: radius.icon,
+        backgroundColor: theme.iconBox,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <IconSymbol name={name} size={size.icon} color={theme.accentText} />
     </View>
   );
 }

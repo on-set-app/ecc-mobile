@@ -8,7 +8,7 @@ Talent's open-role discovery feed: all open roles on PUBLISHED projects, newest 
 
 ## Entry points
 - "Explore" tab (talent tab bar)
-- Empty-state CTA on the Applications tab (`router.replace('/(tabs)/explore')`)
+- Empty-state CTA on My applications (`router.replace('/(tabs)/explore')`)
 
 ## UI structure
 - Header: "Open castings" (display) + subtitle "Roles open right now. Tap any to see details and apply." + `NotificationBell`

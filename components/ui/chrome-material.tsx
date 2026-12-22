@@ -1,55 +1,59 @@
-import {
-  GlassContainer,
-  GlassView,
-  isGlassEffectAPIAvailable,
-  isLiquidGlassAvailable,
-} from 'expo-glass-effect';
-import type { ReactNode } from 'react';
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
+import { LinearGradient } from 'expo-linear-gradient';
+import { createContext, use, useCallback, useState, type ReactNode } from 'react';
 import {
   Platform,
   StyleSheet,
   View,
   type LayoutChangeEvent,
   type StyleProp,
+  type ViewProps,
   type ViewStyle,
 } from 'react-native';
 
-import { useIncreaseContrast } from '@/hooks/use-increase-contrast';
-import { useReduceTransparency } from '@/hooks/use-reduce-transparency';
-import { useTheme } from '@/src/design/theme';
-import { shadowFloat, size } from '@/src/design/tokens';
+import { useAccessibilitySettings } from '@/hooks/use-accessibility-settings';
+import { useIsRtl } from '@/src/i18n/layout-direction-context';
+import { useTheme, type Theme } from '@/src/design/theme';
+import { shadows, size, type GlassTone, type ShadowName } from '@/src/design/tokens';
 import {
-  floatingChromeKind,
-  FloatingChromeKinds,
-  type FloatingChromeKind,
-  type FloatingChromeSettings,
-} from '@/src/lib/floating-chrome';
+  glassAllowed,
+  materialKind,
+  MaterialKinds,
+  putsChildrenOnGlass,
+  type MaterialKind,
+  type MaterialSettings,
+} from '@/src/lib/material';
 
 // =============================================================================
-// Chrome material — the one place the app draws Liquid Glass.
-//   iOS 26+, transparency allowed   Liquid Glass (expo-glass-effect)
-//   everything else                 the solid twin: `surface` (or `accent`
-//                                   for the amber primary), the
-//                                   `borderControl` hairline and the
-//                                   `shadowFloat` lift
-// The decision is src/lib/floating-chrome.ts (tested); this reads the live
-// settings and draws it. Used only by floating chrome: the tab bar
-// background and the chrome kit (RoundButton, FloatingActionBar,
-// OverlayChip / OverlayPill). src/design/glass-usage.test.ts holds the list.
+// Material — the one place the app draws glass (DESIGN.md, Materials).
+//   iOS 26+, transparency allowed   Liquid Glass (expo-glass-effect) under the
+//                                   tone's veil
+//   inside another glass surface    the veil alone (never glass on glass)
+//   everything else                 the solid twin: the tone's opaque fill,
+//                                   its rim and its shadow
+// The decision is src/lib/material.ts (tested); this reads the live settings
+// and draws it. Every glass surface in the app is a MaterialSurface with a
+// tone from the tokens (`color.glass`); src/design/glass-usage.test.ts holds
+// that rule. Parts repeated per row pass `ownGlass={false}` and never mount a
+// glass view. The accessibility settings come from the root provider
+// (hooks/use-accessibility-settings.tsx), read once for the whole app.
 //
-// Glass is never clipped (it draws its edge highlight from its own corner
-// radius). Labels on it never lean on the glass for contrast: ChromeSurface
-// lays the `chromeVeil` floor between glass and label, so they read with
-// glass clear, tinted or off (iOS 27; contrast-checked over black and white).
-// Nested glass is grouped in a GlassContainer (`groupsGlass`).
+// Text never leans on the glass: the veil under it is opaque enough to keep
+// AA over a black or a white backdrop with glass set to clear (iOS 27;
+// scripts/check-contrast.ts). Pressed swaps the veil for the opaque
+// `pressedFill`, a cue that needs no motion.
+//
+// AccentSurface is the amber primary's gradient fill. It is not glass, but it
+// has a twin too: under Increase Contrast it is the flat `accent` with a
+// control outline.
 // =============================================================================
 
 let glassAvailable: boolean | undefined;
 
 /**
- * Both checks: the app is running the Liquid Glass design, and UIGlassEffect
- * exists (some iOS 26 betas lack it and crash). A binary without the native
- * module answers false instead of throwing.
+ * Both checks: the app runs the Liquid Glass design, and UIGlassEffect exists
+ * (some iOS 26 betas lack it and crash). A binary without the native module
+ * answers false instead of throwing.
  */
 function canRenderGlass(): boolean {
   if (glassAvailable === undefined) {
@@ -62,10 +66,16 @@ function canRenderGlass(): boolean {
   return glassAvailable;
 }
 
-/** The live inputs of every floating-chrome material decision. */
-export function useFloatingChromeSettings(): FloatingChromeSettings {
-  const reduceTransparency = useReduceTransparency();
-  const increaseContrast = useIncreaseContrast();
+/** Whether the surface being drawn sits inside a surface drawn on glass. */
+const InsideGlassContext = createContext(false);
+
+/**
+ * The live inputs of every material decision. The accessibility settings
+ * come from the root provider (read once for the whole app), not from a
+ * subscription per surface.
+ */
+export function useMaterialSettings(): MaterialSettings {
+  const { reduceTransparency, increaseContrast } = useAccessibilitySettings();
   return {
     platform: Platform.OS,
     glassAvailable: Platform.OS === 'ios' && canRenderGlass(),
@@ -74,139 +84,227 @@ export function useFloatingChromeSettings(): FloatingChromeSettings {
   };
 }
 
-/** Glass or solid for a floating control, live. */
-export function useFloatingChromeKind(): FloatingChromeKind {
-  return floatingChromeKind(useFloatingChromeSettings());
+/** Whether glass is drawn at all here and now (a label that names it says so only then). */
+export function useGlassAllowed(): boolean {
+  return glassAllowed(useMaterialSettings());
 }
 
-/** Liquid Glass filling its parent, in the parent's shape. Draws nothing else. */
-export function ChromeGlass({
-  cornerRadius,
-  tintColor,
-}: {
+/** Glass, veil or solid for a surface drawn here, live. */
+export function useMaterialKind(ownsGlass = true): MaterialKind {
+  return materialKind(useMaterialSettings(), use(InsideGlassContext), ownsGlass);
+}
+
+/** React Native shadow props for a named shadow, in the theme's colour. */
+export function shadowStyle(theme: Theme, name: ShadowName): ViewStyle {
+  const spec = shadows[name];
+  return {
+    shadowColor: theme.shadow[spec.color],
+    shadowOpacity: 1,
+    shadowRadius: spec.radius,
+    shadowOffset: spec.offset,
+    elevation: spec.elevation,
+  };
+}
+
+/**
+ * A capsule's corner radius: half its laid-out height, so the ends stay true
+ * semicircles when Dynamic Type or Arabic marks make it taller. Glass draws
+ * its edge from this radius, so a clamped 999 is not an option.
+ */
+export function useCapsuleRadius(initialHeight: number) {
+  const [height, setHeight] = useState(initialHeight);
+  const onLayout = useCallback((e: LayoutChangeEvent) => {
+    setHeight(Math.round(e.nativeEvent.layout.height));
+  }, []);
+  return { cornerRadius: height / 2, onLayout };
+}
+
+function gradientEnds(rtl: boolean) {
+  // From the top-start corner to the bottom-end one, in either direction.
+  return rtl
+    ? { start: { x: 1, y: 0 }, end: { x: 0, y: 1 } }
+    : { start: { x: 0, y: 0 }, end: { x: 1, y: 1 } };
+}
+
+export interface MaterialSurfaceProps extends Omit<ViewProps, 'style' | 'children'> {
+  tone: GlassTone;
   cornerRadius: number;
-  /** Only the amber primary is tinted (glassProminent-style). */
-  tintColor?: string;
-}) {
+  /** Pressed: the opaque pressed fill, in every material. */
+  pressed?: boolean;
+  /** Selected fill for the solid twin and the veil (a segment thumb). Overrides the tone. */
+  fill?: string;
+  /** The solid twin's lift. Glass casts its own. */
+  shadow?: ShadowName;
+  /** Draw no rim (a surface laid flush inside another). */
+  rimless?: boolean;
+  /** `top`: round the top corners only (a sheet rising from the bottom edge). */
+  corners?: 'all' | 'top';
+  /**
+   * Whether this surface may mount its own glass view. Parts repeated per
+   * row (cards, tiles, list groups, chips, tags) pass false and draw the
+   * veil alone where glass is allowed (src/lib/material.ts).
+   */
+  ownGlass?: boolean;
+  style?: StyleProp<ViewStyle>;
+  children?: ReactNode;
+}
+
+/**
+ * The width of a surface's rim: a hairline, or the full-point control
+ * outline under Increase Contrast. An inner view that clips to the surface's
+ * corners uses `cornerRadius - useRimWidth()`, so it meets the rim exactly.
+ */
+export function useRimWidth(): number {
+  return useAccessibilitySettings().increaseContrast ? size.outlineStrong : StyleSheet.hairlineWidth;
+}
+
+/**
+ * The rim of a surface lifted off the canvas (not on glass). The large
+ * neutral tones' light edge is white, which vanishes on the light canvas, so
+ * they take the `border` hairline; the others keep their own edge.
+ */
+function restingEdge(theme: Theme, tone: GlassTone): string {
+  return tone === 'card' || tone === 'control' || tone === 'bar' || tone === 'sheet'
+    ? theme.border
+    : theme.glass[tone].edge;
+}
+
+/**
+ * A glass surface in its material. Children sit on top and know they are on
+ * glass, so a surface inside it draws only its veil.
+ */
+export function MaterialSurface({
+  tone,
+  cornerRadius,
+  pressed = false,
+  fill,
+  shadow,
+  rimless = false,
+  corners = 'all',
+  ownGlass = true,
+  style,
+  children,
+  ...rest
+}: MaterialSurfaceProps) {
   const theme = useTheme();
-  // colorScheme follows the app's own theme preference, not only the OS.
+  const kind = useMaterialKind(ownGlass);
+  const onGlass = use(InsideGlassContext);
+  const { increaseContrast } = useAccessibilitySettings();
+  const rimWidth = useRimWidth();
+  const rtl = useIsRtl();
+  const spec = theme.glass[tone];
+  const solid = kind === MaterialKinds.Solid;
+  const shape: ViewStyle =
+    corners === 'top'
+      ? { borderTopStartRadius: cornerRadius, borderTopEndRadius: cornerRadius, borderCurve: 'continuous' }
+      : { borderRadius: cornerRadius, borderCurve: 'continuous' };
+  // Lifted off the canvas: anything not drawn on glass (the solid twin, or a
+  // veil with no glass under it) carries the tone's shadow and a resting rim,
+  // so a veiled card is as defined as its solid twin. Glass casts its own.
+  const lifted = kind !== MaterialKinds.Glass && !onGlass;
+  // Under Increase Contrast every rim is the control outline, a full point.
+  // On glass the rim is the tone's light edge; lifted, it is the resting edge.
+  const rim: ViewStyle = rimless
+    ? {}
+    : increaseContrast
+      ? { borderWidth: rimWidth, borderColor: theme.borderControl }
+      : { borderWidth: rimWidth, borderColor: lifted ? restingEdge(theme, tone) : spec.edge };
+  // An opaque fill for the solid twin, a pressed surface or a selected one.
+  const flatFill = pressed ? theme.pressedFill : (fill ?? (solid ? spec.solid : undefined));
+  const ends = gradientEnds(rtl);
+
+  // ONE tree in every material, with a null where a layer is not drawn: a
+  // settings change (Reduce Transparency on, an open sheet) swaps layers
+  // without remounting the children, so a focused field keeps its text.
   return (
-    <GlassView
-      pointerEvents="none"
-      style={[StyleSheet.absoluteFill, { borderRadius: cornerRadius, borderCurve: 'continuous' }]}
-      glassEffectStyle="regular"
-      colorScheme={theme.scheme}
-      tintColor={tintColor}
-    />
+    <View
+      {...rest}
+      style={[
+        shape,
+        rim,
+        solid ? { backgroundColor: flatFill } : null,
+        lifted && shadow ? shadowStyle(theme, shadow) : null,
+        style,
+      ]}
+    >
+      {kind === MaterialKinds.Glass ? (
+        // Glass is never clipped: it draws its edge highlight from its own
+        // corner radius. Its scheme follows the app's theme, not only the OS.
+        <GlassView
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, shape]}
+          glassEffectStyle="regular"
+          colorScheme={theme.scheme}
+        />
+      ) : null}
+      {solid ? null : flatFill ? (
+        <View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, shape, { backgroundColor: flatFill }]}
+        />
+      ) : (
+        <LinearGradient
+          pointerEvents="none"
+          colors={spec.veil}
+          start={ends.start}
+          end={ends.end}
+          style={[StyleSheet.absoluteFill, shape]}
+        />
+      )}
+      <InsideGlassContext value={putsChildrenOnGlass(kind)}>{children}</InsideGlassContext>
+    </View>
   );
 }
 
-export const ChromeTones = {
-  /** Round buttons, the bar, overlay chips: `surface` when solid. */
-  Neutral: 'neutral',
-  /** The floating bar's primary: amber-tinted glass, or solid `accent`. */
-  Accent: 'accent',
-} as const;
+export interface AccentSurfaceProps {
+  cornerRadius: number;
+  pressed?: boolean;
+  /** A disabled primary: the chip fill, no gradient. */
+  disabled?: boolean;
+  shadow?: ShadowName;
+  style?: StyleProp<ViewStyle>;
+  onLayout?: (e: LayoutChangeEvent) => void;
+  children?: ReactNode;
+}
 
-type ChromeTone = (typeof ChromeTones)[keyof typeof ChromeTones];
-
-/**
- * A floating chrome container in its material. Children sit on top.
- *
- * Glass: the GlassView (amber-tinted for the accent tone), then the
- * translucent `chromeVeil` / `chromeVeilAccent` floor, so the label holds AA
- * over any photo with glass set to clear (iOS 27). Pressed swaps the veil
- * for the opaque `pressedFill` / `accentPressed`: a cue that needs no motion,
- * so it survives Reduce Motion.
- *
- * `groupsGlass`: a container whose children draw glass of their own (the
- * floating action bar and its amber primary). On glass it is drawn as an
- * expo-glass-effect GlassContainer, so the inner glass composes with the
- * outer instead of stacking on it.
- *
- * Solid: `surface` (or `accent`), the `borderControl` outline (a full point
- * under Increase Contrast, a hairline otherwise) and the `shadowFloat` lift.
- */
-export function ChromeSurface({
-  kind,
-  tone = ChromeTones.Neutral,
-  pressed = false,
-  groupsGlass = false,
+/** The amber primary's fill: the gold gradient, or its flat twin under Increase Contrast. */
+export function AccentSurface({
   cornerRadius,
+  pressed = false,
+  disabled = false,
+  shadow,
   style,
   onLayout,
   children,
-}: {
-  kind: FloatingChromeKind;
-  tone?: ChromeTone;
-  pressed?: boolean;
-  groupsGlass?: boolean;
-  cornerRadius: number;
-  style?: StyleProp<ViewStyle>;
-  /** For a capsule that sizes itself to its content (its radius follows its height). */
-  onLayout?: (e: LayoutChangeEvent) => void;
-  children?: ReactNode;
-}) {
+}: AccentSurfaceProps) {
   const theme = useTheme();
-  const increaseContrast = useIncreaseContrast();
+  const { increaseContrast } = useAccessibilitySettings();
   const shape: ViewStyle = { borderRadius: cornerRadius, borderCurve: 'continuous' };
-  const accent = tone === ChromeTones.Accent;
-  const neutralFill = pressed ? theme.pressedFill : theme.surface;
-  const accentFill = pressed ? theme.accentPressed : theme.accent;
-
-  if (kind === FloatingChromeKinds.Glass) {
-    const veil = accent
-      ? pressed
-        ? theme.accentPressed
-        : theme.chromeVeilAccent
-      : pressed
-        ? theme.pressedFill
-        : theme.chromeVeil;
-    const layers = (
-      <>
-        <ChromeGlass cornerRadius={cornerRadius} tintColor={accent ? theme.accent : undefined} />
-        <View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, shape, { backgroundColor: veil }]}
-        />
-        {children}
-      </>
-    );
-    return groupsGlass ? (
-      <GlassContainer style={[shape, style]} onLayout={onLayout}>
-        {layers}
-      </GlassContainer>
-    ) : (
-      <View style={[shape, style]} onLayout={onLayout}>
-        {layers}
-      </View>
-    );
-  }
-
-  // Solid twin. `surface`, not `bg`: the control floats on the canvas and has
-  // to read as a separate object; the `borderControl` outline (3:1 on every
-  // ground) keeps it from vanishing into white cards, as on the tab bar. The
-  // amber fill needs no outline: its ink label identifies it.
-  const outline = increaseContrast ? size.outlineStrong : StyleSheet.hairlineWidth;
+  const flat = increaseContrast || pressed || disabled;
+  const fill = disabled ? theme.chip : pressed ? theme.accentPressed : theme.accent;
   return (
     <View
       onLayout={onLayout}
       style={[
         shape,
         {
-          backgroundColor: accent ? accentFill : neutralFill,
-          borderWidth: accent ? 0 : outline,
-          borderColor: theme.borderControl,
-          shadowColor: theme.shadow.md,
-          shadowOpacity: 1,
-          shadowRadius: shadowFloat.radius,
-          shadowOffset: shadowFloat.offset,
-          elevation: shadowFloat.elevation,
+          backgroundColor: flat ? fill : theme.accentGradient.end,
+          borderWidth: increaseContrast ? size.outlineStrong : StyleSheet.hairlineWidth,
+          borderColor: increaseContrast ? theme.borderControl : theme.accentGradient.edge,
         },
+        shadow && !disabled ? shadowStyle(theme, shadow) : null,
         style,
       ]}
     >
-      {children}
+      {flat ? null : (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[theme.accentGradient.start, theme.accentGradient.end]}
+          style={[StyleSheet.absoluteFill, shape]}
+        />
+      )}
+      {/* An opaque fill: whatever sits on it is not on glass. */}
+      <InsideGlassContext value={false}>{children}</InsideGlassContext>
     </View>
   );
 }

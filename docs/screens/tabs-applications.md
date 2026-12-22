@@ -1,13 +1,15 @@
-# Applications (talent inbox)
+# My applications (talent inbox)
 
-**Route:** `/(tabs)/applications` · **File:** `app/(tabs)/applications.tsx`
-**Who sees it:** signed-in talent (tab hidden for producers)
+**Route:** `/my-applications` · **File:** `app/my-applications/index.tsx`
+**Who sees it:** signed-in talent. A pushed screen: Back returns to Roles (or lands there on a cold start).
 
 ## Purpose
 Talent inbox behind a 2-way `Segment` control: Applications (paginated) and Invitations (invite-to-apply cards).
 
 ## Entry points
-- "Applications" tab (talent tab bar)
+- "My applications" on the Roles tab
+- Today's invitations row (`?segment=invitations`)
+- The retired `/(tabs)/applications` route, which redirects here (stored notification routes are folded here in `src/lib/notice-route.ts`)
 
 ## UI structure
 - Header: "My applications" (display) + subtitle "Tap any to revisit the role." (applications segment, non-empty only) + `NotificationBell`

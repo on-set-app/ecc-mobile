@@ -12,94 +12,13 @@ import {
   floatingActionSecondaryOnlyWidth,
   NO_FLOATING_ACTION_BAR_INSET,
   PRIMARY_LABEL_MAX_LINES,
-  floatingChromeKind,
-  FloatingChromeKinds,
   roundButtonMetrics,
   RoundButtonSizes,
-  translucentChromeAllowed,
 } from './floating-chrome';
-import { FLOATING_TAB_BAR_MAX_WIDTH, tabBarBackgroundKind, TabBarBackgroundKinds } from './tab-bar-layout';
+import { FLOATING_TAB_BAR_MAX_WIDTH } from './tab-bar-layout';
 
-const BOOLS = [true, false] as const;
-
-function everySetting(platforms: readonly string[]) {
-  return platforms.flatMap((platform) =>
-    BOOLS.flatMap((glassAvailable) =>
-      BOOLS.flatMap((reduceTransparency) =>
-        BOOLS.map((increaseContrast) => ({
-          platform,
-          glassAvailable,
-          reduceTransparency,
-          increaseContrast,
-        })),
-      ),
-    ),
-  );
-}
-
-describe('floatingChromeKind', () => {
-  const SETTINGS_OFF = { reduceTransparency: false, increaseContrast: false };
-
-  it('is Liquid Glass on iOS 26+ with transparency allowed', () => {
-    expect(floatingChromeKind({ platform: 'ios', glassAvailable: true, ...SETTINGS_OFF })).toBe(
-      FloatingChromeKinds.Glass,
-    );
-  });
-
-  it('is solid on older iOS (no blur step, unlike the tab bar)', () => {
-    expect(floatingChromeKind({ platform: 'ios', glassAvailable: false, ...SETTINGS_OFF })).toBe(
-      FloatingChromeKinds.Solid,
-    );
-  });
-
-  it('is solid on iOS 26+ with Reduce Transparency or Increase Contrast', () => {
-    for (const [reduceTransparency, increaseContrast] of [
-      [true, false],
-      [false, true],
-      [true, true],
-    ] as const) {
-      expect(
-        floatingChromeKind({ platform: 'ios', glassAvailable: true, reduceTransparency, increaseContrast }),
-      ).toBe(FloatingChromeKinds.Solid);
-    }
-  });
-
-  it('is always solid on Android and web, whatever the flags say', () => {
-    for (const settings of everySetting(['android', 'web'])) {
-      expect(floatingChromeKind(settings)).toBe(FloatingChromeKinds.Solid);
-    }
-  });
-
-  it('is glass in exactly one case of every combination', () => {
-    const glass = everySetting(['ios', 'android', 'web']).filter(
-      (settings) => floatingChromeKind(settings) === FloatingChromeKinds.Glass,
-    );
-    expect(glass).toEqual([
-      { platform: 'ios', glassAvailable: true, reduceTransparency: false, increaseContrast: false },
-    ]);
-  });
-});
-
-describe('one material rule for all floating chrome', () => {
-  it('translucency is allowed only on iOS with both settings off', () => {
-    expect(translucentChromeAllowed({ platform: 'ios', reduceTransparency: false, increaseContrast: false })).toBe(true);
-    expect(translucentChromeAllowed({ platform: 'ios', reduceTransparency: true, increaseContrast: false })).toBe(false);
-    expect(translucentChromeAllowed({ platform: 'ios', reduceTransparency: false, increaseContrast: true })).toBe(false);
-    expect(translucentChromeAllowed({ platform: 'android', reduceTransparency: false, increaseContrast: false })).toBe(false);
-  });
-
-  it('the tab bar and the floating controls agree on glass and on solid', () => {
-    for (const settings of everySetting(['ios', 'android', 'web'])) {
-      const chrome = floatingChromeKind(settings);
-      const tabBar = tabBarBackgroundKind(settings);
-      // Glass on one means glass on the other; the tab bar's extra blur step
-      // replaces only what is solid for the floating controls.
-      expect(chrome === FloatingChromeKinds.Glass).toBe(tabBar === TabBarBackgroundKinds.Glass);
-      if (tabBar === TabBarBackgroundKinds.Solid) expect(chrome).toBe(FloatingChromeKinds.Solid);
-    }
-  });
-
-  it('capsules share one maximum width', () => {
+describe('capsules', () => {
+  it('share one maximum width', () => {
     expect(FLOATING_TAB_BAR_MAX_WIDTH).toBe(FLOATING_CHROME_MAX_WIDTH);
   });
 });
@@ -107,11 +26,11 @@ describe('one material rule for all floating chrome', () => {
 describe('floatingActionBarFrame', () => {
   const PHONE = { windowWidth: 393, safeAreaBottom: 34, safeAreaLeft: 0, safeAreaRight: 0, tabBarOverlap: 0 };
 
-  it('matches the boards: a 76 capsule holding 60 buttons with 8 padding, 16 from the sides', () => {
+  it('is the floating dock: a 64 capsule holding 50 buttons with 7 padding, 16 from the sides', () => {
     const frame = floatingActionBarFrame(PHONE);
-    expect(frame.height).toBe(76);
-    expect(frame.itemSize).toBe(60);
-    expect(frame.padding).toBe(8);
+    expect(frame.height).toBe(64);
+    expect(frame.itemSize).toBe(50);
+    expect(frame.padding).toBe(7);
     expect(frame.itemSize + 2 * frame.padding).toBe(frame.height);
     expect(frame.cornerRadius).toBe(frame.height / 2);
     expect(frame.sideInset).toBe(16);
@@ -188,13 +107,16 @@ describe('floatingActionBarInset', () => {
 });
 
 describe('roundButtonMetrics', () => {
-  it('is a 48 circle at the top of a screen', () => {
-    expect(roundButtonMetrics(RoundButtonSizes.Regular)).toEqual({ diameter: 48, hitBox: 48 });
+  it('is a 44 circle at the top of a screen, in a full hit box', () => {
+    expect(roundButtonMetrics(RoundButtonSizes.Regular)).toEqual({
+      diameter: 44,
+      hitBox: MIN_TOUCH_TARGET,
+    });
   });
 
-  it('is a 44 circle over a photo, still in a full hit box', () => {
+  it('is a 36 circle over a photo, still in a full hit box', () => {
     expect(roundButtonMetrics(RoundButtonSizes.Compact)).toEqual({
-      diameter: 44,
+      diameter: 36,
       hitBox: MIN_TOUCH_TARGET,
     });
   });
@@ -215,15 +137,15 @@ describe('floatingActionPrimaryLayout', () => {
     Math.round(typography.scale.headline.size * 1.4),
   );
 
-  it('gives a 360 pt phone with two secondaries a 144 pt label and drops the glyph', () => {
+  it('gives a 360 pt phone with two secondaries a 168 pt label and drops the glyph', () => {
     const layout = floatingActionPrimaryLayout({
       frame: frameFor(360),
       windowWidth: 360,
       secondaryCount: 2,
       hasIcon: true,
     });
-    // 360 − 2·16 sides − 2·8 padding − 2·(60 + 8) secondaries − 2·16 label padding.
-    expect(layout.labelWidth).toBe(144);
+    // 360 − 2·16 sides − 2·7 padding − 2·(50 + 7) secondaries − 2·16 label padding.
+    expect(layout.labelWidth).toBe(168);
     expect(layout.showIcon).toBe(false);
   });
 
@@ -235,7 +157,7 @@ describe('floatingActionPrimaryLayout', () => {
       hasIcon: true,
     });
     expect(layout.showIcon).toBe(true);
-    expect(layout.labelWidth).toBeGreaterThanOrEqual(144);
+    expect(layout.labelWidth).toBeGreaterThanOrEqual(168);
   });
 
   it('wraps to two lines that fit the pill at the largest text size it allows', () => {
@@ -295,19 +217,19 @@ describe('a bar with no primary', () => {
     tabBarOverlap: 0,
   });
 
-  it('is a round 76 capsule around one secondary', () => {
+  it('is a round 64 capsule around one secondary', () => {
     const width = floatingActionSecondaryOnlyWidth({ frame, secondaryCount: 1 });
-    expect(width).toBe(76);
+    expect(width).toBe(64);
     expect(width).toBe(frame.height);
   });
 
   it('holds two secondaries with the bar padding between them', () => {
-    // 8 + 60 + 8 + 60 + 8.
-    expect(floatingActionSecondaryOnlyWidth({ frame, secondaryCount: 2 })).toBe(144);
+    // 7 + 50 + 7 + 50 + 7.
+    expect(floatingActionSecondaryOnlyWidth({ frame, secondaryCount: 2 })).toBe(121);
   });
 
   it('never grows past the maximum secondaries, and draws nothing with none', () => {
-    expect(floatingActionSecondaryOnlyWidth({ frame, secondaryCount: 5 })).toBe(144);
+    expect(floatingActionSecondaryOnlyWidth({ frame, secondaryCount: 5 })).toBe(121);
     expect(floatingActionSecondaryOnlyWidth({ frame, secondaryCount: 0 })).toBe(0);
     expect(floatingActionSecondaryOnlyWidth({ frame, secondaryCount: Number.NaN })).toBe(0);
   });

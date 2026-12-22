@@ -13,6 +13,6 @@ The route stays registered (hidden from the tab bar with `tabBarItemStyle: { dis
 
 - Session hydrating: a centered spinner, so a cold-start deep link is not sent to the wrong role's tab.
 - Producer → `<Redirect href="/(tabs)/projects" />`.
-- Anyone else → `<Redirect href="/(tabs)/applications" />`.
+- Anyone else → `<Redirect href="/my-applications" />`.
 
 A single booking is still `/bookings/[id]` ([detail-booking](detail-booking.md)).

@@ -1,3 +1,4 @@
+import { MaterialSurface, useRimWidth } from '@/components/ui/chrome-material';
 import {
   createContext,
   useCallback,
@@ -26,7 +27,7 @@ import { useTheme } from '../theme';
 import { Button } from './Button';
 import { ListRow } from './ListGroup';
 import { Stack } from './Stack';
-import { Surface } from './Surface';
+import { SheetPanel } from './SheetPanel';
 import { Text } from './Text';
 
 // =============================================================================
@@ -49,6 +50,11 @@ import { Text } from './Text';
 // hardware back, and cancel all dismiss and fire onDismiss. An action press
 // dismisses first, then runs its onPress — same contract as Alert.alert.
 // =============================================================================
+
+/** The menu cards clip their rows (pressed fills) to the card's inner corners. */
+function menuClip(rimWidth: number) {
+  return { borderRadius: radius.lg - rimWidth, borderCurve: 'continuous', overflow: 'hidden' } as const;
+}
 
 export interface ConfirmSheetAction {
   label: string;
@@ -96,6 +102,7 @@ export function useConfirmSheet(): ConfirmSheetApi {
 
 export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
   const theme = useTheme();
+  const rimWidth = useRimWidth();
   const [options, setOptions] = useState<ConfirmSheetOptions | null>(null);
   // An action's onPress must run after the sheet has left the tree —
   // Alert.alert semantics; some handlers immediately present another sheet.
@@ -216,26 +223,12 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
             accessibilityRole="button"
             accessibilityLabel={options?.cancelLabel ?? options?.title ?? ''}
           />
-          <Surface
-            padding={5}
-            radiusKey="xl"
+          <SheetPanel
             style={{
-              borderBottomLeftRadius: 0,
-              borderBottomRightRadius: 0,
+              paddingHorizontal: space[5],
               paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
             }}
           >
-            {/* Grabber */}
-            <View style={{ alignItems: 'center', paddingBottom: space[2] }}>
-              <View
-                style={{
-                  width: 36,
-                  height: 4,
-                  borderRadius: 2,
-                  backgroundColor: theme.border,
-                }}
-              />
-            </View>
             {options?.presentation === 'menu' ? (
               <Stack gap={3}>
                 {options.title || options.message ? (
@@ -252,7 +245,9 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
                     ) : null}
                   </Stack>
                 ) : null}
-                <View style={{ borderRadius: radius.lg, overflow: 'hidden', backgroundColor: theme.bg }}>
+                {/* Clipped on an inner view, so the card's shadow is not cut off on iOS. */}
+                <MaterialSurface tone="card" cornerRadius={radius.lg}>
+                  <View style={menuClip(rimWidth)}>
                   {(options.actions ?? []).map((action, index) => (
                     <View key={`${index}-${action.label}`}>
                       {index > 0 ? (
@@ -268,11 +263,14 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
                       />
                     </View>
                   ))}
-                </View>
-                {options.cancelLabel ? (
-                  <View style={{ borderRadius: radius.lg, overflow: 'hidden', backgroundColor: theme.bg }}>
-                    <ListRow title={options.cancelLabel} chevron={false} onPress={dismiss} />
                   </View>
+                </MaterialSurface>
+                {options.cancelLabel ? (
+                  <MaterialSurface tone="card" cornerRadius={radius.lg}>
+                    <View style={menuClip(rimWidth)}>
+                      <ListRow title={options.cancelLabel} chevron={false} onPress={dismiss} />
+                    </View>
+                  </MaterialSurface>
                 ) : null}
               </Stack>
             ) : (
@@ -301,7 +299,7 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
                 {options?.cancelLabel ? (
                   <Button
                     label={options.cancelLabel}
-                    variant="ghost"
+                    variant="secondary"
                     size="lg"
                     fullWidth
                     onPress={dismiss}
@@ -310,7 +308,7 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
               </Stack>
             </Stack>
             )}
-          </Surface>
+          </SheetPanel>
         </View>
       </Modal>
     </ConfirmSheetContext.Provider>

@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { Button, HeaderTextButton, Stack, Text } from '@/src/design/components';
 import { DrillInIcon } from '@/src/design/components/DrillInIcon';
 import { useTheme } from '@/src/design/theme';
-import { fontFamilyFor, radius, space } from '@/src/design/tokens';
+import { latinFontFamily, radius, space } from '@/src/design/tokens';
 import { activeMetaLine, displayUrl, linkDetailLine } from '@/src/lib/client-links';
 import type { ClientLinkView } from '@/src/shared/dto/client-link';
 
@@ -16,7 +16,7 @@ import type { ClientLinkView } from '@/src/shared/dto/client-link';
 // buttons: never a button inside a button.
 // =============================================================================
 
-/** The URL as data: Plex Mono, always left to right, cut in the middle. */
+/** The URL as data: Inter with tabular figures, always left to right, cut in the middle. */
 export function LinkUrl({ url }: { url: string }) {
   return (
     <Text
@@ -24,7 +24,8 @@ export function LinkUrl({ url }: { url: string }) {
       tone="secondary"
       numberOfLines={1}
       ellipsizeMode="middle"
-      style={{ fontFamily: fontFamilyFor('en', '400', 'mono'), writingDirection: 'ltr', textAlign: 'left' }}
+      tabular
+      style={{ fontFamily: latinFontFamily('400'), writingDirection: 'ltr', textAlign: 'left' }}
     >
       {displayUrl(url)}
     </Text>

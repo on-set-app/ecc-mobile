@@ -1,7 +1,15 @@
+import { Children, useMemo, type ReactNode } from 'react';
 import { Platform, Text as RNText, type TextProps, type TextStyle } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { fontFamilyFor, typography, type FontWeight, type TypeVariant } from '../tokens';
+import { lineBoxScript, needsScriptRuns, scriptRuns, Scripts, type Script } from '../../lib/script-runs';
+import {
+  fontFamilyFor,
+  latinFontFamily,
+  typography,
+  type FontWeight,
+  type TypeVariant,
+} from '../tokens';
 import { useTheme } from '../theme';
 
 type Tone =
@@ -27,9 +35,9 @@ interface Props extends TextProps {
   align?: TextStyle['textAlign'] | 'start' | 'end';
   /**
    * Single-line text inside a tight control (buttons, chips, tags, segment
-   * labels, calendar cells): the Latin line height in English, 1.4 × size
-   * in Arabic (enough for marks, tighter than reading text), so the label
-   * centres optically.
+   * labels, calendar cells): Dynamic Type is capped at 1.6× so the label
+   * never breaks its control. The line height stays the ramp's (Arabic
+   * keeps its taller line, which its marks need).
    */
   compact?: boolean;
   /**
@@ -45,8 +53,50 @@ interface Props extends TextProps {
 }
 
 // Dynamic Type: text scales with the system setting, capped where a larger
-// size would break a fixed control. Body text reaches AX5 (~3.1x at 17pt).
+// size would break a fixed control. Body text reaches AX5 (~3.1x).
 const MAX_SCALE_COMPACT = 1.6;
+
+/** The plain text of children made only of strings and numbers, else null. */
+function plainText(children: ReactNode): string | null {
+  let text = '';
+  for (const child of Children.toArray(children)) {
+    if (typeof child === 'string' || typeof child === 'number') text += String(child);
+    else return null;
+  }
+  return text;
+}
+
+/**
+ * Children with every run in the other script wrapped in a nested Text set
+ * in that script's face: Inter for Latin script and digits, Plex Sans Arabic
+ * for Arabic. Size, line height and colour come from the parent; an Arabic
+ * run is never tracked (tracking breaks the joins).
+ *
+ * Only plain-text children are split, and only those are memoised (on their
+ * text). Element children are returned as they are, on every render, so
+ * their props (an onPress closure, a nested Text) are never stale.
+ */
+function useScriptRuns(text: string | null, base: Script, weight: FontWeight): ReactNode | null {
+  return useMemo(() => {
+    if (text === null || !needsScriptRuns(text, base)) return null;
+    return scriptRuns(text, base).map((run, i) =>
+      run.script === base ? (
+        run.text
+      ) : (
+        <RNText
+          key={i}
+          style={
+            run.script === Scripts.Latin
+              ? { fontFamily: latinFontFamily(weight) }
+              : { fontFamily: fontFamilyFor('ar', weight), letterSpacing: 0 }
+          }
+        >
+          {run.text}
+        </RNText>
+      ),
+    );
+  }, [text, base, weight]);
+}
 
 export function Text({
   variant = 'body',
@@ -57,6 +107,7 @@ export function Text({
   uiDirection = false,
   tabular,
   style,
+  children,
   ...rest
 }: Props) {
   const { i18n } = useTranslation();
@@ -75,15 +126,17 @@ export function Text({
   };
 
   const effectiveWeight: FontWeight = weight ?? spec.weight;
-  const fontFamily = fontFamilyFor(locale, effectiveWeight, spec.role);
-  // Compact Arabic still needs room for marks above and below the letters:
-  // 1.4 × size (caption 12 → 17, label 15 → 21) instead of the Latin box.
+  const fontFamily = fontFamilyFor(locale, effectiveWeight);
+  const base = locale === 'en' ? Scripts.Latin : Scripts.Arabic;
+  const text = plainText(children);
+  const runs = useScriptRuns(text, base, effectiveWeight);
+  const content = runs ?? children;
+  // Arabic always takes its own, taller line: Plex Sans Arabic's line box is
+  // 1.5 em, so a line shorter than that would clip its marks. That holds for
+  // Arabic inside an English string too. (Latin inside Arabic needs nothing:
+  // it already sits in the taller box, untracked.)
   const lineHeight =
-    locale === 'en'
-      ? spec.lineHeight
-      : compact
-        ? Math.max(spec.lineHeight, Math.round(spec.size * 1.4))
-        : spec.arLineHeight;
+    lineBoxScript(text, base) === Scripts.Arabic ? spec.arLineHeight : spec.lineHeight;
 
   // Start-align by default instead of "natural": on web, natural follows
   // the script, so a Latin title ("The Regular") sat flush LEFT on an
@@ -109,7 +162,8 @@ export function Text({
           fontFamily,
           fontSize: spec.size,
           lineHeight,
-          letterSpacing: spec.letterSpacing,
+          // Arabic is never tracked: tracking breaks the joins.
+          letterSpacing: locale === 'en' ? spec.letterSpacing : 0,
           textAlign: resolveAlign(align),
           ...(useTabular ? { fontVariant: ['tabular-nums' as const] } : null),
           ...(uiDirection
@@ -121,6 +175,8 @@ export function Text({
         },
         style,
       ]}
-    />
+    >
+      {content}
+    </RNText>
   );
 }

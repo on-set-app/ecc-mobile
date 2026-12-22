@@ -1,32 +1,17 @@
-import { radius, size, space } from '../design/tokens';
-import {
-  FLOATING_CHROME_MAX_WIDTH,
-  translucentChromeAllowed,
-  type FloatingChromeSettings,
-} from './floating-chrome';
+import { radius, space } from '../design/tokens';
+import { FLOATING_CHROME_MAX_WIDTH } from './floating-chrome';
 
 // =============================================================================
-// Tab bar layout — the decisions behind the tab bar's shape, its background
-// and the space screens leave for it. Pure: no React, no native modules.
+// Tab bar layout — the tab bar's shape, its sliding lens and the space screens
+// leave for it. Pure: no React, no native modules.
 // -----------------------------------------------------------------------------
-// iOS and Android: the bar is a floating capsule, inset from the screen's
-// sides and lifted above the home indicator / gesture bar, drawn over the tab
-// screens (position absolute) so content scrolls beneath it. That is what
-// makes Liquid Glass / blur mean anything on iOS; Android draws it solid.
-// Web keeps the docked bar in the layout flow, so every inset below is 0.
+// iOS and Android: the bar is a floating glass capsule (the `bar` tone, with
+// its solid twin; src/lib/material.ts), inset from the screen's sides and
+// lifted above the home indicator / gesture bar, drawn over the tab screens
+// so content scrolls beneath it. Web docks it in the layout flow, so every
+// inset below is 0 there. The selected tab sits on the lens, a highlight
+// that slides from tab to tab.
 // =============================================================================
-
-export const TabBarBackgroundKinds = {
-  /** iOS 26+ Liquid Glass (expo-glass-effect GlassView). */
-  Glass: 'glass',
-  /** Older iOS: system chrome material (expo-blur BlurView). */
-  Blur: 'blur',
-  /** Android, web, and iOS with Reduce Transparency or Increase Contrast: opaque surface. */
-  Solid: 'solid',
-} as const;
-
-export type TabBarBackgroundKind =
-  (typeof TabBarBackgroundKinds)[keyof typeof TabBarBackgroundKinds];
 
 const FLOATING_PLATFORMS: readonly string[] = ['ios', 'android'];
 
@@ -35,73 +20,18 @@ export function tabBarFloats(platform: string): boolean {
   return FLOATING_PLATFORMS.includes(platform);
 }
 
-/**
- * The floating-chrome rule (src/lib/floating-chrome.ts) plus one step the
- * other floating controls do not take: older iOS keeps the system chrome blur
- * behind the bar, the way UIKit draws its own tab bar there.
- */
-export function tabBarBackgroundKind(input: FloatingChromeSettings): TabBarBackgroundKind {
-  if (!translucentChromeAllowed(input)) return TabBarBackgroundKinds.Solid;
-  return input.glassAvailable ? TabBarBackgroundKinds.Glass : TabBarBackgroundKinds.Blur;
-}
-
-export const TabBarOutlines = {
-  /** Glass draws its own edge highlight; a line on top reads as a seam. */
-  None: 'none',
-  /** Blur: the decorative `border` hairline. */
-  Hairline: 'hairline',
-  /**
-   * Solid: `borderControl` (3:1 on every ground, contrast-checked). A solid
-   * `surface` capsule over white cards would otherwise vanish into them.
-   */
-  Control: 'control',
-} as const;
-
-export type TabBarOutline = (typeof TabBarOutlines)[keyof typeof TabBarOutlines];
-
-export interface TabBarChrome {
-  readonly outline: TabBarOutline;
-  /** A soft `shadow.md` lift (floating chrome), for the solid capsule only. */
-  readonly shadow: boolean;
-  /**
-   * Clip the bar itself to the capsule. Never for glass: GlassView carries its
-   * own capsule shape and clipping cuts its edge highlight. Only on Android,
-   * where elevation survives clipping and an unclipped press ripple would
-   * spill past the rounded ends. On iOS a clipped bar would mask its shadow,
-   * so the blur and solid fills clip themselves (TabBarBackground).
-   */
-  readonly clipBar: boolean;
-}
-
-export function tabBarChrome(input: {
-  platform: string;
-  kind: TabBarBackgroundKind;
-}): TabBarChrome {
-  switch (input.kind) {
-    case TabBarBackgroundKinds.Glass:
-      return { outline: TabBarOutlines.None, shadow: false, clipBar: false };
-    case TabBarBackgroundKinds.Blur:
-      return { outline: TabBarOutlines.Hairline, shadow: false, clipBar: input.platform !== 'ios' };
-    default:
-      return { outline: TabBarOutlines.Control, shadow: true, clipBar: input.platform !== 'ios' };
-  }
-}
-
 // -----------------------------------------------------------------------------
 // Floating capsule geometry
 // -----------------------------------------------------------------------------
 
-/** Bar height: a 24 pt symbol over a 12/16 caption, plus the item padding. */
-export const FLOATING_TAB_BAR_HEIGHT = 60;
-/** Top and bottom padding inside the capsule; items stay 52 pt tall. */
-const BAR_PADDING_VERTICAL = space[1];
-/**
- * Keeps the end items off the capsule's rounded ends. Small on purpose: at
- * 360 pt every width point goes to the labels (see tabItemSize).
- */
-const BAR_PADDING_HORIZONTAL = space[1];
+/** Bar height: a 25 pt icon over an 11 pt label on the 56 pt lens, plus the padding. */
+export const FLOATING_TAB_BAR_HEIGHT = 66;
+/** Padding inside the capsule, all round: the lens sits this far in. */
+export const TAB_BAR_PADDING = 5;
+const BAR_PADDING_VERTICAL = TAB_BAR_PADDING;
+const BAR_PADDING_HORIZONTAL = TAB_BAR_PADDING;
 /** Distance from each side of the screen. */
-const SIDE_GUTTER = space[3];
+const SIDE_GUTTER = space[4];
 /** Lift above the bottom edge on devices with no home indicator. */
 const MIN_BOTTOM_GAP = space[3];
 /**
@@ -109,17 +39,6 @@ const MIN_BOTTOM_GAP = space[3];
  * tabs. Past this the tabs drift too far apart to read as one control.
  */
 export const FLOATING_TAB_BAR_MAX_WIDTH = FLOATING_CHROME_MAX_WIDTH;
-/**
- * The navigator's own padding on every side of a tab item (BottomTabItem
- * `tabVerticalUiKit`, react-navigation bottom-tabs as vendored by expo-router).
- */
-export const LIBRARY_TAB_ITEM_PADDING = 5;
-/** Widest outline the capsule draws (a device hairline is at most 1 pt). */
-const MAX_OUTLINE_WIDTH = size.hairline;
-
-/** The web bar: docked full width in the layout flow, as before. */
-export const DOCKED_TAB_BAR_HEIGHT = 60;
-export const DOCKED_TAB_BAR_PADDING_VERTICAL = space[1];
 
 export interface FloatingTabBarFrame {
   readonly height: number;
@@ -153,44 +72,11 @@ export function floatingTabBarFrame(input: {
     // On the safe-area line above a home indicator, or a gap up without one.
     bottom: Math.max(finiteOrZero(input.safeAreaBottom), MIN_BOTTOM_GAP),
     sideInset: Math.max(gutterInset, centredInset),
-    // A capsule: the pill token, capped at half the height so the ends are
-    // true semicircles rather than a clamped 999.
-    cornerRadius: Math.min(radius.pill, FLOATING_TAB_BAR_HEIGHT / 2),
+    // A capsule: the bar token, capped at half the height so the ends are
+    // true semicircles.
+    cornerRadius: Math.min(radius.bar, FLOATING_TAB_BAR_HEIGHT / 2),
     paddingVertical: BAR_PADDING_VERTICAL,
     paddingHorizontal: BAR_PADDING_HORIZONTAL,
-  };
-}
-
-export interface TabItemSize {
-  /** One item's box: the hit area. */
-  readonly width: number;
-  readonly height: number;
-  /** Room for the label inside the item, after the navigator's padding. */
-  readonly labelWidth: number;
-}
-
-/**
- * The navigator lays the visible items out with flex: 1 across the capsule's
- * content box (inside the outline and padding), then pads each item by
- * LIBRARY_TAB_ITEM_PADDING. Outline is taken at its widest (1 pt).
- */
-export function tabItemSize(input: {
-  frame: FloatingTabBarFrame;
-  windowWidth: number;
-  visibleTabs: number;
-}): TabItemSize {
-  const { frame } = input;
-  const tabs = Math.max(1, Math.floor(input.visibleTabs));
-  const content =
-    finiteOrZero(input.windowWidth) -
-    2 * frame.sideInset -
-    2 * MAX_OUTLINE_WIDTH -
-    2 * frame.paddingHorizontal;
-  const width = Math.max(0, content) / tabs;
-  return {
-    width,
-    height: frame.height - 2 * MAX_OUTLINE_WIDTH - 2 * frame.paddingVertical,
-    labelWidth: Math.max(0, width - 2 * LIBRARY_TAB_ITEM_PADDING),
   };
 }
 
@@ -240,7 +126,6 @@ export function tabBarInset(input: {
 export const TabBarLabelKeys = {
   hub: 'tabs.today',
   explore: 'tabs.roles',
-  applications: 'tabs.applications',
   messages: 'tabs.messagesTab',
   meTalent: 'tabs.profileTab',
   projects: 'tabs.projects',
@@ -253,7 +138,6 @@ export const TabBarLabelsByRole = {
   talent: [
     TabBarLabelKeys.hub,
     TabBarLabelKeys.explore,
-    TabBarLabelKeys.applications,
     TabBarLabelKeys.messages,
     TabBarLabelKeys.meTalent,
   ],
@@ -264,3 +148,31 @@ export const TabBarLabelsByRole = {
     TabBarLabelKeys.meProducer,
   ],
 } as const;
+
+// -----------------------------------------------------------------------------
+// The lens
+// -----------------------------------------------------------------------------
+
+/** The talent bar, in bar order (route names under app/(tabs)). */
+export const TALENT_TAB_ROUTES = ['hub', 'explore', 'messages', 'me'] as const;
+/** The producer bar, in bar order. */
+export const PRODUCER_TAB_ROUTES = ['projects', 'discover', 'messages', 'me'] as const;
+
+/**
+ * The tab the lens sits under: the focused route's place in the bar, or -1
+ * when the focused route has no tab of its own (a redirect route such as
+ * /(tabs)/applications); the lens then hides.
+ */
+export function lensIndex(barRoutes: readonly string[], focusedRoute: string | undefined): number {
+  return focusedRoute === undefined ? -1 : barRoutes.indexOf(focusedRoute);
+}
+
+/**
+ * The lens's horizontal offset from its start-side rest position. The bar's
+ * items run from the start edge, so in a right-to-left layout the offset is
+ * negative (a transform is physical, the layout is not).
+ */
+export function lensOffset(input: { index: number; itemWidth: number; rtl: boolean }): number {
+  const steps = Math.max(0, input.index) * Math.max(0, finiteOrZero(input.itemWidth));
+  return input.rtl ? -steps : steps;
+}

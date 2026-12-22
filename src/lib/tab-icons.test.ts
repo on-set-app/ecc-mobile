@@ -5,7 +5,7 @@ const routes = Object.keys(TAB_ICONS) as TabIconRoute[];
 
 describe('TAB_ICONS', () => {
   it('covers every tab shown in the talent and producer bars', () => {
-    const talentBar: TabIconRoute[] = ['hub', 'explore', 'applications', 'messages', 'me'];
+    const talentBar: TabIconRoute[] = ['hub', 'explore', 'messages', 'me'];
     const producerBar: TabIconRoute[] = ['projects', 'discover', 'messages', 'me'];
     for (const route of [...talentBar, ...producerBar]) {
       expect(TAB_ICONS[route]).toBeDefined();
