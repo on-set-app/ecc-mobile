@@ -9,8 +9,8 @@ import {
   accountGroupEntityType,
   activeAccountTypes,
   editableAccountGroups,
+  producerGroupCopyKey,
 } from '@/src/lib/producer-account-types';
-import { producerGroupCopyKey } from '@/src/screens/producer-onboarding/ProducerGroupCards';
 import { FieldLabel } from '@/src/screens/profile-edit/EditSection';
 import { SocialLinksEditor, type SocialRawMap } from '@/src/screens/profile-edit/SocialLinksEditor';
 import {

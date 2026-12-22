@@ -3,18 +3,23 @@ import type { ScrollViewInstance } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { chooseAccountType } from '@/src/lib/auth-client';
-import { createProfileWithReferral } from '@/src/lib/referral-profile-create';
+import { createProfileWithReferral, setupReferralCode } from '@/src/lib/referral-profile-create';
 import type { AppLanguage } from '@/src/lib/referral-signup';
 import { useReferralField, type ReferralField } from '@/src/screens/auth/useReferralField';
 
 // =============================================================================
-// The referral safety net on the wizard's basics step (referral contract §4).
-// The decisions are in src/lib/referral-profile-create.ts; this wires them to
-// the screen. The Referral code field stays hidden until POST /talents/me
-// asks for a code, then shows at the end of the form (pre-filled from the
-// sign-up draft or an invite link), scrolled into view, with every refusal
-// under it. Continue then sends the code with POST /auth/account-type (once
-// per code: referral-profile-create.ts) and creates the profile again.
+// The referral code where the talent's profile is created (the setup's
+// categories step; referral contract §4). The decisions are in
+// src/lib/referral-profile-create.ts; this wires them to the screen.
+//   * The basics step's Referral code (optional) field keeps its code in the
+//     sign-up draft. This field starts from it (or from an invite link the
+//     basics field was never shown with), and Continue sends that code with
+//     POST /auth/account-type before the profile create. A field cleared by
+//     hand stays cleared: nothing is sent.
+//   * The field here stays hidden until a call refuses the code (or POST
+//     /talents/me asks for one), then shows at the end of the form, scrolled
+//     into view, with the refusal under it. Continue sends the corrected
+//     code (once per code) and creates the profile again.
 // =============================================================================
 
 export type ProfileReferralResult<T> =
@@ -24,7 +29,10 @@ export type ProfileReferralResult<T> =
 
 export interface ProfileReferral {
   field: ReferralField;
-  /** Before Continue's calls: false (reason under the field) when it can't go. */
+  /**
+   * Before Continue's calls: false (reason under the field) when it can't go,
+   * or while the draft's code is still being read.
+   */
   validate: () => boolean;
   create: <T>(createProfile: () => Promise<T>) => Promise<ProfileReferralResult<T>>;
 }
@@ -48,7 +56,7 @@ export function useProfileReferral(
 
   const create = async <T>(createProfile: () => Promise<T>): Promise<ProfileReferralResult<T>> => {
     const outcome = await createProfileWithReferral({
-      referralCode: field.visible && field.code ? field.code : undefined,
+      referralCode: setupReferralCode(field.code),
       sentCodes: sentCodes.current,
       chooseAccountType,
       onCodeSent: (code) => sentCodes.current.add(code),
@@ -60,5 +68,5 @@ export function useProfileReferral(
     return { kind: 'stopped', formKey: note.tone === 'form' && 'key' in note ? note.key : null };
   };
 
-  return { field, validate: field.validateForSubmit, create };
+  return { field, validate: () => field.ready && field.validateForSubmit(), create };
 }

@@ -1,7 +1,7 @@
 import type { AccountTypeBody } from '../shared/dto/auth';
 
 import { REFERRAL_ERROR_CODES } from './referral-error-codes';
-import { createProfileWithReferral, profileReferralFailure } from './referral-profile-create';
+import { createProfileWithReferral, profileReferralFailure, setupReferralCode } from './referral-profile-create';
 
 // POST /v1/talents/me can answer REFERRAL_CODE_REQUIRED / _INVALID for a
 // talent whose role is confirmed but who has no profile and no redemption
@@ -183,5 +183,43 @@ describe('creating the talent profile with the referral safety net', () => {
       }),
     });
     await expect(createProfileWithReferral({ referralCode: undefined, ...d })).rejects.toBe(conflict);
+  });
+});
+
+describe('the code from the setup basics step', () => {
+  it('is sent with the account-type call before the profile create', async () => {
+    const calls: string[] = [];
+    const d = deps({
+      chooseAccountType: jest.fn<Promise<unknown>, [AccountTypeBody]>(async () => {
+        calls.push('account-type');
+        return {};
+      }),
+      createProfile: jest.fn<Promise<typeof PROFILE>, []>(async () => {
+        calls.push('profile');
+        return PROFILE;
+      }),
+    });
+    const outcome = await createProfileWithReferral({ referralCode: setupReferralCode(' ab12cd '), ...d });
+    expect(outcome).toEqual({ kind: 'created', profile: PROFILE });
+    expect(d.chooseAccountType).toHaveBeenCalledWith({ type: 'TALENT', referralCode: 'AB12CD' });
+    expect(calls).toEqual(['account-type', 'profile']);
+  });
+
+  it.each([
+    ['an empty field', ''],
+    ['a field of spaces', '   '],
+    ['no code at all', undefined],
+  ])('sends nothing for %s', async (_label, value) => {
+    expect(setupReferralCode(value)).toBeUndefined();
+    const d = deps();
+    await createProfileWithReferral({ referralCode: setupReferralCode(value), ...d });
+    expect(d.chooseAccountType).not.toHaveBeenCalled();
+    expect(d.createProfile).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not sent again once the type call took it', async () => {
+    const d = deps({ sentCodes: new Set(['AB12CD']) });
+    await createProfileWithReferral({ referralCode: setupReferralCode('AB12CD'), ...d });
+    expect(d.chooseAccountType).not.toHaveBeenCalled();
   });
 });

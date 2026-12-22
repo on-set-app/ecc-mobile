@@ -1,58 +1,72 @@
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Platform } from 'react-native';
 
-import { Button, FormMessage, HeaderTextButton, OptionRow, Stack, Tag, Text } from '@/src/design/components';
+import type { IconSymbolName } from '@/components/ui/icon-symbol';
+import { FormMessage, HeaderTextButton, ListGroup, ListRow, Tag } from '@/src/design/components';
+import { useTheme } from '@/src/design/theme';
 import { refreshSessionNow } from '@/src/lib/api';
 import { chooseAccountType } from '@/src/lib/auth-client';
 import { accountTypeChoices, accountTypeOutcome } from '@/src/lib/code-auth';
 import { accountTypeReferralCode } from '@/src/lib/referral-signup';
 import { signOutToWelcome } from '@/src/lib/sign-out';
-import { AuthScreen } from '@/src/screens/auth/AuthScreen';
 import { ReferralCodeField } from '@/src/screens/auth/ReferralCodeField';
 import { AUTH_FINISH_ERROR_KEY } from '@/src/screens/auth/useAuthFinish';
 import { useReferralField } from '@/src/screens/auth/useReferralField';
+import { SetupScreen } from '@/src/screens/setup/SetupParts';
 import type { AccountTypeChoice } from '@/src/shared/dto/auth';
 import { clearFunnel } from '@/src/store/funnel';
 import { markGuardianMinorsOff, refreshPublicFeatures, useGuardianMinors } from '@/src/store/public-features';
 
 // =============================================================================
-// Choose your account (B1) — /role. Every account picks its type once, right
-// after sign-up (the gate sends a signed-in account whose type is not
-// confirmed here, and a 403 ACCOUNT_TYPE_REQUIRED from any call does too).
-//   * Talent, Producer, and Parent / guardian. Parent / guardian opens only
-//     while the server's guardian switch is on (B7, GET /public/features);
-//     off, it is drawn disabled with "Coming soon" and never sent, as
-//     before. A 403 ACCOUNT_TYPE_UNAVAILABLE (the switch went off) closes
-//     it again, reads the switches afresh and says so calmly.
-//   * Continue: POST /auth/account-type. The answer is a new session, stored
-//     at once; then the gate decides (Verify your email, profile setup).
-//   * Talent shows the Referral code field (optional unless sign-ups need a
-//     code), pre-filled from an invite link; the code goes with Continue.
-//     When the server refuses it, the field says why.
+// Choose your account (B1; the design's chooseRole) — /role. Every account
+// picks its type once, right after sign-up (the gate sends a signed-in
+// account whose type is not confirmed here, and a 403 ACCOUNT_TYPE_REQUIRED
+// from any call does too).
+//   * One list: Talent, Producer, and Parent / guardian, each with its line.
+//     A tap chooses and goes on (POST /auth/account-type); there is no
+//     separate Continue. Parent / guardian opens only while the server's
+//     guardian switch is on (B7, GET /public/features); off, it is drawn
+//     disabled with "Coming soon" and never sent, as before. A 403
+//     ACCOUNT_TYPE_UNAVAILABLE (the switch went off) closes it again, reads
+//     the switches afresh and says so calmly.
+//   * The answer is a new session, stored at once; then the gate decides
+//     (Verify your email, then the role's setup).
+//   * A talent's referral code from an invite link rides along unseen. The
+//     Referral code field stays hidden here: it appears under the list only
+//     when the server refuses Talent (REFERRAL_CODE_REQUIRED or _INVALID,
+//     with the referral switch on), saying why, and the next Talent tap
+//     sends it. A producer never sends one. Talents type a code as the last
+//     field of their setup's basics step instead.
 //   * 409 ACCOUNT_TYPE_ALREADY_SET (chosen on another device): refresh the
 //     session to read the type and let the gate go on.
-// Sign out trailing is the only way out: there is no Back here.
+// Sign out is the only way out: there is no Back here.
 // =============================================================================
+
+const ROW_ICONS: Readonly<Record<AccountTypeChoice, IconSymbolName>> = {
+  TALENT: 'person.fill',
+  PRODUCER: 'film',
+  GUARDIAN: 'person.2',
+};
 
 export default function ChooseAccountTypeScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const theme = useTheme();
   const guardianMinors = useGuardianMinors();
   const choices = accountTypeChoices(guardianMinors);
-  const [picked, setPicked] = useState<AccountTypeChoice | null>(null);
-  // A pick of a type that closed meanwhile (the switch went off) is no pick.
-  const selected = choices.some((row) => row.type === picked && row.available) ? picked : null;
+  // The row being sent: its spinner shows, every row waits.
+  const [sending, setSending] = useState<AccountTypeChoice | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const inFlight = useRef(false);
   const referral = useReferralField({
-    isTalent: selected === 'TALENT',
+    // Shown when a code is required or a refusal revealed it; only a
+    // Talent tap sends it.
+    isTalent: true,
     lang: i18n.language === 'en' ? 'en' : 'ar',
     persistToDraft: true,
-    // A talent always sees the code here (it left Create account on 2026-12-22).
-    alwaysForTalent: true,
   });
 
   // VoiceOver does not read a new message by itself (use-form-errors does
@@ -68,11 +82,14 @@ export default function ChooseAccountTypeScreen() {
     else say(t(AUTH_FINISH_ERROR_KEY));
   }
 
-  async function onContinue() {
-    if (!selected || !referral.ready || inFlight.current) return;
-    if (referral.visible && !referral.validateForSubmit()) return;
+  async function choose(selected: AccountTypeChoice) {
+    // Until the referral field has read the sign-up draft, a talent's code
+    // would be missing from the call.
+    if (!referral.ready || inFlight.current) return;
+    if (selected === 'TALENT' && referral.visible && !referral.validateForSubmit()) return;
     inFlight.current = true;
     setSubmitting(true);
+    setSending(selected);
     setMessage(null);
     try {
       const referralCode = accountTypeReferralCode({ type: selected, fieldCode: referral.code });
@@ -106,52 +123,43 @@ export default function ChooseAccountTypeScreen() {
     } finally {
       inFlight.current = false;
       setSubmitting(false);
+      setSending(null);
     }
   }
 
   return (
-    <AuthScreen
+    <SetupScreen
       title={t('auth.accountType.title')}
       actions={<HeaderTextButton label={t('common.signOut')} onPress={() => void signOutToWelcome(router)} />}
-      footer={
-        <Button
-          label={t('common.continue')}
-          variant="primary"
-          size="lg"
-          fullWidth
-          // Until the referral field has read the sign-up draft, a talent's
-          // code would be missing from the call.
-          disabled={!selected || !referral.ready}
-          loading={submitting}
-          onPress={() => void onContinue()}
-        />
-      }
     >
-      <Text variant="callout" tone="secondary">
-        {t('auth.accountType.subtitle')}
-      </Text>
-      <Stack gap={3} accessibilityRole="radiogroup">
-        {choices.map(({ type, available }) => (
-          <OptionRow
-            key={type}
-            title={t(`auth.accountType.${type}.title`)}
-            subtitle={t(`auth.accountType.${type}.sub`)}
-            selected={selected === type}
-            disabled={!available || submitting}
-            trailing={available ? undefined : <Tag label={t('auth.accountType.comingSoon')} />}
-            onPress={() => {
-              setPicked(type);
-              setMessage(null);
-            }}
-          />
-        ))}
-      </Stack>
-      {/* Moved here from Create account (2026-12-22), beside the Parent / guardian choice. */}
-      <Text variant="footnote" tone="secondary">
-        {t('auth.accountType.childNote')}
-      </Text>
+      <ListGroup>
+        {choices.map(({ type, available }) => {
+          const title = t(`auth.accountType.${type}.title`);
+          return (
+            <ListRow
+              key={type}
+              icon={ROW_ICONS[type]}
+              title={title}
+              subtitle={t(`auth.accountType.${type}.sub`)}
+              disabled={!available || submitting}
+              trailing={
+                sending === type ? (
+                  <ActivityIndicator color={theme.text.secondary} />
+                ) : available ? undefined : (
+                  <Tag label={t('auth.accountType.comingSoon')} />
+                )
+              }
+              chevron={available && sending !== type}
+              onPress={() => void choose(type)}
+              accessibilityLabel={
+                available ? undefined : `${title}, ${t('auth.accountType.comingSoon')}`
+              }
+            />
+          );
+        })}
+      </ListGroup>
       <ReferralCodeField field={referral} disabled={submitting} />
       <FormMessage message={message} />
-    </AuthScreen>
+    </SetupScreen>
   );
 }

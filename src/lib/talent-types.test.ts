@@ -8,6 +8,7 @@ import {
   isKnownTalentCategory,
   offeredCategories,
   PRE_SET3_TALENT_CATEGORIES,
+  SETUP_TALENT_CATEGORIES,
   talentTypesServerOf,
   visibleTalentPrompts,
 } from './talent-types';
@@ -128,5 +129,17 @@ describe('addVoiceActing', () => {
   it('adds VOICE_OVER once', () => {
     expect(addVoiceActing(['ACTOR'])).toEqual(['ACTOR', 'VOICE_OVER']);
     expect(addVoiceActing(['VOICE_OVER'])).toEqual(['VOICE_OVER']);
+  });
+});
+
+describe('SETUP_TALENT_CATEGORIES (the setup\'s "What do you do?" list)', () => {
+  it('is today\'s pickable list until the taxonomy moves to the five', () => {
+    expect(SETUP_TALENT_CATEGORIES).toEqual(PICKABLE_TALENT_CATEGORIES);
+  });
+
+  it('never offers the transitional MODEL or a legacy value', () => {
+    for (const value of ['MODEL', 'DANCER', 'SINGER', 'PRESENTER', 'PROMOTER']) {
+      expect(SETUP_TALENT_CATEGORIES).not.toContain(value);
+    }
   });
 });
