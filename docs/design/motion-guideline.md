@@ -11,8 +11,7 @@ Motion marks a **state change the person just caused or needs to notice**. These
 | --- | --- | --- |
 | Tab select | a tab becomes the selected tab | one bounce / scale on the icon |
 | Tile select | a press picks a category tile, an account-type card, a checkbox, a radio, a bookmark | one bounce / scale on the tile's icon (or its box) |
-| Success | a verification is submitted or approved, a booking is accepted, a project is sent for review | one bounce / scale on the confirming icon, or one entrance on the success art |
-| Empty state | a list has nothing in it and its illustration appears | one entrance on the illustration |
+| Success | a verification is submitted or approved, a booking is accepted, a project is sent for review | one bounce / scale on the confirming icon, or the success screen's circle popping in with its check drawing itself |
 | New badge | an unread count appears where there was none | one bounce / scale on the badge's icon |
 
 Where each one is wired today is in [Where it plays](#where-it-plays).
@@ -23,9 +22,8 @@ Rules:
 - **Never looping, never ambient.** No pulsing, breathing or idle animation. Spinners and
   skeletons show progress and are not covered by this page.
 - **Only on the change.** Not on first mount, not on a re-render, not on deselect, not when a screen
-  regains focus with the same state. The two exceptions are arrivals that *are* the change: an
-  empty state's entrance plays when it appears, and a success screen's art plays when the screen
-  opens (`playOnMount`).
+  regains focus with the same state. The exception is an arrival that *is* the change: a success
+  screen's mark plays when the screen opens. Empty states do not move.
 - **Only what the person caused.** A tile moves for the press that selected it, not for picks
   restored from storage after mount or a server refresh (`useSelectIconTrigger`).
 - **Never blocks.** Touches are handled immediately; nothing waits for an animation to end.
@@ -38,7 +36,8 @@ Rules:
 | --- | --- | --- |
 | iOS, SF Symbols | SF Symbol effect through `expo-symbols` `animationSpec` | `bounce`, played once (system timing) |
 | Android, and any custom glyph | Reanimated transform on the icon | scale `0.86 → 1`, spring, 200 ms, damping ratio `0.6` |
-| Entrance (empty states, success art), any platform | Reanimated opacity + scale | opacity `0 → 1`, scale `0.96 → 1`, `motion.duration.base` (220 ms), `motion.easing.standard` |
+| Success mark (`SuccessMark`), any platform | Reanimated opacity + scale, then the check's stroke offset | the circle: opacity `0 → 1`, scale `0.7 → 1`, 650 ms on `motion.easing.spring`; the check draws 130 ms later over 700 ms, ease (`src/design/success-moment.ts`) |
+| Entrance (the remaining page art), any platform | Reanimated opacity + scale | opacity `0 → 1`, scale `0.96 → 1`, `motion.duration.base` (220 ms), `motion.easing.standard` |
 | Fades (cross-platform, non-icon) | Reanimated opacity | `motion.duration.base` (220 ms), `motion.easing.standard` |
 
 Web plays no icon motion.
@@ -85,7 +84,7 @@ Every animated icon goes through one primitive, `AnimatedIcon`
 | --- | --- |
 | `trigger` | Plays when it changes to an "on" value. `null`, `undefined` and `false` are "off": changing to them is silent (deselect). The same value again (a re-render) is silent. A counter works: every bump plays. |
 | `effect` | `IconEffects.Bounce` (default; select, success) or `IconEffects.Appear` (entrance). |
-| `playOnMount` | Also play when it first mounts. Only for arrivals that are the change (empty state, success screen). Off by default. |
+| `playOnMount` | Also play when it first mounts. Only for arrivals that are the change (a success screen). Off by default. |
 | `symbol` | `{ name, size, color }` of an SF Symbol: iOS plays the native bounce. |
 | children | Any other glyph (SVG, Material icon, a checkbox box): Reanimated spring everywhere. |
 | `style` | Style of the wrapping view (it can be the icon's own box, e.g. a checkbox). |
@@ -103,10 +102,10 @@ Every animated icon goes through one primitive, `AnimatedIcon`
      selection after a press that selected nothing (a list at its cap, a failed save) stay silent.
    - **Success on an icon that stays on screen:** a pure function that maps the state to the
      trigger, `null` for states that are not a success (e.g. `verificationSuccessTrigger`).
-   - **Empty state / success art:** `effect={IconEffects.Appear}` and `playOnMount`, set only when
-     the art is news (e.g. `bookingAcceptedWhileOpen`). If the host can hide the art and show it
-     again (big text, rotation), spread `useFirstEntrance(entrance)` onto `AnimatedIcon` instead,
-     so the entrance plays only the first time; a host higher up latches through `onShown`.
+   - **Success art:** `effect={IconEffects.Appear}` and `playOnMount`, set only when the art is
+     news. If the host can hide the art and show it again (big text, rotation), spread
+     `useFirstEntrance(entrance)` onto `AnimatedIcon` instead, so the entrance plays only the first
+     time. A new success screen uses `SuccessScreen`, whose mark plays its own entrance.
 4. Wrap the glyph so the wrapper hugs it (`alignSelf: 'flex-start'` in a stretched column), or
    the scale will pull it toward the middle of its row.
 5. Put any new decision in a pure, tested function (`src/lib`, `src/design`), never inline.
@@ -137,10 +136,8 @@ again).
 | Tile select | `src/screens/client-links/PersonPickRow.tsx` (circle) | press or VoiceOver activate ticks the person |
 | Tile select | `src/screens/search/RoleTile.tsx` `BookmarkButton` (bookmark, outline → filled) | press saves the role (the role page saves from the floating action bar instead) |
 | Success | `src/screens/verification/VerificationStateIcon.tsx` with `playOnSuccess` (verification status page: summary and rows) | state changes into in review (just submitted) or approved |
-| Success | `src/design/components/SuccessMark.tsx` (Account ready, the end of the talent and producer setup: the circle pops, the tick draws) | the screen opens |
-| Success | `app/bookings/[id].tsx` "booked" art | the booking became accepted while the page was open |
-| Success | `app/projects/[id]/submitted.tsx` film-reel art (`PageIllustration entrance`) | the screen opens (it only opens after submitting) |
-| Empty state | `src/design/illustrations/StateIllustration.tsx` (every list's empty state) | the illustration appears |
+| Success | `src/screens/detail/SuccessScreen.tsx` `SuccessMark` (application sent, offer accepted, project sent for review, account ready at the end of the talent and producer setup) | the screen opens (it only opens after the action) |
+| Success | `app/plan/updated.tsx` page art (`PageIllustration entrance`), until that screen goes | the screen opens |
 
 Not animated, on purpose: toasts (they already have their own entrance and no icon), rows whose
 check only appears on the picked row in a picker sheet (the sheet usually closes on pick, and a
@@ -150,8 +147,9 @@ every focus refresh).
 
 ## Checklist for review
 
-- Goes through `AnimatedIcon`; no hand-rolled `Animated.View` springs for icons.
-- Fires once per change; not on mount (unless it is an empty state or success arrival),
+- Goes through `AnimatedIcon`; no hand-rolled `Animated.View` springs for icons. The one exception
+  is `SuccessMark`, whose check draws itself, which `AnimatedIcon` does not do.
+- Fires once per change; not on mount (unless it is a success arrival),
   re-render, deselect, or a selection the person did not press for.
 - Reduce Motion: no movement at all, state still obvious.
 - No loop, no second element moving, no new haptic.

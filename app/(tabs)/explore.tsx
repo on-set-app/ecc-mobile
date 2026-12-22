@@ -19,6 +19,7 @@ import {
 import {
   Button,
   Chip,
+  EmptyState,
   RoundButton,
   ScreenHeader,
   ScreenShell,
@@ -42,24 +43,17 @@ import {
 import { inPairs } from '@/src/lib/role-tile';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import {
-  decodeFiltersParam,
-  encodeFiltersParam,
-  feedFromFilters,
-  filtersFromFeed,
-} from '@/src/lib/saved-search';
-import {
   listOpenRoles,
   listSavedRoles,
   saveRole,
   unsaveRole,
 } from '@/src/lib/discovery-client';
-import { EmptyMessage } from '@/src/screens/my-application/rows';
 import { RoleTile, TileGridRow } from '@/src/screens/search/RoleTile';
 import { RoleFilterSheet, type RoleFilters } from '@/src/screens/search/RoleFilterSheet';
 import { RolesSegmentList, type RolesSegmentKind } from '@/src/screens/search/RolesSegmentList';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import type { DiscoverSort } from '@/src/shared/enums';
-import { ensureProjectTypesFresh, useProjectTypes } from '@/src/store/project-types';
+import { useProjectTypes } from '@/src/store/project-types';
 
 // =============================================================================
 // Talent Roles tab.
@@ -79,10 +73,6 @@ import { ensureProjectTypesFresh, useProjectTypes } from '@/src/store/project-ty
 // (Home / Search / Chat / Me) together with the deep-link aliases
 // that make the rename safe — they are the same change and belong in the
 // same phase. Only the visible label moves now.
-//
-// ON-SET 2 (T-04 / T-05): a narrowed feed offers "Save search" (T-05 sheet,
-// filters carried as one encoded param), and opening a saved search lands
-// here with `?savedFilters=…&savedName=…`, applied exactly, then cleared.
 // =============================================================================
 
 type RolesSegment = 'all' | RolesSegmentKind;
@@ -124,11 +114,7 @@ function SearchScreen() {
   const router = useRouter();
   const toast = useToast();
 
-  const {
-    tab: tabParam,
-    savedFilters: savedFiltersParam,
-    savedName: savedNameParam,
-  } = useLocalSearchParams<{ tab?: string; savedFilters?: string; savedName?: string }>();
+  const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
 
   const [sort, setSort] = useState<DiscoverSort>('MATCH');
   const [queryText, setQueryText] = useState('');
@@ -306,41 +292,6 @@ function SearchScreen() {
       router.push('/saved' as never);
     }, [tabParam, router]),
   );
-
-  // A saved search opened from Saved › Searches: apply its exact filters and
-  // text, then clear the params so a later return to the tab keeps whatever
-  // the talent changes next.
-  useFocusEffect(
-    useCallback(() => {
-      if (!savedFiltersParam) return;
-      const decoded = decodeFiltersParam(savedFiltersParam);
-      router.setParams({ savedFilters: '', savedName: '' });
-      if (!decoded) return;
-      const state = feedFromFilters(decoded);
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      setFilters(state.filters);
-      setQueryText(state.q);
-      setAppliedQuery(state.q);
-      restart();
-      if (savedNameParam) {
-        toast.showInfo(t('savedSearches.showing', { name: isolate(savedNameParam) }));
-      }
-    }, [savedFiltersParam, savedNameParam, router, restart, toast, t]),
-  );
-
-  /** T-05: save what the feed is showing now, said the way this server takes it. */
-  const openSaveSearch = useCallback(() => {
-    void (async () => {
-      // As a project save does: a recent answer about the list decides the body.
-      const types = await ensureProjectTypesFresh();
-      const forServer = projectTypeFilterForServer(filters, types.support, types.index);
-      const current = filtersFromFeed({ filters: forServer, q: appliedQuery });
-      router.push({
-        pathname: '/saved-searches/edit',
-        params: { filters: encodeFiltersParam(current) },
-      } as never);
-    })();
-  }, [filters, appliedQuery, router]);
 
   const segmentRef = useRef<RolesSegment>(segment);
   const onSegmentChange = useCallback(
@@ -583,7 +534,7 @@ function SearchScreen() {
         />
       </View>
 
-      {/* The order of the grid, and saving what it shows. */}
+      {/* The order of the grid. */}
       {segment === 'all' ? (
         <ScrollView
           horizontal
@@ -593,14 +544,6 @@ function SearchScreen() {
         >
           {sortChip('MATCH', t('search.sort.match'))}
           {sortChip('NEWEST', t('search.sort.newest'))}
-          {filterCount > 0 || appliedQuery.length >= SEARCH_MIN_LENGTH ? (
-            <Chip
-              label={t('savedSearches.saveSearch')}
-              size="sm"
-              onPress={openSaveSearch}
-              accessibilityLabel={t('savedSearches.saveSearchA11y')}
-            />
-          ) : null}
         </ScrollView>
       ) : null}
     </Stack>
@@ -669,60 +612,40 @@ function SearchScreen() {
               <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
             </View>
           ) : load.status === 'error' ? (
-            <EmptyMessage title={t('explore.errorLoad')} body={load.message}>
-              <Button
-                label={t('explore.retry')}
-                variant="secondary"
-                size="md"
-                onPress={() => {
+            <EmptyState
+              message={load.message}
+              action={{
+                label: t('explore.retry'),
+                onPress: () => {
                   setLoad({ status: 'loading' });
                   void refresh();
-                }}
-              />
-            </EmptyMessage>
+                },
+              }}
+            />
           ) : (
-            <EmptyMessage
-              illustrated
-              title={
+            // Saving a search that found nothing stays in the header's chips.
+            <EmptyState
+              message={
                 isFiltered && filterCount === 0
                   ? t('search.emptyQuery', { query: isolate(appliedQuery) })
                   : isFiltered
                     ? t('search.emptyFiltered')
                     : t('explore.empty')
               }
-              body={
-                isFiltered && filterCount === 0
-                  ? t('search.emptyQueryHint')
-                  : isFiltered
-                    ? t('search.emptyFilteredHint')
-                    : t('explore.emptyHint')
+              action={
+                isFiltered
+                  ? {
+                      label: filterCount === 0 ? t('search.clearSearch') : t('search.clearFilters'),
+                      onPress: () => {
+                        setFilters({});
+                        setQueryText('');
+                        setAppliedQuery('');
+                        restart();
+                      },
+                    }
+                  : undefined
               }
-            >
-              {isFiltered ? (
-                <Button
-                  label={filterCount === 0 ? t('search.clearSearch') : t('search.clearFilters')}
-                  variant="secondary"
-                  size="md"
-                  onPress={() => {
-                    setFilters({});
-                    setQueryText('');
-                    setAppliedQuery('');
-                    restart();
-                  }}
-                />
-              ) : null}
-              {/* Zero results offer to save the search, so the talent hears
-                  when a matching role is posted. */}
-              {isFiltered ? (
-                <Button
-                  label={t('savedSearches.saveSearch')}
-                  variant="ghost"
-                  size="md"
-                  onPress={openSaveSearch}
-                  accessibilityLabel={t('savedSearches.saveSearchA11y')}
-                />
-              ) : null}
-            </EmptyMessage>
+            />
           )
         }
         ListFooterComponent={

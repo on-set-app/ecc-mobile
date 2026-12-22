@@ -111,7 +111,45 @@ const glass = {
       { light: 'rgba(244, 240, 233, 0.95)', dark: 'rgba(34, 33, 31, 0.95)' },
     ],
   },
+  // On a photo (Welcome). The same in every theme and carrying the light
+  // `onMedia` inks; the material draws their glass dark in both themes.
+  /** The frosted panel over a photo. Carries `onMedia.primary` and `onMedia.body`. */
+  mediaPanel: {
+    solid: { light: '#2C221C', dark: '#2C221C' },
+    edge: { light: 'rgba(255, 255, 255, 0.33)', dark: 'rgba(255, 255, 255, 0.33)' },
+    veil: [
+      { light: 'rgba(74, 56, 48, 0.8)', dark: 'rgba(74, 56, 48, 0.8)' },
+      { light: 'rgba(32, 24, 16, 0.82)', dark: 'rgba(32, 24, 16, 0.82)' },
+    ],
+  },
+  /** A secondary button inside the media panel: clear glass with a light rim. */
+  mediaButton: {
+    solid: { light: '#3B302A', dark: '#3B302A' },
+    edge: { light: 'rgba(255, 255, 255, 0.3)', dark: 'rgba(255, 255, 255, 0.3)' },
+    veil: [
+      { light: 'rgba(255, 255, 255, 0.12)', dark: 'rgba(255, 255, 255, 0.12)' },
+      { light: 'rgba(255, 255, 255, 0)', dark: 'rgba(255, 255, 255, 0)' },
+    ],
+  },
+  /** A small pill standing on the photo itself (Skip): smoked, so its label holds on any photo. */
+  mediaPill: {
+    solid: { light: '#2C221C', dark: '#2C221C' },
+    edge: { light: 'rgba(255, 255, 255, 0.33)', dark: 'rgba(255, 255, 255, 0.33)' },
+    veil: [
+      { light: 'rgba(28, 22, 18, 0.62)', dark: 'rgba(28, 22, 18, 0.62)' },
+      { light: 'rgba(28, 22, 18, 0.62)', dark: 'rgba(28, 22, 18, 0.62)' },
+    ],
+  },
 } as const satisfies Record<string, MaterialTone>;
+
+/** The glass tones drawn on a photo: fixed in both themes, light ink, dark glass. */
+export const MEDIA_GLASS_TONES = ['mediaPanel', 'mediaButton', 'mediaPill'] as const;
+export type MediaGlassTone = (typeof MEDIA_GLASS_TONES)[number];
+
+/** Whether a glass tone sits on a photo (see MEDIA_GLASS_TONES). */
+export function isMediaGlassTone(tone: string): tone is MediaGlassTone {
+  return (MEDIA_GLASS_TONES as readonly string[]).includes(tone);
+}
 
 export const color = {
   // ==========================================================================
@@ -226,6 +264,8 @@ export const color = {
     primary: '#FFFFFF',
     secondary: 'rgba(255, 255, 255, 0.86)',
     faint: 'rgba(255, 255, 255, 0.38)',
+    /** Reading text on the media panel: a warm white. */
+    body: 'rgba(243, 236, 224, 0.92)',
   },
   scrim: {
     soft: 'rgba(22, 21, 20, 0.32)',
@@ -258,6 +298,39 @@ export const color = {
 
   /** The ripple that spreads from a touch on glass and on the amber primary. */
   ripple: { light: 'rgba(255, 255, 255, 0.4)', dark: 'rgba(255, 255, 255, 0.14)' },
+
+  /**
+   * The success moment (SuccessScreen): the ivory glass circle and its
+   * check, the body ink, and the texture behind them.
+   */
+  successMoment: {
+    /** The circle's radial fill, from the lit top-start to the rim; the same in both schemes. */
+    circle: {
+      light: 'rgba(255, 254, 249, 0.87)',
+      middle: 'rgba(230, 210, 168, 0.49)',
+      rim: 'rgba(216, 190, 167, 0.5)',
+    },
+    /** The circle's solid twin (Reduce Transparency, Increase Contrast). */
+    circleSolid: { light: '#EFE3CC', dark: '#D9C7A6' },
+    circleEdge: '#FFFFFF',
+    /** The two halo rings around the circle, inner then outer. */
+    halo: ['rgba(255, 255, 255, 0.27)', 'rgba(255, 255, 255, 0.145)'],
+    /** The warm drop under the circle. */
+    shadow: 'rgba(164, 122, 60, 0.25)',
+    /** The drawn check: warm brown, or near-black on the ivory circle in dark. */
+    check: { light: '#865825', dark: '#241B12' },
+    /** The line under the title. */
+    body: { light: '#655B4B', dark: '#FFFFFF' },
+    /**
+     * The lightest and darkest points of the texture behind the screen, over
+     * every frame and the still (ivory in light; amber at 0.45 over the
+     * canvas in dark). scripts/check-contrast.ts checks the text on both.
+     */
+    texture: {
+      lightest: { light: '#FCF8ED', dark: '#5C5446' },
+      darkest: { light: '#E5D3BB', dark: '#121110' },
+    },
+  },
 
   /** Shadow colours, from faint (cards) to strong (bars and sheets). */
   shadow: {
@@ -417,6 +490,8 @@ export const radius = {
   hero: 25,
   /** Sheets. */
   xl: 30,
+  /** The frosted panel over a photo (Welcome). */
+  panel: 32,
   /** The tab bar and the floating dock. */
   bar: 35,
   pill: 999,

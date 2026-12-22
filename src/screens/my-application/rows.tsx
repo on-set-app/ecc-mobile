@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { useCallback, type ReactNode } from 'react';
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
@@ -15,7 +15,6 @@ import {
   useToast,
   VerifiedMark,
 } from '@/src/design/components';
-import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { applicationStatusTone } from '@/src/design/status-tones';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -208,35 +207,5 @@ export function InvitationCard({
         </View>
       </Stack>
     </Surface>
-  );
-}
-
-/** A quiet empty or error state: art, a title, a line and one action. No box. */
-export function EmptyMessage({
-  title,
-  body,
-  children,
-  illustrated = false,
-}: {
-  title: string;
-  body: string;
-  children?: ReactNode;
-  illustrated?: boolean;
-}) {
-  return (
-    <Stack
-      gap={3}
-      accessibilityLiveRegion="polite"
-      style={{ alignItems: 'center', paddingTop: space[8], paddingHorizontal: space[4] }}
-    >
-      {illustrated ? <StateIllustration kind="next-scene" /> : null}
-      <Text variant="title3" align="center">
-        {title}
-      </Text>
-      <Text variant="callout" tone="secondary" align="center">
-        {body}
-      </Text>
-      {children}
-    </Stack>
   );
 }

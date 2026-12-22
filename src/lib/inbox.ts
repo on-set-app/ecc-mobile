@@ -185,30 +185,16 @@ export function markAllReadToastKey(count: number): string {
   return count > 0 ? MarkAllReadToasts.CaughtUp : MarkAllReadToasts.NothingUnread;
 }
 
-export interface InboxEmptyCopy {
-  titleKey: string;
-  hintKey: string;
-}
-
 /**
- * The empty state for every filter. A search names what found nothing, in
- * any tab; a tab says what would land there; All with nothing at all says
- * how a conversation starts, in the viewer's role.
+ * The inbox's empty line for every filter (one short phrase, centred in the
+ * list). A search names what found nothing, in any tab; a tab says what
+ * would land there; All says there are no conversations yet.
  */
-export function inboxEmptyCopy(tab: InboxTab, search: string, isProducer: boolean): InboxEmptyCopy {
-  if (threadSearchParam(search)) {
-    return { titleKey: 'messaging.emptySearch.title', hintKey: 'messaging.emptySearch.hint' };
-  }
-  if (tab === InboxTabs.Unread) {
-    return { titleKey: 'messaging.emptyUnread.title', hintKey: 'messaging.emptyUnread.hint' };
-  }
-  if (tab === InboxTabs.Pinned) {
-    return { titleKey: 'messaging.emptyPinned.title', hintKey: 'messaging.emptyPinned.hint' };
-  }
-  return {
-    titleKey: 'messaging.empty',
-    hintKey: isProducer ? 'messaging.emptyHintProducer' : 'messaging.emptyHint',
-  };
+export function inboxEmptyKey(tab: InboxTab, search: string): string {
+  if (threadSearchParam(search)) return 'messaging.emptySearch';
+  if (tab === InboxTabs.Unread) return 'messaging.emptyUnread';
+  if (tab === InboxTabs.Pinned) return 'messaging.emptyPinned';
+  return 'messaging.empty';
 }
 
 export const PageFailures = {

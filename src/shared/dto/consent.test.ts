@@ -10,7 +10,6 @@ import { TokenPair } from './auth';
 import { CreateApplicationInput } from './application';
 import { IssueBookingInput } from './booking';
 import { ConsentsInput, MyConsentPageEnvelope, MyConsentViewSchema } from './consent';
-import { PlanViewSchema, SetPlanInput } from './plan';
 import { SubmitProjectInput } from './project';
 import { CreateReportInput } from './report';
 
@@ -32,6 +31,12 @@ describe('consent constants', () => {
     expect(ConsentKindValues).toHaveLength(8);
   });
 
+  it('still names the plan confirmation of old rows, but never ticks it', () => {
+    expect(isConsentKind('PLAN_CONFIRMATION')).toBe(true);
+    expect(ConsentTickKindValues as readonly string[]).not.toContain('PLAN_CONFIRMATION');
+    expect(ConsentsInput.safeParse([{ kind: 'PLAN_CONFIRMATION', version: '2026-12-21' }]).success).toBe(false);
+  });
+
   it('names the five contexts a tick is stored for', () => {
     expect(ConsentContextTypeValues).toEqual(['APPLICATION', 'PROJECT', 'BOOKING', 'REPORT', 'PLAN_CHANGE']);
   });
@@ -50,7 +55,7 @@ describe('consents input', () => {
     expect(ConsentsInput.safeParse([{ ...TICK, version: 'x'.repeat(41) }]).success).toBe(false);
   });
 
-  it('is optional on the four actions and on the plan change', () => {
+  it('is optional on the four actions', () => {
     expect(CreateApplicationInput.safeParse({}).success).toBe(true);
     expect(CreateApplicationInput.safeParse({ consents: [TICK] }).success).toBe(true);
     expect(IssueBookingInput.safeParse({}).success).toBe(true);
@@ -62,8 +67,6 @@ describe('consents input', () => {
     expect(
       CreateReportInput.safeParse({ subjectType: 'PROJECT', subjectId: 'p1', reason: 'SPAM' }).success,
     ).toBe(true);
-    expect(SetPlanInput.safeParse({ plan: 'PRO' }).success).toBe(true);
-    expect(SetPlanInput.safeParse({ plan: 'GOLD' }).success).toBe(false);
   });
 });
 
@@ -88,12 +91,6 @@ describe('GET /v1/me/consents', () => {
 });
 
 describe('plans', () => {
-  it('reads the plan view', () => {
-    expect(PlanViewSchema.safeParse({ plan: 'FREE', planChangedAt: null }).success).toBe(true);
-    expect(PlanViewSchema.safeParse({ plan: 'PRO', planChangedAt: '2026-12-21T10:00:00.000Z' }).success).toBe(true);
-    expect(PlanViewSchema.safeParse({ plan: 'TRIAL', planChangedAt: null }).success).toBe(false);
-  });
-
   it('keeps plan and planChangedAt optional on the token pair user', () => {
     const base = {
       accessToken: 'a',

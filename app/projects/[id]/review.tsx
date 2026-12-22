@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo, ScrollView, View, type ScrollViewInstance } from 'react-native';
 
-import { useMotionAllowed } from '@/hooks/use-motion-effects';
+import { useMotionAllowed } from '@/hooks/use-motion-allowed';
 import {
   BottomBar,
   Button,
@@ -20,7 +20,6 @@ import {
   useToast,
 } from '@/src/design/components';
 import { usePayLabel } from '@/src/design/components/PayBadge';
-import { PageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { FIELDS_NEED_ATTENTION_KEY } from '@/src/lib/form-errors';
@@ -428,9 +427,6 @@ function ReviewScreen() {
       >
         <WizardSteps current={PROJECT_WIZARD_STEPS.REVIEW} />
 
-        {/* The open slate holds the hero slot (decision 11): projects carry
-            no cover photo. */}
-        <PageIllustration kind="slate-open" />
         {/* The project as one card, as the talent will meet it: the type
             tile (decorative: the line under the title names the type), the
             title, and the brief. A lone card: it may own glass. */}

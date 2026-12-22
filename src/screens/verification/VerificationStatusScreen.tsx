@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { RefreshControl } from 'react-native';
 
 import { Button, ListGroup, ListRow, Stack, Text } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { verificationStateMeta } from '@/src/design/verification-state';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -68,8 +67,6 @@ import { VerificationStateIcon } from './VerificationStateIcon';
 // documents its entity type is verified with, each with its own action. A
 // server without the summary route (404) keeps the list above, unchanged.
 // =============================================================================
-
-const ARTWORK = { producer: 'production-papers', talent: 'crew-pass' } as const;
 
 type Load =
   | { status: 'loading' }
@@ -270,16 +267,14 @@ function StatusBody({
   if (page.empty) {
     return (
       <>
-        <WithPageIllustration kind={ARTWORK[audience]}>
-          <Stack gap={2}>
-            <Text variant="title3" accessibilityRole="header">
-              {t('verification.status.empty.title')}
-            </Text>
-            <Text variant="callout" tone="secondary">
-              {t(`verification.status.empty.${audience}`)}
-            </Text>
-          </Stack>
-        </WithPageIllustration>
+        <Stack gap={2}>
+          <Text variant="title3" accessibilityRole="header">
+            {t('verification.status.empty.title')}
+          </Text>
+          <Text variant="callout" tone="secondary">
+            {t(`verification.status.empty.${audience}`)}
+          </Text>
+        </Stack>
         {actionButton}
       </>
     );
@@ -290,11 +285,9 @@ function StatusBody({
     const approved = t(verificationStateMeta('approved').labelKey);
     return (
       <>
-        <WithPageIllustration kind={ARTWORK[audience]}>
-          <Text variant="title3" accessibilityRole="header">
-            {approved}
-          </Text>
-        </WithPageIllustration>
+        <Text variant="title3" accessibilityRole="header">
+          {approved}
+        </Text>
         <ListGroup>
           <ListRow
             title={t('verification.status.title')}
@@ -310,11 +303,9 @@ function StatusBody({
   const inReview = page.rows.some((row) => row.state === 'inReview');
   return (
     <>
-      <WithPageIllustration kind={ARTWORK[audience]}>
-        <Text variant="callout" tone="secondary">
-          {t('verification.status.intro')}
-        </Text>
-      </WithPageIllustration>
+      <Text variant="callout" tone="secondary">
+        {t('verification.status.intro')}
+      </Text>
       <ListGroup footer={inReview ? t('verification.status.inReviewNote') : undefined}>
         {page.rows.map((row) => (
           <VerificationCheckRow key={row.id} row={row} lang={lang} />

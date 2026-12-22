@@ -52,7 +52,7 @@ export const PRE_SET3_TALENT_CATEGORIES = [
 /**
  * The categories a picker shows. New picks come from the nine (the old five
  * on a pre-set-3 server); a value already held that isn't among them — MODEL
- * on a stored role, profile or saved search, or a value from a server ahead
+ * on a stored role or profile, or a value from a server ahead
  * of this build — is listed after them so it stays visible and can be
  * removed, but it is never offered otherwise (§1.2).
  */

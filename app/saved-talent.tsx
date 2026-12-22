@@ -21,12 +21,12 @@ import {
 
 import {
   Button,
+  EmptyState,
   Stack,
   Text,
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
-import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -67,7 +67,7 @@ import { SAVED_TALENT_PAGE_DEFAULT, type SavedTalentRow } from '@/src/shared/dto
 //
 // Remove: swipe a row toward its start edge, its "Remove from saved"
 // VoiceOver / TalkBack action, or a long press. The house delete-with-Undo
-// (src/lib/deferred-commit.ts, as Saved searches): the row goes at once with
+// (src/lib/deferred-commit.ts): the row goes at once with
 // an Undo toast and the DELETE waits for the window to close; Undo cancels
 // it and nothing is sent. A failed DELETE brings the row back. The removals
 // live in one store for the app (below), so this screen opened again inside
@@ -315,23 +315,14 @@ function SavedTalentScreen() {
         onEndReachedThreshold={END_REACHED_THRESHOLD}
         ListEmptyComponent={
           !showsEmptyState(visible.length, state.nextCursor) ? undefined : (
-            <View style={styles.empty}>
-              <Stack gap={3} style={{ alignItems: 'center' }}>
-                <StateIllustration kind="next-scene" />
-                <Text variant="title3" align="center" accessibilityRole="header">
-                  {t('talentSaved.list.emptyTitle')}
-                </Text>
-                <Text variant="callout" tone="secondary" align="center">
-                  {t('talentSaved.list.emptyBody')}
-                </Text>
-                <Button
-                  label={t('talentSaved.list.browse')}
-                  variant="secondary"
-                  size="md"
-                  onPress={() => router.navigate('/(tabs)/discover' as never)}
-                />
-              </Stack>
-            </View>
+            <EmptyState
+              message={t('talentSaved.list.emptyTitle')}
+              action={{
+                label: t('talentSaved.list.browse'),
+                onPress: () => router.navigate('/(tabs)/discover' as never),
+              }}
+              style={styles.empty}
+            />
           )
         }
         ListFooterComponent={footer}
@@ -358,7 +349,7 @@ function RowSeparator() {
 
 const styles = StyleSheet.create({
   content: { paddingTop: space[2], paddingBottom: space[16] },
-  empty: { paddingVertical: space[8], paddingHorizontal: space[4] },
+  empty: { marginHorizontal: space[4] },
   footerRetry: { alignItems: 'center', paddingVertical: space[4], paddingHorizontal: space[4] },
 });
 

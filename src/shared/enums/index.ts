@@ -551,8 +551,9 @@ export const NotificationTypeValues = [
   'CONTENT_HIDDEN',
   'CONTENT_RESTORED',
   'REPORT_RESOLVED',
-  // ON-SET 2 (T-05): roles went live for a saved search. Opens /saved?seg=searches.
-  'SAVED_SEARCH_MATCH',
+  // Saved searches were removed from the app (2026-12-22). An old
+  // SAVED_SEARCH_MATCH notice still arrives as a plain string and opens
+  // Saved roles (src/lib/notice-route.ts).
   // ON-SET 2 (R-18): a client sent picks through a client link. Opens /client-links/:id.
   'CLIENT_PICKS_RECEIVED',
   // Round 4 set 2: a producer approval runs out 12 months after it was
@@ -606,7 +607,6 @@ export const NotificationTypes = {
   ContentHidden: 'CONTENT_HIDDEN',
   ContentRestored: 'CONTENT_RESTORED',
   ReportResolved: 'REPORT_RESOLVED',
-  SavedSearchMatch: 'SAVED_SEARCH_MATCH',
   ClientPicksReceived: 'CLIENT_PICKS_RECEIVED',
   ProducerVerificationExpiring: 'PRODUCER_VERIFICATION_EXPIRING',
   ProducerVerificationExpired: 'PRODUCER_VERIFICATION_EXPIRED',
@@ -680,7 +680,9 @@ export const NotificationSubjectTypeValues = [
   'profile',
   'message',
   'report',
-  // ON-SET 2 (T-05) — a saved search's new-roles alert.
+  // ON-SET 2 (T-05) — a saved search's new-roles alert. Saved searches were
+  // removed from the app, but stored notices still carry it and this list
+  // is a strict enum on NotificationView, so it stays parseable.
   'saved_search',
 ] as const;
 export type NotificationSubjectType = (typeof NotificationSubjectTypeValues)[number];

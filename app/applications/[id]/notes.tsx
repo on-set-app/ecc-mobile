@@ -12,7 +12,6 @@ import {
   Text,
   useToast,
 } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -289,42 +288,40 @@ function ApplicantNotesSheet() {
           keyboardShouldPersistTaps="handled"
         >
           <Stack gap={6}>
-            <WithPageIllustration kind="notebook">
-              {canWrite ? (
-                <Input
-                  label={t('applicantNotes.fieldLabel')}
-                  placeholder={t('applicantNotes.placeholder')}
-                  helper={t('applicantNotes.helper')}
-                  value={draft}
-                  onChangeText={setDraft}
-                  multiline
-                  maxLength={APPLICATION_NOTE_MAX_LENGTH}
-                  editable={!saving}
-                />
-              ) : permissionFailed ? (
-                <View accessibilityLiveRegion="polite" style={{ gap: space[2], alignItems: 'flex-start' }}>
-                  <Text variant="callout" tone="secondary">
-                    {t('applications.producer.contextFailed')}
-                  </Text>
-                  <Button
-                    label={t('common.retry')}
-                    variant="secondary"
-                    size="sm"
-                    onPress={() => {
-                      setPermissionFailed(false);
-                      setPermissionRead((n) => n + 1);
-                    }}
-                  />
-                </View>
-              ) : permission !== null ? (
+            {canWrite ? (
+              <Input
+                label={t('applicantNotes.fieldLabel')}
+                placeholder={t('applicantNotes.placeholder')}
+                helper={t('applicantNotes.helper')}
+                value={draft}
+                onChangeText={setDraft}
+                multiline
+                maxLength={APPLICATION_NOTE_MAX_LENGTH}
+                editable={!saving}
+              />
+            ) : permissionFailed ? (
+              <View accessibilityLiveRegion="polite" style={{ gap: space[2], alignItems: 'flex-start' }}>
                 <Text variant="callout" tone="secondary">
-                  {t('applicantNotes.readOnly')}
+                  {t('applications.producer.contextFailed')}
                 </Text>
-              ) : (
-                // Reading the permission: room for the field, nothing to act on.
-                <View />
-              )}
-            </WithPageIllustration>
+                <Button
+                  label={t('common.retry')}
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => {
+                    setPermissionFailed(false);
+                    setPermissionRead((n) => n + 1);
+                  }}
+                />
+              </View>
+            ) : permission !== null ? (
+              <Text variant="callout" tone="secondary">
+                {t('applicantNotes.readOnly')}
+              </Text>
+            ) : (
+              // Reading the permission: room for the field, nothing to act on.
+              <View />
+            )}
             {load.status === 'loading' ? (
               <ActivityIndicator color={theme.text.secondary} />
             ) : load.status === 'error' ? (

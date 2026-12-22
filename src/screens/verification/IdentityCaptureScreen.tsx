@@ -5,7 +5,6 @@ import { AppState, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, ListGroup, ListRow, NativeHeader, Stack, Text, useToast } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -160,11 +159,9 @@ export function IdentityCaptureScreen({ audience, action = null }: Props) {
           gap: space[6],
         }}
       >
-        <WithPageIllustration kind="crew-pass">
-          <Text variant="callout" tone="secondary">
-            {t(audience === 'producer' ? 'verifyProducer.identity.cameraIntro' : 'verifyIdentity.camera.intro')}
-          </Text>
-        </WithPageIllustration>
+        <Text variant="callout" tone="secondary">
+          {t(audience === 'producer' ? 'verifyProducer.identity.cameraIntro' : 'verifyIdentity.camera.intro')}
+        </Text>
         {sandbox && (
           <ListGroup>
             <ListRow

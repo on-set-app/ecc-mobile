@@ -2,7 +2,7 @@ import type { ThreadView } from '../shared/dto/messaging';
 import {
   applyPinFields,
   compareInbox,
-  inboxEmptyCopy,
+  inboxEmptyKey,
   inboxQuery,
   inboxRowStatusKey,
   InboxRowStatusKeys,
@@ -204,18 +204,14 @@ describe('mark all as read', () => {
   });
 });
 
-describe('inboxEmptyCopy', () => {
-  it('has a state for every filter combination', () => {
+describe('inboxEmptyKey', () => {
+  it('has a line for every filter combination', () => {
     for (const tab of [InboxTabs.All, InboxTabs.Unread, InboxTabs.Pinned]) {
-      expect(inboxEmptyCopy(tab, 'nile', false).titleKey).toBe('messaging.emptySearch.title');
+      expect(inboxEmptyKey(tab, 'nile')).toBe('messaging.emptySearch');
     }
-    expect(inboxEmptyCopy(InboxTabs.Unread, ' ', false).titleKey).toBe('messaging.emptyUnread.title');
-    expect(inboxEmptyCopy(InboxTabs.Pinned, '', true).titleKey).toBe('messaging.emptyPinned.title');
-    expect(inboxEmptyCopy(InboxTabs.All, '', false)).toEqual({
-      titleKey: 'messaging.empty',
-      hintKey: 'messaging.emptyHint',
-    });
-    expect(inboxEmptyCopy(InboxTabs.All, '', true).hintKey).toBe('messaging.emptyHintProducer');
+    expect(inboxEmptyKey(InboxTabs.Unread, ' ')).toBe('messaging.emptyUnread');
+    expect(inboxEmptyKey(InboxTabs.Pinned, '')).toBe('messaging.emptyPinned');
+    expect(inboxEmptyKey(InboxTabs.All, '')).toBe('messaging.empty');
   });
 });
 
