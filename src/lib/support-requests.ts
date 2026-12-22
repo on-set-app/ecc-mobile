@@ -28,8 +28,11 @@ import { ApiError } from './api';
 //
 // A server without B8 does not have these: a 404 / 405 on the route, and for
 // a report also a 400 VALIDATION_FAILED on `subjectType` (an older server
-// knows only the four targeted types). Then, and only then, the request is
-// handed to the person's email app, addressed to support, with the subject
+// knows only the four targeted types). A report whose good-faith tick the
+// server cannot take (CONSENT_VERSION_UNKNOWN, CONSENT_KIND_NOT_ALLOWED: a
+// version this build sends that the server does not know) would be refused
+// on every retry, so it goes the same way: the report still has to reach the
+// team. Then, and only then, the request is handed to the person's email app, addressed to support, with the subject
 // and body filled in (`openMailApp`, which also tells the person the address
 // when no email app is set up). That is never 'sent': the app cannot know
 // the email went out. This module is the one place that decides it.
@@ -138,7 +141,7 @@ export function generalReportInput({
 export type SubmitRefusal<F extends string> =
   /** 400 VALIDATION_FAILED on a field of the form. */
   | { readonly kind: 'field'; readonly field: F }
-  /** The good-faith tick was refused (missing, or a version or kind the server does not take). */
+  /** The good-faith tick did not arrive (CONSENT_REQUIRED, or a malformed `consents`). */
   | { readonly kind: 'consent' }
   /** 429: too many lately; null when the server did not say for how long. */
   | { readonly kind: 'rateLimited'; readonly retryAfterSeconds: number | null }
@@ -155,11 +158,9 @@ export type SubmitResult<F extends string> =
   | { readonly outcome: 'failed'; readonly refusal: SubmitRefusal<F> | null };
 
 const VALIDATION_FAILED = 'VALIDATION_FAILED';
-const CONSENT_CODES: readonly string[] = [
-  'CONSENT_REQUIRED',
-  'CONSENT_VERSION_UNKNOWN',
-  'CONSENT_KIND_NOT_ALLOWED',
-];
+const CONSENT_REQUIRED = 'CONSENT_REQUIRED';
+/** A tick the server will never take from this build: no retry helps. */
+const TICK_UNUSABLE_CODES: readonly string[] = ['CONSENT_VERSION_UNKNOWN', 'CONSENT_KIND_NOT_ALLOWED'];
 const RATE_LIMITED = 'RATE_LIMITED';
 const RATE_LIMITED_STATUS = 429;
 const ACCOUNT_SUSPENDED = 'ACCOUNT_SUSPENDED';
@@ -186,12 +187,16 @@ export function isRouteMissing(err: unknown): boolean {
   return err instanceof ApiError && ROUTE_MISSING_STATUSES.includes(err.status);
 }
 
-/** A server from before B8 refusing a GENERAL report: no route, or no such subject type. */
+/**
+ * A GENERAL report this server will not take from this build, however often
+ * it is sent: a server from before B8 (no route, or no such subject type),
+ * or one that cannot take the good-faith tick as this build sends it.
+ */
 export function isGeneralReportUnsupported(err: unknown): boolean {
   if (isRouteMissing(err)) return true;
-  return (
-    err instanceof ApiError && err.code === VALIDATION_FAILED && refusedField(err.params) === 'subjectType'
-  );
+  if (!(err instanceof ApiError)) return false;
+  if (err.code !== undefined && TICK_UNUSABLE_CODES.includes(err.code)) return true;
+  return err.code === VALIDATION_FAILED && refusedField(err.params) === 'subjectType';
 }
 
 /**
@@ -204,7 +209,7 @@ export function refusalOf<F extends string>(
 ): SubmitRefusal<F> {
   if (!(err instanceof ApiError)) return { kind: 'other', error: err };
   const field = refusedField(err.params);
-  if (err.code !== undefined && CONSENT_CODES.includes(err.code)) return { kind: 'consent' };
+  if (err.code === CONSENT_REQUIRED) return { kind: 'consent' };
   if (err.code === VALIDATION_FAILED && field === 'consents') return { kind: 'consent' };
   if (err.code === VALIDATION_FAILED && field !== null && Object.keys(fields).includes(field)) {
     return { kind: 'field', field: fields[field] as F };

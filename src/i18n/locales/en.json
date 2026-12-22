@@ -3626,7 +3626,7 @@
       "reason": "Pick what it's about.",
       "details": "Describe it in {{min}} to {{max}} characters.",
       "goodFaith": "Tick the box to send the report.",
-      "consent": "Your confirmation couldn't be recorded just now. Try again in a little while."
+      "consent": "Your confirmation didn't reach us. Tick the box again, then send the report."
     },
     "goodFaith": "I confirm this report is submitted in good faith.",
     "fromScreenNote": "About a profile, a project or a message? Report it from that screen, so our team sees exactly what you mean."

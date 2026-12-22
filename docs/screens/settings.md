@@ -31,7 +31,7 @@ The Notifications switch is the account's push setting (`GET` / `PATCH /v1/me/no
 
 - Read on every focus of Settings. A flip shows at once and is sent; the server's answer stands. The switch is disabled while a change is on its way, and a read that started before a change never overwrites it.
 - A refused change puts the switch back with a toast: the suspended line for `ACCOUNT_SUSPENDED`, otherwise what went wrong ("Couldn't change notifications. Try again.").
-- Until the first read answers, when it fails, and on a server without the route (the read answers 404), there is no switch: one Notifications row with the device's On / Off opens `/notification-tiers`, as before B8. With the switch, that row follows it as "Notifications on this device", so the notification page (the device permission and its turn-on action) is still one tap away.
+- Until the first read answers, when it fails, and on a server without the route (the read answers 404, JSON or not), there is no switch: one Notifications row with the device's On / Off opens `/notification-tiers`, as before B8. With the switch, that row follows it as "Notifications on this device", so the notification page (the device permission and its turn-on action) is still one tap away.
 
 Then, alone and red with no chevron: **Delete my account** → confirm sheet → `DELETE /v1/me` → toast and sign out. A suspended account gets a sheet pointing to support (`ACCOUNT_SUSPENDED`).
 
@@ -79,12 +79,13 @@ Refusals:
 | Answer | Shown |
 |---|---|
 | 400 `VALIDATION_FAILED` on a field (`params.field`) | that field's line under it (the same words as the client-side check) |
-| 400 `CONSENT_REQUIRED`, `CONSENT_VERSION_UNKNOWN`, `CONSENT_KIND_NOT_ALLOWED` (report) | under the tick box: "Your confirmation couldn't be recorded just now. Try again in a little while." |
+| 400 `CONSENT_REQUIRED` (report) | under the tick box: "Your confirmation didn't reach us. Tick the box again, then send the report." |
+| 400 `CONSENT_VERSION_UNKNOWN`, `CONSENT_KIND_NOT_ALLOWED` (report) | no retry can succeed (the server does not take the tick this build sends), so the report goes by email, as on an older server (below) |
 | 429 `RATE_LIMITED` with `retryAfterSeconds` | above the button: "You've sent a few of these lately. You can send another in N minutes" (about N hours past an hour; without the seconds, "a little later") |
 | 403 `ACCOUNT_SUSPENDED` | above the button: the suspended line |
 | no reply, a 5xx, anything else | a toast |
 
-**While B8 is not live.** A server without it answers 404 or 405 on `POST /v1/support` (a gateway's non-JSON 404 / 405 page counts: `apiRequest` keeps its status), and an older `POST /v1/reports` answers 404 / 405 or 400 `VALIDATION_FAILED` on `subjectType`. Then, and only then, the module hands the request to the email app, addressed to support, with the subject and message filled in (the report's subject is "Report a concern: <reason>"); with no email app, a sheet gives the address with Copy address. The handoff is never `'sent'` (the app cannot know the email went out): no success toast, the form keeps the text, and an info toast says "Finish sending it in your email app.", so a safety report is not silently left unsent. Any other failure is a failure, never a handoff. The forms never mention email.
+**While B8 is not live.** A server without it answers 404 or 405 on `POST /v1/support`, and an older `POST /v1/reports` answers 404 / 405 or 400 `VALIDATION_FAILED` on `subjectType`. A gateway's non-JSON 404 / 405 page counts too: the B8 calls (and only they) opt in with `apiRequest`'s `nonJsonErrorAsApiError`, so every other caller still gets the parse error it always got. A report whose tick the server cannot take (`CONSENT_VERSION_UNKNOWN`, `CONSENT_KIND_NOT_ALLOWED`) goes the same way. Then, and only then, the module hands the request to the email app, addressed to support, with the subject and message filled in (the report's subject is "Report a concern: <reason>"); with no email app, a sheet gives the address with Copy address. The handoff is never `'sent'` (the app cannot know the email went out): no success toast, the form keeps the text, and an info toast says "Finish sending it in your email app.", so a safety report is not silently left unsent. Any other failure is a failure, never a handoff. The forms never mention email.
 
 ## Report a concern
 

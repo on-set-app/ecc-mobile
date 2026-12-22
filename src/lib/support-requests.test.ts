@@ -185,15 +185,22 @@ describe('refusals', () => {
     expect(isGeneralReportUnsupported(apiError(400, 'VALIDATION_FAILED', { field: 'notes' }))).toBe(false);
   });
 
+  it('a tick the server will never take from this build is not supported either', () => {
+    for (const code of ['CONSENT_VERSION_UNKNOWN', 'CONSENT_KIND_NOT_ALLOWED']) {
+      expect(isGeneralReportUnsupported(apiError(400, code, { field: 'consents.0.version' }))).toBe(true);
+    }
+    expect(isGeneralReportUnsupported(apiError(400, 'CONSENT_REQUIRED', { field: 'consents' }))).toBe(false);
+  });
+
   it('places each refusal', () => {
     const fields = { notes: 'details', reason: 'reason' } as const;
     expect(refusalOf(apiError(400, 'VALIDATION_FAILED', { field: 'notes' }), fields)).toEqual({
       kind: 'field',
       field: 'details',
     });
-    for (const code of ['CONSENT_REQUIRED', 'CONSENT_VERSION_UNKNOWN', 'CONSENT_KIND_NOT_ALLOWED']) {
-      expect(refusalOf(apiError(400, code, { field: 'consents' }), fields)).toEqual({ kind: 'consent' });
-    }
+    expect(refusalOf(apiError(400, 'CONSENT_REQUIRED', { field: 'consents' }), fields)).toEqual({
+      kind: 'consent',
+    });
     expect(refusalOf(apiError(400, 'VALIDATION_FAILED', { field: 'consents.0.kind' }), fields)).toEqual({
       kind: 'consent',
     });
@@ -282,7 +289,9 @@ describe('submitting a concern', () => {
   it.each([
     ['no route', apiError(404)],
     ['an unknown subject type', apiError(400, 'VALIDATION_FAILED', { field: 'subjectType' })],
-  ])('hands it to the email app on an older server (%s), naming the concern', async (_case, error) => {
+    ['an unknown tick version', apiError(400, 'CONSENT_VERSION_UNKNOWN', { field: 'consents.0.version' })],
+    ['a tick kind not allowed', apiError(400, 'CONSENT_KIND_NOT_ALLOWED', { field: 'consents.0.kind' })],
+  ])('hands it to the email app when the server cannot take it (%s), naming the concern', async (_case, error) => {
     const d = deps({ sendReport: jest.fn().mockRejectedValue(error) });
     await expect(submitGeneralConcern(CONCERN, d)).resolves.toEqual({ outcome: 'handedOff' });
     expect(decodedQuery(d.openMailApp.mock.calls[0]![0])).toEqual([
@@ -291,9 +300,9 @@ describe('submitting a concern', () => {
     ]);
   });
 
-  it('a refused tick is a consent refusal', async () => {
+  it('a tick that did not arrive is a consent refusal, not a handoff', async () => {
     const d = deps({
-      sendReport: jest.fn().mockRejectedValue(apiError(400, 'CONSENT_VERSION_UNKNOWN', { field: 'consents.0.version' })),
+      sendReport: jest.fn().mockRejectedValue(apiError(400, 'CONSENT_REQUIRED', { field: 'consents' })),
     });
     await expect(submitGeneralConcern(CONCERN, d)).resolves.toEqual({
       outcome: 'failed',
