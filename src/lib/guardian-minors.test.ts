@@ -16,7 +16,14 @@ import {
   talentProfileSetupRoute,
 } from './guardian-minors';
 import { submitGuardianSetup } from './guardian-setup';
-import { checkRoleForm, makeInitialRoleForm, type RoleFormState } from './role-form';
+import {
+  checkRoleForm,
+  makeInitialRoleForm,
+  roleCreateBody,
+  roleIsForMinors,
+  roleUpdateBody,
+  type RoleFormState,
+} from './role-form';
 
 const t = ((key: string) => key) as never;
 
@@ -79,6 +86,24 @@ describe('with the guardian switch off, nothing new renders or is called', () =>
     const minors = checkRoleForm(kidRoleForm(), t, OFF);
     expect(minors.ok).toBe(false);
     expect(!minors.ok && minors.errors.ageMin).toBe('projects.role.errors.adultAgeFloor');
+  });
+
+  it('saves byte for byte the same role, whatever age group the form holds', () => {
+    // A legacy KID row opens in the redesigned builder holding KID; off, it
+    // is no role for minors and its create and update bodies are an adult
+    // role's, as the builder sent them before.
+    const adultAges = { ageMin: '20', ageMax: '30' };
+    const kid = checkRoleForm({ ...kidRoleForm(), ...adultAges }, t, OFF);
+    const adult = checkRoleForm({ ...kidRoleForm(), ...adultAges, ageGroup: 'ADULT' }, t, OFF);
+    const unswitched = checkRoleForm({ ...kidRoleForm(), ...adultAges }, t);
+    expect(roleIsForMinors(kidRoleForm(), OFF)).toBe(false);
+    expect(kid.ok && adult.ok && unswitched.ok).toBe(true);
+    if (!kid.ok || !adult.ok || !unswitched.ok) return;
+    for (const build of [roleCreateBody, roleUpdateBody]) {
+      const sent = JSON.stringify(build(kid.patch, t));
+      expect(sent).toBe(JSON.stringify(build(adult.patch, t)));
+      expect(sent).toBe(JSON.stringify(build(unswitched.patch, t)));
+    }
   });
 
   it('draws none of the new marks', () => {

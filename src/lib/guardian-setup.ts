@@ -10,6 +10,7 @@ import {
   isChildDob,
   type GuardianSetupBody,
 } from '../shared/dto/guardian';
+import { CONSENT_ERROR_CODES } from '../shared/constants/consents';
 import { stripInvisibleNameChars } from '../shared/dto/name';
 import type { TalentPublicView } from '../shared/dto/talent';
 import type { RoleGender } from '../shared/enums';
@@ -119,8 +120,9 @@ export const GUARDIAN_SETUP_CODES: Readonly<Record<string, CodeCopy<GuardianSetu
   GUARDIAN_CHILD_AGE_INVALID: { field: 'dob', copyKey: GUARDIAN_SETUP_KEYS.dob },
   CONSENT_REQUIRED: { field: 'consent', copyKey: GUARDIAN_SETUP_KEYS.consent },
   // The tick's wording on this build is one the server no longer knows.
-  CONSENT_VERSION_UNKNOWN: { copyKey: GUARDIAN_SETUP_KEYS.consentVersion },
-  CONSENT_KIND_NOT_ALLOWED: { copyKey: GUARDIAN_SETUP_KEYS.consentVersion },
+  // The B5 consent codes, from their one list.
+  [CONSENT_ERROR_CODES.VersionUnknown]: { copyKey: GUARDIAN_SETUP_KEYS.consentVersion },
+  [CONSENT_ERROR_CODES.KindNotAllowed]: { copyKey: GUARDIAN_SETUP_KEYS.consentVersion },
   GUARDIAN_ACCOUNT_REQUIRED: { copyKey: GUARDIAN_SETUP_KEYS.notGuardian },
 };
 
