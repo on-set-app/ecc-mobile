@@ -7,7 +7,6 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  ActivityIndicator,
   StyleSheet,
   View,
   type ScrollViewInstance,
@@ -20,11 +19,8 @@ import {
   FieldError,
   FormMessage,
   Input,
-  KeyboardAvoider,
-  KeyboardScrollView,
   ListGroup,
   ListRow,
-  SheetHeader,
   OptionRow,
   Stack,
   Text,
@@ -32,7 +28,6 @@ import {
   withScreenConfirmSheet,
   useToast,
 } from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { ApiError } from '@/src/lib/api';
@@ -57,6 +52,7 @@ import { knowsDesignFields } from '@/src/lib/design-fields';
 import { VoiceSampleCard } from '@/src/screens/talent-profile/VoiceSampleCard';
 import type { MediaAssetView } from '@/src/shared/dto/media';
 import { SkillsAccordion } from '@/src/screens/funnel/SkillsAccordion';
+import { SettingsPage, SettingsPageState } from '@/src/screens/settings/SettingsPage';
 import { EditSection, FieldLabel } from '@/src/screens/profile-edit/EditSection';
 import { ExternalCreditsEditor } from '@/src/screens/profile-edit/ExternalCreditsEditor';
 import { GalleryManager } from '@/src/screens/profile-edit/GalleryManager';
@@ -189,7 +185,6 @@ function heightOutOfRange(value: string): boolean {
 function ProfileEditScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme(lang);
   const router = useRouter();
   // `?section=gallery` (freshness banner / reminders deep-link) auto-expands
   // the Gallery card on mount.
@@ -407,37 +402,20 @@ function ProfileEditScreen() {
     }
   };
 
-  // Modal grammar: Cancel leading, the verb trailing. The swipe-down is
-  // blocked while there are unsaved edits so they can't be lost by accident.
-  const cancelAction = { label: t('common.cancel'), onPress: onCancel };
-
-  if (loading) {
+  // The design's pushed page: the round Back (asks before throwing edits
+  // away), the sections, then the one gold Save under them.
+  if (loading || loadError || !form) {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <SheetHeader title={t('profile.editTitle')} leftAction={cancelAction} />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.text.secondary} />
-        </View>
-      </View>
-    );
-  }
-
-  if (loadError || !form) {
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <SheetHeader title={t('profile.editTitle')} leftAction={cancelAction} />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[4] }}>
-          <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="headline" align="center">
-              {t('profile.errors.title')}
-            </Text>
-            <Text variant="callout" tone="secondary" align="center">
-              {loadError}
-            </Text>
-            <Button label={t('common.back')} variant="secondary" size="md" onPress={() => safeBack(router, '/(tabs)')} />
-          </Stack>
-        </View>
-      </View>
+      <SettingsPage
+        title={t('profile.editTitle')}
+        onBack={onCancel}
+        state={
+          <SettingsPageState
+            title={loading ? undefined : t('profile.errors.title')}
+            message={loading ? null : (loadError ?? '')}
+          />
+        }
+      />
     );
   }
 
@@ -450,308 +428,299 @@ function ProfileEditScreen() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* Save stays tappable while not saving: onSave marks every blocking
-          reason under its field instead of a silently dead verb. */}
-      <SheetHeader
-        title={t('profile.editTitle')}
-        leftAction={cancelAction}
-        rightAction={{
-          label: t('profile.saveShort'),
-          emphasized: true,
-          disabled: saving,
-          onPress: () => void onSave(),
-        }}
-      />
-      <KeyboardAvoider>
-        <KeyboardScrollView
-          ref={scrollRef}
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={{ paddingHorizontal: space[4], paddingTop: space[4], paddingBottom: space[16] }}
-          keyboardShouldPersistTaps="handled"
-        >
-          <Stack gap={4}>
-            {/* Round 4 (F): a refusal tied to no field, under the Save it
-                answers (this sheet's primary action is in its bar). */}
-            <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
-            {/* PHOTO — primary headshot. Tap to pick + upload. The hero of
-                this screen: shown above the cards rather than inside them
-                so the upload affordance is the first thing the user sees. */}
-            <View style={{ alignItems: 'center', paddingVertical: space[3] }}>
-              <AvatarPicker
-                name={form.displayName || ' '}
-                photoUrl={form.photoUrl}
-                size={128}
-                onUploaded={(asset) =>
-                  setForm((p) => (p ? { ...p, photoUrl: asset.url } : p))
-                }
-                onError={(message) => toast.showError(message)}
+    <SettingsPage title={t('profile.editTitle')} onBack={onCancel} scrollRef={scrollRef}>
+      <Stack gap={4}>
+        {/* PHOTO — primary headshot. Tap to pick + upload. The hero of
+            this screen: shown above the cards rather than inside them
+            so the upload affordance is the first thing the user sees. */}
+        <View style={{ alignItems: 'center', paddingVertical: space[3] }}>
+          <AvatarPicker
+            name={form.displayName || ' '}
+            photoUrl={form.photoUrl}
+            size={128}
+            onUploaded={(asset) =>
+              setForm((p) => (p ? { ...p, photoUrl: asset.url } : p))
+            }
+            onError={(message) => toast.showError(message)}
+          />
+        </View>
+
+        {/* One inset grouped list: each section is a row that opens in place. */}
+        <ListGroup>
+          {/* GALLERY — ordered photos + videos with cover/reorder/delete.
+              Self-contained: loads and mutates /media directly, so it
+              sits outside the PATCH form payload. */}
+          <EditSection
+            title={t('profile.editSections.gallery', { defaultValue: 'Gallery' })}
+            summary={t('profile.editSections.gallerySummary', {
+              defaultValue: 'Photos and videos on your public profile',
+            })}
+            initiallyOpen={section === 'gallery'}
+          >
+            <GalleryManager
+              phase={profilePhase}
+              onCoverChanged={(url) =>
+                setForm((p) => (p ? { ...p, photoUrl: url } : p))
+              }
+            />
+          </EditSection>
+
+          {/* IDENTITY — name, height, travel */}
+          <EditSection
+            title={t('profile.editSections.identity')}
+            summary={[
+              form.displayName,
+              form.heightCm.trim() !== '' ? t('profile.heightCm', { value: form.heightCm }) : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+            reveals={formErrors.reveals}
+            errorInside={identityError}
+          >
+            <Stack gap={4}>
+              <Input
+                label={t('wizard.basics.displayName')}
+                value={form.displayName}
+                onChangeText={(v) => setForm((p) => (p ? { ...p, displayName: v } : p))}
+                ref={formErrors.inputRef('displayName')}
+                onBlur={() => formErrors.blur('displayName')}
+                error={formErrors.errorFor('displayName')}
+                placeholder={t('wizard.basics.displayNamePlaceholder')}
+                autoCapitalize="words"
+                returnKeyType="next"
               />
-            </View>
-
-            {/* One inset grouped list: each section is a row that opens in place. */}
-            <ListGroup>
-              {/* GALLERY — ordered photos + videos with cover/reorder/delete.
-                  Self-contained: loads and mutates /media directly, so it
-                  sits outside the PATCH form payload. */}
-              <EditSection
-                title={t('profile.editSections.gallery', { defaultValue: 'Gallery' })}
-                summary={t('profile.editSections.gallerySummary', {
-                  defaultValue: 'Photos and videos on your public profile',
-                })}
-                initiallyOpen={section === 'gallery'}
-              >
-                <GalleryManager
-                  phase={profilePhase}
-                  onCoverChanged={(url) =>
-                    setForm((p) => (p ? { ...p, photoUrl: url } : p))
-                  }
-                />
-              </EditSection>
-
-              {/* IDENTITY — name, height, travel */}
-              <EditSection
-                title={t('profile.editSections.identity')}
-                summary={[
-                  form.displayName,
-                  form.heightCm.trim() !== '' ? t('profile.heightCm', { value: form.heightCm }) : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                reveals={formErrors.reveals}
-                errorInside={identityError}
-              >
-                <Stack gap={4}>
-                  <Input
-                    label={t('wizard.basics.displayName')}
-                    value={form.displayName}
-                    onChangeText={(v) => setForm((p) => (p ? { ...p, displayName: v } : p))}
-                    ref={formErrors.inputRef('displayName')}
-                    onBlur={() => formErrors.blur('displayName')}
-                    error={formErrors.errorFor('displayName')}
-                    placeholder={t('wizard.basics.displayNamePlaceholder')}
-                    autoCapitalize="words"
-                    returnKeyType="next"
-                  />
-                  <Input
-                    label={t('wizard.craft.height')}
-                    value={form.heightCm}
-                    onChangeText={(v) =>
-                      setForm((p) => (p ? { ...p, heightCm: numericInput(v) } : p))
-                    }
-                    placeholder={t('wizard.craft.heightPlaceholder')}
-                    keyboardType="number-pad"
-                    maxLength={3}
-                    ref={formErrors.inputRef('heightCm')}
-                    onBlur={() => formErrors.blur('heightCm')}
-                    error={formErrors.errorFor('heightCm')}
-                  />
-                  <Input
-                    label={t('wizard.basics2.weight')}
-                    value={form.weightKg}
-                    onChangeText={(v) =>
-                      setForm((p) => (p ? { ...p, weightKg: numericInput(v) } : p))
-                    }
-                    keyboardType="number-pad"
-                    maxLength={3}
-                    ref={formErrors.inputRef('weightKg')}
-                    onBlur={() => formErrors.blur('weightKg')}
-                    error={formErrors.errorFor('weightKg')}
-                  />
-                  <Stack gap={2}>
-                    <FieldLabel>{t('wizard.basics.gender')}</FieldLabel>
-                    <View style={styles.chipWrap}>
-                      {offeredValues('gender', newValueLists).map((g) => (
-                        <Chip
-                          key={g}
-                          label={t(valueLabelKey('gender', g))}
-                          selected={form.gender === g}
-                          size="sm"
-                          onPress={() => setForm((p) => (p ? { ...p, gender: g } : p))}
-                        />
-                      ))}
-                    </View>
-                  </Stack>
-                  {/* Round 2 (decision 5): the searchable sheet, not 27 chips. */}
-                  <LocationField
-                    mode={LOCATION_PICK_MODES.GOVERNORATE}
-                    label={t('wizard.location.governorate')}
-                    value={toLocationValue(form.governorate, null)}
-                    onChange={(picked) =>
-                      setForm((p) => (p ? { ...p, governorate: picked.governorate } : p))
-                    }
-                  />
-                  <Stack gap={2}>
-                    <FieldLabel>{t('profile.stats.languages')}</FieldLabel>
-                    <View style={styles.chipWrap}>
-                      {TALENT_LANGUAGES.map((l) => {
-                        const selected = form.languages.includes(l);
-                        return (
-                          <Chip
-                            key={l}
-                            label={languageLabel(l, lang)}
-                            selected={selected}
-                            size="sm"
-                            onPress={() =>
-                              setForm((p) =>
-                                p
-                                  ? {
-                                      ...p,
-                                      languages: selected
-                                        ? p.languages.filter((x) => x !== l)
-                                        : [...p.languages, l],
-                                    }
-                                  : p,
-                              )
-                            }
-                          />
-                        );
-                      })}
-                    </View>
-                  </Stack>
-                  <OptionRow
-                    title={t('wizard.location.travel')}
-                    selected={form.openToTravel}
-                    onPress={() =>
-                      setForm((p) => (p ? { ...p, openToTravel: !p.openToTravel } : p))
-                    }
-                  />
-                </Stack>
-              </EditSection>
-
-              {/* BIO — plain multiline field inside the section group. */}
-              <EditSection
-                title={t('profile.editSections.bio')}
-                summary={
-                  form.bio.trim().length === 0
-                    ? t('profile.editSections.bioEmpty')
-                    : truncate(form.bio, 80)
+              <Input
+                label={t('wizard.craft.height')}
+                value={form.heightCm}
+                onChangeText={(v) =>
+                  setForm((p) => (p ? { ...p, heightCm: numericInput(v) } : p))
                 }
-              >
-                <Stack gap={2}>
-                  <BioInput
-                    value={form.bio}
-                    onChange={(v) => setForm((p) => (p ? { ...p, bio: v.slice(0, TALENT_BIO_MAX) } : p))}
-                  />
-                  <Text variant="footnote" tone="tertiary" align="end" tabular>
-                    {t('wizard.bio.counter', { current: form.bio.length, max: TALENT_BIO_MAX })}
-                  </Text>
-                </Stack>
-              </EditSection>
-
-              {/* CRAFT — structured skills and dialects. Work types have
-                  their own screen (/profile-work-types). */}
-              <EditSection
-                title={t('profile.editSections.craft')}
-                summary={t('profile.editSections.craftSummary', {
-                  skills: form.skillsDetailed.length,
-                })}
-              >
-                <Stack gap={5}>
-                  <Stack gap={2}>
-                    <FieldLabel>{t('wizard.craft.skillsLabel')}</FieldLabel>
-                    {/* Phase 4: structured skills (SkillsAccordion, adult
-                        mode) writing skillsDetailed. The accordion hosts its
-                        own ScrollView + sticky count bar, so it gets a
-                        bounded viewport inside this screen's scroll. */}
-                    <View style={{ height: SKILLS_ACCORDION_HEIGHT }}>
-                      <SkillsAccordion
-                        mode="adult"
-                        value={form.skillsDetailed}
-                        onChange={(next) =>
-                          setForm((p) => (p ? { ...p, skillsDetailed: next } : p))
+                placeholder={t('wizard.craft.heightPlaceholder')}
+                keyboardType="number-pad"
+                maxLength={3}
+                ref={formErrors.inputRef('heightCm')}
+                onBlur={() => formErrors.blur('heightCm')}
+                error={formErrors.errorFor('heightCm')}
+              />
+              <Input
+                label={t('wizard.basics2.weight')}
+                value={form.weightKg}
+                onChangeText={(v) =>
+                  setForm((p) => (p ? { ...p, weightKg: numericInput(v) } : p))
+                }
+                keyboardType="number-pad"
+                maxLength={3}
+                ref={formErrors.inputRef('weightKg')}
+                onBlur={() => formErrors.blur('weightKg')}
+                error={formErrors.errorFor('weightKg')}
+              />
+              <Stack gap={2}>
+                <FieldLabel>{t('wizard.basics.gender')}</FieldLabel>
+                <View style={styles.chipWrap}>
+                  {offeredValues('gender', newValueLists).map((g) => (
+                    <Chip
+                      key={g}
+                      label={t(valueLabelKey('gender', g))}
+                      selected={form.gender === g}
+                      size="sm"
+                      onPress={() => setForm((p) => (p ? { ...p, gender: g } : p))}
+                    />
+                  ))}
+                </View>
+              </Stack>
+              {/* Round 2 (decision 5): the searchable sheet, not 27 chips. */}
+              <LocationField
+                mode={LOCATION_PICK_MODES.GOVERNORATE}
+                label={t('wizard.location.governorate')}
+                value={toLocationValue(form.governorate, null)}
+                onChange={(picked) =>
+                  setForm((p) => (p ? { ...p, governorate: picked.governorate } : p))
+                }
+              />
+              <Stack gap={2}>
+                <FieldLabel>{t('profile.stats.languages')}</FieldLabel>
+                <View style={styles.chipWrap}>
+                  {TALENT_LANGUAGES.map((l) => {
+                    const selected = form.languages.includes(l);
+                    return (
+                      <Chip
+                        key={l}
+                        label={languageLabel(l, lang)}
+                        selected={selected}
+                        size="sm"
+                        onPress={() =>
+                          setForm((p) =>
+                            p
+                              ? {
+                                  ...p,
+                                  languages: selected
+                                    ? p.languages.filter((x) => x !== l)
+                                    : [...p.languages, l],
+                                }
+                              : p,
+                          )
                         }
                       />
-                    </View>
-                  </Stack>
-                  <Stack gap={2}>
-                    <FieldLabel>{t('wizard.craft.dialectsLabel')}</FieldLabel>
-                    {/* Round 2 (decision 12): a grouped list — Egyptian,
-                        Arabic, then Other. No cap on a talent's own list. */}
-                    <DialectChecklist
-                      labelFamily={DIALECT_LABEL_FAMILIES.TALENT}
-                      appearance="plain"
-                      selected={dialectSet}
-                      onToggle={(d) =>
-                        setForm((p) => (p ? { ...p, dialects: [...toggleDialect(p.dialects, d)] } : p))
-                      }
-                    />
-                  </Stack>
-                </Stack>
-              </EditSection>
-
-              {/* SOCIAL LINKS — @handles / URLs, saved with the profile PATCH. */}
-              <EditSection
-                title={t('profile.editSections.social', { defaultValue: 'Social links' })}
-                summary={
-                  Object.values(form.socialRaw).filter((v) => v.trim().length > 0).length === 0
-                    ? t('profile.editSections.socialEmpty', {
-                        defaultValue: 'Link Instagram, TikTok, YouTube…',
-                      })
-                    : t('profile.editSections.socialCount', {
-                        defaultValue: '{{count}} linked',
-                        count: Object.values(form.socialRaw).filter((v) => v.trim().length > 0)
-                          .length,
-                      })
-                }
-                reveals={formErrors.reveals}
-                errorInside={Boolean(formErrors.errorFor('socialLinks'))}
-              >
-                <View ref={formErrors.fieldRef('socialLinks')} collapsable={false} style={{ gap: space[2] }}>
-                  <SocialLinksEditor
-                    value={form.socialRaw}
-                    onChange={(next) => setForm((p) => (p ? { ...p, socialRaw: next } : p))}
-                  />
-                  {formErrors.errorFor('socialLinks') ? (
-                    <FieldError message={formErrors.errorFor('socialLinks') as string} />
-                  ) : null}
+                    );
+                  })}
                 </View>
-              </EditSection>
-
-              {/* EXTERNAL WORK — self-added credits, saved through their own
-                  endpoints (outside the PATCH form payload, like the gallery). */}
-              <EditSection
-                title={t('profile.external.title')}
-                summary={
-                  externalCredits.length === 0
-                    ? t('profile.external.subEdit')
-                    : t('profile.external.count', { count: externalCredits.length })
+              </Stack>
+              <OptionRow
+                title={t('wizard.location.travel')}
+                selected={form.openToTravel}
+                onPress={() =>
+                  setForm((p) => (p ? { ...p, openToTravel: !p.openToTravel } : p))
                 }
-              >
-                <ExternalCreditsEditor
-                  credits={externalCredits}
-                  onChanged={setExternalCredits}
-                  designFields={designFields}
-                />
-              </EditSection>
+              />
+            </Stack>
+          </EditSection>
 
-              {/* VOICE SAMPLE — uploaded and removed through /media, like the gallery. */}
-              {voice.extras ? (
-                <EditSection
-                  title={t('profile.sections.voiceSample')}
-                  summary={voice.sample ? t('profile.voiceSample.summarySet') : t('profile.voiceSample.summaryNone')}
-                >
-                  <VoiceSampleCard asset={voice.sample} canManage onChanged={reloadVoice} />
-                </EditSection>
+          {/* BIO — plain multiline field inside the section group. */}
+          <EditSection
+            title={t('profile.editSections.bio')}
+            summary={
+              form.bio.trim().length === 0
+                ? t('profile.editSections.bioEmpty')
+                : truncate(form.bio, 80)
+            }
+          >
+            <Stack gap={2}>
+              <BioInput
+                value={form.bio}
+                onChange={(v) => setForm((p) => (p ? { ...p, bio: v.slice(0, TALENT_BIO_MAX) } : p))}
+              />
+              <Text variant="footnote" tone="tertiary" align="end" tabular>
+                {t('wizard.bio.counter', { current: form.bio.length, max: TALENT_BIO_MAX })}
+              </Text>
+            </Stack>
+          </EditSection>
+
+          {/* CRAFT — structured skills and dialects. Work types have
+              their own screen (/profile-work-types). */}
+          <EditSection
+            title={t('profile.editSections.craft')}
+            summary={t('profile.editSections.craftSummary', {
+              skills: form.skillsDetailed.length,
+            })}
+          >
+            <Stack gap={5}>
+              <Stack gap={2}>
+                <FieldLabel>{t('wizard.craft.skillsLabel')}</FieldLabel>
+                {/* Phase 4: structured skills (SkillsAccordion, adult
+                    mode) writing skillsDetailed. The accordion hosts its
+                    own ScrollView + sticky count bar, so it gets a
+                    bounded viewport inside this screen's scroll. */}
+                <View style={{ height: SKILLS_ACCORDION_HEIGHT }}>
+                  <SkillsAccordion
+                    mode="adult"
+                    value={form.skillsDetailed}
+                    onChange={(next) =>
+                      setForm((p) => (p ? { ...p, skillsDetailed: next } : p))
+                    }
+                  />
+                </View>
+              </Stack>
+              <Stack gap={2}>
+                <FieldLabel>{t('wizard.craft.dialectsLabel')}</FieldLabel>
+                {/* Round 2 (decision 12): a grouped list — Egyptian,
+                    Arabic, then Other. No cap on a talent's own list. */}
+                <DialectChecklist
+                  labelFamily={DIALECT_LABEL_FAMILIES.TALENT}
+                  appearance="plain"
+                  selected={dialectSet}
+                  onToggle={(d) =>
+                    setForm((p) => (p ? { ...p, dialects: [...toggleDialect(p.dialects, d)] } : p))
+                  }
+                />
+              </Stack>
+            </Stack>
+          </EditSection>
+
+          {/* SOCIAL LINKS — @handles / URLs, saved with the profile PATCH. */}
+          <EditSection
+            title={t('profile.editSections.social', { defaultValue: 'Social links' })}
+            summary={
+              Object.values(form.socialRaw).filter((v) => v.trim().length > 0).length === 0
+                ? t('profile.editSections.socialEmpty', {
+                    defaultValue: 'Link Instagram, TikTok, YouTube…',
+                  })
+                : t('profile.editSections.socialCount', {
+                    defaultValue: '{{count}} linked',
+                    count: Object.values(form.socialRaw).filter((v) => v.trim().length > 0)
+                      .length,
+                  })
+            }
+            reveals={formErrors.reveals}
+            errorInside={Boolean(formErrors.errorFor('socialLinks'))}
+          >
+            <View ref={formErrors.fieldRef('socialLinks')} collapsable={false} style={{ gap: space[2] }}>
+              <SocialLinksEditor
+                value={form.socialRaw}
+                onChange={(next) => setForm((p) => (p ? { ...p, socialRaw: next } : p))}
+              />
+              {formErrors.errorFor('socialLinks') ? (
+                <FieldError message={formErrors.errorFor('socialLinks') as string} />
               ) : null}
-            </ListGroup>
+            </View>
+          </EditSection>
 
-            {/* The rest of the profile: each has its own editor. The profile
-                page itself has no edit links (it reads like a producer sees it). */}
-            <ListGroup header={t('profile.editMore.title')}>
-              {offeredDetailEditors({ phase: profilePhase, designFields }).map((editor) => (
-                <ListRow
-                  key={editor.key}
-                  title={t(editor.titleKey)}
-                  onPress={() => router.push(editor.route as never)}
-                />
-              ))}
-            </ListGroup>
+          {/* EXTERNAL WORK — self-added credits, saved through their own
+              endpoints (outside the PATCH form payload, like the gallery). */}
+          <EditSection
+            title={t('profile.external.title')}
+            summary={
+              externalCredits.length === 0
+                ? t('profile.external.subEdit')
+                : t('profile.external.count', { count: externalCredits.length })
+            }
+          >
+            <ExternalCreditsEditor
+              credits={externalCredits}
+              onChanged={setExternalCredits}
+              designFields={designFields}
+            />
+          </EditSection>
 
-          </Stack>
-        </KeyboardScrollView>
-      </KeyboardAvoider>
-    </View>
+          {/* VOICE SAMPLE — uploaded and removed through /media, like the gallery. */}
+          {voice.extras ? (
+            <EditSection
+              title={t('profile.sections.voiceSample')}
+              summary={voice.sample ? t('profile.voiceSample.summarySet') : t('profile.voiceSample.summaryNone')}
+            >
+              <VoiceSampleCard asset={voice.sample} canManage onChanged={reloadVoice} />
+            </EditSection>
+          ) : null}
+        </ListGroup>
+      </Stack>
+
+      {/* Save stays tappable while not saving: onSave marks every blocking
+          reason under its field instead of a silently dead verb. A refusal
+          tied to no field shows right under the Save it answers. */}
+      <Stack gap={3}>
+        <Button
+          label={t('profile.saveShort')}
+          variant="primary"
+          size="lg"
+          fullWidth
+          loading={saving}
+          disabled={saving}
+          onPress={() => void onSave()}
+        />
+        <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
+      </Stack>
+
+      {/* The rest of the profile: each has its own editor. The profile
+          page itself has no edit links (it reads like a producer sees it). */}
+      <ListGroup header={t('profile.editMore.title')}>
+        {offeredDetailEditors({ phase: profilePhase, designFields }).map((editor) => (
+          <ListRow
+            key={editor.key}
+            title={t(editor.titleKey)}
+            onPress={() => router.push(editor.route as never)}
+          />
+        ))}
+      </ListGroup>
+    </SettingsPage>
   );
 }
 
@@ -784,5 +753,5 @@ const styles = StyleSheet.create({
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
 });
 
-// Its confirm sheet is hosted inside the modal (see withScreenConfirmSheet).
+// It hosts its own confirm sheet (withScreenConfirmSheet), as when it was a modal.
 export default withTalentRoute(withScreenConfirmSheet(ProfileEditScreen));

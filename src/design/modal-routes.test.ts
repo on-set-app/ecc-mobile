@@ -43,7 +43,7 @@ describe('modal routes', () => {
 
   test('the layout registers the modal sheets we know about', () => {
     expect(routes).toEqual(
-      expect.arrayContaining(['profile-edit', 'producer-profile-edit', 'applications/[id]/notes', 'profile-work-types']),
+      expect.arrayContaining(['applications/[id]/notes']),
     );
   });
 

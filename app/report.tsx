@@ -9,6 +9,7 @@ import {
   FieldError,
   FormMessage,
   Input,
+  Notice,
   Stack,
   Text,
   TickBox,
@@ -149,7 +150,6 @@ function ReportConcernScreen() {
       </View>
 
       <Stack gap={3}>
-        <FormMessage ref={form.messageRef()} message={form.message} />
         <Button
           label={t('concern.submit')}
           size="lg"
@@ -157,10 +157,11 @@ function ReportConcernScreen() {
           loading={sending}
           onPress={() => void onSubmit()}
         />
-        <Text variant="footnote" tone="secondary">
-          {t('concern.fromScreenNote')}
-        </Text>
+        {/* A refusal tied to no field, right under the Submit it answers. */}
+        <FormMessage ref={form.messageRef()} message={form.message} />
       </Stack>
+      {/* The design's closing amber note. */}
+      <Notice message={t('concern.fromScreenNote')} />
     </SettingsPage>
   );
 }

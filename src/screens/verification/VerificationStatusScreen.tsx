@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl } from 'react-native';
 
-import { Button, ListGroup, ListRow, Stack, Text } from '@/src/design/components';
+import { Button, ListGroup, Stack, Surface, Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { verificationStateMeta } from '@/src/design/verification-state';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -46,7 +46,6 @@ import { SettingsPage, SettingsPageState } from '../settings/SettingsPage';
 
 import { ProducerChecklist } from './ProducerChecklist';
 import { VerificationCheckRow } from './VerificationCheckRow';
-import { VerificationStateIcon } from './VerificationStateIcon';
 
 // =============================================================================
 // Verification status page — /verify-producer and /verify-identity (A3).
@@ -264,37 +263,38 @@ function StatusBody({
     />
   ) : null;
 
+  // Nothing sent yet: the design's verification card, then the one action.
   if (page.empty) {
     return (
       <>
-        <Stack gap={2}>
-          <Text variant="title3" accessibilityRole="header">
-            {t('verification.status.empty.title')}
-          </Text>
-          <Text variant="callout" tone="secondary">
-            {t(`verification.status.empty.${audience}`)}
-          </Text>
-        </Stack>
+        <Surface padding={4}>
+          <Stack gap={2}>
+            <Text variant="headline" accessibilityRole="header">
+              {t('verification.status.empty.title')}
+            </Text>
+            <Text variant="subhead" tone="secondary">
+              {t(`verification.status.empty.${audience}`)}
+            </Text>
+          </Stack>
+        </Surface>
         {actionButton}
       </>
     );
   }
 
-  // Verified with no check on record: the approval itself is the one row.
+  // Verified with no check on record: the approval itself is the card.
   if (page.approvedWithoutChecks) {
     const approved = t(verificationStateMeta('approved').labelKey);
     return (
       <>
-        <Text variant="title3" accessibilityRole="header">
-          {approved}
-        </Text>
-        <ListGroup>
-          <ListRow
-            title={t('verification.status.title')}
-            subtitle={approved}
-            leading={<VerificationStateIcon state="approved" />}
-          />
-        </ListGroup>
+        <Surface padding={4}>
+          <Stack gap={2}>
+            <Tag label={approved} tone="success" alignSelf="flex-start" />
+            <Text variant="headline" accessibilityRole="header">
+              {t('verification.status.title')}
+            </Text>
+          </Stack>
+        </Surface>
         {actionButton}
       </>
     );

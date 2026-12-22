@@ -5,6 +5,7 @@ import { IconEffects, IconGlyphs, IconMotions, iconTriggerMotion } from '../lib/
 import {
   VERIFICATION_STATES,
   verificationStateMeta,
+  verificationStateTagTone,
   verificationSuccessTrigger,
 } from './verification-state';
 
@@ -71,5 +72,15 @@ describe('verificationSuccessTrigger', () => {
     expect(motion('approved', 'expired')).toBe(IconMotions.None);
     expect(motion('approved', 'approved')).toBe(IconMotions.None);
     expect(motion('notSubmitted', 'notSubmitted')).toBe(IconMotions.None);
+  });
+});
+
+describe('verificationStateTagTone', () => {
+  it('is green once approved, gold in review, neutral otherwise (three status tones)', () => {
+    expect(verificationStateTagTone('approved')).toBe('success');
+    expect(verificationStateTagTone('inReview')).toBe('accent');
+    for (const state of ['notSubmitted', 'rejected', 'expired', 'unknown'] as const) {
+      expect(verificationStateTagTone(state)).toBe('neutral');
+    }
   });
 });
