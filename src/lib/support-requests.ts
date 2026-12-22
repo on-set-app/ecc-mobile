@@ -228,11 +228,14 @@ export function refusalOf<F extends string>(
 const SECONDS_PER_MINUTE = 60;
 const MINUTES_PER_HOUR = 60;
 
-/** The wait a rate limit names, rounded up: minutes up to an hour, then hours. */
+/**
+ * The wait a rate limit names: minutes rounded up, up to an hour; past it,
+ * hours to the nearest, never below one ("about N hours").
+ */
 export function retryWait(seconds: number): { unit: 'minutes' | 'hours'; count: number } {
   const minutes = Math.max(1, Math.ceil(seconds / SECONDS_PER_MINUTE));
   if (minutes <= MINUTES_PER_HOUR) return { unit: 'minutes', count: minutes };
-  return { unit: 'hours', count: Math.ceil(minutes / MINUTES_PER_HOUR) };
+  return { unit: 'hours', count: Math.max(1, Math.round(minutes / MINUTES_PER_HOUR)) };
 }
 
 // ---------------------------------------------------------------------------

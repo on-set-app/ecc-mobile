@@ -81,7 +81,7 @@ Refusals:
 | 400 `VALIDATION_FAILED` on a field (`params.field`) | that field's line under it (the same words as the client-side check) |
 | 400 `CONSENT_REQUIRED` (report) | under the tick box: "Your confirmation didn't reach us. Tick the box again, then send the report." |
 | 400 `CONSENT_VERSION_UNKNOWN`, `CONSENT_KIND_NOT_ALLOWED` (report) | no retry can succeed (the server does not take the tick this build sends), so the report goes by email, as on an older server (below) |
-| 429 `RATE_LIMITED` with `retryAfterSeconds` | above the button: "You've sent a few of these lately. You can send another in N minutes" (about N hours past an hour; without the seconds, "a little later") |
+| 429 `RATE_LIMITED` with `retryAfterSeconds` | above the button: "You've sent a few of these lately. You can send another in N minutes" (rounded up; past an hour, about N hours, to the nearest hour; without the seconds, "a little later") |
 | 403 `ACCOUNT_SUSPENDED` | above the button: the suspended line |
 | no reply, a 5xx, anything else | a toast |
 

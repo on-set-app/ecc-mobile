@@ -225,11 +225,13 @@ describe('refusals', () => {
     expect(refusalOf(offline, fields)).toEqual({ kind: 'other', error: offline });
   });
 
-  it('says the wait in minutes up to an hour, then in hours, rounded up', () => {
+  it('says the wait in minutes (rounded up) up to an hour, then in hours to the nearest', () => {
     expect(retryWait(1)).toEqual({ unit: 'minutes', count: 1 });
     expect(retryWait(2843)).toEqual({ unit: 'minutes', count: 48 });
     expect(retryWait(3600)).toEqual({ unit: 'minutes', count: 60 });
-    expect(retryWait(3601)).toEqual({ unit: 'hours', count: 2 });
+    expect(retryWait(3601)).toEqual({ unit: 'hours', count: 1 });
+    expect(retryWait(5340)).toEqual({ unit: 'hours', count: 1 });
+    expect(retryWait(5460)).toEqual({ unit: 'hours', count: 2 });
     expect(retryWait(86_000)).toEqual({ unit: 'hours', count: 24 });
   });
 });
