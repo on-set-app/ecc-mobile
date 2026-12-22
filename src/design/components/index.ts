@@ -97,6 +97,7 @@ export {
   type SkillProficiencyLevel,
 } from './SkillProficiencyChip';
 export { StatusBarBackdrop } from './StatusBarBackdrop';
+export { QuietFadeIn } from './QuietFadeIn';
 export { SuccessMark } from './SuccessMark';
 export { Stack } from './Stack';
 export { Notice, type NoticeAction } from './Notice';

@@ -12,7 +12,7 @@ import { useSession } from '@/src/store/session';
 
 // =============================================================================
 // Account ready — the end of the talent and the producer setup, drawn as
-// every other success moment (SuccessScreen): the title with no Back (the
+// every other success moment (SuccessScreen): no header and no Back (the
 // setup is saved), the glass check, "You're on set." and its line, and
 // "Open ON-SET", which lands on the role's first tab: Today for a talent,
 // Projects for a producer.
@@ -42,7 +42,6 @@ export default function SetupDoneScreen() {
 
   return (
     <SuccessScreen
-      heading={t('setup.done.title')}
       title={t('setup.done.headline')}
       body={t('setup.done.body')}
       action={{ label: t('setup.done.open'), onPress: open }}

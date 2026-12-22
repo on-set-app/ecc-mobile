@@ -22,7 +22,7 @@
 ## Layout rules
 
 - **Lead with the answer.** A detail screen puts the deciding facts in one line under the title. Secondary facts follow as fact rows: label leading, value trailing.
-- **Shared parts:** `Section` (a titled block with an optional trailing text action), `ListGroup` and `ListRow` (rows 63 high, with an optional leading `IconBox`; fact rows 44), `ListGroupCell` (the same card drawn a row at a time inside a `FlatList`, for a long paged list such as the inbox), `Tile` (a glass card with a photo, for a role or a project; a placeholder stands in for a missing photo, and an accessory such as the bookmark sits in its bottom-end corner), `Hero` (the large photo with its chips, counter, paging and action), `Chip`, `Tag`, `Segment` (segmented tabs with a raised thumb; even widths while every label fits, sized to the labels when one would be cut, so no label is ever truncated), `SearchField`, `Button`, `RoundButton`, `TickBox` (a tick box row: the box leading, its sentence beside it, the whole row one checkbox at least 48 high; never glass), `EmptyState` (an empty or failed list: one glass card with one ink sentence and at most one gold text button, or `inline`, one muted centred phrase inside a list's own card), `SuccessScreen` (the event in the header, the ivory glass circle with its check, the result, one line, one gold button, on the moving texture), `Notice` (the amber note: a soft amber box, 16 corner, one 12 pt sentence in deep amber, at most one text action; one per screen, for the closing note a screen wants read before acting, never for an error; "notifications are off" is a Notice too, `NotificationsOffTip`, with its "Turn on" action, and takes the place of the screen's own Notice while it shows).
+- **Shared parts:** `Section` (a titled block with an optional trailing text action), `ListGroup` and `ListRow` (rows 63 high, with an optional leading `IconBox`; fact rows 44), `ListGroupCell` (the same card drawn a row at a time inside a `FlatList`, for a long paged list such as the inbox), `Tile` (a glass card with a photo, for a role or a project; a placeholder stands in for a missing photo, and an accessory such as the bookmark sits in its bottom-end corner), `Hero` (the large photo with its chips, counter, paging and action), `Chip`, `Tag`, `Segment` (segmented tabs with a raised thumb; even widths while every label fits, sized to the labels when one would be cut, so no label is ever truncated), `SearchField`, `Button`, `RoundButton`, `TickBox` (a tick box row: the box leading, its sentence beside it, the whole row one checkbox at least 48 high; never glass), `EmptyState` (an empty or failed list: one glass card with one ink sentence and at most one gold text button, or `inline`, one muted centred phrase inside a list's own card), `SuccessScreen` (no header: the ivory glass circle with its check, the result as the one heading, one line, one gold button, on the plain canvas; the mark and title fade in once through `QuietFadeIn`), `Notice` (the amber note: a soft amber box, 16 corner, one 12 pt sentence in deep amber, at most one text action; one per screen, for the closing note a screen wants read before acting, never for an error; "notifications are off" is a Notice too, `NotificationsOffTip`, with its "Turn on" action, and takes the place of the screen's own Notice while it shows).
 - **No illustrations.** A header leads with its title; an empty list says so in an `EmptyState`; a success is the `SuccessScreen`.
 - **No spec-sheet grids** of icon, label and value cells. **No hero-metric blocks**; counts go into a sentence. **No small label above a heading.**
 - Spacing: 16 screen margin, 12 inside a section, 24 between groups, 32 between sections.
@@ -52,8 +52,10 @@
 // A still-or-drifting photo behind a welcome screen (still with motion off).
 <MotionBackdrop source={{ uri: reel }} stillSource={{ uri: still }} />
 
-// The moving ivory texture (amber in dark, at 0.45) behind a success screen.
+// The moving ivory texture (amber in dark, at 0.45) behind Sign out.
 <TextureBackdrop texture="ivory" />
+// A success moment's one entrance: a short fade, opacity only.
+<QuietFadeIn>{mark}</QuietFadeIn>
 // The drift alone, on anything decorative (Welcome's masked photos).
 <DriftView style={box}>{photo}</DriftView>
 
@@ -125,7 +127,7 @@ The system tab bar has no lens, makes hidden tabs unreachable (`NativeTabs.Trigg
 
 ## Motion
 
-Decorative motion is the **press ripple** (glass controls and the gold primary), the **screen enter** (`EnterView`, inside every `ScreenShell`: a short rise and a hair of scale), the **moving background** (`MotionBackdrop`: a slow drift on a photo; `TextureBackdrop`: the ivory or amber texture, which moves in its own frames), the **success mark** (the circle pops in and its check draws itself) and the **lens** gliding between tabs with the glass spring. Durations and curves are `motion` tokens.
+Decorative motion is the **press ripple** (glass controls and the gold primary), the **screen enter** (`EnterView`, inside every `ScreenShell`: a short rise and a hair of scale), the **moving background** (`MotionBackdrop`: a slow drift on a photo; `TextureBackdrop`: the ivory or amber texture, which moves in its own frames), the **success fade** (`QuietFadeIn`: a success screen's mark and title, and every other success moment, fade in once, opacity only, over `motion.duration.base`; no scale, no spring, no drawing, and the plain canvas behind) and the **lens** gliding between tabs with the glass spring. Durations and curves are `motion` tokens.
 
 - It runs only when the system **Reduce Motion** setting is off (`motionAllowed`, `src/lib/motion.ts`; `useMotionAllowed`, `hooks/use-motion-allowed.ts`). There is no in-app switch. Otherwise backgrounds stand still (a still frame when one is given), there is no ripple and no enter animation, and the lens jumps.
 - Feedback that does not move (the pressed fill, haptics) stays either way.

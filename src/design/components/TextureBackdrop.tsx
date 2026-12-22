@@ -1,5 +1,5 @@
 import { MotionBackdrop } from './MotionBackdrop';
-import type { BackdropTexture } from '../success-moment';
+import type { BackdropTexture } from '../texture-backdrop';
 
 // =============================================================================
 // TextureBackdrop — the moving ivory or amber texture behind a calm screen

@@ -16,7 +16,6 @@ function AcceptedScreen() {
   const router = useRouter();
   return (
     <SuccessScreen
-      heading={t('bookings.accepted.heading')}
       title={t('bookings.accepted.title')}
       body={t('bookings.accepted.body')}
       action={{

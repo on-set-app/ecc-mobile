@@ -60,7 +60,6 @@ function SubmittedScreen() {
 
   return (
     <SuccessScreen
-      heading={t(isLive ? 'projects.submitted.headingLive' : 'projects.submitted.heading')}
       title={t(isLive ? 'projects.submitted.titleLive' : 'projects.submitted.title')}
       body={t(isLive ? 'projects.submitted.bodyLive' : 'projects.submitted.body')}
       action={{ label: t('projects.submitted.viewProject'), onPress: viewProject }}

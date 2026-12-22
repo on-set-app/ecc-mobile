@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button, Stack, Surface, Text, TextureBackdrop } from '@/src/design/components';
-import { successBackdrop } from '@/src/design/success-moment';
+import { calmBackdrop } from '@/src/design/texture-backdrop';
 import { useTheme } from '@/src/design/theme';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -24,7 +24,7 @@ function SignOutScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
-  const backdrop = successBackdrop(theme.scheme);
+  const backdrop = calmBackdrop(theme.scheme);
   const [busy, setBusy] = useState(false);
   const onCancel = () => safeBack(router, '/settings');
 
