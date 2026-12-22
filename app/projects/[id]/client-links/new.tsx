@@ -14,6 +14,7 @@ import {
 
 import {
   Button,
+  EmptyState,
   Input,
   ListGroup,
   ListRow,
@@ -22,10 +23,9 @@ import {
   Stack,
   Text,
   useConfirmSheet,
-  withScreenConfirmSheet,
   useToast,
+  withScreenConfirmSheet,
 } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -298,27 +298,13 @@ function NewClientLinkSheet() {
           <ActivityIndicator color={theme.text.secondary} />
         </Centered>
       ) : load.status === 'error' ? (
-        <Centered>
-          <Stack gap={3} style={{ alignItems: 'center' }}>
-            <Text variant="callout" tone="secondary" align="center">
-              {load.message}
-            </Text>
-            <Button label={t('common.retry')} variant="secondary" size="md" onPress={retryLoad} />
-          </Stack>
-        </Centered>
+        <EmptyState
+          message={load.message}
+          action={{ label: t('common.retry'), onPress: retryLoad }}
+          style={EMPTY_STYLE}
+        />
       ) : roles.length === 0 ? (
-        <Centered>
-          <WithPageIllustration kind="monitor" align="center">
-            <Stack gap={2} style={{ alignItems: 'center' }}>
-              <Text variant="title3" align="center">
-                {t('clientLinks.new.noShortlistTitle')}
-              </Text>
-              <Text variant="callout" tone="secondary" align="center">
-                {t('clientLinks.new.noShortlistBody')}
-              </Text>
-            </Stack>
-          </WithPageIllustration>
-        </Centered>
+        <EmptyState message={t('clientLinks.new.noShortlist')} style={EMPTY_STYLE} />
       ) : (
         <KeyboardAvoidingView
           style={{ flex: 1 }}
@@ -333,17 +319,15 @@ function NewClientLinkSheet() {
               gap: space[6],
             }}
           >
-            <WithPageIllustration kind="monitor">
-              <Input
-                label={t('clientLinks.new.name')}
-                helper={t('clientLinks.new.nameHelper')}
-                value={name}
-                onChangeText={setCustomName}
-                maxLength={CLIENT_LINK_NAME_MAX}
-                returnKeyType="done"
-                editable={!busy}
-              />
-            </WithPageIllustration>
+            <Input
+              label={t('clientLinks.new.name')}
+              helper={t('clientLinks.new.nameHelper')}
+              value={name}
+              onChangeText={setCustomName}
+              maxLength={CLIENT_LINK_NAME_MAX}
+              returnKeyType="done"
+              editable={!busy}
+            />
 
             <ListGroup>
               {roles.length > 1 ? (
@@ -449,6 +433,9 @@ function NewClientLinkSheet() {
     </View>
   );
 }
+
+/** The empty and error cards: in the page flow, under the sheet's header. */
+const EMPTY_STYLE = { marginHorizontal: space[4], marginTop: space[4] };
 
 function Centered({ children }: { children: ReactNode }) {
   return (

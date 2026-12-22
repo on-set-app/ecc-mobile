@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo, Platform } from 'react-native';
 
 import { Button, FormMessage, HeaderTextButton, OptionRow, Stack, Tag, Text } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { refreshSessionNow } from '@/src/lib/api';
 import { chooseAccountType } from '@/src/lib/auth-client';
 import { accountTypeChoices, accountTypeOutcome } from '@/src/lib/code-auth';
@@ -128,11 +127,9 @@ export default function ChooseAccountTypeScreen() {
         />
       }
     >
-      <WithPageIllustration kind="two-passes">
-        <Text variant="callout" tone="secondary">
-          {t('auth.accountType.subtitle')}
-        </Text>
-      </WithPageIllustration>
+      <Text variant="callout" tone="secondary">
+        {t('auth.accountType.subtitle')}
+      </Text>
       <Stack gap={3} accessibilityRole="radiogroup">
         {choices.map(({ type, available }) => (
           <OptionRow

@@ -6,7 +6,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { Button, HeaderTextButton, Text, useToast } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import {
@@ -24,9 +23,8 @@ import { useSession } from '@/src/store/session';
 // Opened by app/_layout.tsx on first arrival at a home tab, only while the OS
 // permission is undetermined (see src/lib/notification-primer.ts). HIG
 // Privacy: the pre-prompt never names the system action, so the button is
-// "Continue"; "Not now" leads, as on a sheet. One illustration (the Between
-// takes set bell, decision 11), a headline, three concrete examples for the
-// user's role, a footnote.
+// "Continue"; "Not now" leads, as on a sheet. A headline, three concrete
+// examples for the user's role, a footnote.
 //
 //   Continue → OS prompt → register (existing ensurePushRegistration) → back
 //   Not now  → re-stamp the snooze window → back
@@ -108,11 +106,9 @@ export default function NotificationPrimerScreen() {
             gap: space[8],
           }}
         >
-          <WithPageIllustration kind="bell" align="center">
-            <Text variant="title2" align="center" accessibilityRole="header">
-              {producer ? t('notifPrimer.titleProducer') : t('notifPrimer.titleTalent')}
-            </Text>
-          </WithPageIllustration>
+          <Text variant="title2" align="center" accessibilityRole="header">
+            {producer ? t('notifPrimer.titleProducer') : t('notifPrimer.titleTalent')}
+          </Text>
 
           <View style={{ gap: space[4] }}>
             {lines.map((line) => (

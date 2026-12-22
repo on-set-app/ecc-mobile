@@ -1,37 +1,25 @@
-import { color } from './tokens';
-import { INTRO_SCRIM, contrastOverScrim, introScrimColor } from './intro-scrim';
+import { WELCOME_MEDIA } from './intro-scrim';
 
-// The photos are arbitrary pixels, so the promise is made against the worst
-// case: pure white under the scrim.
-const WHITE = '#FFFFFF';
-
-describe('intro scrim', () => {
-  it('fades in from nothing, so the photo has no hard edge', () => {
-    expect(INTRO_SCRIM.fadeFromOpacity).toBe(0);
+describe('welcome photo layers', () => {
+  test('the scrim runs top to bottom, from 0 to 1', () => {
+    const offsets = WELCOME_MEDIA.scrim.map((stop) => stop.offset);
+    expect(offsets[0]).toBe(0);
+    expect(offsets[offsets.length - 1]).toBe(1);
+    expect([...offsets].sort((a, b) => a - b)).toEqual(offsets);
   });
 
-  it('keeps the amber headline at AA for normal text on any photo', () => {
-    const ratio = contrastOverScrim(color.accentText.dark, WHITE, INTRO_SCRIM.panelOpacity);
-    expect(ratio).toBeGreaterThanOrEqual(4.5);
+  test('the scrim is clear through the face and deepest under the panel', () => {
+    const alpha = (c: string) => Number(/,\s*([\d.]+)\)$/.exec(c)?.[1]);
+    const at = (offset: number) => WELCOME_MEDIA.scrim.find((s) => s.offset === offset)!;
+    expect(alpha(at(0.25).color)).toBe(0);
+    expect(alpha(at(0.43).color)).toBe(0);
+    expect(alpha(at(1).color)).toBeGreaterThan(alpha(at(0.72).color));
   });
 
-  it('keeps the white subline at AA on any photo', () => {
-    const ratio = contrastOverScrim(color.onMedia.primary, WHITE, INTRO_SCRIM.panelOpacity);
-    expect(ratio).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it('keeps white labels on the top pill at AA on any photo', () => {
-    const ratio = contrastOverScrim(color.onMedia.primary, WHITE, INTRO_SCRIM.pillOpacity);
-    expect(ratio).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it('is plain contrast when the scrim is opaque', () => {
-    expect(contrastOverScrim('#FFFFFF', '#FFFFFF', 1)).toBeGreaterThan(18);
-    expect(contrastOverScrim('#FFFFFF', '#FFFFFF', 0)).toBeCloseTo(1, 5);
-  });
-
-  it('paints the panel as the scrim ink at the panel opacity', () => {
-    expect(INTRO_SCRIM.ink).toBe(color.slateInk);
-    expect(introScrimColor(INTRO_SCRIM.panelOpacity)).toBe('rgba(21, 21, 21, 0.8)');
+  test('the photo fades out inside its own box', () => {
+    const { fadeFrom, fadeTo, heightRatio } = WELCOME_MEDIA.photo;
+    expect(fadeFrom).toBeLessThan(fadeTo);
+    expect(fadeTo).toBeLessThanOrEqual(1);
+    expect(heightRatio).toBeLessThan(1);
   });
 });

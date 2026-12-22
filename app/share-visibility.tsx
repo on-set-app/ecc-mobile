@@ -9,7 +9,6 @@ import {
   NativeHeader,
   useToast,
 } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { CheckGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -214,28 +213,26 @@ function ShareVisibilityScreen() {
           gap: space[8],
         }}
       >
-        <WithPageIllustration kind="dressing-screen">
-          <ListGroup header={t('visibility.groupHeader')} footer={t('visibility.footer')}>
-            {offeredValues('visibility', knowsNewLists).map((option) => {
-              const selected = option === visibility;
-              const title = t(visibilityTitleKey(option));
-              const body = t(visibilityBodyKey(option, legacyHidden));
-              return (
-                <ListRow
-                  key={option}
-                  title={title}
-                  subtitle={body}
-                  chevron={false}
-                  onPress={() => onSelect(option)}
-                  trailing={selected ? <CheckGlyph size={CHECK_SIZE} color={theme.text.primary} /> : undefined}
-                  accessibilityLabel={[title, body, selected ? t('visibility.selectedA11y') : null]
-                    .filter(Boolean)
-                    .join(', ')}
-                />
-              );
-            })}
-          </ListGroup>
-        </WithPageIllustration>
+        <ListGroup header={t('visibility.groupHeader')} footer={t('visibility.footer')}>
+          {offeredValues('visibility', knowsNewLists).map((option) => {
+            const selected = option === visibility;
+            const title = t(visibilityTitleKey(option));
+            const body = t(visibilityBodyKey(option, legacyHidden));
+            return (
+              <ListRow
+                key={option}
+                title={title}
+                subtitle={body}
+                chevron={false}
+                onPress={() => onSelect(option)}
+                trailing={selected ? <CheckGlyph size={CHECK_SIZE} color={theme.text.primary} /> : undefined}
+                accessibilityLabel={[title, body, selected ? t('visibility.selectedA11y') : null]
+                  .filter(Boolean)
+                  .join(', ')}
+              />
+            );
+          })}
+        </ListGroup>
 
         {prefs ? (
           <ListGroup header={t('visibility.seeGroupHeader')}>

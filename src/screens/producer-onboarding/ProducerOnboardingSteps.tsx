@@ -11,10 +11,6 @@ import {
   Stack,
   Text,
 } from '@/src/design/components';
-import {
-  WithPageIllustration,
-  type PageIllustrationKind,
-} from '@/src/design/illustrations/PageIllustration';
 import { space } from '@/src/design/tokens';
 import type { FormErrors } from '@/src/design/use-form-errors';
 import { LOCATION_PICK_MODES } from '@/src/lib/location-search';
@@ -54,28 +50,17 @@ const COMPANY_NAME_MAX = 120;
 // profile and decides where the wizard ends is app/producer-onboarding.tsx.
 // =============================================================================
 
-// Step header — the same art + title1 + callout hierarchy as the talent
-// wizard; each step brings its own illustration (decision 11).
-function StepHeader({
-  kind,
-  title,
-  subtitle,
-}: {
-  kind: PageIllustrationKind;
-  title: string;
-  subtitle: string;
-}) {
+// Step header — the same title1 + callout hierarchy as the talent wizard.
+function StepHeader({ title, subtitle }: { title: string; subtitle: string }) {
   return (
-    <WithPageIllustration kind={kind}>
-      <Stack gap={1}>
-        <Text variant="title1" accessibilityRole="header">
-          {title}
-        </Text>
-        <Text variant="callout" tone="secondary">
-          {subtitle}
-        </Text>
-      </Stack>
-    </WithPageIllustration>
+    <Stack gap={1}>
+      <Text variant="title1" accessibilityRole="header">
+        {title}
+      </Text>
+      <Text variant="callout" tone="secondary">
+        {subtitle}
+      </Text>
+    </Stack>
   );
 }
 
@@ -97,7 +82,6 @@ export function GroupStep({
   return (
     <Stack gap={6}>
       <StepHeader
-        kind="megaphone"
         title={t('producerWizard.role.title')}
         subtitle={t('producerWizard.role.subtitle')}
       />
@@ -128,7 +112,6 @@ export function TypeStep({
   return (
     <Stack gap={6}>
       <StepHeader
-        kind="director-chair"
         title={t('producerWizard.accountType.title')}
         subtitle={t('producerWizard.accountType.subtitle')}
       />
@@ -183,7 +166,6 @@ export function ProfileStep({
   return (
     <Stack gap={6}>
       <StepHeader
-        kind="director-chair"
         title={t('producerWizard.profile.title')}
         subtitle={t('producerWizard.profile.subtitle')}
       />
@@ -352,7 +334,6 @@ export function VerificationStep({ entityType }: { entityType: ProducerEntityTyp
   return (
     <Stack gap={6}>
       <StepHeader
-        kind="production-papers"
         title={t('producerWizard.verification.title')}
         subtitle={t(
           entityType === ProducerEntityTypes.INDIVIDUAL

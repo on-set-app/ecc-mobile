@@ -43,7 +43,7 @@ import {
 import { ReplyGlyph } from '@/src/design/icons/glyphs';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { applicationStatusTone } from '@/src/design/status-tones';
-import { useMotionAllowed } from '@/hooks/use-motion-effects';
+import { useMotionAllowed } from '@/hooks/use-motion-allowed';
 import { useTheme } from '@/src/design/theme';
 import {
   fontFamilyFor,
@@ -1282,8 +1282,7 @@ function ThreadContextBar({
 // SYSTEM events (applied, shortlisted, booked) read as centred footnote text,
 // not pills; the day separator above carries their date.
 //
-// New bubbles fade and rise in (Reduce Motion or Motion effects off: they
-// simply appear).
+// New bubbles fade and rise in (with Reduce Motion on they simply appear).
 // Initial-render bubbles skip the animation (tracked by `animateOnMount`).
 //
 // UX B2: a reply draws its quote above its text (the excerpt on the chip
@@ -1322,7 +1321,7 @@ function MessageBubble({
   onReply?: () => void;
 }) {
   const { t } = useTranslation();
-  // Reduce Motion and the in-app Motion effects switch both still it.
+  // The system Reduce Motion setting stills it.
   const motionAllowed = useMotionAllowed();
   // Only bubbles added after first paint animate; the history never
   // "rains in" when the screen mounts.

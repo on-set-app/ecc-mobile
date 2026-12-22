@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
-import { Button, ScreenHeader, ScreenShell, Segment } from '@/src/design/components';
+import { Button, EmptyState, ScreenHeader, ScreenShell, Segment } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -18,7 +18,7 @@ import { TipPlacements } from '@/src/lib/notification-tip';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { rememberApplications } from '@/src/screens/my-application/application-cache';
-import { ApplicationRows, EmptyMessage } from '@/src/screens/my-application/rows';
+import { ApplicationRows } from '@/src/screens/my-application/rows';
 import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOffTip';
 import type { ApplicationView } from '@/src/shared/dto/application';
 
@@ -188,41 +188,38 @@ function MyApplicationsScreen() {
             <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
           </View>
         ) : load.status === 'error' ? (
-          <EmptyMessage title={t('applications.errors.load')} body={load.message}>
-            <Button
-              label={t('common.retry')}
-              variant="secondary"
-              size="md"
-              onPress={() => {
+          <EmptyState
+            message={load.message}
+            action={{
+              label: t('common.retry'),
+              onPress: () => {
                 setLoad({ status: 'loading' });
                 void refresh();
-              }}
-            />
-          </EmptyMessage>
+              },
+            }}
+          />
         ) : groups.length === 0 && load.nextCursor && segment !== MY_APPLICATIONS_SEGMENTS.ALL ? (
           // Nothing in this segment among the pages read so far: older pages
           // may hold some. Never "none" while the server has more.
-          <EmptyMessage title={t('applications.segmentOlder')} body={t('applications.segmentOlderHint')}>
-            <Button
-              label={t('applications.loadOlder')}
-              variant="secondary"
-              size="md"
-              loading={loadingMore}
-              onPress={() => void loadMore()}
-            />
-          </EmptyMessage>
+          <EmptyState
+            message={t('applications.segmentOlder')}
+            action={{
+              label: t('applications.loadOlder'),
+              loading: loadingMore,
+              onPress: () => void loadMore(),
+            }}
+          />
         ) : groups.length === 0 ? (
           segment === MY_APPLICATIONS_SEGMENTS.ALL ? (
-            <EmptyMessage illustrated title={t('applications.myEmpty')} body={t('applications.myEmptyHint')}>
-              <Button
-                label={t('home.allClearCta')}
-                variant="primary"
-                size="md"
-                onPress={() => router.navigate('/(tabs)/explore' as never)}
-              />
-            </EmptyMessage>
+            <EmptyState
+              message={t('applications.myEmpty')}
+              action={{
+                label: t('home.allClearCta'),
+                onPress: () => router.navigate('/(tabs)/explore' as never),
+              }}
+            />
           ) : (
-            <EmptyMessage title={t('applications.segmentEmpty')} body={t('applications.segmentEmptyHint')} />
+            <EmptyState message={t('applications.segmentEmpty')} />
           )
         ) : (
           groups.map((group) => (

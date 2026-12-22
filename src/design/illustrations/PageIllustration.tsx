@@ -13,13 +13,11 @@ import {
   resolvePageIllustrationSize,
 } from './page-illustration-size';
 
-export type PageIllustrationKind = keyof typeof pageArtwork;
-export type PageIllustrationAlign = 'start' | 'center';
+type PageIllustrationKind = keyof typeof pageArtwork;
+type PageIllustrationAlign = 'start' | 'center';
 
 interface Props {
   kind: PageIllustrationKind;
-  /** Edge in points; 88 by default, scaled down on small screens. */
-  size?: number;
   /** 'start' above start-aligned titles (the right edge in Arabic), 'center' on centred status pages. */
   align?: PageIllustrationAlign;
   /**
@@ -34,30 +32,30 @@ interface Props {
 const ALIGN_SELF = { start: 'flex-start', center: 'center' } as const;
 
 /**
- * The edge the art will be drawn at in the current window, or null when it is
- * hidden (accessibility text sizes, short / landscape windows). For screens
- * that wrap the art in their own view and must drop that view with it.
+ * The edge the art is drawn at in the current window (88, or 72 when compact),
+ * or null when it is hidden (accessibility text sizes, short / landscape windows).
  */
-export function usePageIllustrationSize(size: number = PAGE_ILLUSTRATION_SIZE): number | null {
+function usePageIllustrationSize(): number | null {
   const { width, height, fontScale } = useWindowDimensions();
-  return resolvePageIllustrationSize({ width, height, fontScale }, size);
+  return resolvePageIllustrationSize({ width, height, fontScale }, PAGE_ILLUSTRATION_SIZE);
 }
 
 /**
- * A small Between takes scene above a page title (decision 11; placement per
- * docs/illustrations/page-inventory.json). The page title carries the meaning:
+ * A small Between takes scene above a page title (decision 11). The design
+ * has no illustrations, so this is on its way out: only the screens awaiting
+ * their own rewrite still draw it (page-illustration-usage.test.ts holds the
+ * list). The page title carries the meaning:
  * this view is decorative, hidden from assistive tech, ignores touches and is
  * never mirrored in RTL (only its position follows the layout direction).
  * Returns null at accessibility text sizes and in short / landscape windows.
  */
-export function PageIllustration({
+function PageIllustration({
   kind,
-  size = PAGE_ILLUSTRATION_SIZE,
   align = 'start',
   entrance = false,
 }: Props) {
   const { scheme } = useTheme();
-  const dimension = usePageIllustrationSize(size);
+  const dimension = usePageIllustrationSize();
   // Hiding the art (null size) and showing it again on rotate must not replay.
   const firstEntrance = useFirstEntrance(entrance);
   if (dimension === null) return null;
@@ -90,11 +88,6 @@ interface WithPageIllustrationProps extends Props {
    * element. One element: the gap only belongs between the art and it.
    */
   children: ReactElement;
-  /**
-   * False renders the child alone, for pages that show the art only in one
-   * state (a roles list is a wizard step only while the project is a draft).
-   */
-  visible?: boolean;
 }
 
 /**
@@ -102,8 +95,7 @@ interface WithPageIllustrationProps extends Props {
  * PAGE_ILLUSTRATION_TITLE_GAP, so every page spaces it the same way whatever
  * gap its own container uses. When the art is hidden the gap goes with it.
  */
-export function WithPageIllustration({ children, visible = true, ...art }: WithPageIllustrationProps) {
-  if (!visible) return children;
+export function WithPageIllustration({ children, ...art }: WithPageIllustrationProps) {
   return (
     <View style={{ gap: PAGE_ILLUSTRATION_TITLE_GAP }}>
       <PageIllustration {...art} />

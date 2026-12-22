@@ -40,7 +40,7 @@ export interface RoleFilters {
   gender?: Gender;
   governorate?: EgyptGovernorate;
   payStatus?: PayStatus;
-  /** An old server, or an old saved search (§3.5). */
+  /** An old server (§3.5). */
   projectType?: ProjectType;
   /** Round 4 set 3: one type from the list, or any type in a group. */
   projectTypeKey?: string;

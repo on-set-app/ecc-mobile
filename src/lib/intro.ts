@@ -17,18 +17,23 @@ import type { SessionStatus } from './route-access';
 // =============================================================================
 
 /**
+ * v3 (2026-12-22): the slides were redrawn to the design (new photos, the
+ * frosted panel), so every phone sees them once more from slide 1 on its
+ * next signed-out launch, whatever it dismissed before.
  * v2 (2026-12-17): v1 was also written by every sign-in, so on a phone that
- * had signed in it was set without the photos ever showing. v1 is ignored,
- * and the intro shows once more on such a phone the next time it launches
- * signed out.
+ * had signed in it was set without the photos ever showing.
  */
-export const INTRO_STORAGE_KEY = 'ecc.intro.seen.v2';
+export const INTRO_STORAGE_KEY = 'ecc.intro.seen.v3';
 export const INTRO_SEEN_VALUE = '1';
 
-/** The two storage calls this needs; AsyncStorage fits. */
+/** Earlier versions of the flag: ignored, and removed at start-up. */
+export const RETIRED_INTRO_STORAGE_KEYS = ['ecc.intro.seen.v1', 'ecc.intro.seen.v2'] as const;
+
+/** The storage calls this needs; AsyncStorage fits. */
 export interface IntroStorage {
   getItem(key: string): Promise<string | null>;
   setItem(key: string, value: string): Promise<void>;
+  removeItem(key: string): Promise<void>;
 }
 
 let seenInMemory = false;
@@ -54,10 +59,24 @@ export async function markIntroSeen(storage: IntroStorage = AsyncStorage): Promi
   }
 }
 
-/** Load the flag once at start-up, before the gate first renders. */
+/**
+ * Load the flag once at start-up, before the gate first renders, and drop
+ * the retired versions of it.
+ */
 export async function hydrateIntroSeen(storage: IntroStorage = AsyncStorage): Promise<void> {
   const stored = await hasSeenIntro(storage);
   seenInMemory = seenInMemory || stored;
+  await removeRetiredIntroKeys(storage);
+}
+
+async function removeRetiredIntroKeys(storage: IntroStorage): Promise<void> {
+  for (const key of RETIRED_INTRO_STORAGE_KEYS) {
+    try {
+      await storage.removeItem(key);
+    } catch {
+      // Best-effort: a leftover key is never read.
+    }
+  }
 }
 
 /** The hydrated flag, readable during render. */
