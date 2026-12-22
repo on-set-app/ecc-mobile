@@ -134,6 +134,7 @@ function DesignFieldsEditor({ group }: { readonly group: DesignEditorGroup }) {
       onSave={onSave}
       intro={t(INTRO_KEYS[group])}
       scrollRef={scrollRef}
+      underSave={<FormMessage ref={form.messageRef()} message={form.message} />}
     >
       {(draft) => {
         const singleChips = <F extends SingleField>(field: F, list: DesignValueList, label: string) => (
@@ -261,7 +262,6 @@ function DesignFieldsEditor({ group }: { readonly group: DesignEditorGroup }) {
             <Text variant="footnote" tone="secondary">
               {t('profileFields.editors.clearHint')}
             </Text>
-            <FormMessage ref={form.messageRef()} message={form.message} />
           </Stack>
         );
       }}

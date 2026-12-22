@@ -1,6 +1,6 @@
 # Work types
 
-**Route:** `/profile-work-types` (modal, slide-from-bottom) · **File:** `app/profile-work-types.tsx` → `src/screens/profile-edit/WorkTypesEditor.tsx`
+**Route:** `/profile-work-types` (pushed page) · **File:** `app/profile-work-types.tsx` → `src/screens/profile-edit/WorkTypesEditor.tsx`
 **Logic:** `src/lib/work-types.ts` (pure, tested)
 **Who sees it:** Signed-in TALENT users
 
@@ -12,7 +12,7 @@ Pick work types (the three tabs). Each one adds a tab that producers see (Acting
 - The `workTypes` edit target (`PROFILE_EDIT_TARGET_ROUTES`), e.g. the "Pick the kind of modeling you do" readiness hint.
 
 ## UI structure
-- `SheetHeader` from the shared field-editor frame: Cancel at the start, "Work types", Save at the end (the one amber fill).
+- The shared field-editor page: round Back, "Work types", Save at the end of the page (the one amber fill).
 - Intro: "Each work type adds a tab that producers see. Finish its checklist to rank first for those roles."
 - One card per tab (`workTypeGroups(offeredCategories(...))`):
   - A checkbox row (role `checkbox`, 44pt+) with the tab name and, for a saved tab, its status at the end: "Ready" in the success tone, or "n of total" in the accent tone. There are only three tabs, so there is no cap to hit.
@@ -26,4 +26,4 @@ Pick work types (the three tabs). Each one adds a tab that producers see (Acting
 
 ## Actions & navigation out
 - Save → `checkWorkTypes` (shared `UpdateTalentProfileInput`, values from a newer server kept as sent) → `PATCH /talents/me { categories }` → "Profile saved." → back.
-- Cancel → discard confirm when edited.
+- Back → discard confirm when edited.

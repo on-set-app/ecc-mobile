@@ -103,7 +103,7 @@ describe('the owner\'s edit targets', () => {
     expect(existsSync(join(ROOT, 'app', `${name}.tsx`))).toBe(true);
   });
 
-  test('the new editors are modal sheets in the root stack', () => {
+  test('the editors are pushed pages in the root stack', () => {
     const layout = readFileSync(join(ROOT, 'app', '_layout.tsx'), 'utf8');
     for (const route of [
       PROFILE_WORK_TYPES_ROUTE,
@@ -119,7 +119,7 @@ describe('the owner\'s edit targets', () => {
       PROFILE_SPECIALTIES_ROUTE,
     ]) {
       expect(layout).toMatch(
-        new RegExp(`<Stack\\.Screen name="${route.slice(1)}" options=\\{\\{ presentation: 'modal'`),
+        new RegExp(`<Stack\\.Screen name="${route.slice(1)}" options=\\{\\{ animation: forwardAnimation \\}\\}`),
       );
     }
   });
