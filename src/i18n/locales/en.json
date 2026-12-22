@@ -1392,8 +1392,6 @@
       "title": "Your project is in review.",
       "body": "We usually review a casting call within a few hours, and we'll notify you as soon as it's live.",
       "viewProject": "Open project",
-      "heading": "Project submitted",
-      "headingLive": "Project published",
       "titleLive": "Your project is live.",
       "bodyLive": "Talent can discover your role and apply. Manage your shortlist from Projects."
     },
@@ -2456,8 +2454,7 @@
     "accepted": {
       "title": "You're booked.",
       "body": "The producer can now share the shoot plan. Confirm all commercial terms directly.",
-      "viewShoot": "View shoot details",
-      "heading": "Offer accepted"
+      "viewShoot": "View shoot details"
     },
     "referenceLabel": "Reference",
     "replyByPassedTalent": "The day has passed. You can still answer.",
@@ -2944,8 +2941,7 @@
     },
     "applied": {
       "body": "Track your application and respond to callbacks in My applications.",
-      "viewApplications": "View applications",
-      "heading": "Application submitted"
+      "viewApplications": "View applications"
     }
   },
   "talent": {
@@ -3972,7 +3968,6 @@
       }
     },
     "done": {
-      "title": "Account ready",
       "headline": "You're on set.",
       "body": "Your profile is ready to explore. Complete verification and portfolio details at any time.",
       "open": "Open ON-SET"

@@ -220,6 +220,7 @@ function SearchScreen() {
         nextCursor: result.nextCursor,
         truncated: result.truncated,
       });
+      setReloading(false);
       hasLoadedRef.current = true;
     } catch (err) {
       if (seq !== requestSeq.current) return;
@@ -294,7 +295,9 @@ function SearchScreen() {
   /**
    * Re-run the query from scratch. Safe to call when nothing actually
    * changed — the reloadKey bump guarantees the fetch that clears the
-   * spinner this sets.
+   * spinner this sets. A list already on screen stays there, under the
+   * small spinner, until the new answer swaps in; with nothing on screen
+   * yet, the list's own spinner shows.
    */
   const restart = useCallback(() => {
     // Tiles on screen stay, faded, until the new ones land.
@@ -576,8 +579,10 @@ function SearchScreen() {
         ]}
       />
 
-      {/* The talent's applications and invitations, whole, one step in. */}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      {/* The talent's applications and invitations, whole, one step in.
+          Between them, while a changed search or filter is read, a small
+          spinner: the list below stays until the answer swaps in. */}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Button
           label={t('search.myApplicationsLink')}
           accessibilityLabel={t('applications.myTitle')}
@@ -658,7 +663,9 @@ function SearchScreen() {
         ItemSeparatorComponent={RowGap}
         ListHeaderComponent={header}
         ListEmptyComponent={
-          load.status === 'loading' || load.status === 'idle' ? (
+          // Nothing on screen to keep while a changed query is read: the
+          // spinner, not the last query's empty line.
+          load.status === 'loading' || load.status === 'idle' || reloading ? (
             <View style={{ paddingVertical: space[8], alignItems: 'center' }}>
               <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
             </View>
