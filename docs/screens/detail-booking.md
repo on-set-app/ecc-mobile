@@ -27,6 +27,7 @@ Detail shape from the UI pass (RoleDetail board). The navigation bar is hidden; 
   - Talent + ISSUED → "Accept offer" (opens the Accept confirmation sheet; loading while busy).
   - Producer + ACCEPTED → "Mark complete" (confirm sheet; disabled until the day after the last shoot day).
   - Every other state, a closed booking, and an admin reader: no bar.
+  - Project teams (B6): a producer's Mark complete and round "…" also need `BOOKING_MANAGE` on the booking's project (`getProject(booking.role.projectId)`, `projectAllows`). Until that project is read, or when the read fails, a teammate who may not manage the booking just views it. A booking with no role preview has no project to read: its actions show and the server decides. A `PROJECT_PERMISSION_DENIED` refusal re-reads both.
 - Owns the Accept confirmation sheet and the reason sheet (decline / cancel).
 
 ## States
