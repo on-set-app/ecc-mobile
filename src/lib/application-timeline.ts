@@ -125,3 +125,74 @@ export function buildApplicationTimeline(input: TimelineInput): Timeline {
 
   return { steps, next, canWithdraw: LEAVABLE.has(status) };
 }
+
+// ---------------------------------------------------------------------------
+// The design's three stages
+// ---------------------------------------------------------------------------
+
+/**
+ * The timeline as the design draws it: three rows, always in this order.
+ *   received  "Application received", the day it was sent;
+ *   review    "Review by production team": seen, shortlisted, or nothing yet
+ *             ("Status updates appear here");
+ *   outcome   "Offer or booking": the offer, the booking, the decline, the
+ *             withdrawal, or not yet.
+ * Derived from the honest step list above, so it never says more than the
+ * data does.
+ */
+export const TIMELINE_STAGES = {
+  RECEIVED: 'received',
+  REVIEW: 'review',
+  OUTCOME: 'outcome',
+} as const satisfies Record<string, string>;
+
+export type TimelineStageKey = (typeof TIMELINE_STAGES)[keyof typeof TIMELINE_STAGES];
+
+export type ReviewDetail = 'pending' | 'seen' | 'shortlisted';
+export type OutcomeDetail = 'notYet' | 'offer' | 'booked' | 'notThisTime' | 'withdrawn';
+
+export type TimelineStage =
+  | { readonly key: 'received'; readonly state: TimelineStepState; readonly at: string | null }
+  | { readonly key: 'review'; readonly state: TimelineStepState; readonly at: string | null; readonly detail: ReviewDetail }
+  | { readonly key: 'outcome'; readonly state: TimelineStepState; readonly detail: OutcomeDetail };
+
+const OUTCOME_OF: Partial<Record<TimelineStepKey, OutcomeDetail>> = {
+  [TIMELINE_STEPS.BOOKED]: 'booked',
+  [TIMELINE_STEPS.OFFER]: 'offer',
+  [TIMELINE_STEPS.NOT_THIS_TIME]: 'notThisTime',
+  [TIMELINE_STEPS.WITHDRAWN]: 'withdrawn',
+};
+
+export function timelineStages(timeline: Timeline): readonly TimelineStage[] {
+  const reached = (key: TimelineStepKey) =>
+    timeline.steps.find((step) => step.key === key && step.state !== 'upcoming') ?? null;
+  const sent = reached(TIMELINE_STEPS.SENT);
+  const seen = reached(TIMELINE_STEPS.SEEN);
+  const shortlisted = reached(TIMELINE_STEPS.SHORTLISTED);
+
+  // The furthest outcome the data shows, booked before offer.
+  const outcomeKey = ([
+    TIMELINE_STEPS.BOOKED,
+    TIMELINE_STEPS.OFFER,
+    TIMELINE_STEPS.NOT_THIS_TIME,
+    TIMELINE_STEPS.WITHDRAWN,
+  ] as const).find((key) => reached(key) !== null);
+  const outcome: OutcomeDetail = outcomeKey ? (OUTCOME_OF[outcomeKey] ?? 'notYet') : 'notYet';
+
+  const reviewDetail: ReviewDetail = shortlisted ? 'shortlisted' : seen ? 'seen' : 'pending';
+  // A decision (offer, booking, decline) closes the review; a withdrawal
+  // closes it only if the producer had looked.
+  const reviewDone =
+    outcome === 'offer' || outcome === 'booked' || outcome === 'notThisTime' || (outcome === 'withdrawn' && reviewDetail !== 'pending');
+  const reviewState: TimelineStepState = reviewDone
+    ? 'done'
+    : outcome === 'withdrawn'
+      ? 'upcoming'
+      : 'current';
+
+  return [
+    { key: TIMELINE_STAGES.RECEIVED, state: 'done', at: sent?.at ?? null },
+    { key: TIMELINE_STAGES.REVIEW, state: reviewState, at: seen?.at ?? null, detail: reviewDetail },
+    { key: TIMELINE_STAGES.OUTCOME, state: outcome === 'notYet' ? 'upcoming' : 'current', detail: outcome },
+  ];
+}

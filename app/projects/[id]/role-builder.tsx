@@ -1,29 +1,25 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  View,
-  type ScrollViewInstance,
-} from 'react-native';
+import { View, type ScrollViewInstance } from 'react-native';
 
 import {
+  BottomBar,
+  Button,
   Chip,
+  Disclosure,
   FormMessage,
   Input,
-  KeyboardAvoider,
   KeyboardScrollView,
   ListGroup,
   ListRow,
-  Section,
-  SheetHeader,
+  Notice,
   Segment,
+  Stack,
   Text,
   useConfirmSheet,
   useToast,
-  withScreenConfirmSheet,
 } from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { ApiError } from '@/src/lib/api';
@@ -63,6 +59,7 @@ import {
   RoleSkillPicker,
   type RoleSkillSlot,
 } from '@/src/screens/projects/RoleSkillPicker';
+import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { AgeGroupField, FieldBlock, RangeField } from '@/src/screens/projects/RoleFormFields';
 import type { AddRoleInput, UpdateRoleInput } from '@/src/shared/dto/project';
 import {
@@ -85,34 +82,38 @@ import { useGuardianMinors } from '@/src/store/public-features';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 
 // =============================================================================
-// RoleBuilderForm — modal route (R-07). Native bar: Cancel leading, Add or
-// Save trailing; headline section titles; skills as list rows. Two modes:
+// RoleBuilderForm (R-07) — the design's Create role, a pushed page in the
+// ProjectPage frame (Back, "Create role" / "Edit role", the bottom bar).
 //   /projects/[id]/role-builder                      → create
 //   /projects/[id]/role-builder?roleId=<id>          → edit
 //
-// Five titled sections (Section), in the order of UI/UX step 4a:
-// basics / specs / skills+dialects / description / pay. payAmountEgp Input only mounts when payStatus === 'PAID'
-// (the conditional render is the source of truth — no animation needed
-// for Sprint 2; the explicit-null patch on submit guarantees the merged
-// invariant is never violated).
+// One form in the design's order: role name, talent type (and how many),
+// playing age, "Appearance & availability" (a disclosure: gender, height,
+// weight), skills and dialects, description, indicative compensation, age
+// eligibility and its Notice. The trait and taxonomy groups wait for the
+// backend. payAmountEgp only mounts when payStatus === 'PAID' (the explicit-
+// null patch on submit guarantees the merged invariant is never violated).
+// A new role on a draft goes on to Review project ("Save role" comes back
+// to the project page instead); an edit, or a role on a live call, saves.
+// The project's application deadline lives on the project form.
 //
 // Error surfacing (src/lib/role-form.ts decides, useFormErrors shows):
 //   client checks, the schema check before sending, a 400's issues → under
 //     their field (skills, dialects and pay status included), scrolled to;
 //   anything tied to no field (409, offline, 5xx, a field not on screen)
-//     → the one form message at the top, under Add.
-// Never a toast: this is an iOS modal sheet and the toast host is drawn in
-// the app root, under it.
+//     → the one form message, in the bottom bar above the button.
 //
 // B7: while the guardian switch is on, the producer says who the role is
 // for (Adults 18+ | Guardian-managed minors only). A role for minors needs
 // an upper age and both ages 17 or under, and a verified account (the form
 // message then offers verification). Off, nothing is asked and every save
-// says ADULT, as before. Its confirm sheet is hosted inside the sheet too
-// (withScreenConfirmSheet), for the same reason.
+// says ADULT, as before.
 // =============================================================================
 
 type FormState = RoleFormState;
+
+/** What a save does next: Review project (a new role on a draft), or back to the project. */
+type NextStep = 'review' | 'back';
 
 /** Digits only (an Arabic keyboard's ٠–٩ read as 0–9), at most three: every bound the builder takes is < 1000. */
 const RANGE_INPUT_MAX_DIGITS = 3;
@@ -131,7 +132,6 @@ const ROLE_EDITABLE_STATUSES: readonly string[] = ['DRAFT', 'REJECTED', 'PUBLISH
 function RoleBuilderScreen() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme();
   const router = useRouter();
   const { id, roleId } = useLocalSearchParams<{ id: string; roleId?: string }>();
   const isEdit = Boolean(roleId);
@@ -145,6 +145,9 @@ function RoleBuilderScreen() {
   // when editing an existing role.
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  // Which bottom-bar button saved: on to Review project, or back.
+  const [nextStep, setNextStep] = useState<NextStep>('review');
+  const [appearanceForced, setAppearanceForced] = useState(false);
   // Add stays blocked until the project is loaded (its status decides the
   // review warning); a failed load says so with a Retry.
   const [loaded, setLoaded] = useState(false);
@@ -294,8 +297,9 @@ function RoleBuilderScreen() {
   // ---------------------------------------------------------------------------
   // Submit
   // ---------------------------------------------------------------------------
-  const onSubmit = () => {
+  const onSubmit = (step: NextStep) => {
     if (!id || !loaded || addClosed || submittingRef.current) return;
+    setNextStep(step);
     // Q2.11 (P-20): this used to fan every Zod issue out into its own
     // toast. Round 4 (F): the errors are under their fields only; validate()
     // brings the first into view and has the screen reader say how many.
@@ -322,14 +326,14 @@ function RoleBuilderScreen() {
           {
             label: t('projects.role.liveEdit.confirmCta'),
             variant: 'primary',
-            onPress: () => void save(body.body, true),
+            onPress: () => void save(body.body, true, step),
           },
         ],
         cancelLabel: t('common.cancel'),
       });
       return;
     }
-    void save(body.body, false);
+    void save(body.body, false, step);
   };
 
   const needsReview = (patch: RoleRawPatch) =>
@@ -348,7 +352,7 @@ function RoleBuilderScreen() {
       weightMaxKg: patch.weightMaxKg ?? null,
     });
 
-  const save = async (body: AddRoleInput | UpdateRoleInput, sendsToReview: boolean) => {
+  const save = async (body: AddRoleInput | UpdateRoleInput, sendsToReview: boolean, step: NextStep) => {
     if (!id || submittingRef.current) return;
     submittingRef.current = true;
     setSubmitting(true);
@@ -368,7 +372,13 @@ function RoleBuilderScreen() {
         router.dismissTo({ pathname: '/projects/[id]', params: { id } } as never);
         return;
       }
-      safeBack(router, '/(tabs)/projects');
+      // A new role on a draft: on to Review project, in this page's place
+      // (Back from there is the project page).
+      if (step === 'review' && !isEdit && projectStatus === 'DRAFT') {
+        router.replace({ pathname: '/projects/[id]/review', params: { id } } as never);
+        return;
+      }
+      safeBack(router, `/projects/${id}`);
     } catch (err) {
       // Released only on failure: after a save the sheet is on its way out.
       submittingRef.current = false;
@@ -401,42 +411,73 @@ function RoleBuilderScreen() {
   // ---------------------------------------------------------------------------
   // Render
   // ---------------------------------------------------------------------------
-  // Presented as a modal: form-sheet grammar in the native bar — Cancel
-  // leading, the verb trailing (Add for a new role, Save for an edit). No
-  // second save button at the bottom.
-  const onCancel = () => safeBack(router, '/(tabs)/projects');
-  const header = (
-    <SheetHeader
-      title={isEdit ? t('projects.role.modal.editTitle') : t('projects.role.modal.createTitle')}
-      leftAction={{ label: t('common.cancel'), onPress: onCancel }}
-      rightAction={{
-        label: isEdit ? t('projects.roleModal.save') : t('projects.roleModal.add'),
-        emphasized: true,
-        disabled: loading || submitting || !loaded || addClosed,
-        onPress: onSubmit,
-      }}
-    />
+  // A pushed page in the ProjectPage frame, as Edit project: Back leading,
+  // the title, and the bottom bar. A new role on a draft goes on to Review
+  // project (the design's next step), with "Save role" to come back to the
+  // project page; an edit, or a role added to a live call, saves.
+  const onCancel = () => safeBack(router, id ? `/projects/${id}` : '/(tabs)/projects');
+  const appearanceOpen =
+    Boolean(form.gender || form.heightMin || form.heightMax || form.weightMin || form.weightMax) ||
+    (['gender', 'heightMin', 'heightMax', 'weightMin', 'weightMax'] as const).some((field) =>
+      Boolean(formErrors.errorFor(field)),
+    );
+  // Once something in it is set or wrong, the disclosure opens (remounted
+  // open) and stays so: an error is never hidden behind it.
+  if (appearanceOpen && !appearanceForced) setAppearanceForced(true);
+  const goesToReview = !isEdit && projectStatus === 'DRAFT';
+  const blocked = loading || !loaded || addClosed;
+  const title = isEdit ? t('projects.role.modal.editTitle') : t('projects.role.modal.createTitle');
+  const bottomBar = (
+    <BottomBar>
+      <FormMessage
+        ref={formErrors.messageRef()}
+        message={formErrors.message}
+        action={
+          loadFailed
+            ? { label: t('common.retry'), onPress: retryLoad }
+            : offerVerify
+              ? { label: t('projects.role.verifyCta'), onPress: () => router.push(VERIFY_PRODUCER_ROUTE as never) }
+              : undefined
+        }
+      />
+      {addClosed ? null : (
+        <>
+          <Button
+            label={
+              goesToReview
+                ? t('projects.role.reviewCta')
+                : isEdit
+                  ? t('projects.role.modal.saveEdit')
+                  : t('projects.role.modal.saveCreate')
+            }
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={submitting && nextStep === 'review'}
+            disabled={blocked || (submitting && nextStep !== 'review')}
+            onPress={() => onSubmit('review')}
+          />
+          {goesToReview ? (
+            <Button
+              label={t('projects.role.modal.saveCreate')}
+              variant="ghost"
+              size="md"
+              fullWidth
+              loading={submitting && nextStep === 'back'}
+              disabled={blocked || (submitting && nextStep !== 'back')}
+              onPress={() => onSubmit('back')}
+            />
+          ) : null}
+        </>
+      )}
+    </BottomBar>
   );
 
-  if (addClosed) {
+  if (addClosed || loading) {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        {header}
-        <View style={{ paddingHorizontal: space[4], paddingTop: space[4] }}>
-          <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
-        </View>
-      </View>
-    );
-  }
-
-  if (loading) {
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        {header}
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.text.secondary} />
-        </View>
-      </View>
+      <ProjectPage title={title} onBack={onCancel} bottomBar={addClosed ? bottomBar : undefined}>
+        {loading ? <ProjectPageState error={null} errorTitle={title} /> : null}
+      </ProjectPage>
     );
   }
 
@@ -446,81 +487,113 @@ function RoleBuilderScreen() {
       : t('projects.role.skills.none');
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {header}
-
-      <KeyboardAvoider>
-        <KeyboardScrollView
-          ref={scrollRef}
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={{
-            paddingHorizontal: space[4],
-            paddingTop: space[2],
-            paddingBottom: space[12],
-            gap: space[8],
-          }}
-          keyboardShouldPersistTaps="handled"
-        >
-          <FormMessage
-            ref={formErrors.messageRef()}
-            message={formErrors.message}
-            action={
-              loadFailed
-                ? { label: t('common.retry'), onPress: retryLoad }
-                : offerVerify
-                  ? { label: t('projects.role.verifyCta'), onPress: () => router.push(VERIFY_PRODUCER_ROUTE as never) }
-                  : undefined
-            }
+    <ProjectPage
+      title={title}
+      onBack={onCancel}
+      bottomBar={bottomBar}
+      overlays={
+        // Keyed on the slot so reopening always stages from the committed
+        // list — a Modal that keeps its state would hand the producer back
+        // the draft they just cancelled.
+        openSlot ? (
+          <RoleSkillPicker
+            key={openSlot}
+            visible
+            slot={openSlot}
+            value={openSlot === 'required' ? form.requiredSkills : form.preferredSkills}
+            otherList={openSlot === 'required' ? form.preferredSkills : form.requiredSkills}
+            onClose={() => setOpenSlot(null)}
+            onDone={(next) => commitSkills(openSlot, next)}
           />
+        ) : null
+      }
+    >
+      <KeyboardScrollView
+        ref={scrollRef}
+        contentContainerStyle={{
+          paddingHorizontal: space[4],
+          paddingTop: space[2],
+          paddingBottom: space[8],
+          gap: space[6],
+        }}
+        keyboardShouldPersistTaps="handled"
+      >
+        {isLive ? (
+          <Text variant="subhead" tone="secondary">
+            {t('projects.role.liveEdit.note')}
+          </Text>
+        ) : null}
 
-          {/* Basics ---------------------------------------------------- */}
-          <Section title={t('projects.role.section.basics')}>
-            {isLive ? (
-              <Text variant="footnote" tone="secondary">
-                {t('projects.role.liveEdit.note')}
-              </Text>
-            ) : null}
-            <Input
-              label={t('projects.role.titleLabel')}
-              placeholder={t('projects.role.titlePlaceholder')}
-              value={form.title}
-              onChangeText={(v) => setField('title', v)}
-              ref={formErrors.inputRef('title')}
-              onBlur={() => formErrors.blur('title')}
-              maxLength={120}
-              error={formErrors.errorFor('title')}
-            />
-            <FieldBlock
-              label={t('projects.role.categoryLabel')}
-              error={formErrors.errorFor('category')}
-              fieldRef={formErrors.fieldRef('category')}
-              errorRef={formErrors.errorRef('category')}
-            >
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-                {offeredCategories('unknown', heldCategory ? [heldCategory] : []).map((c) => (
-                  <Chip
-                    key={c}
-                    label={talentCategoryLabel(t, c)}
-                    selected={form.category !== null && displayTalentCategory(form.category) === c}
-                    onPress={() => setField('category', pickOneCategory(form.category, c))}
-                  />
-                ))}
-              </View>
-            </FieldBlock>
-            <Input
-              label={t('projects.role.headcountLabel')}
-              value={form.headcount}
-              onChangeText={(v) => setField('headcount', numericInput(v, 2))}
-              keyboardType="numeric"
-              helper={t('projects.role.headcountHelper')}
-              ref={formErrors.inputRef('headcount')}
-              onBlur={() => formErrors.blur('headcount')}
-              error={formErrors.errorFor('headcount')}
-            />
-          </Section>
+        {/* 1. Role name, 2. Talent type, then how many. */}
+        <Input
+          label={t('projects.role.titleLabel')}
+          placeholder={t('projects.role.titlePlaceholder')}
+          value={form.title}
+          onChangeText={(v) => setField('title', v)}
+          ref={formErrors.inputRef('title')}
+          onBlur={() => formErrors.blur('title')}
+          maxLength={120}
+          error={formErrors.errorFor('title')}
+        />
+        <FieldBlock
+          label={t('projects.role.categoryLabel')}
+          error={formErrors.errorFor('category')}
+          fieldRef={formErrors.fieldRef('category')}
+          errorRef={formErrors.errorRef('category')}
+        >
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+            {offeredCategories('unknown', heldCategory ? [heldCategory] : []).map((c) => (
+              <Chip
+                key={c}
+                label={talentCategoryLabel(t, c)}
+                selected={form.category !== null && displayTalentCategory(form.category) === c}
+                onPress={() => setField('category', pickOneCategory(form.category, c))}
+              />
+            ))}
+          </View>
+        </FieldBlock>
+        <Input
+          label={t('projects.role.headcountLabel')}
+          value={form.headcount}
+          onChangeText={(v) => setField('headcount', numericInput(v, 2))}
+          keyboardType="numeric"
+          helper={t('projects.role.headcountHelper')}
+          ref={formErrors.inputRef('headcount')}
+          onBlur={() => formErrors.blur('headcount')}
+          error={formErrors.errorFor('headcount')}
+        />
 
-          {/* Who ------------------------------------------------------- */}
-          <Section title={t('projects.role.section.specs')}>
+        {/* 3. Playing age. */}
+        <RangeField
+          label={t('projects.role.ageLabel')}
+          helper={t(
+            ageGroupOptions.length === 0
+              ? 'projects.role.ageHelper'
+              : forMinors
+                ? 'projects.role.ageHelperKid'
+                : 'projects.role.ageHelperAdult',
+          )}
+          min={form.ageMin}
+          max={form.ageMax}
+          minError={formErrors.errorFor('ageMin')}
+          maxError={formErrors.errorFor('ageMax')}
+          minRef={formErrors.inputRef('ageMin')}
+          maxRef={formErrors.inputRef('ageMax')}
+          onBlurMin={() => formErrors.blur('ageMin')}
+          onBlurMax={() => formErrors.blur('ageMax')}
+          onChangeMin={(v) => setField('ageMin', digitsOnly(v))}
+          onChangeMax={(v) => setField('ageMax', digitsOnly(v))}
+        />
+
+        {/* 4. "Appearance & availability": the look the role asks for.
+            Open when anything in it is set or wrong, so an error is never
+            hidden behind it. */}
+        <Disclosure
+          key={appearanceForced ? 'appearance-open' : 'appearance'}
+          title={t('projects.role.section.appearance')}
+          initiallyOpen={appearanceForced}
+        >
+          <Stack gap={4} style={{ paddingHorizontal: space[3] + 2, paddingBottom: space[4] }}>
             {/* Men or women: two views of one answer, so a segmented
                 control (pilot R-07). Unset until the producer picks. */}
             <FieldBlock
@@ -538,36 +611,6 @@ function RoleBuilderScreen() {
                 }))}
               />
             </FieldBlock>
-            <AgeGroupField
-              options={ageGroupOptions}
-              value={form.ageGroup}
-              onChange={(group) => {
-                // The verify offer was for the other choice.
-                setOfferVerify(false);
-                setField('ageGroup', group);
-              }}
-              disabled={submitting}
-            />
-            <RangeField
-              label={t('projects.role.ageLabel')}
-              helper={t(
-                ageGroupOptions.length === 0
-                  ? 'projects.role.ageHelper'
-                  : forMinors
-                    ? 'projects.role.ageHelperKid'
-                    : 'projects.role.ageHelperAdult',
-              )}
-              min={form.ageMin}
-              max={form.ageMax}
-              minError={formErrors.errorFor('ageMin')}
-              maxError={formErrors.errorFor('ageMax')}
-              minRef={formErrors.inputRef('ageMin')}
-              maxRef={formErrors.inputRef('ageMax')}
-              onBlurMin={() => formErrors.blur('ageMin')}
-              onBlurMax={() => formErrors.blur('ageMax')}
-              onChangeMin={(v) => setField('ageMin', digitsOnly(v))}
-              onChangeMax={(v) => setField('ageMax', digitsOnly(v))}
-            />
             {/* Decision 14: the look, optional — same two boxes as age. */}
             <RangeField
               label={t('projects.role.heightLabel')}
@@ -596,124 +639,116 @@ function RoleBuilderScreen() {
               onChangeMin={(v) => setField('weightMin', digitsOnly(v))}
               onChangeMax={(v) => setField('weightMax', digitsOnly(v))}
             />
-          </Section>
+          </Stack>
+        </Disclosure>
 
-          {/* Skills + dialects ----------------------------------------- */}
-          <Section title={t('projects.role.section.skillsDialects')}>
-            {/* Skills are facts, not chips (HIG audit S14): one row per slot
-                with the chosen skills as its subtitle; the picker sheet does
-                the adding and removing. */}
-            {/* Each list's error goes under the group (Required first); the
-                two blocks share its place as their scroll target. */}
-            <FieldBlock
-              error={formErrors.errorFor('preferredSkills')}
-              fieldRef={formErrors.fieldRef('preferredSkills')}
-              errorRef={formErrors.errorRef('preferredSkills')}
-            >
-              <FieldBlock
-                error={formErrors.errorFor('requiredSkills')}
-                fieldRef={formErrors.fieldRef('requiredSkills')}
-                errorRef={formErrors.errorRef('requiredSkills')}
-              >
-                <ListGroup footer={t('projects.role.skills.requiredHelper')}>
-                  <ListRow
-                    title={t('projects.role.skills.requiredLabel')}
-                    subtitle={skillsSummary(form.requiredSkills)}
-                    onPress={() => setOpenSlot('required')}
-                    accessibilityHint={t('projects.role.skills.choose')}
-                  />
-                  <ListRow
-                    title={t('projects.role.skills.preferredLabel')}
-                    subtitle={skillsSummary(form.preferredSkills)}
-                    onPress={() => setOpenSlot('preferred')}
-                    accessibilityHint={t('projects.role.skills.choose')}
-                  />
-                </ListGroup>
-              </FieldBlock>
-            </FieldBlock>
-            {/* Decision 12: a grouped list — Egyptian, Arabic, then Other. */}
-            <View ref={formErrors.fieldRef('dialects')} collapsable={false}>
-              <DialectChecklist
-                labelFamily={DIALECT_LABEL_FAMILIES.ROLE}
-                label={t('projects.role.dialectsLabel')}
-                helper={t('projects.role.dialectsHelper')}
-                error={formErrors.errorFor('dialects')}
-                errorRef={formErrors.errorRef('dialects')}
-                selected={form.dialects}
-                onToggle={onToggleDialect}
-                max={ROLE_MAX_DIALECTS}
+        {/* 5. Skills and dialects. Skills are facts, not chips (HIG audit
+            S14): one row per slot with the chosen skills as its subtitle;
+            the picker sheet does the adding and removing. Each list's error
+            goes under the group (Required first); the two blocks share its
+            place as their scroll target. */}
+        <FieldBlock
+          error={formErrors.errorFor('preferredSkills')}
+          fieldRef={formErrors.fieldRef('preferredSkills')}
+          errorRef={formErrors.errorRef('preferredSkills')}
+        >
+          <FieldBlock
+            error={formErrors.errorFor('requiredSkills')}
+            fieldRef={formErrors.fieldRef('requiredSkills')}
+            errorRef={formErrors.errorRef('requiredSkills')}
+          >
+            <ListGroup footer={t('projects.role.skills.requiredHelper')}>
+              <ListRow
+                title={t('projects.role.skills.requiredLabel')}
+                subtitle={skillsSummary(form.requiredSkills)}
+                onPress={() => setOpenSlot('required')}
+                accessibilityHint={t('projects.role.skills.choose')}
               />
-            </View>
-          </Section>
-
-          {/* Description ----------------------------------------------- */}
-          <Section title={t('projects.role.section.description')}>
-            <Input
-              accessibilityLabel={t('projects.role.descriptionLabel')}
-              placeholder={t('projects.role.descriptionPlaceholder')}
-              value={form.description}
-              onChangeText={(v) => setField('description', v.slice(0, 5000))}
-              multiline
-              style={{ minHeight: 120 }}
-              ref={formErrors.inputRef('description')}
-              onBlur={() => formErrors.blur('description')}
-              error={formErrors.errorFor('description')}
-            />
-          </Section>
-
-          {/* Pay ------------------------------------------------------- */}
-          <Section title={t('projects.role.section.pay')}>
-            <FieldBlock
-              error={formErrors.errorFor('payStatus')}
-              fieldRef={formErrors.fieldRef('payStatus')}
-              errorRef={formErrors.errorRef('payStatus')}
-            >
-              <Segment<RolePayStatus>
-                value={form.payStatus}
-                onChange={(v) => {
-                  setField('payStatus', v);
-                  if (v !== 'PAID') setField('payAmountEgp', '');
-                }}
-                options={RolePayStatusValues.map((v) => ({
-                  value: v,
-                  label: t(`projects.role.payStatus.${v}`),
-                }))}
+              <ListRow
+                title={t('projects.role.skills.preferredLabel')}
+                subtitle={skillsSummary(form.preferredSkills)}
+                onPress={() => setOpenSlot('preferred')}
+                accessibilityHint={t('projects.role.skills.choose')}
               />
-            </FieldBlock>
-            {form.payStatus === 'PAID' ? (
-              <Input
-                label={t('projects.role.payAmountLabel')}
-                prefix={t('common.currencyEgp')}
-                value={form.payAmountEgp}
-                onChangeText={(v) => setField('payAmountEgp', numericInput(v, 8))}
-                keyboardType="numeric"
-                helper={t('projects.role.payAmountHelper')}
-                ref={formErrors.inputRef('payAmountEgp')}
-                onBlur={() => formErrors.blur('payAmountEgp')}
-                error={formErrors.errorFor('payAmountEgp')}
-              />
-            ) : null}
-          </Section>
-        </KeyboardScrollView>
-      </KeyboardAvoider>
+            </ListGroup>
+          </FieldBlock>
+        </FieldBlock>
+        {/* Decision 12: a grouped list — Egyptian, Arabic, then Other. */}
+        <View ref={formErrors.fieldRef('dialects')} collapsable={false}>
+          <DialectChecklist
+            labelFamily={DIALECT_LABEL_FAMILIES.ROLE}
+            label={t('projects.role.dialectsLabel')}
+            helper={t('projects.role.dialectsHelper')}
+            error={formErrors.errorFor('dialects')}
+            errorRef={formErrors.errorRef('dialects')}
+            selected={form.dialects}
+            onToggle={onToggleDialect}
+            max={ROLE_MAX_DIALECTS}
+          />
+        </View>
 
-      {/* Keyed on the slot so reopening always stages from the committed
-          list — a Modal that keeps its state would hand the producer back
-          the draft they just cancelled. */}
-      {openSlot ? (
-        <RoleSkillPicker
-          key={openSlot}
-          visible
-          slot={openSlot}
-          value={openSlot === 'required' ? form.requiredSkills : form.preferredSkills}
-          otherList={openSlot === 'required' ? form.preferredSkills : form.requiredSkills}
-          onClose={() => setOpenSlot(null)}
-          onDone={(next) => commitSkills(openSlot, next)}
+        {/* 6. Role description. */}
+        <Input
+          label={t('projects.role.descriptionLabel')}
+          placeholder={t('projects.role.descriptionPlaceholder')}
+          value={form.description}
+          onChangeText={(v) => setField('description', v.slice(0, 5000))}
+          multiline
+          style={{ minHeight: 120 }}
+          ref={formErrors.inputRef('description')}
+          onBlur={() => formErrors.blur('description')}
+          error={formErrors.errorFor('description')}
         />
-      ) : null}
-    </View>
+
+        {/* 7. Indicative compensation (optional). */}
+        <FieldBlock
+          label={t('projects.role.section.pay')}
+          error={formErrors.errorFor('payStatus')}
+          fieldRef={formErrors.fieldRef('payStatus')}
+          errorRef={formErrors.errorRef('payStatus')}
+        >
+          <Segment<RolePayStatus>
+            value={form.payStatus}
+            onChange={(v) => {
+              setField('payStatus', v);
+              if (v !== 'PAID') setField('payAmountEgp', '');
+            }}
+            options={RolePayStatusValues.map((v) => ({
+              value: v,
+              label: t(`projects.role.payStatus.${v}`),
+            }))}
+          />
+        </FieldBlock>
+        {form.payStatus === 'PAID' ? (
+          <Input
+            label={t('projects.role.payAmountLabel')}
+            prefix={t('common.currencyEgp')}
+            value={form.payAmountEgp}
+            onChangeText={(v) => setField('payAmountEgp', numericInput(v, 8))}
+            keyboardType="numeric"
+            helper={t('projects.role.payAmountHelper')}
+            ref={formErrors.inputRef('payAmountEgp')}
+            onBlur={() => formErrors.blur('payAmountEgp')}
+            error={formErrors.errorFor('payAmountEgp')}
+          />
+        ) : null}
+
+        {/* 8. Age eligibility (B7, while the guardian switch is on), and the
+            design's closing note about minors. */}
+        <AgeGroupField
+          options={ageGroupOptions}
+          value={form.ageGroup}
+          onChange={(group) => {
+            // The verify offer was for the other choice.
+            setOfferVerify(false);
+            setField('ageGroup', group);
+          }}
+          disabled={submitting}
+        />
+        {ageGroupOptions.length > 0 ? <Notice message={t('projects.role.ageGroupKidNote')} /> : null}
+      </KeyboardScrollView>
+    </ProjectPage>
   );
 }
 
-// Its confirm sheet is hosted inside the modal (see withScreenConfirmSheet).
-export default withProducerRoute(withScreenConfirmSheet(RoleBuilderScreen));
+export default withProducerRoute(RoleBuilderScreen);

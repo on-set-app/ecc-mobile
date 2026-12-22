@@ -9,7 +9,9 @@ import { MIN_TOUCH_TARGET, size, space, typography } from '../design/tokens';
 // =============================================================================
 
 // -----------------------------------------------------------------------------
-// Floating action bar geometry (ProducerHero and RoleDetail boards)
+// Floating action bar geometry: the dock. DESIGN.md (Navigation) keeps it to
+// the talent profile and the applicant screen; everywhere else the
+// committing action sits in the page (src/design/dock-usage.test.ts).
 // -----------------------------------------------------------------------------
 
 /** Widest a floating capsule grows (iPad, landscape); shared with the tab bar. */

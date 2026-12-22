@@ -117,7 +117,10 @@ export const KeyboardScrollView = forwardRef<ScrollViewInstance, KeyboardScrollV
     const reveal = useCallback(() => {
       const scroll = scrollRef.current;
       const content = scroll?.getInnerViewRef();
-      const input = TextInput.State.currentlyFocusedInput();
+      // React Native Web has no currentlyFocusedInput: there the browser
+      // scrolls a focused field into view itself.
+      const focused = (TextInput.State as Partial<typeof TextInput.State>).currentlyFocusedInput;
+      const input = typeof focused === 'function' ? focused() : null;
       if (!scroll || !content || !input || viewportHeight.current <= 0) return;
       // Measured in the scroll content's own coordinates, so the answer does
       // not depend on where the scroll view sits on screen. A field outside

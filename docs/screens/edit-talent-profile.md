@@ -1,17 +1,17 @@
 # Edit Talent Profile
 
-**Route:** `/profile-edit` (modal, slide-from-bottom) · **File:** `app/profile-edit.tsx`
+**Route:** `/profile-edit` (pushed page) · **File:** `app/profile-edit.tsx`
 **Who sees it:** Signed-in TALENT users with an existing profile
 
 ## Purpose
-Full editor for the talent profile: headshot, gallery, identity, bio, craft (skills and dialects), social links and work from outside the app, saved as one PATCH (gallery, headshot and external work excepted: they write through their own endpoints right away). Work types moved to their own screen, [profile-work-types](profile-work-types.md); the profile-phase fields (playing age, training, brands, not open to, chest/waist/hips, intro video) have their own sheets, [profile-field-editors](profile-field-editors.md).
+Full editor for the talent profile: headshot, gallery, identity, bio, craft (skills and dialects), social links and work from outside the app, saved as one PATCH (gallery, headshot and external work excepted: they write through their own endpoints right away). Work types moved to their own screen, [profile-work-types](profile-work-types.md); the profile-phase fields (playing age, training, brands, not open to, chest/waist/hips, intro video) have their own pages, [profile-field-editors](profile-field-editors.md).
 
 ## Entry points
 - "Edit profile" on the talent's Profile tab, the Languages manage row, and the "Edit" / "Add" of the sections it holds (`PROFILE_EDIT_TARGET_ROUTES`: credits, height).
 - `{ pathname: '/profile-edit', params: { section: 'gallery' } }` (`PROFILE_GALLERY_ROUTE`) opens it with the Gallery section expanded: the showreel, digitals and natural photos targets, and the hero's "Edit photos".
 
 ## UI structure
-- `SheetHeader`: "Cancel" at the start (asks before discarding edits), title "Edit profile", Save at the end (the screen's one amber fill).
+- `SettingsPage`: round Back (asks before discarding edits) and the title "Edit profile". Save sits after the section list (the screen's one amber fill), with its one problem message under it.
 - Headshot `AvatarPicker` (tap to pick and upload) with its caption.
 - Collapsible `EditSection`s (title + one-line summary):
   - **Gallery** (`GalleryManager`, talks to `/media` itself; slot rules in `src/lib/gallery-shots.ts`, tested), in three zones:
@@ -35,7 +35,7 @@ Full editor for the talent profile: headshot, gallery, identity, bio, craft (ski
 ## Actions & navigation out
 - Mount → `GET /talents/me`.
 - Save → `UpdateTalentProfileInput` → `PATCH /talents/me` → toast → `safeBack(router, '/(tabs)')`. 401 → sign out.
-- Cancel → discard confirm when edited, then `safeBack`.
+- Back → discard confirm when edited, then `safeBack`.
 - Gallery cover changes sync back into the headshot.
 
 ## Notes

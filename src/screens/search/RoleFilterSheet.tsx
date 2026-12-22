@@ -9,6 +9,7 @@ import { space } from '@/src/design/tokens';
 import {
   RoleGenderValues,
   RolePayStatusValues,
+  type DiscoverSort,
   type Gender,
   type PayStatus,
   type ProjectType,
@@ -30,7 +31,9 @@ import { ProjectTypeFilterSection } from './ProjectTypeFilterSection';
 // =============================================================================
 // RoleFilterSheet — "Filter roles", the Roles tab's filter sheet: the
 // shared form sheet (grabber, Cancel leading, "Apply filters" trailing),
-// chip sections for type, pay, project type, governorate and gender, and
+// the feed's order first (Sort: Best match / Newest, which the Roles screen
+// no longer shows as chips, so it keeps only the design's controls), then
+// chip sections for governorate, type, pay, project type and gender, and
 // "Clear filters" as a quiet text action at the end. There is no count
 // endpoint, so the verb does not promise a number it cannot know.
 //
@@ -52,17 +55,25 @@ export interface RoleFilters {
   projectTypeGroup?: string;
 }
 
+/** The feed's orders, in the order the Sort section lists them. */
+const SORTS: readonly { value: DiscoverSort; key: string }[] = [
+  { value: 'MATCH', key: 'search.sort.match' },
+  { value: 'NEWEST', key: 'search.sort.newest' },
+];
+
 interface Props {
   visible: boolean;
   initial: RoleFilters;
-  onApply: (filters: RoleFilters) => void;
+  initialSort: DiscoverSort;
+  onApply: (filters: RoleFilters, sort: DiscoverSort) => void;
   onCancel: () => void;
 }
 
-export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) {
+export function RoleFilterSheet({ visible, initial, initialSort, onApply, onCancel }: Props) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const [filters, setFilters] = useState<RoleFilters>(initial);
+  const [sort, setSort] = useState<DiscoverSort>(initialSort);
   // The design's 5 (TALENT_CATEGORY_CHOICES; on a server known to be
   // pre-set-3, the ones it knows). A filter applied before shows as the
   // chip it folds into (Fashion as Model, Extra as Actor), and the search
@@ -78,7 +89,10 @@ export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) 
   const [wasVisible, setWasVisible] = useState(visible);
   if (visible !== wasVisible) {
     setWasVisible(visible);
-    if (visible) setFilters(initial);
+    if (visible) {
+      setFilters(initial);
+      setSort(initialSort);
+    }
   }
 
   const draftCount = Object.values(filters).filter((v) => v !== undefined).length;
@@ -89,8 +103,38 @@ export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) 
       title={t('search.filters.sheetTitle')}
       onCancel={onCancel}
       scrimLabel={t('search.filters.closeA11y')}
-      verb={{ label: t('search.filters.apply'), onPress: () => onApply(filters) }}
+      verb={{ label: t('search.filters.apply'), onPress: () => onApply(filters, sort) }}
     >
+      {/* The order of the feed: one of two, always one picked. */}
+      <FilterSection label={t('search.filters.sort')}>
+        {SORTS.map((option) => (
+          <Chip
+            key={option.value}
+            label={t(option.key)}
+            selected={sort === option.value}
+            size="sm"
+            onPress={() => setSort(option.value)}
+          />
+        ))}
+      </FilterSection>
+
+      <FilterSection label={t('search.filters.governorate')}>
+        {EgyptGovernorates.map((g) => (
+          <Chip
+            key={g}
+            label={governorateLabel(g, lang)}
+            selected={filters.governorate === g}
+            size="sm"
+            onPress={() =>
+              setFilters((p) => ({
+                ...p,
+                governorate: p.governorate === g ? undefined : g,
+              }))
+            }
+          />
+        ))}
+      </FilterSection>
+
       <FilterSection label={t('search.filters.category')}>
         {categoryOptions.map((c) => (
           <Chip
@@ -130,23 +174,6 @@ export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) 
           filters={filters}
           onPick={(pick) => setFilters((p) => withProjectTypeFilter(p, pick))}
         />
-      </FilterSection>
-
-      <FilterSection label={t('search.filters.governorate')}>
-        {EgyptGovernorates.map((g) => (
-          <Chip
-            key={g}
-            label={governorateLabel(g, lang)}
-            selected={filters.governorate === g}
-            size="sm"
-            onPress={() =>
-              setFilters((p) => ({
-                ...p,
-                governorate: p.governorate === g ? undefined : g,
-              }))
-            }
-          />
-        ))}
       </FilterSection>
 
       <FilterSection label={t('search.filters.gender')}>

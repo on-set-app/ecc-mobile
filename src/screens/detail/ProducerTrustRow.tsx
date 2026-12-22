@@ -1,23 +1,19 @@
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
 
-import { Avatar, DisclosureChevron, Text, VerifiedMark } from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
-import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
+import { Avatar, ListGroup, ListRow, VerifiedMark } from '@/src/design/components';
 import type { ProducerPublicProfile } from '@/src/shared/dto/credits';
 
 // =============================================================================
-// ProducerTrustRow — who is casting, inside the lead card of the role and
-// project pages: logo (or initials), the name with its green check when
-// verified, and one line of trust from the producer's public profile
-// (rating, "96% paid on time") or, without one, whether ON-SET verified
-// them. The whole row opens the producer's profile.
+// ProducerTrustRow — "Project owner" on the role and project pages, as the
+// design draws it: one card holding one icon row. The producer's logo (or
+// the person icon box), the name with its check when verified, and one line:
+// "Verified producer · Contact after application", with the producer's
+// rating and paid-on-time share in place of the second half once their
+// public profile has them. The row opens the producer's profile.
 // =============================================================================
 
-const LOGO_SIZE = 40;
+const LOGO_SIZE = 41;
 const VERIFIED_SIZE = 16;
-/** Pressed state on a row inside a card: the fill, not an opacity fade. */
-const PRESSED_INSET = space[2];
 
 export interface ProducerTrustRowProps {
   readonly name: string;
@@ -43,39 +39,24 @@ function useProducerTrustLine(profile: ProducerPublicProfile | null): string {
 
 export function ProducerTrustRow({ name, verified, profile, onPress }: ProducerTrustRowProps) {
   const { t } = useTranslation();
-  const theme = useTheme();
   const trust = useProducerTrustLine(profile);
-  const line = trust || (verified ? t('roles.detail.verifiedProducer') : t('roles.detail.notVerified'));
+  const line = [
+    verified ? t('roles.detail.verifiedProducer') : t('roles.detail.notVerified'),
+    trust || t('roles.detail.contactAfter'),
+  ].join(' · ');
+  const logo = profile?.logoUrl;
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={[name, verified ? t('explore.verified') : null, line].filter(Boolean).join(', ')}
-      style={({ pressed }) => ({
-        minHeight: MIN_TOUCH_TARGET,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space[3],
-        marginHorizontal: -PRESSED_INSET,
-        paddingHorizontal: PRESSED_INSET,
-        paddingVertical: space[1],
-        borderRadius: radius.md,
-        backgroundColor: pressed ? theme.pressedFill : 'transparent',
-      })}
-    >
-      <Avatar name={name} photoUrl={profile?.logoUrl ?? undefined} size={LOGO_SIZE} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-          <Text variant="rowTitle" numberOfLines={2} style={{ flexShrink: 1 }} uiDirection>
-            {name}
-          </Text>
-          {verified ? <VerifiedMark size={VERIFIED_SIZE} label={t('explore.verified')} /> : null}
-        </View>
-        <Text variant="subhead" tone="secondary" tabular>
-          {line}
-        </Text>
-      </View>
-      <DisclosureChevron />
-    </Pressable>
+    <ListGroup>
+      <ListRow
+        title={name}
+        subtitle={line}
+        {...(logo
+          ? { leading: <Avatar name={name} photoUrl={logo} size={LOGO_SIZE} /> }
+          : { icon: 'person.crop.circle' as const })}
+        titleAccessory={verified ? <VerifiedMark size={VERIFIED_SIZE} label={t('explore.verified')} /> : undefined}
+        accessibilityLabel={[name, verified ? t('explore.verified') : null, line].filter(Boolean).join(', ')}
+        onPress={onPress}
+      />
+    </ListGroup>
   );
 }

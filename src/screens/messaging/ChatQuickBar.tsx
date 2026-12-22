@@ -11,25 +11,23 @@ import {
   type QuickReplyKey,
 } from '@/src/lib/chat-quick-actions';
 
-import { COMPOSER_FIELD_LIFT } from './composer-metrics';
+import { COMPOSER_SIDE_INSET } from './composer-metrics';
 
 // =============================================================================
-// ChatQuickBar — one compact row of reply chips, attached to the input bar.
+// ChatQuickBar — one compact row of reply chips above the composer.
 // -----------------------------------------------------------------------------
 // A quick reply FILLS the composer; it never sends. The sender reads their
 // own words before they go out, because a tap that silently posts a message
 // in someone's name is not a shortcut — it is a mistake they will be blamed
 // for.
 //
-// Round 4 (E5):
-//   - Replies only. Producer actions live behind the + in the input bar
-//     (ChatActionsButton), so this stays one clean row.
-//   - It stays up while the keyboard is open and fades once the person
-//     starts writing their own words or has sent their first message
-//     (`quickReplyStripState`). Reduce Motion: no fade, it just goes.
+//   - Replies only. Producer actions (Send an offer) are rows of the
+//     Conversation sheet behind the header's "…".
+//   - The design shows the chips only above an empty composer: they go as
+//     soon as anything is typed or picked, and after the person's first
+//     sent message (`quickReplyStripState`). Reduce Motion: no fade.
 //   - It holds to its content height (a horizontal ScrollView grows by
-//     default, which opened a gap above the composer) and sits 8 pt above
-//     the input field.
+//     default) and sits 8 pt above the composer pill.
 //   - Order is logical (most likely opener first); the row lays out from
 //     the reading start, so it mirrors in Arabic by itself.
 // =============================================================================
@@ -41,16 +39,8 @@ const CHIP_SM_HEIGHT = 32;
  * by that much so the ScrollView, which clips, never trims the target.
  */
 const CHIP_HIT_OVERHANG = (MIN_TOUCH_TARGET - CHIP_SM_HEIGHT) / 2;
-/** Visible space between the pills and the input field. */
-const GAP_ABOVE_FIELD = space[2];
-/**
- * The composer row has `space[2]` of top padding, and its field sits a
- * further COMPOSER_FIELD_LIFT below that (bottom-aligned against the 48 pt
- * buttons). The strip tucks into that space so pill-to-field is exactly
- * GAP_ABOVE_FIELD; the composer row is `box-none`, so the chips' lower hit
- * area still takes taps where the two overlap.
- */
-const COMPOSER_TOP_PADDING = space[2];
+/** Visible space between the pills and the composer. */
+const GAP_ABOVE_COMPOSER = space[2];
 
 export interface ChatQuickBarProps {
   replyContext: QuickReplyContext;
@@ -74,8 +64,9 @@ export function ChatQuickBar({ replyContext, draft, onPickReply }: ChatQuickBarP
       entering={reduceMotion ? undefined : FadeIn.duration(motion.duration.fast)}
       exiting={reduceMotion ? undefined : FadeOut.duration(motion.duration.fast)}
       style={{
-        marginBottom:
-          GAP_ABOVE_FIELD - CHIP_HIT_OVERHANG - COMPOSER_TOP_PADDING - COMPOSER_FIELD_LIFT,
+        // The composer row has its own top padding (space[1]); the chips'
+        // lower hit area tucks into it so pill-to-composer is the gap.
+        marginBottom: GAP_ABOVE_COMPOSER - CHIP_HIT_OVERHANG - space[1],
       }}
     >
       <ScrollView
@@ -84,7 +75,7 @@ export function ChatQuickBar({ replyContext, draft, onPickReply }: ChatQuickBarP
         keyboardShouldPersistTaps="handled"
         style={{ flexGrow: 0 }}
         contentContainerStyle={{
-          paddingHorizontal: space[4],
+          paddingHorizontal: COMPOSER_SIDE_INSET,
           paddingVertical: CHIP_HIT_OVERHANG,
           gap: space[2],
           flexDirection: 'row',

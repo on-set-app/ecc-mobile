@@ -9,14 +9,17 @@ import {
   Avatar,
   Button,
   DateField,
+  EmptyState,
   FloatingActionBar,
   FormSheet,
   Input,
   ListGroup,
   ListRow,
+  Notice,
   RoundButton,
   Section,
   Stack,
+  Surface,
   Tag,
   Text,
   useConfirmSheet,
@@ -82,6 +85,7 @@ import { shootSpan } from '@/src/screens/booking/booking-facts';
 import type { OfferPay } from '@/src/screens/booking/OfferPayLine';
 import { UsageTermsField } from '@/src/screens/booking/UsageTermsField';
 import { PagerChevron, VerifiedCheck } from '@/src/screens/casting/CastingBits';
+import { Fact, FactsCard } from '@/src/screens/casting/FactsCard';
 import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { MediaViewerModal } from '@/src/screens/talent-profile/MediaViewerModal';
 import type { MediaAssetView } from '@/src/shared/dto/media';
@@ -93,7 +97,6 @@ import { isolate, numberRange } from '@/src/lib/bidi';
 import { firstName, noteCountLabel } from '@/src/lib/applicant-notes';
 import { onNoteCountChanged } from '@/src/lib/applicant-notes-events';
 import { displayTalentCategories, talentCategoryLabel } from '@/src/lib/talent-types';
-import { LockGlyph } from '@/src/screens/applicant-notes/NoteGlyphs';
 
 // =============================================================================
 // Producer application detail — Sprint 5.
@@ -136,7 +139,6 @@ function ProducerApplicationDetailScreen() {
   const { t, i18n } = useTranslation();
   const guardianMinors = useGuardianMinors();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme(lang);
   const router = useRouter();
   const toast = useToast();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -684,9 +686,20 @@ function ProducerApplicationDetailScreen() {
   ];
   const hasDock = primary !== null || dockSecondary.length > 0;
 
+  const decisions: {
+    key: string;
+    label: string;
+    variant: 'primary' | 'secondary' | 'destructive';
+    onPress: () => void;
+    disabled?: boolean;
+  }[] = [
+    ...(primary ? [{ key: 'primary', variant: 'primary' as const, ...primary }] : []),
+    ...(showMore ? [{ key: 'reject', label: t('applications.rejectCta'), variant: 'destructive' as const, onPress: onReject, disabled: busy }] : []),
+  ];
+
   return (
     <ProjectPage
-      title={talent.displayName}
+      title={pageTitle}
       onBack={onBack}
       actions={
         <>
@@ -773,16 +786,23 @@ function ProducerApplicationDetailScreen() {
           ) : null}
         </Stack>
 
-        {/* Identity: name with the verified check, the deciding facts in
-            one line, the role, then the one status. */}
+        {/* Identity, as on the design's profile: "Name, age" with the check,
+            the talent types, then the place; the one status under it. */}
         <Stack gap={3}>
           <Stack gap={1}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
               <Text variant="title1" accessibilityRole="header" uiDirection style={{ flexShrink: 1 }}>
-                {talent.displayName}
+                {talent.ageYears !== null
+                  ? t('applications.producer.nameAge', { name: isolate(talent.displayName), age: talent.ageYears })
+                  : talent.displayName}
               </Text>
               {talent.verifiedAt ? <VerifiedCheck size={20} /> : null}
             </View>
+            {categories ? (
+              <Text variant="subhead" tone="secondary">
+                {categories}
+              </Text>
+            ) : null}
             <Text variant="subhead" tone="secondary">
               {/* Q1 (P-27): a minor is flagged where the age is read; B7
                   (switch on): a guardian-managed child, calmly on a role
@@ -795,80 +815,66 @@ function ProducerApplicationDetailScreen() {
               {marks.guardianMark ? `${t('guardian.mark')} · ` : null}
               {meta}
             </Text>
-            {roleHint ? (
-              <Text variant="subhead" tone="secondary">
-                {t('applications.appliedFor', { role: isolate(roleHint.roleTitle) })}
-                {roleHint.ageMin !== null || roleHint.ageMax !== null
-                  ? ` · ${t('applications.roleAgeRange', {
-                      range: numberRange(roleHint.ageMin ?? '–', roleHint.ageMax ?? '–'),
-                    })}`
-                  : ''}
-                {/* Advisory: words, not a colour alarm (casting is their call). */}
-                {outsideAge ? ` · ${t('applications.outsideAgeRange')}` : ''}
-                {outsideHeight ? ` · ${t('applications.outsideHeightRange')}` : ''}
-                {outsideWeight ? ` · ${t('applications.outsideWeightRange')}` : ''}
-              </Text>
-            ) : null}
           </Stack>
           <Tag label={statusLabel} tone={applicationStatusTone(app.status)} alignSelf="flex-start" />
-          {closedNote ? (
-            <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite">
-              {closedNote}
-            </Text>
-          ) : null}
         </Stack>
 
         {app.note ? (
           <Section title={t('applications.coverNoteLabel', { defaultValue: 'Cover note' })}>
-            <Text variant="body">{app.note}</Text>
+            <Surface>
+              <Text variant="body">{app.note}</Text>
+            </Surface>
           </Section>
         ) : null}
 
-        {/* Secondary facts as text rows. Values are lists that wrap, so the
-            label sits above the value, both leading-aligned. */}
-        {categories || skills ? (
-          <Section title={t('applications.producer.profileSection')}>
-            <ListGroup>
-              {categories ? (
-                <StackedFact
-                  label={t('talent.categoriesLabel', { defaultValue: 'Categories' })}
-                  value={categories}
-                />
-              ) : null}
-              {skills ? (
-                <StackedFact label={t('talent.skillsLabel', { defaultValue: 'Skills' })} value={skills} />
-              ) : null}
-            </ListGroup>
-          </Section>
-        ) : null}
+        {/* The application against the role, as one facts card. Outside a
+            range is advisory: words, not a colour alarm. */}
+        <Section title={t('applications.producer.profileSection')}>
+          <FactsCard>
+            <Fact label={t('applications.producer.factRole')} value={roleHint ? roleHint.roleTitle : null} />
+            <Fact
+              label={t('applications.producer.factRoleAge')}
+              value={
+                roleHint && (roleHint.ageMin !== null || roleHint.ageMax !== null)
+                  ? numberRange(roleHint.ageMin ?? '–', roleHint.ageMax ?? '–')
+                  : null
+              }
+            />
+            <Fact
+              label={t('applications.producer.factFit')}
+              value={
+                [
+                  outsideAge ? t('applications.outsideAgeRange') : null,
+                  outsideHeight ? t('applications.outsideHeightRange') : null,
+                  outsideWeight ? t('applications.outsideWeightRange') : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || null
+              }
+            />
+            <Fact label={t('talent.skillsLabel', { defaultValue: 'Skills' })} value={skills || null} />
+          </FactsCard>
+        </Section>
 
         {contextFailed ? (
-          <View accessibilityLiveRegion="polite" style={{ gap: space[2], alignItems: 'flex-start' }}>
-            <Text variant="footnote" tone="secondary">
-              {t('applications.producer.contextFailed')}
-            </Text>
-            <Button
-              label={t('common.retry')}
-              variant="secondary"
-              size="sm"
-              onPress={() => {
+          <EmptyState
+            message={t('applications.producer.contextFailed')}
+            action={{
+              label: t('common.retry'),
+              onPress: () => {
                 setContextFailed(false);
                 setContextRead((n) => n + 1);
-              }}
-            />
-          </View>
+              },
+            }}
+          />
         ) : null}
 
         <ListGroup>
           {notesSubtitle ? (
-            <ListRow
-              title={t('applicantNotes.rowTitle')}
-              subtitle={notesSubtitle}
-              leading={<LockGlyph size={20} color={theme.text.secondary} />}
-              onPress={openNotes}
-            />
+            <ListRow icon="note.text" title={t('applicantNotes.rowTitle')} subtitle={notesSubtitle} onPress={openNotes} />
           ) : null}
           <ListRow
+            icon="person.crop.circle"
             title={t('applications.producer.viewFullProfile')}
             onPress={openProfile}
             accessibilityLabel={t('profile.openTalentProfile', {
@@ -877,6 +883,30 @@ function ProducerApplicationDetailScreen() {
             })}
           />
         </ListGroup>
+
+        {/* The design's Application decision card: the same actions as the
+            dock, each where the caller's permission allows it. */}
+        {decisions.length > 0 ? (
+          <Section title={t('applications.producer.decisionSection')}>
+            <Surface>
+              <Stack gap={2}>
+                {decisions.map((d) => (
+                  <Button
+                    key={d.key}
+                    label={d.label}
+                    variant={d.variant}
+                    size="lg"
+                    fullWidth
+                    disabled={d.disabled}
+                    onPress={d.onPress}
+                  />
+                ))}
+              </Stack>
+            </Surface>
+          </Section>
+        ) : null}
+
+        {closedNote ? <Notice message={closedNote} /> : null}
       </ScrollView>
     </ProjectPage>
   );
@@ -1132,18 +1162,17 @@ function OfferSheet({
             placeholder={t('common.pickDate')}
             disabled={busy}
           />
-          {replyBy ? (
-            <View style={{ alignSelf: 'flex-start' }}>
-              <Button
-                label={t('applications.producer.offerReplyByClear')}
-                accessibilityLabel={t('applications.producer.offerReplyByClearA11y')}
-                variant="ghost"
-                size="sm"
-                disabled={busy}
-                onPress={() => pickReplyBy(null)}
-              />
-            </View>
-          ) : null}
+          {/* Always drawn (no control appears mid-form); idle until a day is set. */}
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Button
+              label={t('applications.producer.offerReplyByClear')}
+              accessibilityLabel={t('applications.producer.offerReplyByClearA11y')}
+              variant="ghost"
+              size="sm"
+              disabled={busy || !replyBy}
+              onPress={() => pickReplyBy(null)}
+            />
+          </View>
         </Stack>
       ) : null}
 
@@ -1177,20 +1206,6 @@ function OfferPayRow({ pay }: { pay: OfferPay }) {
 }
 
 /** A list-group fact whose value can wrap: label above, value below. */
-function StackedFact({ label, value }: { label: string; value: string }) {
-  return (
-    <View
-      accessible
-      accessibilityLabel={`${label}, ${value}`}
-      style={{ paddingHorizontal: space[4], paddingVertical: space[3], gap: 2 }}
-    >
-      <Text variant="subhead" tone="secondary">
-        {label}
-      </Text>
-      <Text variant="callout">{value}</Text>
-    </View>
-  );
-}
 
 // =============================================================================
 // ApplicantPager — previous / next applicant as round up and down buttons in

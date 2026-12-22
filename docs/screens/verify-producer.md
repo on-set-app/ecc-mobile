@@ -10,7 +10,7 @@
 
 ## Submit form (`/verify-producer/submit`)
 
-**Route:** `/verify-producer/submit` (modal, slide-from-bottom) · **File:** `app/verify-producer/submit.tsx`
+**Route:** `/verify-producer/submit` (pushed page) · **File:** `app/verify-producer/submit.tsx`
 **Who sees it:** Signed-in PRODUCER users (typically unverified)
 
 ## Purpose

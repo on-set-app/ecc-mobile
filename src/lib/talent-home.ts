@@ -5,6 +5,7 @@ import type { BookingView } from '../shared/dto/booking';
 import type { DiscoverRoleView } from '../shared/dto/discovery';
 import type { HubInvitation, HubNextDeadline, HubNextShoot } from '../shared/dto/hub';
 
+import { calendarDayToLocalDate } from './apply-deadline';
 import { isolate } from './bidi';
 import { bookingDates, bookingFee, bookingPlace, shootSpan } from './booking-facts';
 import { daysBetween, toCalendarDay } from './calendar-days';
@@ -85,7 +86,7 @@ export interface OfferLine {
 }
 
 export interface OfferCardModel extends OfferLine {
-  /** "Offer · sent Tue 6 Jan" */
+  /** "Offer · answer by Fri 9 Jan", or "Offer · sent Tue 6 Jan" with no reply-by day. */
   readonly label: string;
   /** The other offers, oldest first, behind the "N more offers" link. */
   readonly others: readonly OfferLine[];
@@ -109,7 +110,8 @@ function offerLine(offer: BookingView, lang: DateLang, t: TFunction): OfferLine 
 /**
  * The offer card, or null when no offer waits. `offers` comes from
  * pendingOffersOf: oldest first, the one most at risk of being withdrawn.
- * Bookings carry no answer-by date, so the card says when the offer was sent.
+ * The chip names the producer's reply-by day when the offer has one (the
+ * design's "answer by"), else the day the offer was sent.
  */
 export function offerCard(
   offers: readonly BookingView[],
@@ -120,7 +122,9 @@ export function offerCard(
   if (!first) return null;
   return {
     ...offerLine(first, lang, t),
-    label: t('home.offers.label', { date: formatWeekdayDay(first.issuedAt, lang) }),
+    label: first.replyBy
+      ? t('home.offers.answerBy', { date: formatWeekdayDay(calendarDayToLocalDate(first.replyBy), lang) })
+      : t('home.offers.label', { date: formatWeekdayDay(first.issuedAt, lang) }),
     others: rest.map((offer) => offerLine(offer, lang, t)),
   };
 }
@@ -150,8 +154,6 @@ export interface UpNextInput {
   readonly nextShoot: HubNextShoot | null;
   /** The hub's invitation list: capped at 5 by the server, names the projects. */
   readonly invitations: readonly HubInvitation[];
-  /** The uncapped count (`counters.pendingInvitations`); absent on an older backend. */
-  readonly pendingInvitations?: number;
   readonly nextDeadline: HubNextDeadline | null;
   /** Null until the own profile has been read: no nudge then. */
   readonly profile: ProfileCompleteness | null;
@@ -190,17 +192,12 @@ function shootRow(shoot: HubNextShoot, lang: DateLang, t: TFunction, now: Date):
   };
 }
 
-/** "2 invitations to apply" / "Ramadan series, Music video". */
-function invitationsRow(
-  invitations: readonly HubInvitation[],
-  count: number,
-  lang: DateLang,
-  t: TFunction,
-): UpNextRow {
+/** "Invitations to apply" / "Ramadan series, Music video" (the design's row). */
+function invitationsRow(invitations: readonly HubInvitation[], lang: DateLang, t: TFunction): UpNextRow {
   const projects = [...new Set(invitations.map((row) => row.projectTitle))].map(isolate);
   return {
     kind: 'invitations',
-    title: t('home.upNext.invites', { count }),
+    title: t('home.upNext.invites'),
     subtitle: joinList(projects, lang),
   };
 }
@@ -258,13 +255,10 @@ export function upNextRows(
   t: TFunction,
   now: Date = new Date(),
 ): UpNextRow[] {
-  // The list is capped, so the count comes from the uncapped counter when
-  // the server sends it, and never reads below what the list shows.
-  const invitationCount = Math.max(input.pendingInvitations ?? 0, input.invitations.length);
   const rows: (UpNextRow | null)[] = [
     input.nextShoot ? shootRow(input.nextShoot, lang, t, now) : null,
     input.invitations.length > 0
-      ? invitationsRow(input.invitations, invitationCount, lang, t)
+      ? invitationsRow(input.invitations, lang, t)
       : null,
     input.nextDeadline ? deadlineRow(input.nextDeadline, lang, t, now) : null,
     input.profile ? profileRow(input.profile, t) : null,

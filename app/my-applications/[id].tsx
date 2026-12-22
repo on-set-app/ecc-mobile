@@ -4,33 +4,25 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
   Button,
-  FloatingActionBar,
-  ListGroup,
-  ListRow,
+  EmptyState,
   ScreenHeader,
   Section,
   Surface,
   Tag,
   Text,
   useConfirmSheet,
-  useFloatingActionBarInset,
   useToast,
 } from '@/src/design/components';
 import { applicationStatusTone } from '@/src/design/status-tones';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
-import { isolateLines } from '@/src/lib/isolate-lines';
 import { withdrawApplication } from '@/src/lib/application-client';
-import {
-  buildApplicationTimeline,
-  TIMELINE_STEPS,
-  type TimelineStepKey,
-} from '@/src/lib/application-timeline';
+import { buildApplicationTimeline, timelineStages } from '@/src/lib/application-timeline';
 import { getMyBooking } from '@/src/lib/booking-client';
-import { shootFact, shootFactLine } from '@/src/lib/detail-layout';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { DetailShell } from '@/src/screens/detail/DetailShell';
@@ -42,20 +34,22 @@ import type { BookingStatus } from '@/src/shared/enums';
 // =============================================================================
 // Application details — the talent's view of one application.
 // -----------------------------------------------------------------------------
-// Back and "Application details" drawn in the page. The lead card: the role
-// and project, the ONE status Tag, a sentence saying what the status means,
-// and the shoot dates. Then "Timeline", the honest stage list
-// (src/lib/application-timeline.ts: "Seen" only once the producer has
-// looked; future steps muted and undated), what the talent sent, View role,
-// "Message the producer" (the chat exists from the shortlist on) and
-// Withdraw while the API allows it (SUBMITTED / SHORTLISTED, never once
-// booked). The next step, when there is one, is the single primary in the
-// floating dock: the offer or the booking.
+// The design's page: Back and "Application details"; a card with "Role ·
+// Project" and the ONE status chip; "Timeline", the design's three stages
+// (src/lib/application-timeline.ts timelineStages: received, review,
+// offer or booking; nothing claimed the data does not show), whose last row
+// opens the offer or the booking when there is one; then, in the page,
+// "Message producer" with the chat glyph (the chat exists from the
+// shortlist on) and Withdraw while the API allows it (SUBMITTED /
+// SHORTLISTED, never once booked).
 //
 // The API has no talent-side GET /applications/:id, so the application is
 // found in GET /applications/me (the row the talent tapped paints first,
 // from application-cache).
 // =============================================================================
+
+/** The chat glyph on Message producer. */
+const CHAT_ICON = 18;
 
 interface Detail {
   app: ApplicationView;
@@ -83,7 +77,6 @@ function MyApplicationScreen() {
   const theme = useTheme(lang);
   const router = useRouter();
   const { bottom: safeBottom } = useSafeAreaInsets();
-  const barInset = useFloatingActionBarInset();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
   const [load, setLoad] = useState<Load>(() => {
@@ -130,9 +123,7 @@ function MyApplicationScreen() {
           {load.status === 'loading' ? (
             <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
           ) : (
-            <Text variant="callout" tone="secondary" align="center">
-              {load.message}
-            </Text>
+            <EmptyState message={load.message} action={{ label: t('common.back'), onPress: goBack }} />
           )}
         </View>
       </DetailShell>
@@ -147,29 +138,6 @@ function MyApplicationScreen() {
     seenAt: app.producerSeenAt ?? null,
     booking,
   });
-  const currentKey = timeline.steps.find((step) => step.state === 'current')?.key ?? TIMELINE_STEPS.SENT;
-  const shoot = role ? shootFact(role, lang) : null;
-
-  const lineFor = (key: TimelineStepKey): string => {
-    switch (key) {
-      case TIMELINE_STEPS.SEEN:
-        return t('myApplication.line.seen');
-      case TIMELINE_STEPS.SHORTLISTED:
-        return t('myApplication.line.shortlisted');
-      case TIMELINE_STEPS.OFFER:
-        return t('myApplication.line.offer');
-      case TIMELINE_STEPS.BOOKED:
-        return t('myApplication.line.booked');
-      case TIMELINE_STEPS.NOT_THIS_TIME:
-        return t('myApplication.line.notThisTime');
-      case TIMELINE_STEPS.WITHDRAWN:
-        return t('myApplication.line.withdrawn');
-      case TIMELINE_STEPS.SENT:
-      default:
-        return t('myApplication.line.sent');
-    }
-  };
-
   // Both next steps (view the offer, view the booking) open the booking.
   const runNext = () => {
     if (app.activeBookingId) {
@@ -184,7 +152,7 @@ function MyApplicationScreen() {
       cancelLabel: t('common.cancel'),
       actions: [
         {
-          label: t('roles.detail.withdraw'),
+          label: t('applications.withdrawCta'),
           variant: 'destructive',
           onPress: () => {
             void (async () => {
@@ -210,102 +178,67 @@ function MyApplicationScreen() {
     });
   };
 
-  const statusLabel = t(`applications.status.${app.status}`, { defaultValue: app.status });
+  const stages = timelineStages(timeline);
+  const outcome = stages.find((stage) => stage.key === 'outcome');
+  // The chip says where it stands: "Offer" while an offer waits, else the status.
+  const statusLabel =
+    outcome && outcome.key === 'outcome' && outcome.detail === 'offer'
+      ? t('applications.rowOffer')
+      : t(`applications.status.${app.status}`, { defaultValue: app.status });
 
   return (
-    <DetailShell
-      dock={
-        timeline.next ? (
-          <FloatingActionBar
-            primary={{ label: t(`myApplication.action.${timeline.next}`), onPress: runNext }}
-          />
-        ) : null
-      }
-    >
-      <ScrollView
-        scrollIndicatorInsets={timeline.next ? barInset.scrollIndicatorInsets : undefined}
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: timeline.next ? barInset.contentPadding : space[8] + safeBottom },
-        ]}
-      >
+    <DetailShell>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: space[8] + safeBottom }]}>
         {header}
 
-        {/* Lead with the answer: the role, the one status, what it means. */}
+        {/* The role and project, then the one status chip. */}
         <Surface padding={4} style={{ gap: space[3] }}>
-          <Tag label={statusLabel} tone={applicationStatusTone(app.status)} alignSelf="flex-start" />
           <Text variant="title2" accessibilityRole="header" uiDirection>
             {role ? `${role.title} · ${role.projectTitle}` : t('myApplication.title')}
           </Text>
-          <Text variant="callout" tone="secondary">
-            {lineFor(currentKey)}
-          </Text>
+          <Tag label={statusLabel} tone={applicationStatusTone(app.status)} alignSelf="flex-start" />
         </Surface>
 
-        {shoot ? (
-          <ListGroup>
-            <ListRow kind="fact" title={t('bookings.shootDatesLabel')} value={shootFactLine(shoot, t)} />
-          </ListGroup>
-        ) : null}
-
         <Section title={t('myApplication.timeline')}>
-          <StatusTimeline steps={timeline.steps} />
+          <StatusTimeline stages={stages} onOpenOutcome={timeline.next ? runNext : undefined} />
         </Section>
 
-        {app.note ? (
-          <Section title={t('myApplication.whatYouSent')}>
-            <Surface padding={4}>
-              {/* Isolated: the talent's own words keep their direction. */}
-              <Text variant="callout">{isolateLines(app.note)}</Text>
-            </Surface>
-          </Section>
+        {/* In the page: Message producer (the chat exists from the shortlist
+            on), then Withdraw while the API allows it. */}
+        {app.threadId || timeline.canWithdraw ? (
+          <View style={{ gap: space[3] }}>
+            {app.threadId ? (
+              <Button
+                label={t('myApplication.messageProducer')}
+                variant="secondary"
+                size="lg"
+                fullWidth
+                leadingIcon={<IconSymbol name="bubble.left" size={CHAT_ICON} color={theme.text.primary} />}
+                onPress={() =>
+                  router.push({ pathname: '/threads/[id]', params: { id: app.threadId as string } } as never)
+                }
+              />
+            ) : null}
+            {timeline.canWithdraw ? (
+              <Button
+                label={t('applications.withdrawCta')}
+                variant="destructive"
+                size="lg"
+                fullWidth
+                loading={withdrawing}
+                disabled={withdrawing}
+                onPress={onWithdraw}
+              />
+            ) : null}
+          </View>
         ) : null}
-
-        <View style={{ gap: space[3], marginTop: space[2] }}>
-          {app.threadId ? (
-            <Button
-              label={t('myApplication.messageProducer')}
-              variant="secondary"
-              size="lg"
-              fullWidth
-              onPress={() =>
-                router.push({ pathname: '/threads/[id]', params: { id: app.threadId as string } } as never)
-              }
-            />
-          ) : null}
-          {role ? (
-            <Button
-              label={t('myApplication.viewRole')}
-              variant="secondary"
-              size="lg"
-              fullWidth
-              onPress={() =>
-                router.push({
-                  pathname: '/roles/[id]',
-                  params: { id: role.id, projectId: role.projectId, applicationId: app.id },
-                } as never)
-              }
-            />
-          ) : null}
-          {timeline.canWithdraw ? (
-            <Button
-              label={t('applications.withdrawCta')}
-              variant="destructive"
-              size="lg"
-              fullWidth
-              loading={withdrawing}
-              disabled={withdrawing}
-              onPress={onWithdraw}
-            />
-          ) : null}
-        </View>
       </ScrollView>
     </DetailShell>
   );
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space[6] },
+  center: { flex: 1, justifyContent: 'center', padding: space[4] },
   headerOnly: { paddingHorizontal: space[4], paddingTop: space[2] },
   content: { paddingHorizontal: space[4], paddingTop: space[2], gap: space[4] },
 });

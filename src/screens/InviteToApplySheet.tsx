@@ -3,7 +3,19 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
-import { FormMessage, FormSheet, Input, ListGroup, Stack, Text, useToast } from '@/src/design/components';
+import {
+  Button,
+  EmptyState,
+  FormMessage,
+  FormSheet,
+  Input,
+  ListGroup,
+  Notice,
+  Stack,
+  Tag,
+  Text,
+  useToast,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, size, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -128,12 +140,17 @@ export function InviteToApplySheet({ visible, talentId, talentName, roles, onRel
       onCancel={onClose}
       scrimLabel={t('invitations.closeA11y')}
       busy={busy}
-      verb={{
-        label: t('invitations.sendVerb'),
-        onPress: () => void handleSubmit(),
-        disabled: !selected,
-        busy,
-      }}
+      footer={
+        <Button
+          label={t('invitations.sendVerb')}
+          variant="primary"
+          size="lg"
+          fullWidth
+          disabled={!selected || busy}
+          loading={busy}
+          onPress={() => void handleSubmit()}
+        />
+      }
     >
       <Text variant="callout" tone="secondary">
         {t('invitations.sheetSubtitle', { name })}
@@ -145,19 +162,12 @@ export function InviteToApplySheet({ visible, talentId, talentName, roles, onRel
           <ActivityIndicator color={theme.text.secondary} />
         </View>
       ) : roles.status === 'error' ? (
-        <FormMessage
+        <EmptyState
           message={t('invitations.errors.rolesLoad')}
           action={{ label: t('explore.retry'), onPress: () => void onReloadRoles() }}
         />
       ) : groups.length === 0 ? (
-        <Stack gap={1} style={{ alignItems: 'center', paddingVertical: space[4] }}>
-          <Text variant="headline" align="center">
-            {t('invitations.noOpenRoles')}
-          </Text>
-          <Text variant="footnote" tone="secondary" align="center">
-            {t('invitations.noOpenRolesHint')}
-          </Text>
-        </Stack>
+        <EmptyState message={t('invitations.noOpenRolesHint')} />
       ) : (
         <Stack gap={4}>
           {groups.map((group) => (
@@ -176,9 +186,7 @@ export function InviteToApplySheet({ visible, talentId, talentName, roles, onRel
               )}
             </ListGroup>
           ))}
-          <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-            {t('invitations.roles.footnote')}
-          </Text>
+          <Notice message={t('invitations.roles.footnote')} />
         </Stack>
       )}
 
@@ -252,9 +260,14 @@ function TakenRoleRow({
         <Text variant="rowTitle" tone="secondary" style={{ flex: 1 }}>
           {role.roleTitle}
         </Text>
-        <Text variant="subhead" tone="secondary">
-          {applicationId ? `${status} ·` : status}
-        </Text>
+        {applicationId ? (
+          <Text variant="subhead" tone="secondary">
+            {`${status} ·`}
+          </Text>
+        ) : (
+          // The design's green "Invited" chip.
+          <Tag label={status} tone="success" />
+        )}
       </View>
       {applicationId ? (
         <Pressable

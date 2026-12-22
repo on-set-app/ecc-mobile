@@ -113,8 +113,8 @@ export function FieldBlock({
 
 /**
  * B7: who a role is for, while the guardian switch is on (the editor passes
- * no options otherwise and this draws nothing). A role for minors adds the
- * note that minors apply only through their guardian.
+ * no options otherwise and this draws nothing). The form's closing Notice
+ * says that minors apply only through their guardian.
  */
 export function AgeGroupField({
   options,
@@ -130,10 +130,7 @@ export function AgeGroupField({
   const { t } = useTranslation();
   if (options.length === 0) return null;
   return (
-    <FieldBlock
-      label={t('projects.role.ageGroupLabel')}
-      helper={value === 'KID' ? t('projects.role.ageGroupKidNote') : undefined}
-    >
+    <FieldBlock label={t('projects.role.ageGroupLabel')}>
       <Stack gap={2} accessibilityRole="radiogroup">
         {options.map((group) => (
           <OptionRow

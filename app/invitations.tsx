@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
-import { EmptyState, ScreenHeader, ScreenShell } from '@/src/design/components';
+import { EmptyState, ScreenHeader, ScreenShell, Section } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -12,7 +12,7 @@ import { listMyInvitations } from '@/src/lib/invitation-client';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
-  InvitationCard,
+  InvitationRows,
   useDeclineInvitation,
 } from '@/src/screens/my-application/rows';
 import type { InvitationView } from '@/src/shared/dto/invitation';
@@ -20,9 +20,10 @@ import { InvitationStatuses } from '@/src/shared/enums';
 
 // =============================================================================
 // Invitations — the producers' invitations to apply, one step in from Roles
-// (and from Today's invitations row). Back, the title, then one card per
-// pending invitation: View role opens the role, where applying answers the
-// invitation; Decline asks first. Stored links to My applications on its
+// (and from Today's invitations row). Back, the title, then one card of
+// rows, one per pending invitation: a tap opens the role, where applying
+// answers it; the row's "…" declines, after a confirm. "Other invitations"
+// follows, as the design draws it. Stored links to My applications on its
 // old Invitations segment (?segment=invitations) land here.
 // =============================================================================
 
@@ -33,8 +34,7 @@ type Load =
 
 function InvitationsScreen() {
   const { t, i18n } = useTranslation();
-  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme(lang);
+  const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const router = useRouter();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
@@ -88,7 +88,7 @@ function InvitationsScreen() {
           paddingHorizontal: space[4],
           paddingTop: space[2],
           paddingBottom: space[16],
-          gap: space[3],
+          gap: space[6],
         }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
@@ -116,18 +116,19 @@ function InvitationsScreen() {
         ) : load.items.length === 0 ? (
           <EmptyState message={t('applications.invitationsEmptyHint')} />
         ) : (
-          load.items.map((invite) => (
-            <InvitationCard
-              key={invite.id}
-              invite={invite}
-              lang={lang}
-              onViewRole={(roleId) =>
-                router.push({ pathname: '/roles/[id]', params: { id: roleId } } as never)
-              }
-              onDecline={onDecline}
-            />
-          ))
+          <InvitationRows
+            invites={load.items}
+            onViewRole={(roleId) => router.push({ pathname: '/roles/[id]', params: { id: roleId } } as never)}
+            onDecline={onDecline}
+          />
         )}
+
+        {/* The design's second block: invitations onto projects (a
+            producer's team) never reach a talent account, so it only says
+            where they would appear. */}
+        <Section title={t('invitations.otherTitle')}>
+          <EmptyState message={t('invitations.otherEmpty')} />
+        </Section>
       </ScrollView>
     </ScreenShell>
   );
