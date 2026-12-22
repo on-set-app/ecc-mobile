@@ -6,6 +6,7 @@ import {
   makeInitialRoleForm,
   roleCreateBody,
   roleSaveFailureToFormErrors,
+  roleSaveNeedsVerification,
   roleUpdateBody,
   type RoleFormState,
   type RoleRawPatch,
@@ -264,5 +265,25 @@ describe('roles for guardian-managed minors', () => {
 
   it('starts a new role for adults', () => {
     expect(makeInitialRoleForm().ageGroup).toBe('ADULT');
+  });
+});
+
+describe('a role for minors from an unverified producer', () => {
+  const refusal = { status: 403, code: 'PRODUCER_NOT_VERIFIED', message: 'not verified' };
+
+  it('says calmly that roles for minors need a verified account', () => {
+    expect(roleSaveNeedsVerification(refusal, true)).toBe(true);
+    expect(roleSaveFailureToFormErrors(refusal, t, false, true)).toEqual({
+      fields: {},
+      message: 'projects.role.errors.kidNotVerified',
+    });
+  });
+
+  it('keeps the line it had before for any other role', () => {
+    expect(roleSaveNeedsVerification(refusal, false)).toBe(false);
+    expect(roleSaveFailureToFormErrors(refusal, t, false)).toEqual({
+      fields: {},
+      message: 'projects.review.errors.notVerified',
+    });
   });
 });

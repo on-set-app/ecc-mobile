@@ -1840,7 +1840,9 @@
         "KID": "Guardian-managed minors only"
       },
       "ageGroupKidNote": "Minors can only apply through their legal guardian; no direct messaging with minors.",
-      "verifyCta": "Verify your account"
+      "verifyCta": "Verify your account",
+      "ageHelperAdult": "A role for adults is 18+. Leave a box empty for no limit.",
+      "ageHelperKid": "Ages 17 and under. Set the upper age."
     },
     "cover": {
       "uploadFailed": "Couldn't upload that image. Try again."

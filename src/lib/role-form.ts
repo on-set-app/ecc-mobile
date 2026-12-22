@@ -409,6 +409,14 @@ export function roleUpdateBody(patch: RoleRawPatch, t: TFunction): RoleUpdateBod
     : { ok: false, errors: roleIssuesToFormErrors(parsed.error.issues, t) };
 }
 
+/**
+ * B7: a role for minors needs a verified project owner (403
+ * PRODUCER_NOT_VERIFIED). The form says so calmly and offers verification.
+ */
+export function roleSaveNeedsVerification(refusal: { readonly code?: string } | null, forMinors: boolean): boolean {
+  return forMinors && refusal?.code === PROJECT_ERROR_CODES.ProducerNotVerified;
+}
+
 /** A refused role save, as far as the form cares (ApiError's fields). */
 export interface RoleSaveRefusal {
   readonly status: number;
@@ -456,6 +464,7 @@ export function roleSaveFailureToFormErrors(
   refusal: RoleSaveRefusal | null,
   t: TFunction,
   isEdit: boolean,
+  forMinors = false,
 ): ServerFormErrors<RoleFormField> {
   const saveFailed = t(isEdit ? 'projects.role.errors.saveEdit' : 'projects.role.errors.saveCreate');
   if (!refusal) return messageOnly(saveFailed);
@@ -464,6 +473,7 @@ export function roleSaveFailureToFormErrors(
   // Our words only: the server's text is developer English, and the same
   // code also answers a reopen.
   if (isRoleAddDeadlineRefusal(refusal, isEdit)) return messageOnly(t(ROLE_ADD_REFUSED_COPY));
+  if (roleSaveNeedsVerification(refusal, forMinors)) return messageOnly(t('projects.role.errors.kidNotVerified'));
   const coded = refusal.code ? ROLE_SAVE_CODE_COPY[refusal.code] : undefined;
   if (coded) return messageOnly(t(coded));
   // A refusal retrying cannot fix: say so without "try again".
