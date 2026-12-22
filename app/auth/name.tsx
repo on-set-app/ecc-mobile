@@ -1,14 +1,9 @@
 import { Redirect, Stack as RouterStack, useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BackHandler, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { BackHandler } from 'react-native';
 
-import FunnelHeader, { useSignupSteps } from '@/src/components/FunnelHeader';
-import { Button, FormMessage, Input, KeyboardAvoider, KeyboardScrollView, Stack, Text } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
-import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { Button, FormCard, FormCardInput, FormMessage, HeaderTextButton } from '@/src/design/components';
 import { updateMyName } from '@/src/lib/auth-client';
 import { SIGNED_OUT_ENTRY_ROUTE } from '@/src/lib/auth-routes';
 import { cleanFullName, fullNameIssue } from '@/src/lib/password-auth';
@@ -17,22 +12,23 @@ import { FULL_NAME_MAX_LENGTH } from '@/src/shared/dto/auth';
 import { enterSignedIn, signOutToWelcome } from '@/src/lib/sign-out';
 import { clearFunnel, getFunnel, patchFunnel } from '@/src/store/funnel';
 import { setSessionFullName, useSession } from '@/src/store/session';
+import { AuthScreen } from '@/src/screens/auth/AuthScreen';
 
 // =============================================================================
-// Your name (A-05) — /auth/name, after an Apple or Google sign-up that
-// brought no name (B1: Create account types the name with the email and
-// password; useAuthFinish opens this step otherwise). The full name, and for
-// talent the optional stage name. The account and session
-// exist already, so the bar offers Sign out instead of Back.
+// Your name (A-05; minimal layout 2026-12-22) — /auth/name, after an Apple
+// or Google sign-up that brought no name (B1: Create account types the name
+// with the email and password; useAuthFinish opens this step otherwise).
+// The title and one line, one card with Full name, then Continue. The
+// account and session exist already, so Sign out (top end) is the only way
+// out: no Back, and Android's back does nothing.
 // -----------------------------------------------------------------------------
 // Continue saves the name (2-120 characters) with PATCH /me. It also stays in
 // the sign-up draft, which the talent's profile wizard reads for the display
-// and stage names. A server deployed before PATCH /me (404/405/501) lets the
-// user on (nameSaveOutcome); any other failure is said above the button and
-// Continue retries. Then the root gate goes on: Choose your account, then
-// the role's onboarding. After a
-// first Apple sign-up the server has already filled the name Apple gave, and
-// the field starts with it.
+// name. A server deployed before PATCH /me (404/405/501) lets the user on
+// (nameSaveOutcome); any other failure is the one form message above the
+// button and Continue retries. Then the root gate goes on: Choose your
+// account, then the role's onboarding. After a first Apple sign-up the server
+// has already filled the name Apple gave, and the field starts with it.
 // The root gate also opens this step for a session whose name is still null
 // (the app was closed here), so the step cannot be skipped for good.
 // =============================================================================
@@ -40,18 +36,14 @@ import { setSessionFullName, useSession } from '@/src/store/session';
 const PERSIST_DEBOUNCE_MS = 400;
 
 export default function NameStepScreen() {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme(lang);
+  const { t } = useTranslation();
   const router = useRouter();
   const navigation = useNavigation();
   const session = useSession();
-  const steps = useSignupSteps('account');
 
   const [hydrated, setHydrated] = useState(false);
   const [fullName, setFullName] = useState('');
   const [nameTouched, setNameTouched] = useState(false);
-  const [stageName, setStageName] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const inFlight = useRef(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -63,7 +55,6 @@ export default function NameStepScreen() {
   useEffect(() => {
     void getFunnel().then((draft) => {
       if (draft.fullName) setFullName(draft.fullName);
-      if (draft.stageName) setStageName(draft.stageName);
       setHydrated(true);
     });
   }, []);
@@ -73,13 +64,10 @@ export default function NameStepScreen() {
   useEffect(() => {
     if (!hydrated) return;
     const handle = setTimeout(() => {
-      void patchFunnel({
-        fullName: fullName.trim(),
-        stageName: stageName.trim() ? stageName.trim() : undefined,
-      });
+      void patchFunnel({ fullName: fullName.trim() });
     }, PERSIST_DEBOUNCE_MS);
     return () => clearTimeout(handle);
-  }, [hydrated, fullName, stageName]);
+  }, [hydrated, fullName]);
 
   // Signed in already: Android's back must not return to the signed-out
   // screens. Sign out is the way back.
@@ -94,12 +82,9 @@ export default function NameStepScreen() {
 
   const nameIssue = fullNameIssue(fullName);
   const nameValid = nameIssue === null;
-  // Until the draft is read nothing role-specific is drawn (step bar,
-  // subtitle, stage name). An account whose role is not confirmed yet gets
-  // the neutral step: /role asks next.
-  const variant = nameStepVariant(session.pair.user);
-  const isTalent = hydrated && variant === 'talent';
-  const isProducer = hydrated && variant === 'producer';
+  // A producer's draft is cleared once the session holds the name. An
+  // account whose role is not confirmed yet keeps it: /role asks next.
+  const isProducer = nameStepVariant(session.pair.user) === 'producer';
 
   async function onContinue() {
     if (!nameValid || inFlight.current) return;
@@ -108,10 +93,7 @@ export default function NameStepScreen() {
     setSubmitError(null);
     try {
       const name = cleanFullName(fullName);
-      await patchFunnel({
-        fullName: name,
-        stageName: stageName.trim() ? stageName.trim() : undefined,
-      });
+      await patchFunnel({ fullName: name });
       try {
         await updateMyName({ fullName: name });
       } catch (error) {
@@ -141,89 +123,49 @@ export default function NameStepScreen() {
     }
   }
 
+  const nameError = nameRefused
+    ? t('auth.name.refused')
+    : nameTouched && nameIssue
+      ? t(nameIssue.key, nameIssue.params)
+      : undefined;
+
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+    <AuthScreen
+      title={t('auth.name.title')}
+      lead={t('auth.name.lead')}
+      actions={<HeaderTextButton label={t('common.signOut')} onPress={() => void signOutToWelcome(router)} />}
+    >
       <RouterStack.Screen options={{ gestureEnabled: false }} />
-      <SafeAreaView style={{ flex: 1 }}>
-        <FunnelHeader
-          onSignOut={() => void signOutToWelcome(router)}
-          steps={isTalent ? steps : undefined}
+      <FormCard>
+        <FormCardInput
+          label={t('auth.signUp.fullName')}
+          placeholder={t('auth.signUp.fullNamePh')}
+          value={fullName}
+          onChangeText={(next) => {
+            setFullName(next);
+            setSubmitError(null);
+            setNameRefused(false);
+          }}
+          onBlur={() => setNameTouched(true)}
+          onSubmitEditing={() => void onContinue()}
+          returnKeyType="done"
+          autoComplete="name"
+          textContentType="name"
+          maxLength={FULL_NAME_MAX_LENGTH}
+          readOnly={submitting}
+          error={nameError}
         />
-        <KeyboardAvoider>
-          <KeyboardScrollView
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{
-              paddingHorizontal: space[4],
-              paddingTop: space[5],
-              paddingBottom: space[6],
-              gap: space[6],
-            }}
-          >
-            <WithPageIllustration kind="stage-door">
-              <Stack gap={1}>
-                <Text variant="title1" accessibilityRole="header">
-                  {t('auth.signup.title')}
-                </Text>
-                {isTalent || isProducer ? (
-                  <Text variant="callout" tone="secondary">
-                    {isTalent ? t('auth.signup.subTalent') : t('auth.signup.subProducer')}
-                  </Text>
-                ) : null}
-              </Stack>
-            </WithPageIllustration>
-
-            <Stack gap={4}>
-              <Input
-                label={t('auth.signup.fullName')}
-                value={fullName}
-                onChangeText={(next) => {
-                  setFullName(next);
-                  setSubmitError(null);
-                  setNameRefused(false);
-                }}
-                onBlur={() => setNameTouched(true)}
-                autoComplete="name"
-                textContentType="name"
-                maxLength={FULL_NAME_MAX_LENGTH}
-                error={
-                  nameRefused
-                    ? t('auth.name.refused')
-                    : nameTouched && nameIssue
-                      ? t(nameIssue.key, nameIssue.params)
-                      : undefined
-                }
-              />
-
-              {/* A stage name is a performer's thing: the producer path
-                  never shows it (pilot A-05). */}
-              {isTalent ? (
-                <Input
-                  label={t('auth.signup.stageName')}
-                  value={stageName}
-                  onChangeText={setStageName}
-                  placeholder={t('auth.signup.stagePh')}
-                  maxLength={80}
-                  helper={t('auth.signup.stageHelp')}
-                />
-              ) : null}
-
-              <FormMessage message={submitError} />
-            </Stack>
-          </KeyboardScrollView>
-
-          <View style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[4] }}>
-            <Button
-              label={t('common.continue')}
-              variant="primary"
-              size="lg"
-              fullWidth
-              loading={submitting}
-              disabled={!nameValid}
-              onPress={() => void onContinue()}
-            />
-          </View>
-        </KeyboardAvoider>
-      </SafeAreaView>
-    </View>
+      </FormCard>
+      <FormMessage message={submitError} />
+      <Button
+        label={t('common.continue')}
+        variant="primary"
+        size="lg"
+        fullWidth
+        loading={submitting}
+        disabled={!nameValid}
+        onPress={() => void onContinue()}
+      />
+    </AuthScreen>
   );
 }

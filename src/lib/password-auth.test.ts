@@ -15,7 +15,7 @@ import {
   signInFormIssues,
   signUpErrorPlacement,
   signUpFormIssues,
-  signUpTicksIssueKey,
+  signUpConsentIssueKey,
   weakPasswordKey,
 } from './password-auth';
 
@@ -86,12 +86,14 @@ describe('form issues', () => {
 });
 
 describe('sign-up refusals', () => {
-  it('puts EMAIL_IN_USE under the email and WEAK_PASSWORD under the password', () => {
+  it('puts EMAIL_IN_USE under the email, with no form message and no Sign in offer', () => {
     expect(signUpErrorPlacement(err(409, 'EMAIL_IN_USE'))).toEqual({
       fields: { email: AUTH_FORM_ERROR_KEYS.emailInUse },
       messageKey: null,
-      offerSignIn: true,
     });
+  });
+
+  it('puts WEAK_PASSWORD under the password', () => {
     expect(signUpErrorPlacement(err(400, 'WEAK_PASSWORD'))).toEqual({
       fields: { password: AUTH_FORM_ERROR_KEYS.weakPassword },
       messageKey: null,
@@ -119,11 +121,10 @@ describe('WEAK_PASSWORD params.reason', () => {
   });
 });
 
-describe('the sign-up ticks', () => {
-  it('needs both Terms and 18 or older', () => {
-    expect(signUpTicksIssueKey({ terms: true, adult: true })).toBeNull();
-    expect(signUpTicksIssueKey({ terms: true, adult: false })).toBe(AUTH_FORM_ERROR_KEYS.ticksRequired);
-    expect(signUpTicksIssueKey({ terms: false, adult: true })).toBe(AUTH_FORM_ERROR_KEYS.ticksRequired);
+describe('the sign-up consent tick', () => {
+  it('is required', () => {
+    expect(signUpConsentIssueKey(true)).toBeNull();
+    expect(signUpConsentIssueKey(false)).toBe(AUTH_FORM_ERROR_KEYS.consentRequired);
   });
 });
 
@@ -135,8 +136,9 @@ describe('sign-in refusals', () => {
   it('says the same for an account with no password (the server answers 401 too)', () => {
     expect(signInErrorMessageKey(err(401, 'INVALID_CREDENTIALS'))).toBe(AUTH_FORM_ERROR_KEYS.invalidCredentials);
     expect(typeof lookUp(en, AUTH_FORM_ERROR_KEYS.invalidCredentials)).toBe('string');
-    expect(lookUp(en, AUTH_FORM_ERROR_KEYS.invalidCredentials)).toContain('Forgot password?');
-    expect(lookUp(ar, AUTH_FORM_ERROR_KEYS.invalidCredentials)).toContain('نسيت الباسورد؟');
+    // It names the link by its own words, in both languages.
+    expect(lookUp(en, AUTH_FORM_ERROR_KEYS.invalidCredentials)).toContain(lookUp(en, 'auth.signIn.forgot'));
+    expect(lookUp(ar, AUTH_FORM_ERROR_KEYS.invalidCredentials)).toContain(lookUp(ar, 'auth.signIn.forgot'));
   });
 
   it('falls back to the general lines', () => {

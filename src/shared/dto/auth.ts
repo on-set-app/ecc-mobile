@@ -102,7 +102,6 @@ export type PasswordLoginBody = z.infer<typeof PasswordLoginInput>;
 // 503 AUTH_PROVIDER_NOT_CONFIGURED while the server's Apple / Google ids are unset.
 const SocialAuthCommon = {
   intent: SocialAuthIntent,
-  fullName: z.string().trim().max(120).optional(),
   role: SignupRoleInput.optional(),
   referralCode: ReferralCodeInput.optional(),
   deviceId: DeviceIdInput.optional(),
@@ -111,9 +110,16 @@ const SocialAuthCommon = {
 
 // POST /auth/apple → TokenPair.
 // `rawNonce` is the value whose SHA-256 went to Apple as the request nonce.
+// `fullName`: Apple's name, sent on the first authorisation only. The server
+// takes Apple's parts or a joined string; this app sends the parts.
+export const AppleNameInput = z.object({
+  givenName: z.string().max(120).nullish(),
+  familyName: z.string().max(120).nullish(),
+});
 export const AppleAuthInput = z.object({
   identityToken: z.string().min(1),
   rawNonce: z.string().min(1),
+  fullName: z.union([z.string().trim().max(400), AppleNameInput]).optional(),
   ...SocialAuthCommon,
 });
 export type AppleAuthBody = z.infer<typeof AppleAuthInput>;
