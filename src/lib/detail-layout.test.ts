@@ -8,6 +8,7 @@ import {
   shootFact,
   shootFactLine,
   talentShootSteps,
+  withKeptProducerPhone,
   WITHDRAWABLE_APPLICATION_STATUSES,
 } from './detail-layout';
 
@@ -348,5 +349,26 @@ describe('talentShootSteps', () => {
     expect(talentShootSteps({ booking: today, closed: false, now: NOW }).markDone).toBe(false);
     const over = { ...accepted, role: role(new Date(2026, 11, 10).toISOString(), new Date(2026, 11, 12).toISOString()) };
     expect(talentShootSteps({ booking: over, closed: false, now: NOW }).markDone).toBe(true);
+  });
+});
+
+describe('withKeptProducerPhone', () => {
+  const booking = { id: 'b1', status: 'ACCEPTED' } as never as Parameters<typeof withKeptProducerPhone>[0];
+
+  it('keeps the phone on screen when the answer leaves it out', () => {
+    const previous = { ...booking, producerPhone: '+201001234567' };
+    const updated = { ...booking, talentAttendanceConfirmedAt: '2026-12-20T09:00:00.000Z' };
+    expect(withKeptProducerPhone(previous, updated)).toEqual({ ...updated, producerPhone: '+201001234567' });
+  });
+
+  it('takes the answer when it carries the key, even as null', () => {
+    const previous = { ...booking, producerPhone: '+201001234567' };
+    const updated = { ...booking, producerPhone: null };
+    expect(withKeptProducerPhone(previous, updated)).toBe(updated);
+  });
+
+  it('adds nothing when no phone was on screen', () => {
+    const updated = { ...booking, talentCompletedAt: '2026-12-20T09:00:00.000Z' };
+    expect(withKeptProducerPhone(booking, updated)).toBe(updated);
   });
 });

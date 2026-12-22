@@ -2490,6 +2490,8 @@
     "acceptedAtLabel": "اتقبل",
     "completedAtLabel": "خلص",
     "noteFromProducer": "ملاحظة من المنتج",
+    "replyByLabel": "آخر ميعاد للرد",
+    "usageTermsLabel": "حقوق الاستخدام",
     "declineReasonLabel": "سبب الاعتذار",
     "cancellationReasonLabel": "سبب الإلغاء",
     "shootDatesLabel": "مواعيد التصوير",
@@ -2554,8 +2556,6 @@
     "dateLabel": "التاريخ",
     "roleLabel": "الدور",
     "rateLabel": "الأجر المقترح",
-    "replyByLabel": "آخر ميعاد للرد",
-    "usageTermsLabel": "حقوق الاستخدام",
     "contactLabel": "التواصل",
     "callProducer": "كلّم المنتج",
     "callA11y": "كلّم {{name}}، {{phone}}",
@@ -2587,7 +2587,7 @@
       "markedDoneAt": "سجّلت إن التصوير خلص",
       "errors": {
         "tooEarly": "تقدر تسجّل إن التصوير خلص بعد ما يخلص يوم {{date}}.",
-        "changed": "الحجز ده اتغيّر. ده وضعه دلوقتي.",
+        "changed": "الحجز ده اتغيّر، وده وضعه دلوقتي.",
         "gone": "الحجز ده مبقاش متاح.",
         "failed": "مقدرناش نحفظ ده. جرّب تاني."
       }

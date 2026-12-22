@@ -188,12 +188,9 @@ export function TalentBookingBody({
         ) : null}
         <ListRow kind="fact" icon="banknote" title={offer ? t('bookings.rateLabel') : t('bookings.payLabel')} value={bookingFee(booking, lang, t)} />
         {replyBy ? (
-          <ListRow
-            kind="fact"
-            icon="clock"
-            title={t('bookings.replyByLabel')}
-            subtitle={booking.replyByPassed ? t('bookings.replyByPassedTalent') : undefined}
-            value={formatDayYear(calendarDayToLocalDate(replyBy), lang)}
+          <ReplyByRow
+            day={formatDayYear(calendarDayToLocalDate(replyBy), lang)}
+            passedNote={booking.replyByPassed ? t('bookings.replyByPassedTalent') : null}
           />
         ) : null}
         {booked && producerName ? (
@@ -351,6 +348,22 @@ export function TalentBookingBody({
         </Text>
       ) : null}
     </>
+  );
+}
+
+/** Reply by: spoken as the label, the day, then the passed note. */
+function ReplyByRow({ day, passedNote }: { day: string; passedNote: string | null }) {
+  const { t } = useTranslation();
+  const title = t('bookings.replyByLabel');
+  return (
+    <ListRow
+      kind="fact"
+      icon="clock"
+      title={title}
+      subtitle={passedNote ?? undefined}
+      value={day}
+      accessibilityLabel={[title, day, passedNote].filter(Boolean).join(', ')}
+    />
   );
 }
 

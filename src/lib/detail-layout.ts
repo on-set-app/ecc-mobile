@@ -312,3 +312,14 @@ export function talentShootSteps(input: {
     markDone: !booking.talentCompletedAt && shootIsOver(lastDay, input.now),
   };
 }
+
+/**
+ * The booking a talent mark answered with, on top of the one on screen. A
+ * write's answer may leave `producerPhone` out (it is sent on the talent's
+ * own reads only), so the phone already shown is kept unless the answer
+ * carries the key itself.
+ */
+export function withKeptProducerPhone(previous: BookingView, updated: BookingView): BookingView {
+  if ('producerPhone' in updated || !('producerPhone' in previous)) return updated;
+  return { ...updated, producerPhone: previous.producerPhone };
+}

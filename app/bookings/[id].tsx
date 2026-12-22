@@ -42,7 +42,12 @@ import {
 } from '@/src/lib/booking-error-codes';
 import { isolate } from '@/src/lib/bidi';
 import { formatDayYear } from '@/src/lib/date-format';
-import { bookingDetailActions, talentShootSteps, type TalentShootStep } from '@/src/lib/detail-layout';
+import {
+  bookingDetailActions,
+  talentShootSteps,
+  withKeptProducerPhone,
+  type TalentShootStep,
+} from '@/src/lib/detail-layout';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -110,8 +115,10 @@ import { useSession } from '@/src/store/session';
 //
 // B8: on an accepted booking the talent confirms attendance and, after the
 // last shoot day, marks the shoot done (TalentBookingBody, talentShootSteps).
-// Each re-reads the booking afterwards, whatever the answer; a refusal
-// (too early, the booking moved on, closed, gone) is a calm warning.
+// The answer becomes the booking on screen (keeping the producer's phone,
+// which a write's answer may leave out). A refusal is a calm warning; the
+// ones that mean the booking moved on (changed, closed, gone) re-read it,
+// and a failed re-read leaves the page as it was.
 //
 // Simplification step 2: a booking with `closed: true` (a block stands
 // between the two sides) has no actions at all: no bar, no "…", no
@@ -304,8 +311,14 @@ function BookingDetailScreen() {
     setBusy(true);
     setPendingStep(step);
     try {
-      if (step === 'attendance') await confirmMyBookingAttendance(id);
-      else await completeMyBooking(id);
+      const updated =
+        step === 'attendance' ? await confirmMyBookingAttendance(id) : await completeMyBooking(id);
+      // The write's answer may leave out the producer's phone: keep the one
+      // already on screen.
+      setLoad((prev) => ({
+        status: 'ready',
+        booking: prev.status === 'ready' ? withKeptProducerPhone(prev.booking, updated) : updated,
+      }));
       toast.showSuccess(t(SHOOT_STEP_DONE_COPY[step]));
     } catch (err) {
       const refusal = talentShootStepRefusal(err);
@@ -313,17 +326,23 @@ function BookingDetailScreen() {
         toast.showWarning(t('bookings.talentSteps.errors.tooEarly', { date: formatDayYear(refusal.shootEnd, lang) }));
       } else if (refusal) {
         toast.showWarning(t(SHOOT_STEP_REFUSAL_COPY[refusal.kind]));
+        // The booking moved on, closed or went: read where it stands now.
+        // A failed read leaves the page as it is, never the error view.
+        try {
+          setLoad({ status: 'ready', booking: await getMyBooking(id) });
+        } catch {
+          // Keep the booking already on screen.
+        }
       } else {
         toast.showServerError(
           apiErrorCopy(err, t, { fallbackKey: 'bookings.talentSteps.errors.failed', audience: errorAudience }),
         );
       }
     } finally {
+      // Only now, with the update on screen, can the buttons be tapped again.
       setBusy(false);
       setPendingStep(null);
     }
-    // The write's answer leaves out the producer's phone: read it again.
-    await refresh();
   };
 
   const onMarkDone = () => {
