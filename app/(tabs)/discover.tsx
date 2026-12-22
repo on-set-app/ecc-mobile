@@ -1,7 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
   type ReactElement,
-  type ReactNode,
   useCallback,
   useEffect,
   useRef,
@@ -21,7 +20,6 @@ import {
 
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
-  Button,
   Chip,
   EmptyState,
   KeyboardAvoider,
@@ -29,8 +27,8 @@ import {
   ScreenHeader,
   ScreenShell,
   SearchField,
+  Segment,
   Stack,
-  Text,
   useToast,
 } from '@/src/design/components';
 import { BookmarkGlyph } from '@/src/design/icons/glyphs';
@@ -51,7 +49,7 @@ import {
   type TalentSearchFilters,
 } from '@/src/screens/TalentSearchFilterSheet';
 import type { TalentSearchRow } from '@/src/shared/dto/talent';
-import { Roles } from '@/src/shared/enums';
+import { ANY_MODELING_CATEGORY, Roles, type TalentCategory } from '@/src/shared/enums';
 import { TalentCard } from '@/src/screens/search/TalentCard';
 import { useSession } from '@/src/store/session';
 
@@ -69,7 +67,9 @@ import { useSession } from '@/src/store/session';
 // cursor-paginated list of compact TalentSearchRow shapes sorted by
 // lastActiveAt DESC. Locked state shown when the producer hasn't yet had
 // their first project approved (canSearchTalent=false → 403 with code
-// PRODUCER_NOT_APPROVED_FOR_SEARCH); CTA routes them to publish.
+// PRODUCER_NOT_APPROVED_FOR_SEARCH): the design's empty card, whose gold
+// link routes them to publish. The design's All / Actor / Model /
+// Commercial segment sits under the search field (the category filter).
 //
 // Filters land in Phase 4. v1 ships unfiltered chronological-by-active list.
 // 2026-11-09: a name search field above the filters (GET /v1/talents?q=).
@@ -317,43 +317,21 @@ export default function DiscoverScreen() {
     );
   }
 
-  if (load.status === 'locked') {
+  // Gated (the design draws no locked state): the design's empty card, one
+  // sentence and one gold text link to the way in.
+  if (load.status === 'locked' || load.status === 'gated') {
+    const gate = load.status === 'gated' ? load.route : null;
     return (
       <ScreenShell>
         <TalentHeader />
-        <CenteredMessage
-          title={t('discover.locked.title', {
-            defaultValue: 'Talent search opens after your first project',
-          })}
-          body={t('discover.locked.body', {
-            defaultValue:
-              'Publish a casting call and our team approves it. Once your first project is live, you can browse talent directly.',
-          })}
-        >
-          <Button
-            label={t('discover.locked.cta', { defaultValue: 'Create a project' })}
-            variant="primary"
-            size="md"
-            onPress={() => router.push('/projects/new' as never)}
-          />
-        </CenteredMessage>
-      </ScreenShell>
-    );
-  }
-
-  if (load.status === 'gated') {
-    const route = load.route;
-    return (
-      <ScreenShell>
-        <TalentHeader />
-        <CenteredMessage title={t('setup.gate.title')} body={t('setup.gate.discoverBody')}>
-          <Button
-            label={t('setup.gate.cta')}
-            variant="primary"
-            size="md"
-            onPress={() => router.push(route as never)}
-          />
-        </CenteredMessage>
+        <EmptyState
+          message={gate ? t('setup.gate.discoverBody') : t('discover.locked.body')}
+          action={{
+            label: gate ? t('setup.gate.cta') : t('discover.locked.cta'),
+            onPress: () => router.push((gate ?? '/projects/new') as never),
+          }}
+          style={{ marginHorizontal: space[4], marginTop: space[2] }}
+        />
       </ScreenShell>
     );
   }
@@ -426,6 +404,24 @@ export default function DiscoverScreen() {
               placeholder={t('discover.search.placeholder')}
               clearLabel={t('discover.search.clear')}
             />
+            {/* The design's talent types: All, Actor, Model (any modeling
+                type) and Commercial. The same filter as the sheet's
+                category; a category the segment does not name leaves no
+                segment selected. */}
+            <Segment<TalentTypeSegment>
+              value={segmentOf(filters.category)}
+              onChange={(value) => {
+                const next = { ...filters };
+                if (value === ALL_TYPES) delete next.category;
+                else next.category = value;
+                applyFilters(next);
+              }}
+              options={TALENT_TYPE_SEGMENTS.map((value) => ({
+                value,
+                label:
+                  value === ALL_TYPES ? t('discover.types.all') : t(`discover.types.${value}`),
+              }))}
+            />
             {/* The applied filters: each is a selected chip that removes
                 itself when tapped. The header's round Filters opens the
                 sheet. */}
@@ -438,11 +434,6 @@ export default function DiscoverScreen() {
               >
                 <FilterChips filters={filters} onChange={applyFilters} t={t} />
               </ScrollView>
-            ) : null}
-            {load.items.length > 0 ? (
-              <Text variant="footnote" tone="secondary">
-                {t('discover.orderNote', { defaultValue: 'Recently active first' })}
-              </Text>
             ) : null}
           </Stack>
         }
@@ -481,6 +472,16 @@ export default function DiscoverScreen() {
 }
 
 // =============================================================================
+
+/** The design's type segment over Talent search. */
+const ALL_TYPES = 'ALL' as const;
+const TALENT_TYPE_SEGMENTS = [ALL_TYPES, 'ACTOR', ANY_MODELING_CATEGORY, 'COMMERCIAL_TALENT'] as const;
+type TalentTypeSegment = (typeof TALENT_TYPE_SEGMENTS)[number];
+
+function segmentOf(category: TalentCategory | undefined): TalentTypeSegment | null {
+  if (!category) return ALL_TYPES;
+  return (TALENT_TYPE_SEGMENTS as readonly string[]).includes(category) ? (category as TalentTypeSegment) : null;
+}
 
 // Row separator between grid rows.
 function RowGap() {
@@ -612,32 +613,5 @@ function TalentHeader({
         </>
       }
     />
-  );
-}
-
-/** The locked state: plain text on the canvas, no box, and the way to unlock it. */
-function CenteredMessage({ title, body, children }: { title: string; body: string; children?: ReactNode }) {
-  return (
-    <View
-      style={{
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: space[6],
-        paddingVertical: space[10],
-      }}
-    >
-      <Stack gap={4} style={{ alignItems: 'center' }}>
-        <Stack gap={1} style={{ alignItems: 'center' }}>
-          <Text variant="headline" align="center">
-            {title}
-          </Text>
-          <Text variant="subhead" tone="secondary" align="center">
-            {body}
-          </Text>
-        </Stack>
-        {children}
-      </Stack>
-    </View>
   );
 }

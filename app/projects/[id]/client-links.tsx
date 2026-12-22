@@ -4,26 +4,28 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
 import {
-  BottomBar,
-  Button,
+  EmptyState,
   ListGroup,
   ListRow,
-  NativeHeader,
-  Stack,
-  Tag,
-  Text,
+  Notice,
+  RoundButton,
+  Section,
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
+import { PlusGlyph } from '@/src/design/icons/glyphs';
+import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listClientLinks } from '@/src/lib/client-link-client';
 import { getSeenPicks } from '@/src/lib/client-link-seen';
 import {
   activeLinkCount,
+  activeMetaLine,
   inactiveAction,
   inactiveSubtitle,
+  linkDetailLine,
   partitionLinks,
   submittedLabel,
   unseenPickLinks,
@@ -31,8 +33,8 @@ import {
 } from '@/src/lib/client-links';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
-import { LinkGlyph, StarGlyph } from '@/src/screens/client-links/glyphs';
-import { LinkCard } from '@/src/screens/client-links/LinkCard';
+import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
+import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { useClientLinkActions } from '@/src/screens/client-links/useClientLinkActions';
 import {
   CLIENT_LINK_MAX_ACTIVE_PER_PROJECT,
@@ -42,15 +44,18 @@ import {
 // =============================================================================
 // R-18 Client links (producer) — pushed from the project screen.
 // -----------------------------------------------------------------------------
-// The project's shareable shortlists:
-//   1. Picks banner — when a client sent picks the producer has not opened
-//      on this device yet ("seen" lives in AsyncStorage). Opens that link.
-//   2. Active — one card per link: Copy, Share, Turn off (toast with Undo,
-//      which turns it back on; the link stops working the moment it is off).
+// The project's shareable shortlists, built from the design's parts (the
+// design draws no client links): the ProjectPage frame, a round "+" (Create
+// link, which opens the R-18-new form), and flush rows (link icon, name,
+// "role · N people", "Expires … · N views"):
+//   1. New picks — one row when a client sent picks the producer has not
+//      opened on this device yet ("seen" lives in AsyncStorage).
+//   2. Active — a tap opens the link; its "…" has Copy, Share and Turn off
+//      (toast with Undo; the link stops working the moment it is off).
 //   3. Expired or turned off — tap for Turn on / Extend 7 days, or the link.
-//   4. Empty state per pilot when there are none.
-// The one committing action, "Create link", sits in the bottom bar and opens
-// the R-18-new sheet. Refetches on focus (after the sheet) and on pull.
+//   4. An EmptyState with "Create link" when there are none.
+// A closing Notice: contact details are always hidden. Refetches on focus
+// (after the form) and on pull.
 // =============================================================================
 
 type Load =
@@ -153,39 +158,50 @@ function ClientLinksScreen() {
     });
   };
 
+  const onBack = () => safeBack(router, (projectId ? `/projects/${projectId}` : '/(tabs)/projects') as never);
+  const title = t('clientLinks.title');
+
   if (load.status !== 'ready') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={t('clientLinks.title')} />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[6] }}>
-          {load.status === 'loading' ? (
-            <ActivityIndicator color={theme.text.secondary} />
-          ) : (
-            <Stack gap={3} style={{ alignItems: 'center' }}>
-              <Text variant="callout" tone="secondary" align="center">
-                {load.message}
-              </Text>
-              <Button label={t('common.retry')} variant="secondary" size="md" onPress={() => void fetchLinks()} />
-              <Button
-                label={t('common.back')}
-                variant="ghost"
-                size="md"
-                onPress={() => safeBack(router, (projectId ? `/projects/${projectId}` : '/(tabs)/projects') as never)}
-              />
-            </Stack>
-          )}
-        </View>
-      </View>
+      <ProjectPage title={title} onBack={onBack}>
+        {load.status === 'loading' ? (
+          <ProjectPageState error={null} errorTitle={title} />
+        ) : (
+          <View style={{ paddingHorizontal: space[4], paddingTop: space[2] }}>
+            <EmptyState message={load.message} action={{ label: t('common.retry'), onPress: () => void fetchLinks() }} />
+          </View>
+        )}
+      </ProjectPage>
     );
   }
 
   const empty = links.length === 0;
+  // An active link's own actions, from its "…": Copy, Share, Turn off.
+  const openActiveMenu = (link: ClientLinkView) =>
+    confirmSheet.show({
+      presentation: 'menu',
+      title: link.name,
+      cancelLabel: t('common.cancel'),
+      actions: [
+        { label: t('clientLinks.copy'), variant: 'secondary', onPress: () => void actions.copy(link) },
+        { label: t('clientLinks.share'), variant: 'secondary', onPress: () => void actions.share(link) },
+        { label: t('clientLinks.turnOff'), variant: 'destructive', onPress: () => void actions.turnOff(link) },
+      ],
+    });
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <NativeHeader title={t('clientLinks.title')} />
+    <ProjectPage
+      title={title}
+      onBack={onBack}
+      actions={
+        empty ? undefined : (
+          <RoundButton accessibilityLabel={t('clientLinks.create')} onPress={onCreate}>
+            {({ color }) => <PlusGlyph size={20} color={color} />}
+          </RoundButton>
+        )
+      }
+    >
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />}
         contentContainerStyle={{
           paddingHorizontal: space[4],
@@ -194,112 +210,80 @@ function ClientLinksScreen() {
           gap: space[6],
         }}
       >
+        {/* Picks the producer has not opened on this device: one row that
+            opens the (first) link with them. */}
         {unseen.length > 0 ? (
-          <PicksBanner
-            body={
-              unseen.length === 1
-                ? t('clientLinks.picks.bannerBody', {
-                    name: unseen[0].name,
-                    when: submittedLabel(unseen[0].latestSubmissionAt ?? '', lang, t),
-                  })
-                : t('clientLinks.picks.bannerMany', { count: unseen.length })
-            }
-            onOpen={() => openLink(unseen[0])}
-          />
-        ) : null}
-
-        {active.length > 0 ? (
-          <Stack gap={3}>
-            <Text variant="headline" accessibilityRole="header">
-              {t('clientLinks.activeHeader')}
-            </Text>
-            {active.map((link) => (
-              <LinkCard
-                key={link.id}
-                link={link}
-                busy={actions.isBusy(link.id)}
-                onOpen={() => openLink(link)}
-                onCopy={() => void actions.copy(link)}
-                onShare={() => void actions.share(link)}
-                onTurnOff={() => void actions.turnOff(link)}
-              />
-            ))}
-          </Stack>
+          <ListGroup>
+            <ListRow
+              icon="star"
+              title={t('clientLinks.picks.bannerTitle')}
+              subtitle={
+                unseen.length === 1
+                  ? t('clientLinks.picks.bannerBody', {
+                      name: unseen[0].name,
+                      when: submittedLabel(unseen[0].latestSubmissionAt ?? '', lang, t),
+                    })
+                  : t('clientLinks.picks.bannerMany', { count: unseen.length })
+              }
+              onPress={() => openLink(unseen[0])}
+            />
+          </ListGroup>
         ) : null}
 
         {empty ? (
-          <Stack gap={3} style={{ alignItems: 'center', paddingTop: space[10], paddingHorizontal: space[4] }}>
-            <LinkGlyph size={28} color={theme.text.secondary} />
-            <Text variant="title3" align="center">
-              {t('clientLinks.emptyTitle')}
-            </Text>
-            <Text variant="callout" tone="secondary" align="center">
-              {t('clientLinks.emptyBody')}
-            </Text>
-          </Stack>
+          <EmptyState message={t('clientLinks.emptyBody')} action={{ label: t('clientLinks.create'), onPress: onCreate }} />
+        ) : null}
+
+        {active.length > 0 ? (
+          <Section title={t('clientLinks.activeHeader')}>
+            <ListGroup>
+              {active.map((link) => {
+                const subtitle = `${linkDetailLine(link, t)}\n${activeMetaLine(link, lang, t)}`;
+                return (
+                  <ListRow
+                    key={link.id}
+                    icon="link"
+                    title={link.name}
+                    subtitle={subtitle}
+                    disabled={actions.isBusy(link.id)}
+                    onPress={() => openLink(link)}
+                    accessibilityLabel={t('clientLinks.openA11y', { name: `${link.name}, ${subtitle}` })}
+                    trailingAction={
+                      <BarGlyphButton
+                        accessibilityLabel={`${t('clientLinks.moreA11y')}: ${link.name}`}
+                        onPress={() => openActiveMenu(link)}
+                        disabled={actions.isBusy(link.id)}
+                      >
+                        <MoreIcon size={20} color={theme.text.secondary} />
+                      </BarGlyphButton>
+                    }
+                  />
+                );
+              })}
+            </ListGroup>
+          </Section>
         ) : null}
 
         {inactive.length > 0 ? (
-          <ListGroup header={t('clientLinks.inactiveHeader')}>
-            {inactive.map((link) => (
-              <ListRow
-                key={link.id}
-                title={link.name}
-                subtitle={inactiveSubtitle(link, lang, t)}
-                leading={<LinkGlyph color={theme.text.secondary} />}
-                trailing={
-                  <Tag
-                    label={
-                      inactiveAction(link) === 'extend'
-                        ? t('clientLinks.tagExpired')
-                        : t('clientLinks.tagOff')
-                    }
-                  />
-                }
-                disabled={actions.isBusy(link.id)}
-                onPress={() => onInactivePress(link)}
-              />
-            ))}
-          </ListGroup>
+          <Section title={t('clientLinks.inactiveHeader')}>
+            <ListGroup>
+              {inactive.map((link) => (
+                <ListRow
+                  key={link.id}
+                  icon="link"
+                  title={link.name}
+                  subtitle={`${linkDetailLine(link, t)}\n${inactiveSubtitle(link, lang, t)}`}
+                  disabled={actions.isBusy(link.id)}
+                  onPress={() => onInactivePress(link)}
+                />
+              ))}
+            </ListGroup>
+          </Section>
         ) : null}
+
+        <Notice message={t('clientLinks.detail.footnote')} />
       </ScrollView>
-
-      <BottomBar>
-        <Button
-          label={t('clientLinks.create')}
-          variant="primary"
-          size="lg"
-          fullWidth
-          onPress={onCreate}
-        />
-      </BottomBar>
-    </View>
-  );
-}
-
-/** The one box on the screen: the producer acts on it. */
-function PicksBanner({ body, onOpen }: { body: string; onOpen: () => void }) {
-  const { t, i18n } = useTranslation();
-  const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
-  return (
-    <View style={{ backgroundColor: theme.accentSoft, borderRadius: radius.lg, padding: space[4] }}>
-      <Stack gap={3}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[3] }}>
-          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ paddingTop: 2 }}>
-            <StarGlyph color={theme.accentText} />
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text variant="headline">{t('clientLinks.picks.bannerTitle')}</Text>
-            <Text variant="subhead" tone="secondary">
-              {body}
-            </Text>
-          </View>
-        </View>
-        <View style={{ alignSelf: 'flex-start' }}>
-          <Button label={t('clientLinks.picks.bannerAction')} variant="secondary" size="sm" onPress={onOpen} />
-        </View>
-      </Stack>
-    </View>
+    </ProjectPage>
   );
 }
 

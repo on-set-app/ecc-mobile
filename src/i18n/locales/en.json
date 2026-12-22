@@ -1429,7 +1429,9 @@
       "complete_one": "1 booking to mark complete",
       "complete_other": "{{count}} bookings to mark complete",
       "completeCapped": "Bookings to mark complete",
-      "completeSpread": "On more than one project"
+      "completeSpread": "On more than one project",
+      "verifySubtitle": "Calls go live once your account is verified",
+      "verifyPendingSubtitle": "Usually 2 working days. No need to send it again."
     },
     "board": {
       "segments": {
@@ -2115,8 +2117,8 @@
     "privateLabel": "Private",
     "fieldLabel": "New note",
     "placeholder": "What stood out?",
-    "helper": "Shared within project only",
-    "add": "Add",
+    "helper": "Shared within project only.",
+    "add": "Add note",
     "added": "Note added",
     "deleted": "Note deleted",
     "deleteLabel": "Delete note",
@@ -2222,22 +2224,18 @@
     "expires": "Expires {{date}}.",
     "accept": "Accept",
     "decline": "Decline",
-    "acceptA11y": "Accept the invitation to {{project}}",
-    "declineA11y": "Decline the invitation to {{project}}",
     "joined": "You joined {{project}}",
-    "declineTitle": "Decline this invitation?",
-    "declineBody": "{{owner}} can invite you again later.",
     "declined": "Invitation declined",
-    "empty": "No invitations right now",
-    "emptyHint": "When a producer invites you onto a project, it shows up here.",
-    "unverified": "Confirm your email to see invitations",
+    "emptyHint": "Project invitations will appear here.",
+    "unverified": "Confirm your email to see invitations.",
     "unverifiedHint": "Invitations go to your sign-in email. Sign in once with a code sent to it, and they show up here.",
     "errors": {
       "load": "Couldn't load your invitations. Try again.",
       "accept": "Couldn't accept the invitation. Try again.",
       "decline": "Couldn't decline the invitation. Try again."
     },
-    "alreadyMember": "You're already on this project."
+    "alreadyMember": "You're already on this project.",
+    "expiresShort": "Expires {{date}}"
   },
   "clientLinks": {
     "title": "Client links",
@@ -2320,7 +2318,9 @@
       "nothingExtra": "Names and details only",
       "people": "People, in this order",
       "notShown": "Not shown to your client",
-      "footnote": "Contact details are always hidden."
+      "footnote": "Contact details are always hidden.",
+      "peopleCount": "People",
+      "status": "Status"
     },
     "new": {
       "title": "New client link",
@@ -2364,7 +2364,9 @@
       "share": "Couldn't open the share sheet. The link is copied.",
       "projectNotLive": "This project isn't live, so it can't get a new link.",
       "applicationsInvalid": "Someone on the list isn't on this role any more. The list is updated; check it and try again."
-    }
+    },
+    "moreA11y": "Link actions",
+    "tagActive": "Active"
   },
   "bookings": {
     "bookCta": "Book talent",
@@ -2659,22 +2661,21 @@
   },
   "discover": {
     "title": "Talent",
-    "orderNote": "Recently active first",
     "card": {
       "reel": "Reel",
       "reelWithDurationA11y": "Reel, {{duration}}"
     },
     "subtitle": "Browse talents on ON-SET.",
     "empty": {
-      "noResults": "No talents match these filters.",
+      "noResults": "No matches. Adjust your filters.",
       "clearFilters": "Clear filters",
       "noTalents": "No talent profiles yet.",
       "noNameMatch": "No one by that name."
     },
     "locked": {
-      "title": "Talent search opens after your first project",
-      "body": "Submit a casting call for our team to review. Once your first project is approved and live, you can browse talent directly.",
-      "cta": "Create a project"
+      "body": "Talent search opens once your first project is approved and live.",
+      "cta": "Create a project",
+      "title": "Talent search opens after your first project"
     },
     "errors": {
       "load": "Could not load talents.",
@@ -2692,24 +2693,31 @@
       "removeA11y": "Remove filter {{label}}",
       "category": "Talent type",
       "gender": "Gender",
-      "governorate": "Location",
+      "governorate": "City",
       "age": "Age",
       "ageRangeInvalid": "Max must be ≥ Min",
       "ageFrom": "Age from",
       "ageTo": "to",
       "ageFromChip": "From {{age}}",
       "ageToChip": "Up to {{age}}",
-      "resetAll": "Reset filters",
+      "resetAll": "Clear filters",
       "openToTravel": "Open to travel",
       "openToTravelHint": "Only talents willing to travel for shoots.",
-      "apply": "Apply",
+      "apply": "Apply filters",
       "closeA11y": "Close filters",
       "openCountA11y": "Filters, {{count}} applied",
-      "sheetTitle": "Filter talent"
+      "sheetTitle": "Filter talent",
+      "appearance": "Appearance & availability"
     },
     "search": {
       "placeholder": "Search by name",
       "clear": "Clear search"
+    },
+    "types": {
+      "all": "All",
+      "ACTOR": "Actor",
+      "MODEL": "Model",
+      "COMMERCIAL_TALENT": "Commercial"
     }
   },
   "report": {
