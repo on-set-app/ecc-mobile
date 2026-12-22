@@ -1,7 +1,7 @@
 // =============================================================================
 // Stored tick boxes (consents): the kinds, their versions and what a tick is
 // given for. Mirror of the backend's shared consent constants (contract B5,
-// with B4's plan confirmation).
+// with B4's plan confirmation, which the app reads but no longer gives).
 // -----------------------------------------------------------------------------
 // Every tick the user gives is stored by the server as one consent row, with
 // the version of the wording the app showed. The app keeps that wording per
@@ -10,7 +10,11 @@
 // old version stays accepted, so installed builds keep working.
 // =============================================================================
 
-/** Every kind the server stores. The list grows; a reader must accept others. */
+/**
+ * Every kind the server stores. The list grows; a reader must accept others.
+ * PLAN_CONFIRMATION was given when the app switched plans; plans are hidden
+ * now, so it is never ticked again, but old rows still name it.
+ */
 export const ConsentKindValues = [
   'TERMS',
   'PRIVACY',
@@ -30,7 +34,6 @@ export const ConsentTickKindValues = [
   'PROJECT_LEGITIMATE_CASTING',
   'OFFER_NO_PAYMENTS_OR_CONTRACTS',
   'REPORT_GOOD_FAITH',
-  'PLAN_CONFIRMATION',
 ] as const satisfies readonly ConsentKind[];
 export type ConsentTickKind = (typeof ConsentTickKindValues)[number];
 
@@ -40,7 +43,6 @@ export const ConsentTickKinds = {
   ProjectLegitimateCasting: 'PROJECT_LEGITIMATE_CASTING',
   OfferNoPaymentsOrContracts: 'OFFER_NO_PAYMENTS_OR_CONTRACTS',
   ReportGoodFaith: 'REPORT_GOOD_FAITH',
-  PlanConfirmation: 'PLAN_CONFIRMATION',
 } as const satisfies Record<string, ConsentTickKind>;
 
 /**
@@ -53,7 +55,6 @@ export const CONSENT_TICK_VERSIONS = {
   PROJECT_LEGITIMATE_CASTING: ['2026-12-21'],
   OFFER_NO_PAYMENTS_OR_CONTRACTS: ['2026-12-21'],
   REPORT_GOOD_FAITH: ['2026-12-21'],
-  PLAN_CONFIRMATION: ['2026-12-21'],
 } as const satisfies Record<ConsentTickKind, readonly [string, ...string[]]>;
 
 /** The version of a tick kind's wording the app shows and sends today. */
@@ -66,7 +67,10 @@ export function isConsentKind(value: string): value is ConsentKind {
   return (ConsentKindValues as readonly string[]).includes(value);
 }
 
-/** What a stored tick was given for (`context.type`); null for Terms / Privacy. */
+/**
+ * What a stored tick was given for (`context.type`); null for Terms / Privacy.
+ * PLAN_CHANGE is only on old rows (plans are hidden).
+ */
 export const ConsentContextTypeValues = [
   'APPLICATION',
   'PROJECT',

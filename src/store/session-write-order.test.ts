@@ -1,12 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { TokenPair } from '../shared/dto/auth';
-import { clearSession, getAccessToken, setSession, setSessionPlan } from './session';
+import { clearSession, getAccessToken, setSession, setSessionFullName } from './session';
 
-// Writes are queued (setSession, setSessionPlan, sign-out), and a new pair
+// Writes are queued (setSession, setSessionUser, sign-out), and a new pair
 // is put in memory before it is saved, the same pair: the last write is
-// always the latest pair, so a plan write racing a token refresh never saves
-// stale tokens back.
+// always the latest pair, so an account write racing a token refresh never
+// saves stale tokens back.
 
 jest.mock('react', () => ({ useSyncExternalStore: (_s: unknown, getSnapshot: () => unknown) => getSnapshot() }));
 jest.mock('@react-native-async-storage/async-storage', () => {
@@ -61,13 +61,13 @@ test('a token refresh is in memory when its save starts', async () => {
   expect((await saved()).accessToken).toBe('a2');
 });
 
-test('a plan saved while a refresh is saving keeps the new tokens', async () => {
+test('a name saved while a refresh is saving keeps the new tokens', async () => {
   await setSession(pair('a1'));
   const refreshing = setSession(pair('a2'));
-  const planning = setSessionPlan('u1', { plan: 'PRO', planChangedAt: null });
-  await Promise.all([refreshing, planning]);
+  const naming = setSessionFullName('Mona Zaki');
+  await Promise.all([refreshing, naming]);
   const stored = await saved();
   expect(stored.accessToken).toBe('a2');
-  expect(stored.user.plan).toBe('PRO');
+  expect(stored.user.fullName).toBe('Mona Zaki');
   expect(getAccessToken()).toBe('a2');
 });

@@ -3947,9 +3947,6 @@
       },
       "REPORT_GOOD_FAITH": {
         "2026-12-21": "I confirm this report is submitted in good faith."
-      },
-      "PLAN_CONFIRMATION": {
-        "2026-12-21": "I confirm my plan selection."
       }
     },
     "tickToContinue": "Tick the agreement to continue.",
@@ -3983,37 +3980,6 @@
       "errors": {
         "load": "Couldn't load your agreements. Try again."
       }
-    }
-  },
-  "plan": {
-    "title": "Plan",
-    "lead": "You're on {{plan}}. Plans are free: nothing is charged.",
-    "chooseTitle": "Choose a plan",
-    "current": "Current plan",
-    "choose": "Switch to {{plan}}",
-    "plans": {
-      "FREE": {
-        "name": "Free",
-        "body": "Everything in ON-SET, as it is today."
-      },
-      "PRO": {
-        "name": "Pro",
-        "body": "The same as Free."
-      }
-    },
-    "confirm": {
-      "title": "Confirm plan",
-      "planLabel": "Plan",
-      "chargeLabel": "Charge",
-      "chargeValue": "Nothing, it's free",
-      "footer": "No payment is taken, and you can switch back any time."
-    },
-    "errors": {
-      "save": "Couldn't change your plan. Try again."
-    },
-    "updated": {
-      "title": "Plan updated",
-      "body": "You're on {{plan}} now. Nothing was charged."
     }
   },
   "values": {
