@@ -27,10 +27,10 @@ import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 //   SetupFieldSet the design's bordered group of fields with its legend
 //                 (Playing age: From / To), with its one error under it.
 //
-// Form errors follow the app's one pattern (useFormErrors with FieldError
-// under each field and FormMessage only for what no field owns). When the
-// shared form-error parts from ui/auth-minimal land, swap them in here and
-// in the setup screens' fields.
+// Form errors follow the app's one pattern, as on sign-in: useFormErrors,
+// one FieldError (in `danger`) under each field, never stacked, and the one
+// FormMessage only for what no field owns. The design draws setup fields as
+// outlined boxes, so they stay Inputs rather than FormCard rows.
 // =============================================================================
 
 interface SetupScreenProps {

@@ -28,15 +28,15 @@ import { getFunnel, patchFunnel } from '@/src/store/funnel';
 import { getPendingInvite } from '@/src/store/referral';
 
 // =============================================================================
-// The Referral code field's state (referral contract §2–§4), shared by
-// Create account (app/auth/signup.tsx) and Choose your account (app/role.tsx). The decisions are in
+// The Referral code field's state (referral contract §2–§4), used by
+// Choose your account (app/role.tsx) and the sign-up wizard. The decisions are in
 // src/lib/referral-signup.ts; this wires them to React, the network and the
 // device:
 //   * GET /public/signup-config once (failure → not required);
 //   * the field pre-filled from the draft, else from an invite link
 //     (referralPrefill);
 //   * a debounced GET /referrals/:code while it is shown;
-//   * the line under it: a refusal from Create account first, then the
+//   * the line under it: a refusal from POST /auth/account-type first, then the
 //     check, then "sign-ups are paused", else the helper.
 // =============================================================================
 
@@ -52,7 +52,7 @@ export interface ReferralField {
   note: FieldNote | null;
   /** Fill the field from the clipboard (a code or an invite link). */
   paste: () => Promise<void>;
-  /** Before Create account: false (and the reason shown) when it can't go. */
+  /** Before submit: false (and the reason shown) when it can't go. */
   validateForSubmit: () => boolean;
   /** A refusal from POST /auth/account-type; reveals the field. */
   applyFailure: (failure: ReferralFailure) => FieldNote;

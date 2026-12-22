@@ -63,14 +63,18 @@ export function revealField<F extends string>(
   return { ...state, revealed: [...state.revealed, field] };
 }
 
-/** Submit: every current error becomes visible. The old form message goes. */
+/**
+ * Submit: every current error among `fields` becomes visible; fields left
+ * out keep what they showed. The old form message goes.
+ */
 export function revealAll<F extends string>(
   state: FormErrorState<F>,
   errors: FieldErrorMap<F>,
-  order: readonly F[],
+  fields: readonly F[],
 ): FormErrorState<F> {
-  const revealed = order.filter((field) => hasError(errors, field) || state.revealed.includes(field));
-  return { ...state, revealed, message: null, reveals: state.reveals + 1 };
+  const others = state.revealed.filter((field) => !fields.includes(field));
+  const revealed = fields.filter((field) => hasError(errors, field) || state.revealed.includes(field));
+  return { ...state, revealed: [...others, ...revealed], message: null, reveals: state.reveals + 1 };
 }
 
 /**

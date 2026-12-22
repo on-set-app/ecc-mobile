@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, Platform, View, type ScrollViewInstance } from 'react-native';
+import { View, type ScrollViewInstance } from 'react-native';
 
 import {
   Button,
@@ -12,10 +12,16 @@ import {
   TickBox,
   useToast,
 } from '@/src/design/components';
+import { useFormErrors } from '@/src/design/use-form-errors';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { GUARDIAN_SETUP_ROUTE } from '@/src/lib/auth-routes';
-import { issuesToFieldErrors, orphanMessage, serverErrorToFormErrors } from '@/src/lib/form-errors';
+import {
+  issuesToFieldErrors,
+  orphanMessage,
+  serverErrorToFormErrors,
+  type FieldErrorMap,
+} from '@/src/lib/form-errors';
 import { isGuardianSetupRequired } from '@/src/lib/guardian-minors';
 import type { TalentBasicsDraft } from '@/src/lib/onboarding-progress';
 import { createTalentProfile } from '@/src/lib/talent-client';
@@ -44,8 +50,12 @@ import { useProfileReferral } from './useProfileReferral';
 // and the picks: the server needs a category, and the portfolio's uploads
 // need a profile. Its refusals stay here — a referral code the server asks
 // for shows the Referral code field above Continue (useProfileReferral); a
-// refusal no field on this step owns is the one form message.
+// refusal no field on this step owns is the one form message. Errors go
+// through useFormErrors, as on every form: no pick is said under the card.
 // =============================================================================
+
+const CATEGORIES_FIELDS = ['categories'] as const;
+type CategoriesField = (typeof CATEGORIES_FIELDS)[number];
 
 interface CategoriesStepProps {
   basics: TalentBasicsDraft;
@@ -64,8 +74,6 @@ export function CategoriesStep({ basics, onBack, onBasicsIncomplete, onDone }: C
   const referral = useProfileReferral(lang, scrollRef);
   const [picked, setPicked] = useState<TalentCategory[]>([]);
   const [stageName, setStageName] = useState<string | undefined>(undefined);
-  const [missingShown, setMissingShown] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -81,13 +89,13 @@ export function CategoriesStep({ basics, onBack, onBasicsIncomplete, onDone }: C
     };
   }, []);
 
-  const say = (line: string | null) => {
-    setMessage(line);
-    if (line && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(line);
-  };
+  const errors: FieldErrorMap<CategoriesField> = {};
+  if (picked.length === 0) errors.categories = t('setup.categories.errors.none');
+  const form = useFormErrors({ order: CATEGORIES_FIELDS, errors, values: { categories: picked }, scrollRef });
+  // The one form message (a new one is scrolled to and read out).
+  const say = form.setMessage;
 
   const toggle = (value: TalentCategory) => {
-    setMissingShown(false);
     setPicked((prev) => {
       const next = prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value];
       void patchFunnel({ categories: next });
@@ -97,11 +105,7 @@ export function CategoriesStep({ basics, onBack, onBasicsIncomplete, onDone }: C
 
   const onContinue = async () => {
     if (saving) return;
-    if (picked.length === 0) {
-      setMissingShown(true);
-      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(t('setup.categories.errors.none'));
-      return;
-    }
+    if (!form.validate()) return;
     if (!referral.validate()) return;
     if (!talentBasicsReady(basics)) {
       onBasicsIncomplete();
@@ -161,14 +165,14 @@ export function CategoriesStep({ basics, onBack, onBasicsIncomplete, onDone }: C
     onDone();
   };
 
-  const noneError = missingShown && picked.length === 0 ? t('setup.categories.errors.none') : null;
+  const noneError = form.errorFor('categories');
 
   return (
     <SetupScreen title={t('setup.categories.title')} onBack={onBack} scrollRef={scrollRef}>
       <Text variant="callout" tone="secondary">
         {t('setup.categories.sub')}
       </Text>
-      <View style={{ gap: 6 }}>
+      <View ref={form.fieldRef('categories')} collapsable={false} style={{ gap: 6 }}>
         <Surface glass padding={4} accessibilityRole="list">
           {SETUP_TALENT_CATEGORIES.map((value) => (
             <TickBox
@@ -180,10 +184,10 @@ export function CategoriesStep({ basics, onBack, onBasicsIncomplete, onDone }: C
             />
           ))}
         </Surface>
-        {noneError ? <FieldError message={noneError} /> : null}
+        {noneError ? <FieldError ref={form.errorRef('categories')} message={noneError} /> : null}
       </View>
       <ReferralCodeField field={referral.field} disabled={saving} />
-      <FormMessage message={message} />
+      <FormMessage ref={form.messageRef()} message={form.message} />
       <Button
         label={t('common.continue')}
         variant="primary"
