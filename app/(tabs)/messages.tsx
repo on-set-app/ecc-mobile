@@ -44,6 +44,7 @@ import {
   type InboxTab,
   InboxTabs,
   isPinned,
+  lastMessageIsOwn,
   markAllRead,
   markAllReadToastKey,
   PageFailures,
@@ -581,6 +582,8 @@ const ThreadRow = memo(function ThreadRow({
   const isUnread = thread.unreadCount > 0;
   const pinned = isPinned(thread);
   const lastMessage = thread.lastMessageBody ?? '';
+  // "You · " when the reader's own side wrote it (a teammate's included).
+  const own = lastMessageIsOwn(thread, viewer);
   const stampText = listStamp(thread.lastMessageAt, lang, t);
   const statusWord = inboxRowStatusKey(thread, viewer);
   const context = [
@@ -641,6 +644,7 @@ const ThreadRow = memo(function ThreadRow({
         </Text>
         {lastMessage ? (
           <Text variant="subhead" tone="secondary" numberOfLines={1} uiDirection>
+            {own ? t('messaging.youPrefix') : ''}
             {isolate(lastMessage)}
           </Text>
         ) : null}

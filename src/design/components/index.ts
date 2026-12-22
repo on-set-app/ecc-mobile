@@ -22,6 +22,7 @@ export {
   type DateFieldProps,
   type DateRangeFieldProps,
 } from './DateField';
+export { TimeField, type TimeFieldProps } from './TimeField';
 export { useGlassAllowed } from '@/components/ui/chrome-material';
 export { Disclosure, type DisclosureProps } from './Disclosure';
 export { DrillInIcon, type DrillInIconProps } from './DrillInIcon';

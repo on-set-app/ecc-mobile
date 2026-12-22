@@ -76,6 +76,10 @@ export function useSocialSignIn(options: { intent: SocialAuthIntentValue }) {
       const pair = await appleSignIn({
         identityToken: credential.identityToken,
         rawNonce: credential.rawNonce,
+        // Optional: the server ignores it unless its Apple key is set.
+        ...(credential.authorizationCode
+          ? { authorizationCode: credential.authorizationCode }
+          : {}),
         // Apple's parts; the joined name stays on the device for the name step.
         ...(credential.nameParts ? { fullName: credential.nameParts } : {}),
         ...common,

@@ -34,6 +34,8 @@ import {
 export interface AppleCredential {
   identityToken: string;
   rawNonce: string;
+  /** Apple's one-time authorization code, when the sheet returns one. */
+  authorizationCode?: string;
   /** Apple's name parts, as POST /auth/apple takes them (first sign-in only). */
   nameParts?: AppleNameParts;
   /** The same name joined, kept on this device for the name step. */
@@ -75,6 +77,7 @@ export async function signInWithAppleSheet(): Promise<AppleCredential | null> {
     return {
       identityToken: credential.identityToken,
       rawNonce,
+      ...(credential.authorizationCode ? { authorizationCode: credential.authorizationCode } : {}),
       ...(nameParts ? { nameParts } : {}),
       ...(fullName ? { fullName } : {}),
     };

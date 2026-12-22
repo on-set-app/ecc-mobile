@@ -7,6 +7,7 @@ import {
   inboxRowStatusKey,
   InboxRowStatusKeys,
   InboxTabs,
+  lastMessageIsOwn,
   markAllRead,
   inboxPageFailure,
   markAllReadToastKey,
@@ -227,5 +228,22 @@ describe('inboxPageFailure', () => {
     expect(inboxPageFailure({ status: 500, code: 'INTERNAL' }, 'c1', false)).toBe('retry');
     expect(inboxPageFailure(new Error('offline'), 'c1', true)).toBe('retry');
     expect(inboxPageFailure(stale, null, false)).toBe('retry');
+  });
+});
+
+describe('lastMessageIsOwn ("You · " on the row)', () => {
+  it('is true when the reader\'s own side wrote the last message', () => {
+    expect(lastMessageIsOwn({ lastMessageFromSide: 'PRODUCER' }, 'PRODUCER')).toBe(true);
+    expect(lastMessageIsOwn({ lastMessageFromSide: 'TALENT' }, 'TALENT')).toBe(true);
+  });
+
+  it('is false when the other side wrote it', () => {
+    expect(lastMessageIsOwn({ lastMessageFromSide: 'TALENT' }, 'PRODUCER')).toBe(false);
+    expect(lastMessageIsOwn({ lastMessageFromSide: 'PRODUCER' }, 'TALENT')).toBe(false);
+  });
+
+  it('is false for a system line, an empty thread, a deleted sender or an older server', () => {
+    expect(lastMessageIsOwn({ lastMessageFromSide: null }, 'PRODUCER')).toBe(false);
+    expect(lastMessageIsOwn({}, 'TALENT')).toBe(false);
   });
 });

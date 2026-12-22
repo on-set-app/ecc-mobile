@@ -120,6 +120,11 @@ export const AppleAuthInput = z.object({
   identityToken: z.string().min(1),
   rawNonce: z.string().min(1),
   fullName: z.union([z.string().trim().max(400), AppleNameInput]).optional(),
+  // The credential's one-time `authorizationCode`, sent on every Apple
+  // sign-in. With the server's Apple key set it is exchanged for the token
+  // revoked when the account is deleted; never refused (a bad code changes
+  // nothing).
+  authorizationCode: z.string().min(1).max(8192).nullish(),
   ...SocialAuthCommon,
 });
 export type AppleAuthBody = z.infer<typeof AppleAuthInput>;

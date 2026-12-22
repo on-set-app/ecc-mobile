@@ -94,6 +94,19 @@ export function inboxRowStatusKey(thread: ThreadView, viewer: ClosedViewer): str
   return null;
 }
 
+/**
+ * Bookings and messages phase: the inbox row says "You · " before the last
+ * message when the reader's own side wrote it (a project's team writes on
+ * the producer side). Nothing for a SYSTEM line, an empty thread, a deleted
+ * sender or an older server (the side is null or absent).
+ */
+export function lastMessageIsOwn(
+  thread: Pick<ThreadView, 'lastMessageFromSide'>,
+  viewer: ClosedViewer,
+): boolean {
+  return thread.lastMessageFromSide != null && thread.lastMessageFromSide === viewer;
+}
+
 /** True when the thread is pinned by the caller. */
 export function isPinned(thread: ThreadView): boolean {
   return thread.pinned === true;

@@ -77,6 +77,14 @@ export function isBookingClosedError(value: unknown): boolean {
   return asCodedError(value)?.code === BOOKING_ERROR_CODES.Closed;
 }
 
+/**
+ * 409 BOOKING_INVALID_TRANSITION: the booking is no longer where the action
+ * needs it (the shoot plan: no longer ACCEPTED). The screen re-reads it.
+ */
+export function isBookingInvalidTransition(value: unknown): boolean {
+  return asCodedError(value)?.code === BOOKING_ERROR_CODES.InvalidTransition;
+}
+
 /** What a refused "Confirm attendance" or "Mark shoot complete" means (B8). */
 export type TalentShootStepRefusal =
   /** The last shoot day has not ended yet (complete only); the ISO date it waits for. */
