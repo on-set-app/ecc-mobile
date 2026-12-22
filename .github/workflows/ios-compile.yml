@@ -1,0 +1,91 @@
+name: iOS compile
+
+# Compiles the iOS app with Xcode 27 and the iOS 27 SDK when a native-relevant file changes, so a
+# pull request shows whether the app still builds on the TestFlight toolchain before anyone pays
+# for an archive. Simulator SDK, code signing off: no secrets, no signing, no archive, no upload.
+# Same runner and Xcode selection as testflight.yml (`xcode-27`, .github/actions/select-xcode).
+#
+# Release configuration, like the TestFlight archive: it also bundles the JavaScript. arm64 only,
+# the simulator architecture of the runner, which halves the compile time.
+#
+# The EXPO_PUBLIC_* values mirror testflight.yml. They are public (bundled into the app), and the
+# Google iOS client id makes app.config.ts add the google-signin config plugin, so this build
+# compiles the same plugin set as TestFlight.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'app.json'
+      - 'app.config.ts'
+      - 'assets/locales/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'modules/**'
+      - 'patches/**'
+      - 'plugins/**'
+      - 'scripts/ios-*'
+      - '.github/actions/select-xcode/**'
+      - '.github/workflows/ios-compile.yml'
+
+concurrency:
+  group: ios-compile-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: Compile for the iOS Simulator (Xcode 27)
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      # expo prebuild names the Xcode project after the app name with punctuation removed.
+      IOS_PROJECT: ONSET
+      EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'https://api.on-set.app/v1' }}
+      EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || '443103957496-n47ujn6512354uo6t5a6uj37lasd6tt6.apps.googleusercontent.com' }}
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '443103957496-savfvg6t283t4po3n3ak0t3m3u22lvkk.apps.googleusercontent.com' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/select-xcode
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 12.15.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Generate the iOS project
+        run: pnpm exec expo prebuild --platform ios --clean --no-install
+
+      - name: Install pods
+        working-directory: ios
+        run: pod install
+
+      - name: Check the scene life cycle
+        run: |
+          # iOS 27 asserts at launch unless the app adopts the scene-based life cycle; Expo's
+          # prebuild template adds it. Fail here if a plugin or template change drops it.
+          plutil -extract UIApplicationSceneManifest.UISceneConfigurations.UIWindowSceneSessionRoleApplication \
+            json -o - "ios/$IOS_PROJECT/Info.plist" | grep -q 'SceneDelegate' \
+            || { echo "::error::Info.plist has no scene delegate; iOS 27 would stop the app at launch."; exit 1; }
+          echo "Scene manifest present."
+
+      - name: Build for the iOS Simulator
+        run: |
+          xcodebuild build \
+            -workspace "ios/$IOS_PROJECT.xcworkspace" \
+            -scheme "$IOS_PROJECT" \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            -quiet
+          echo "Compiled $IOS_PROJECT with $(xcodebuild -version | head -n 1), iOS Simulator SDK $(xcrun --sdk iphonesimulator --show-sdk-version), unsigned." >> "$GITHUB_STEP_SUMMARY"
