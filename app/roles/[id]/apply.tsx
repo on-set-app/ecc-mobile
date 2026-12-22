@@ -17,6 +17,7 @@ import { size, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { applyToRole } from '@/src/lib/application-client';
+import { CONSENT_TICKS_FOR } from '@/src/lib/consent-ticks';
 import {
   APPLICATION_ERROR_CODES,
   APPLY_PRODUCER_BLOCKED_COPY_KEY,
@@ -27,6 +28,7 @@ import { redactedFields } from '@/src/lib/redaction-notice';
 import { roleApplyState } from '@/src/lib/role-apply-gate';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
+import { ConsentTicks, useConsentTicks } from '@/src/screens/consents/ConsentTicks';
 import { DetailShell } from '@/src/screens/detail/DetailShell';
 import { noteApplicationSent } from '@/src/screens/notifications/use-notifications-off-tip';
 import { ConflictNotice } from '@/src/screens/schedule/ConflictNotice';
@@ -35,8 +37,9 @@ import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 // =============================================================================
 // Apply to role — pushed from the role page once its fit check is past.
 // The role it is for, a clash with the talent's calendar (a warning, never
-// a block), the optional message (≤ 500 characters), the privacy line, and
-// Submit application. Sent → the confirmation (roles/[id]/applied), which
+// a block), the optional message (≤ 500 characters), the privacy line, the
+// two stored ticks (contract B5) and Submit application, which waits for
+// both. Sent → the confirmation (roles/[id]/applied), which
 // replaces this screen so Back returns to the role.
 // =============================================================================
 
@@ -56,6 +59,10 @@ function ApplyScreen() {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // Contract B5: available for the dates, share the profile. Sent with the
+  // application at the version shown; a failed send keeps them ticked, and
+  // a sent one leaves this screen.
+  const ticks = useConsentTicks(CONSENT_TICKS_FOR.apply);
 
   useEffect(() => {
     let live = true;
@@ -74,11 +81,15 @@ function ApplyScreen() {
   const goBack = () => safeBack(router, '/(tabs)/explore');
 
   const onSubmit = async () => {
-    if (submitting) return;
+    if (submitting || !ticks.complete) return;
     setSubmitting(true);
     try {
       const sentNote = note.trim() || undefined;
-      const application = await applyToRole(id, { note: sentNote, selectedMediaIds: [] });
+      const application = await applyToRole(id, {
+        note: sentNote,
+        selectedMediaIds: [],
+        consents: ticks.consents(),
+      });
       // A note whose contact details were hidden says so.
       if (redactedFields({ note: sentNote }, { note: application.note }).length > 0) {
         toast.showInfo(t('applications.applySuccessRedacted'));
@@ -184,13 +195,16 @@ function ApplyScreen() {
                 {t('roles.apply.privacyNote')}
               </Text>
 
+              <ConsentTicks ticks={ticks} disabled={submitting} />
+
               <Button
                 label={submitting ? t('applications.submitting') : t('roles.apply.send')}
                 variant="primary"
                 size="lg"
                 fullWidth
                 loading={submitting}
-                disabled={submitting}
+                disabled={submitting || !ticks.complete}
+                accessibilityHint={ticks.complete ? undefined : t('consents.tickToContinue')}
                 onPress={() => void onSubmit()}
               />
             </>

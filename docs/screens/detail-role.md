@@ -28,9 +28,9 @@ Shows one open role with its project so a talent can decide whether to apply, th
 - The role and project, once; the calendar clash (`ConflictNotice`, a warning, never a block).
 - "Your application": "Optional message" (500 characters, counter), the hint that the producer sees it with the headshot.
 - "Your contact details stay private until you choose to share them."
-- Submit application (primary, loading while sending).
+- The two stored ticks (`ConsentTicks`: "I am available for the stated shoot dates.", "I agree to share my public profile with this project owner.").
+- Submit application (primary, loading while sending), which waits for both ticks.
 - A role already applied to, or past its shoot or deadline, shows a line saying so and Back instead of the form.
-- Consent ticks are not part of this screen yet.
 
 ## UI structure — Application sent
 - Replaces the apply screen: the "next scene" art, "Application sent", a line pointing to My applications, then "View applications" (replaces to `/my-applications`) and Done (back to the role, which re-reads it and shows it applied). No swipe back.
@@ -42,5 +42,5 @@ Shows one open role with its project so a talent can decide whether to apply, th
 ## Actions & navigation out
 - Load: `GET /discover/roles/:id` (`getOpenRole`) on every focus; then the producer's public profile and the talent's own profile (best-effort).
 - Apply: the fit check (gender / age / height / weight) asks first when the brief does not match, then pushes `/roles/[id]/apply` (once per visit: a double tap does not stack two). `intent=apply` (from the project page) starts this once per visit.
-- Submit: `POST /roles/:id/applications` (`applyToRole`) → `/roles/[id]/applied`. A note whose contact details were hidden shows an info toast. `PRODUCER_BLOCKED` → error toast with a "Blocked accounts" action; `NOT_ALLOWED` → error toast; `ROLE_NOT_OPEN` → error toast and back to the role, which re-reads.
+- Submit: `POST /roles/:id/applications` (`applyToRole`, with `consents` APPLY_AVAILABLE_FOR_DATES and APPLY_SHARE_PROFILE at their current version) → `/roles/[id]/applied`. A note whose contact details were hidden shows an info toast. `PRODUCER_BLOCKED` → error toast with a "Blocked accounts" action; `NOT_ALLOWED` → error toast; `ROLE_NOT_OPEN` → error toast and back to the role, which re-reads.
 - Withdraw: confirm sheet → `withdrawApplication` → back to the applications list.
