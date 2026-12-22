@@ -1,0 +1,40 @@
+name: Select Xcode 27
+description: >
+  Selects the newest final Xcode 27 release on the xcode-27 runner image and checks that it
+  builds with the iOS 27 SDK.
+
+# The xcode-27 image (actions/runner-images, images/macos/xcode-27-arm64-Readme.md) carries several
+# Xcode 27 releases side by side, sometimes with a release candidate; its default is not always
+# the newest. Take the newest final release: skip symlinks (Xcode_27.3.app can point at a release
+# candidate) and anything named beta or release candidate, then order by the bundle's own version.
+# DEVELOPER_DIR is exported too, because some build phases (expo-modules-jsi) read it instead of
+# xcode-select. App Store Connect needs the iOS 27 SDK from April 2027 (ITMS-90725).
+
+runs:
+  using: composite
+  steps:
+    - name: Select Xcode 27
+      shell: bash
+      run: |
+        xcode=$(
+          for app in /Applications/Xcode_27*.app; do
+            [ -d "$app" ] && [ ! -L "$app" ] || continue
+            case "$app" in *[Bb]eta*|*Release_Candidate*|*_RC*) continue ;; esac
+            version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
+            echo "$version $app"
+          done | sort -V | tail -n 1 | cut -d' ' -f2-
+        )
+        if [ -z "$xcode" ]; then
+          echo "::error::No final Xcode 27 release in /Applications. Is the job on the xcode-27 runner?"
+          ls -d /Applications/Xcode* || true
+          exit 1
+        fi
+        sudo xcode-select -s "$xcode"
+        echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+        export DEVELOPER_DIR="$xcode/Contents/Developer"
+        xcodebuild -version
+        sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+        case "$sdk" in
+          27.*) echo "Building with $xcode, iOS SDK $sdk." ;;
+          *) echo "::error::$xcode has iOS SDK $sdk; App Store Connect needs iOS 27."; exit 1 ;;
+        esac

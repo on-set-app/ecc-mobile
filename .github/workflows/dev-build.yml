@@ -9,6 +9,9 @@ name: Dev build
 # first. The signed .ipa is kept as a run artifact; `eas upload` turns it into an install link.
 #
 # Secrets: the same ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 as testflight.yml.
+#
+# Runner: `xcode-27` with the newest final Xcode 27 (.github/actions/select-xcode), the same
+# toolchain and iOS 27 SDK as testflight.yml, so the dev build behaves like the TestFlight one.
 
 on:
   workflow_dispatch:
@@ -23,7 +26,7 @@ permissions:
 jobs:
   ios:
     name: Build ON-SET Dev
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     env:
       APP_VARIANT: development
@@ -34,6 +37,7 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/select-xcode
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
           version: 12.15.0
