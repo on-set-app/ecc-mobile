@@ -14,8 +14,10 @@ import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOf
 // -----------------------------------------------------------------------------
 // Submitting used to replace the review step with the project detail, which
 // left the producer four wizard screens deep with no obvious way home. This
-// screen is the shared success moment: it says what happens next, and "View
-// project" is the one way on. It leaves the wizard stack behind: it pops
+// screen is the shared success moment (the design's Project published): it
+// says what happens next, and "Open project" is the one way on. A call the
+// server put live at once (`?live=1`) has the design's copy ("Your project is
+// live."); one in moderation says it is in review. It leaves the wizard stack behind: it pops
 // back first and then opens the project, so Back from there lands on the
 // projects list rather than on a wizard step for a call that is now locked.
 // The Android back button goes to the list directly.
@@ -26,7 +28,9 @@ const HOME_HREF = '/(tabs)/projects';
 function SubmittedScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, live } = useLocalSearchParams<{ id: string; live?: string }>();
+  // The design's copy is for a call that is live; one in moderation says so.
+  const isLive = live === '1';
   const goLive = useProjectGoLiveNote();
 
   const goHome = useCallback(() => {
@@ -56,18 +60,20 @@ function SubmittedScreen() {
 
   return (
     <SuccessScreen
-      heading={t('projects.submitted.heading')}
-      title={t('projects.submitted.title')}
-      body={t('projects.submitted.body')}
+      heading={t(isLive ? 'projects.submitted.headingLive' : 'projects.submitted.heading')}
+      title={t(isLive ? 'projects.submitted.titleLive' : 'projects.submitted.title')}
+      body={t(isLive ? 'projects.submitted.bodyLive' : 'projects.submitted.body')}
       action={{ label: t('projects.submitted.viewProject'), onPress: viewProject }}
       notes={
-        <>
-          {/* Round 4 set 2: it won't go live until the producer's own
-              verification is approved; say so, with the way there. */}
-          {goLive.note ? <GoLiveNote note={goLive.note} /> : null}
-          {/* C2: applicants arrive as notifications; say so if they're off. */}
+        // One Notice at most. Round 4 set 2: it won't go live until the
+        // producer's own verification is approved; that comes first, with
+        // the way there. Else C2: applicants arrive as notifications; say
+        // so if they're off.
+        goLive.note ? (
+          <GoLiveNote note={goLive.note} />
+        ) : (
           <NotificationsOffTip placement={TipPlacements.ProjectSubmitted} />
-        </>
+        )
       }
     />
   );

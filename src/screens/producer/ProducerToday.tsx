@@ -1,11 +1,10 @@
 import type { TFunction } from 'i18next';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { Avatar, ListGroup, ListRow, Section, Text } from '@/src/design/components';
+import { Avatar, IconBox, ListGroup, ListRow, Section, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius } from '@/src/design/tokens';
 import { isolate } from '@/src/lib/bidi';
 import { todayCalendarDay } from '@/src/lib/calendar-days';
 import { cityLabel } from '@/src/lib/location-labels';
@@ -27,12 +26,15 @@ import type { ApplicantsNeedWithFaces } from './load-producer-today';
 // "Needs you" — the top of the producer's Projects tab (simplification step
 // 4, design canvas "ProducerProjects").
 // -----------------------------------------------------------------------------
-// One white inset group, at most three rows: new applicants on a role (with
-// up to three faces, the last a "+N" disc), offers waiting for a reply, and a
-// shoot coming up or bookings to mark complete. Each row leads with the faces
-// or a small icon tile, says what waits and where, and ends with a chevron.
-// Rows whose read failed or that have nothing are left out (src/lib/
-// producer-today.ts), and with no rows the group is not drawn.
+// One inset group: the account's own rows first (verify the account, the
+// verification in review, invitations onto other producers' projects; the
+// screen passes them as `accountRows`), then at most three rows: new
+// applicants on a role (with up to three faces, the last a "+N" disc), offers
+// waiting for a reply, and a shoot coming up or bookings to mark complete.
+// Each row leads with the faces or the design's 41 pt icon box, says what
+// waits and where, and ends with a chevron. Rows whose read failed or that
+// have nothing are left out (src/lib/producer-today.ts), and with no rows the
+// group is not drawn.
 // =============================================================================
 
 const FACE_SIZE = 32;
@@ -40,9 +42,6 @@ const FACE_RING = 2;
 const FACE_OVERLAP = -12;
 /** One face disc with its ring. */
 const FACE_OUTER = FACE_SIZE + FACE_RING * 2;
-const ICON_TILE = 32;
-const ICON_SIZE = 20;
-const ICON_STROKE = 1.75;
 const SEP = ' · ';
 
 type Lang = 'en' | 'ar';
@@ -61,15 +60,18 @@ export interface NeedsYouProps {
   /** The bookings read hit its page cap: the offers and complete rows show no number. */
   capped?: boolean;
   onOpen: (target: NeedsYouTarget) => void;
+  /** The account's rows (ListRows), drawn first in the same group. */
+  accountRows?: readonly ReactElement[];
 }
 
-export function NeedsYou({ rows, capped = false, onOpen }: NeedsYouProps) {
+export function NeedsYou({ rows, capped = false, onOpen, accountRows = [] }: NeedsYouProps) {
   const { t, i18n } = useTranslation();
   const lang: Lang = i18n.language === 'en' ? 'en' : 'ar';
-  if (rows.length === 0) return null;
+  if (rows.length === 0 && accountRows.length === 0) return null;
   return (
     <Section title={t('projects.needsYou.title')}>
       <ListGroup>
+        {accountRows}
         {rows.map((row) => {
           switch (row.kind) {
             case NeedsYouKinds.Applicants:
@@ -131,7 +133,7 @@ function ApplicantsRow({ row, onPress }: { row: ApplicantsNeedWithFaces; onPress
             <Faces faces={stack.faces} more={stack.more} />
           </View>
         ) : (
-          <IconTile kind="person" />
+          <IconBox name="person.crop.circle" />
         )
       }
       accessibilityLabel={[
@@ -176,7 +178,7 @@ function OffersRow({
     <ListRow
       title={title}
       subtitle={subtitle}
-      leading={<IconTile kind="clock" />}
+      leading={<IconBox name="clock" />}
       accessibilityLabel={`${title}, ${subtitle}`}
       onPress={onPress}
     />
@@ -201,7 +203,7 @@ function ShootRow({ row, lang, onPress }: { row: ShootNeed; lang: Lang; onPress:
     <ListRow
       title={title}
       subtitle={subtitle}
-      leading={<IconTile kind="calendar" />}
+      leading={<IconBox name="calendar" />}
       accessibilityLabel={`${title}, ${subtitle}`}
       onPress={onPress}
     />
@@ -239,7 +241,7 @@ function CompleteRow({
     <ListRow
       title={title}
       subtitle={subtitle}
-      leading={<IconTile kind="check" />}
+      leading={<IconBox name="checkmark.circle" />}
       accessibilityLabel={`${title}, ${subtitle}`}
       onPress={onPress}
     />
@@ -282,55 +284,6 @@ function Faces({ faces, more }: { faces: readonly ApplicantFace[]; more: number 
           </View>
         </View>
       ) : null}
-    </View>
-  );
-}
-
-function IconTile({ kind }: { kind: 'person' | 'clock' | 'calendar' | 'check' }) {
-  const theme = useTheme();
-  const stroke = {
-    stroke: theme.text.primary,
-    strokeWidth: ICON_STROKE,
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-    fill: 'none',
-  };
-  return (
-    <View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={{
-        width: ICON_TILE,
-        height: ICON_TILE,
-        borderRadius: radius.sm,
-        backgroundColor: theme.chip,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <Svg width={ICON_SIZE} height={ICON_SIZE} viewBox="0 0 24 24" fill="none">
-        {kind === 'clock' ? (
-          <>
-            <Circle cx={12} cy={12} r={9} {...stroke} />
-            <Path d="M12 7v5l3 2" {...stroke} />
-          </>
-        ) : kind === 'calendar' ? (
-          <>
-            <Rect x={4} y={5} width={16} height={15} rx={2} {...stroke} />
-            <Path d="M4 10h16M9 3v4M15 3v4" {...stroke} />
-          </>
-        ) : kind === 'check' ? (
-          <>
-            <Circle cx={12} cy={12} r={9} {...stroke} />
-            <Path d="M8 12l3 3 5-6" {...stroke} />
-          </>
-        ) : (
-          <>
-            <Circle cx={12} cy={8} r={4} {...stroke} />
-            <Path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" {...stroke} />
-          </>
-        )}
-      </Svg>
     </View>
   );
 }

@@ -110,6 +110,9 @@ const MAPPING = {
   'banknote': 'payments',
   'building.2': 'business',
   'number': 'tag',
+  // Producer casting screens: invitations, bookings and notes.
+  'checkmark': 'check',
+  'note.text': 'sticky-note-2',
 } satisfies IconMapping;
 
 /**

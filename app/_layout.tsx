@@ -373,7 +373,7 @@ function RootStack() {
       <Stack.Screen name="projects/[id]/applications" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="applications/[id]" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="applications/[id]/notes" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="projects/[id]/client-links/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="projects/[id]/client-links/new" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/client-links" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/team" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="project-invites" options={{ animation: forwardAnimation }} />
@@ -440,10 +440,7 @@ function RootStack() {
       <Stack.Screen name="roles/[id]/applied" options={{ animation: 'fade', gestureEnabled: false }} />
       {/* The talent's project page (round 4, "Project page B"). */}
       <Stack.Screen name="roles/project/[id]" options={{ animation: forwardAnimation }} />
-      <Stack.Screen
-        name="projects/[id]/role-builder"
-        options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-      />
+      <Stack.Screen name="projects/[id]/role-builder" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="(tabs)" />
     </Stack>
   );

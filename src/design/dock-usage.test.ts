@@ -40,8 +40,6 @@ const DOCK_SCREENS = ['app/profiles/talent/[id]/index.tsx', 'app/applications/[i
 const MOVING = [
   'app/roles/[id].tsx',
   'app/my-applications/[id].tsx',
-  'app/bookings/[id].tsx',
-  'src/screens/projects/ProjectOverview.tsx',
 ];
 
 function sourceFiles(dir: string): string[] {

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Switch, View } from 'react-native';
 
-import { Button, Chip, Input, ListGroup, ListRow, Stack, Text } from '@/src/design/components';
+import { Button, Chip, Disclosure, Input, ListRow, Stack, Text } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { EgyptGovernorates, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
 import {
@@ -23,10 +23,10 @@ import { FormSheet } from '@/src/screens/casting/FormSheet';
 // =============================================================================
 // TalentSearchFilterSheet — modal filter UI for the Discover screen.
 // -----------------------------------------------------------------------------
-// A form sheet (R-21): Cancel leading dismisses without applying, "Apply"
-// trailing in the sheet header (FormSheet). UI/UX step 4b: titled groups in
-// casting order (talent type, gender, age, location), the travel switch in
-// a list row with its hint, "Reset filters" as a ghost button at the end.
+// A form sheet (R-21): Cancel leading dismisses without applying. The
+// design's order: City (governorate), Talent type, Playing age, then
+// "Appearance & availability" as a disclosure (gender, open to travel); the
+// footer holds "Apply filters" (gold) and "Clear filters".
 // Local draft state re-syncs from `initial` every time the sheet opens, so
 // chips removed on the Discover screen are reflected on reopen.
 //
@@ -120,12 +120,43 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
       title={t('discover.filters.sheetTitle')}
       onCancel={onCancel}
       scrimLabel={t('discover.filters.closeA11y', { defaultValue: 'Close filters' })}
-      verb={{
-        label: t('discover.filters.apply', { defaultValue: 'Apply' }),
-        onPress: handleApply,
-        disabled: ageRangeInvalid,
-      }}
+      footer={
+        <Stack gap={2}>
+          <Button
+            label={t('discover.filters.apply')}
+            variant="primary"
+            size="lg"
+            fullWidth
+            disabled={ageRangeInvalid}
+            onPress={handleApply}
+          />
+          <Button
+            label={t('discover.filters.resetAll')}
+            variant="ghost"
+            size="md"
+            fullWidth
+            disabled={draftCount === 0}
+            onPress={handleReset}
+          />
+        </Stack>
+      }
     >
+      <FilterSection label={t('discover.filters.governorate')}>
+        {EgyptGovernorates.map((g) => (
+          <Chip
+            key={g}
+            label={governorateLabel(g, lang)}
+            selected={filters.governorate === g}
+            onPress={() =>
+              setFilters((p) => ({
+                ...p,
+                governorate: p.governorate === g ? undefined : g,
+              }))
+            }
+          />
+        ))}
+      </FilterSection>
+
       <FilterSection label={t('discover.filters.category')}>
         {categoryOptions.map((c) => (
           <Chip
@@ -136,22 +167,6 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
               setFilters((p) => ({
                 ...p,
                 category: toggleCategoryFilter(p.category, c),
-              }))
-            }
-          />
-        ))}
-      </FilterSection>
-
-      <FilterSection label={t('discover.filters.gender')}>
-        {GenderValues.map((g) => (
-          <Chip
-            key={g}
-            label={t(`projects.role.genderOptions.${g}`, { defaultValue: g })}
-            selected={filters.gender === g}
-            onPress={() =>
-              setFilters((p) => ({
-                ...p,
-                gender: p.gender === g ? undefined : g,
               }))
             }
           />
@@ -189,24 +204,25 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
         </View>
       </Stack>
 
-      <FilterSection label={t('discover.filters.governorate')}>
-        {EgyptGovernorates.map((g) => (
-          <Chip
-            key={g}
-            label={governorateLabel(g, lang)}
-            selected={filters.governorate === g}
-            onPress={() =>
-              setFilters((p) => ({
-                ...p,
-                governorate: p.governorate === g ? undefined : g,
-              }))
-            }
-          />
-        ))}
-      </FilterSection>
-
-      {/* A switch sits in a plain list row: label leading, switch trailing. */}
-      <ListGroup>
+      {/* The design's "Appearance & availability", closed until opened. */}
+      <Disclosure title={t('discover.filters.appearance')}>
+        <View style={{ paddingHorizontal: space[4], paddingBottom: space[3] }}>
+          <FilterSection label={t('discover.filters.gender')}>
+            {GenderValues.map((g) => (
+              <Chip
+                key={g}
+                label={t(`projects.role.genderOptions.${g}`, { defaultValue: g })}
+                selected={filters.gender === g}
+                onPress={() =>
+                  setFilters((p) => ({
+                    ...p,
+                    gender: p.gender === g ? undefined : g,
+                  }))
+                }
+              />
+            ))}
+          </FilterSection>
+        </View>
         <ListRow
           kind="fact"
           title={t('discover.filters.openToTravel', { defaultValue: 'Open to travel' })}
@@ -226,20 +242,11 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
             />
           }
         />
-      </ListGroup>
+      </Disclosure>
 
       {/* Look and level criteria (eyes, hair, build, sizes, experience
-          level) join here as further groups once talent profiles and the
-          search endpoint carry them; each is one more key on
-          TalentSearchFilters and one more FilterSection. */}
-
-      <Button
-        label={t('discover.filters.resetAll', { defaultValue: 'Reset filters' })}
-        variant="ghost"
-        size="md"
-        disabled={draftCount === 0}
-        onPress={handleReset}
-      />
+          level) join the disclosure once talent profiles and the search
+          endpoint carry them; each is one more key on TalentSearchFilters. */}
     </FormSheet>
   );
 }
