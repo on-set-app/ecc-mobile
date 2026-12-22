@@ -28,22 +28,35 @@ import {
   issuesToFieldErrors,
   orphanMessage,
   serverErrorToFormErrors,
+  zodIssuesOf,
   type CodeCopy,
   type FieldErrorMap,
 } from '@/src/lib/form-errors';
+import { cityLabel, governorateLabel } from '@/src/lib/location-labels';
 import { LOCATION_PICK_MODES, toLocationValue } from '@/src/lib/location-search';
 import { numericInput } from '@/src/lib/numeric-input';
 import { getOwnProducerProfile, updateProducerProfile } from '@/src/lib/producer-client';
 import { PRODUCER_ERROR_CODES } from '@/src/lib/producer-error-codes';
 import type { ProducerWizardMode } from '@/src/lib/producer-onboarding-flow';
-import { invalidProducerSocialPlatforms, lengthOutside } from '@/src/lib/producer-profile-form';
+import {
+  invalidProducerSocialPlatforms,
+  isOptionalWebsiteValid,
+  lengthOutside,
+  linkGivesOutPhone,
+  PRODUCER_LINK_PHONE_COPY,
+} from '@/src/lib/producer-profile-form';
 import {
   buildProducerUpdate,
   editAccountTypeMissing,
   editAsksContactPerson,
+  editPlaceIsFreeText,
+  editPlaceIssues,
   editRequiresContactPerson,
+  issuesAtPortfolioBoxes,
   producerEditDraftOf,
+  withEditCountry,
   withEditGroup,
+  type PlaceIssue,
   type ProducerEditDraft,
 } from '@/src/lib/producer-profile-update';
 import { sentProducerEntityType } from '@/src/lib/producer-verification';
@@ -55,6 +68,7 @@ import {
   PRODUCER_CONTACT_NAME_MIN,
   PRODUCER_JOB_TITLE_MAX,
   PRODUCER_JOB_TITLE_MIN,
+  PRODUCER_PLACE_MAX_LENGTH,
   UpdateProducerProfileInput,
 } from '@/src/shared/dto/producer';
 import {
@@ -71,10 +85,16 @@ import {
   AccountGroupAndType,
   ContactPersonInputs,
   LegacyGroupPicker,
+  PORTFOLIO_LINK_FIELDS,
   PRODUCER_EDIT_FIELDS,
   type ProducerEditField,
 } from '@/src/screens/producer/ProducerAccountFields';
 import { ProducerLogoRow } from '@/src/screens/producer/ProducerLogoRow';
+import {
+  CountryField,
+  PortfolioLinksInputs,
+  ProducerPhoneRow,
+} from '@/src/screens/producer/ProducerPresenceFields';
 
 // =============================================================================
 // Edit company profile (R-26) — a form sheet: Cancel leading, Save trailing
@@ -91,16 +111,53 @@ import { ProducerLogoRow } from '@/src/screens/producer/ProducerLogoRow';
 // set-2 form: the group can change only within the account's entity type
 // (company ↔ company), because that server refuses the change with 400
 // VALIDATION_FAILED; a line under the list says why.
+//
+// UX phase B3b: an https website (one stored before the rule is kept until
+// changed), and where the server has them the country, up to five portfolio
+// links and the sign-in phone, read-only.
+//
+// B3b (head 30ae36b): the governorate and city follow the country. In EG
+// the picker as before (required); anywhere else two text fields (1–80
+// characters). A link that gives out a phone (WhatsApp, Viber, Telegram
+// number links) is refused under its own field, here and when the server
+// refuses one (400 at website or portfolioLinks.<i>).
 // =============================================================================
 
 type FormState = ProducerEditDraft;
 
-/** Where the update schema's paths sit on this form. */
-const PRODUCER_EDIT_ALIASES: Readonly<Record<string, ProducerEditField>> = {
-  city: 'location',
-  governorate: 'location',
+const BASE_ALIASES: Readonly<Record<string, ProducerEditField>> = {
   accountGroup: 'accountType',
   accountTypeKey: 'accountType',
+  ...Object.fromEntries(PORTFOLIO_LINK_FIELDS.map((field, index) => [`portfolioLinks.${index}`, field])),
+};
+
+/**
+ * Where the update schema's paths sit on this form. In EG the governorate
+ * and city are the one picker; elsewhere they are their own text fields.
+ */
+function producerEditAliases(freeTextPlace: boolean): Readonly<Record<string, ProducerEditField>> {
+  return freeTextPlace ? BASE_ALIASES : { ...BASE_ALIASES, city: 'location', governorate: 'location' };
+}
+
+/** A server refusal with its `portfolioLinks.<i>` issues moved to the boxes they came from. */
+function withIssuesAtPortfolioBoxes(err: ApiError, boxes: readonly string[]) {
+  const issues = zodIssuesOf(err.params);
+  if (!issues) return err;
+  return {
+    status: err.status,
+    code: err.code,
+    params: { ...err.params, issues: issuesAtPortfolioBoxes(issues, boxes) },
+  };
+}
+
+/** The fields that hold a link: a refusal of a valid https link there is the phone rule. */
+const LINK_FIELDS: readonly ProducerEditField[] = ['website', ...PORTFOLIO_LINK_FIELDS];
+
+const PLACE_ISSUE_COPY: Readonly<Record<PlaceIssue, string>> = {
+  governorateMissing: 'profile.producer.errors.governoratePick',
+  cityMissing: 'profile.errors.cityRequired',
+  governorateLength: 'profile.producer.errors.placeLength',
+  cityLength: 'profile.producer.errors.placeLength',
 };
 
 /** Refusals this form says in its own words. */
@@ -129,6 +186,7 @@ function ProducerProfileEditScreen() {
   const [mode, setMode] = useState<ProducerWizardMode>('current');
   const [verified, setVerified] = useState(false);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [phone, setPhone] = useState<string | null>(null);
   const { taxonomy } = useProducerAccountTypes({ refreshIfStale: true });
   // Company or individual: fixed for the account, it limits the groups below.
   // Null when the server sent none (an old server): no group is held back.
@@ -151,6 +209,7 @@ function ProducerProfileEditScreen() {
         setVerified(profile.verified);
         setEntityType(sentProducerEntityType(profile));
         setLogoUrl(profile.logoUrl);
+        setPhone(profile.phone ?? null);
         setLoadError(null);
         setLoading(false);
       })
@@ -172,6 +231,17 @@ function ProducerProfileEditScreen() {
   const contactRequired =
     form && original ? editRequiresContactPerson(form, original, { mode, taxonomy }) : false;
 
+  const freeTextPlace = form ? editPlaceIsFreeText(form) : false;
+  const aliases = producerEditAliases(freeTextPlace);
+
+  /** The value of one link field, for the client check and the server's refusal. */
+  const linkValue = (field: ProducerEditField): string | null => {
+    if (!form) return null;
+    if (field === 'website') return form.website;
+    const index = (PORTFOLIO_LINK_FIELDS as readonly string[]).indexOf(field);
+    return index >= 0 ? (form.portfolioLinks[index] ?? null) : null;
+  };
+
   const patch = useMemo(() => {
     if (!form || !original) return null;
     return UpdateProducerProfileInput.safeParse(buildProducerUpdate(form, original, { mode, taxonomy }));
@@ -185,9 +255,9 @@ function ProducerProfileEditScreen() {
     if (patch && !patch.success) {
       Object.assign(
         out,
-        issuesToFieldErrors(patch.error.issues, t, {
+        issuesToFieldErrors(issuesAtPortfolioBoxes(patch.error.issues, form.portfolioLinks), t, {
           fields: PRODUCER_EDIT_FIELDS,
-          aliases: PRODUCER_EDIT_ALIASES,
+          aliases,
         }).fields,
       );
     }
@@ -202,7 +272,24 @@ function ProducerProfileEditScreen() {
         out.jobTitle = t('producerWizard.errors.jobTitle');
       }
     }
-    if (form.city.trim().length < 1) out.location = t('profile.errors.cityRequired');
+    const place = editPlaceIssues(form);
+    const placeCopy = (issue: PlaceIssue) => t(PLACE_ISSUE_COPY[issue], { max: PRODUCER_PLACE_MAX_LENGTH });
+    if (freeTextPlace) {
+      if (place.governorate) out.governorate = placeCopy(place.governorate);
+      if (place.city) out.city = placeCopy(place.city);
+    } else if (place.governorate ?? place.city) {
+      out.location = placeCopy((place.governorate ?? place.city) as PlaceIssue);
+    }
+    // A website stored before the https rule (or the phone rule) may stay as it is.
+    if (form.website.trim() !== original.website.trim()) {
+      if (!isOptionalWebsiteValid(form.website)) out.website = t('producerWizard.errors.website');
+      else if (linkGivesOutPhone(form.website)) out.website = t(PRODUCER_LINK_PHONE_COPY);
+    }
+    form.portfolioLinks.forEach((link, index) => {
+      const field = PORTFOLIO_LINK_FIELDS[index];
+      if (!isOptionalWebsiteValid(link)) out[field] = t('producerWizard.errors.portfolioLinks');
+      else if (linkGivesOutPhone(link)) out[field] = t(PRODUCER_LINK_PHONE_COPY);
+    });
     if (mode === 'current') {
       if (invalidProducerSocialPlatforms(form.socialRaw).length > 0) {
         out.socialLinks = t('producerWizard.errors.socialLinks');
@@ -223,7 +310,11 @@ function ProducerProfileEditScreen() {
           jobTitle: form.jobTitle,
           foundedYear: form.foundedYear,
           website: form.website,
-          location: form.city,
+          portfolioLinks: form.portfolioLinks,
+          ...Object.fromEntries(PORTFOLIO_LINK_FIELDS.map((field, index) => [field, form.portfolioLinks[index] ?? ''])),
+          location: `${form.governorate}:${form.city}`,
+          governorate: form.governorate,
+          city: form.city,
           about: form.about,
           socialLinks: form.socialRaw,
           accountType: `${form.group}:${form.accountTypeKey ?? ''}`,
@@ -243,14 +334,16 @@ function ProducerProfileEditScreen() {
     if (!form) return;
     if (!formErrors.validate()) return;
     if (patch && !patch.success) {
-      const { orphans } = issuesToFieldErrors(patch.error.issues, t, {
+      const { orphans } = issuesToFieldErrors(issuesAtPortfolioBoxes(patch.error.issues, form.portfolioLinks), t, {
         fields: PRODUCER_EDIT_FIELDS,
-        aliases: PRODUCER_EDIT_ALIASES,
+        aliases,
       });
       formErrors.setMessage(orphanMessage(orphans));
       return;
     }
     if (!patch || !patch.success) return; // tsc narrowing
+    // The boxes as sent: a refusal at portfolioLinks.<i> is mapped back to them.
+    const sentBoxes = form.portfolioLinks;
     setSaving(true);
     try {
       await updateProducerProfile(patch.data);
@@ -269,14 +362,23 @@ function ProducerProfileEditScreen() {
       }
       const mapped =
         err instanceof ApiError
-          ? serverErrorToFormErrors(err, t, {
+          ? serverErrorToFormErrors(withIssuesAtPortfolioBoxes(err, sentBoxes), t, {
               fields: PRODUCER_EDIT_FIELDS,
-              aliases: PRODUCER_EDIT_ALIASES,
+              aliases,
               codes: PRODUCER_EDIT_CODES,
             })
           : null;
       if (mapped) {
-        formErrors.showServerErrors(mapped);
+        // A link the app sees as a valid https link was refused for the
+        // phone it gives out (B3b): say that, under that link.
+        const fields = { ...mapped.fields };
+        for (const field of LINK_FIELDS) {
+          const value = linkValue(field);
+          if (fields[field] && value !== null && isOptionalWebsiteValid(value)) {
+            fields[field] = t(PRODUCER_LINK_PHONE_COPY);
+          }
+        }
+        formErrors.showServerErrors({ ...mapped, fields });
         return;
       }
       toast.showServerError(
@@ -405,20 +507,69 @@ function ProducerProfileEditScreen() {
               />
             </Stack>
 
-            {/* Round 2 (decision 5): governorate, then city, in one sheet. */}
-            <View ref={formErrors.fieldRef('location')} collapsable={false}>
-              <LocationField
-                mode={LOCATION_PICK_MODES.CITY}
-                label={t('producerWizard.profile.location')}
-                value={toLocationValue(form.governorate, form.city)}
-                onChange={(picked) =>
-                  setForm((p) =>
-                    p ? { ...p, governorate: picked.governorate, city: picked.city ?? '' } : p,
-                  )
-                }
-                error={formErrors.errorFor('location')}
-              />
-            </View>
+            {form.country !== null ? (
+              <>
+                <PortfolioLinksInputs
+                  links={form.portfolioLinks}
+                  onChange={(portfolioLinks) => update({ portfolioLinks })}
+                  formErrors={formErrors}
+                />
+                <CountryField
+                  value={form.country}
+                  onChange={(country) =>
+                    setForm((p) =>
+                      p && original
+                        ? withEditCountry(p, original, country, {
+                            governorate: (key) => governorateLabel(key, lang),
+                            city: (value) => cityLabel(value, lang),
+                          })
+                        : p,
+                    )
+                  }
+                />
+              </>
+            ) : null}
+
+            {freeTextPlace ? (
+              // B3b: outside Egypt, the governorate (or region) and city as text.
+              <Stack gap={4}>
+                <Input
+                  label={t('profile.producer.region')}
+                  value={form.governorate}
+                  onChangeText={(governorate) => update({ governorate })}
+                  ref={formErrors.inputRef('governorate')}
+                  onBlur={() => formErrors.blur('governorate')}
+                  error={formErrors.errorFor('governorate')}
+                  maxLength={PRODUCER_PLACE_MAX_LENGTH}
+                />
+                <Input
+                  label={t('wizard.location.city')}
+                  value={form.city}
+                  onChangeText={(city) => update({ city })}
+                  ref={formErrors.inputRef('city')}
+                  onBlur={() => formErrors.blur('city')}
+                  error={formErrors.errorFor('city')}
+                  maxLength={PRODUCER_PLACE_MAX_LENGTH}
+                />
+              </Stack>
+            ) : (
+              // Round 2 (decision 5): governorate, then city, in one sheet.
+              <View ref={formErrors.fieldRef('location')} collapsable={false}>
+                <LocationField
+                  mode={LOCATION_PICK_MODES.CITY}
+                  label={t('producerWizard.profile.location')}
+                  value={toLocationValue(form.governorate, form.city)}
+                  onChange={(picked) =>
+                    setForm((p) =>
+                      p ? { ...p, governorate: picked.governorate, city: picked.city ?? '' } : p,
+                    )
+                  }
+                  error={formErrors.errorFor('location')}
+                />
+              </View>
+            )}
+
+            {phone ? <ProducerPhoneRow phone={phone} /> : null}
 
             {mode === 'current' ? (
               <>

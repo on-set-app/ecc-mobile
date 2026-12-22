@@ -11,6 +11,7 @@ import type {
   UpdateTalentProfileInput,
 } from '../shared/dto/talent';
 import type { BlockProducerInput } from '../shared/dto/block';
+import { ROLE_CRITERIA } from '../shared/dto/role-criteria';
 import type { TalentPrompt } from '../shared/enums';
 import { noteOwnTalentProfile } from '../store/talent-types';
 import { apiRequest } from './api';
@@ -86,6 +87,11 @@ export function searchTalent(
   if (query.openToTravel !== undefined)
     search.set('openToTravel', String(query.openToTravel));
   if (query.q) search.set('q', query.q);
+  // UX phase B3a: the look and level filters.
+  for (const criterion of ROLE_CRITERIA) {
+    const value = query[criterion];
+    if (value) search.set(criterion, value);
+  }
   if (query.cursor) search.set('cursor', query.cursor);
   search.set('limit', String(query.limit ?? 20));
   // Backend route: GET /v1/talents (PRODUCER-gated, query-string only).

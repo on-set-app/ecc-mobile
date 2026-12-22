@@ -2,14 +2,11 @@ import type { FearChip, LookChangeChip } from '@/src/shared/taxonomy/attributes'
 import type {
   BloodType,
   EducationLevel,
-  EyeColor,
   Eyewear,
-  HairColor,
   HairLength,
   HairTexture,
   MaritalStatus,
   SkinTone,
-  TravelReadiness,
 } from '@/src/shared/enums';
 
 // =============================================================================
@@ -30,14 +27,6 @@ export const SKIN_TONE_LABELS_EN: Readonly<Record<SkinTone, string>> = {
   DEEP: 'Deep',
 };
 
-export const HAIR_COLOR_LABELS_EN: Readonly<Record<HairColor, string>> = {
-  BLACK: 'Black',
-  BROWN: 'Brown',
-  BLONDE: 'Blonde',
-  RED: 'Red',
-  GREY: 'Grey',
-};
-
 export const HAIR_TEXTURE_LABELS_EN: Readonly<Record<HairTexture, string>> = {
   STRAIGHT: 'Straight',
   WAVY: 'Wavy',
@@ -51,24 +40,10 @@ export const HAIR_LENGTH_LABELS_EN: Readonly<Record<HairLength, string>> = {
   LONG: 'Long',
 };
 
-export const EYE_COLOR_LABELS_EN: Readonly<Record<EyeColor, string>> = {
-  BROWN: 'Brown',
-  HAZEL: 'Hazel',
-  GREEN: 'Green',
-  BLUE: 'Blue',
-  GREY: 'Grey',
-};
-
 export const EYEWEAR_LABELS_EN: Readonly<Record<Eyewear, string>> = {
   GLASSES: 'Glasses',
   LENSES: 'Lenses',
   NONE: 'Neither',
-};
-
-export const TRAVEL_READINESS_LABELS_EN: Readonly<Record<TravelReadiness, string>> = {
-  OWN_GOVERNORATE: 'My governorate only',
-  ALL_EGYPT: 'All of Egypt',
-  INTERNATIONAL: 'Outside Egypt',
 };
 
 export const MARITAL_STATUS_LABELS_EN: Readonly<Record<MaritalStatus, string>> = {

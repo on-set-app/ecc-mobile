@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next';
 import { formatCalendarDay } from '@/src/lib/calendar-days';
 import { formatMonthYear, type DateLang } from '@/src/lib/date-format';
 import { SLOT_LABELS } from '@/src/lib/freshness';
+import { governorateLabel } from '@/src/lib/location-labels';
 import type {
   AvailabilityRow,
   LabelledShot,
@@ -11,6 +12,7 @@ import type {
   ProfileAvailability,
 } from '@/src/lib/profile-view-model';
 import { LOOK_KEY } from '@/src/screens/profile-complete/labels';
+import { valueLabelKey } from '@/src/lib/value-lists';
 import type { TalentCategory } from '@/src/shared/enums';
 import {
   LOOK_CHANGE_CHIP_LABELS_EN,
@@ -26,9 +28,9 @@ import {
 // =============================================================================
 // Words for the profile view model's descriptors. The view model decides
 // what shows; these helpers only say it, in the reader's language, through
-// the vocabulary the editors already use (hub.opt.*, gallery slot names, the
-// category options), so a value reads the same on the profile and in the
-// form that set it.
+// the vocabulary the editors already use (values.*, hub.opt.*, gallery slot
+// names, the category options), so a value reads the same on the profile
+// and in the form that set it.
 // =============================================================================
 
 /** "Actor", "Commercial Talent"… */
@@ -62,23 +64,16 @@ export function notOpenToLabel(value: string, lang: DateLang): string {
   return value;
 }
 
-/** "Open to work", "Busy until 15 Jan", "Busy", "Not looking". */
+/** "Open to work", "Limited availability", "Available from 15 Jan"… */
 export function availabilityLabel(t: TFunction, availability: ProfileAvailability, lang: DateLang): string {
-  switch (availability.status) {
-    case 'OPEN':
-      return t('profile.availability.status.OPEN');
-    case 'NOT_LOOKING':
-      return t('profile.availability.status.NOT_LOOKING');
-    case 'BUSY':
-      return availability.busyUntil !== null
-        ? t('profile.availability.status.busyUntil', {
-            date: formatCalendarDay(availability.busyUntil, lang),
-          })
-        : t('profile.availability.status.BUSY');
-    default:
-      // Unreachable: availabilityOf hides a status this build doesn't know.
-      return '';
+  const { status, availableFrom } = availability;
+  if (availableFrom !== null && status !== 'OPEN') {
+    const date = formatCalendarDay(availableFrom, lang);
+    return status === 'LIMITED'
+      ? t('profile.availability.limitedFrom', { date })
+      : t('profile.availability.notAvailableFrom', { date });
   }
+  return t(valueLabelKey('availability', status));
 }
 
 export function monthLabel(lang: DateLang) {
@@ -90,6 +85,18 @@ export function lookPartLabel(t: TFunction, part: LookPart): string {
   switch (part.field) {
     case 'weightKg':
       return t('profile.spec.kg', { n: part.value });
+    case 'build':
+      return t(valueLabelKey('build', part.value), { defaultValue: part.value });
+    case 'hairColor':
+      return t(valueLabelKey('hairColor', part.value), { defaultValue: part.value });
+    case 'eyeColor':
+      return t(valueLabelKey('eyeColor', part.value), { defaultValue: part.value });
+    case 'clothingSize':
+      return t(valueLabelKey('clothingSize', part.value), { defaultValue: part.value });
+    case 'topSize':
+      return t('profile.look.topShort', {
+        size: t(valueLabelKey('clothingSize', part.value), { defaultValue: part.value }),
+      });
     case 'shoeSizeEu':
       return t('profile.spec.shoeEu', { n: part.value });
     default:
@@ -118,7 +125,10 @@ export function availabilityRowWords(
     case 'travel':
       return {
         title: t('profile.stats.travel'),
-        value: t(`hub.opt.travelReadiness.${row.readiness}`, { defaultValue: row.readiness }),
+        value:
+          row.governorates.length > 0
+            ? row.governorates.map((g) => governorateLabel(g, lang)).join(lang === 'ar' ? '، ' : ', ')
+            : t(valueLabelKey('travel', row.readiness)),
       };
     case 'travelOpen':
       return { title: t('profile.stats.travel'), value: t('profile.stats.travelYes') };
@@ -141,8 +151,14 @@ export function measurementTitle(t: TFunction, row: MeasurementRow): string {
       return t('profile.spec.waist');
     case 'hips':
       return t('profile.spec.hips');
+    case 'inseam':
+      return t('profile.spec.inseam');
+    case 'shoulders':
+      return t('profile.spec.shoulders');
     case 'clothing':
       return t('profile.spec.clothing');
+    case 'topSize':
+      return t('profile.spec.topSize');
     case 'shoe':
       return t('profile.spec.shoeSize');
   }
@@ -152,9 +168,8 @@ export function measurementTitle(t: TFunction, row: MeasurementRow): string {
 export function measurementValue(t: TFunction, row: MeasurementRow): string | null {
   switch (row.key) {
     case 'clothing':
-      return row.size !== null
-        ? t(`hub.opt.clothingSize.${row.size}`, { defaultValue: row.size })
-        : null;
+    case 'topSize':
+      return row.size !== null ? t(valueLabelKey('clothingSize', row.size), { defaultValue: row.size }) : null;
     case 'shoe':
       return row.eu !== null ? t('profile.spec.shoeEu', { n: row.eu }) : null;
     default:

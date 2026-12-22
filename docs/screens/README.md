@@ -107,7 +107,7 @@ flowchart TD
 | [profile-producer-public](profile-producer-public.md) | `/profiles/producer/[id]` | both |
 | [edit-talent-profile](edit-talent-profile.md) | `/profile-edit` | talent |
 | [profile-work-types](profile-work-types.md) | `/profile-work-types` | talent |
-| [profile-field-editors](profile-field-editors.md) | `/profile-playing-age`, `/profile-training`, `/profile-brands`, `/profile-not-open-to`, `/profile-measurements`, `/profile-intro-video` | talent |
+| [profile-field-editors](profile-field-editors.md) | `/profile-playing-age`, `/profile-training`, `/profile-brands`, `/profile-not-open-to`, `/profile-measurements`, `/profile-availability`, `/profile-intro-video` | talent |
 | [edit-producer-profile](edit-producer-profile.md) | `/producer-profile-edit` | producer |
 | [verify-producer](verify-producer.md) | `/verify-producer` | producer |
 

@@ -389,12 +389,7 @@
       "dob": "Date of birth",
       "dobPlaceholder": "YYYY-MM-DD",
       "dobHelper": "Format: 1998-03-24. Used to compute age buckets.",
-      "gender": "Gender",
-      "genderOptions": {
-        "MALE": "Male",
-        "FEMALE": "Female",
-        "OTHER": "Other"
-      }
+      "gender": "Gender"
     },
     "location": {
       "title": "Where are you based?",
@@ -588,6 +583,24 @@
       "groupLocked": {
         "COMPANY": "A company account can't become an independent professional account here, because the verification documents are different.",
         "INDIVIDUAL": "An independent professional account can't become a company account here, because the verification documents are different."
+      },
+      "country": "Country",
+      "countryA11y": "Country: {{country}}",
+      "countrySearch": "Search countries",
+      "countryNone": "No country matches that.",
+      "portfolio": "Portfolio links",
+      "portfolioHelper": "Up to {{max}} https links to your work.",
+      "portfolioLinkA11y": "Portfolio link {{n}}",
+      "portfolioRemove": "Remove",
+      "portfolioRemoveA11y": "Remove portfolio link {{n}}",
+      "portfolioAdd": "Add a link",
+      "phone": "Phone",
+      "phoneFooter": "Your sign-in number. Only you see it here.",
+      "portfolioOpenA11y": "Open {{link}}",
+      "region": "Governorate or region",
+      "errors": {
+        "governoratePick": "Pick your governorate.",
+        "placeLength": "Enter 1 to {{max}} characters."
       }
     },
     "errors": {
@@ -644,7 +657,8 @@
       "training": "Training",
       "naturalPhotos": "Natural photos",
       "recentBrands": "Brands in the last 12 months",
-      "notOpenTo": "Not open to"
+      "notOpenTo": "Not open to",
+      "voiceSample": "Voice sample"
     },
     "gallery": {
       "photoTileA11y": "View photo",
@@ -777,7 +791,10 @@
       "shoeEu": "{{n}} EU",
       "chest": "Chest",
       "waist": "Waist",
-      "hips": "Hips"
+      "hips": "Hips",
+      "inseam": "Inseam",
+      "shoulders": "Shoulders",
+      "topSize": "Top size"
     },
     "external": {
       "title": "External work",
@@ -905,27 +922,18 @@
       "clothingShoe": "Clothing · Shoe",
       "hair": "Hair",
       "eyesSkin": "Eyes · Skin",
-      "shoeShort": "Shoe {{n}}"
+      "shoeShort": "Shoe {{n}}",
+      "topShort": "Top {{size}}"
     },
     "availability": {
       "passport": "Passport",
       "yes": "Yes",
       "no": "No",
-      "status": {
-        "OPEN": "Open to work",
-        "BUSY": "Busy",
-        "busyUntil": "Busy until {{date}}",
-        "NOT_LOOKING": "Not looking"
-      },
       "statusRow": "Status",
-      "menuTitle": "Your work status",
-      "busyChoice": "Busy until…",
-      "busyTitle": "Busy until",
-      "busyUntilLabel": "Last busy day",
-      "busyUntilHelper": "After this day, producers see you as open to work again.",
       "a11y": "Work status: {{status}}",
-      "changeHint": "Opens a menu to change it.",
-      "saveFailed": "Couldn't change your work status. Try again."
+      "changeHint": "Opens your availability to change it.",
+      "limitedFrom": "Limited · open from {{date}}",
+      "notAvailableFrom": "Available from {{date}}"
     },
     "reviews": {
       "rating_one": "{{avg}} ★ from {{count}} producer",
@@ -1118,6 +1126,41 @@
           "digitals": "Four digitals",
           "measurements": "Chest, waist and hips"
         }
+      },
+      "availability": {
+        "intro": "Producers see this on your profile and when they search.",
+        "statusHeader": "Work status",
+        "fromLabel": "Available from",
+        "fromHelper": "Leave it empty if you're not sure yet.",
+        "clearDate": "Remove the date",
+        "travelHeader": "Where you can work",
+        "governoratesHeader": "Your governorates",
+        "errors": {
+          "window": "Pick a day from tomorrow to a year ahead.",
+          "governorates": "Choose at least one governorate."
+        }
+      }
+    },
+    "voiceSample": {
+      "play": "Play voice sample",
+      "pause": "Pause voice sample",
+      "remove": "Remove voice sample",
+      "removeTitle": "Remove your voice sample?",
+      "removeBody": "Producers won't be able to hear it any more.",
+      "removeFailed": "Couldn't remove your voice sample. Try again.",
+      "add": "Add audio sample",
+      "replace": "Replace",
+      "replaceA11y": "Replace voice sample",
+      "empty": "Add up to 60 seconds of your voice as an M4A, MP3 or AAC file. Producers hear it on your profile.",
+      "uploading": "Uploading…",
+      "uploaded": "Voice sample saved.",
+      "uploadFailed": "Couldn't upload your voice sample. Try again.",
+      "playFailed": "Couldn't play this voice sample. Try again.",
+      "errors": {
+        "type": "Pick an M4A, MP3 or AAC audio file.",
+        "size": "That file is over 10 MB. Pick a smaller one.",
+        "duration": "That sample is over 60 seconds. Pick a shorter one.",
+        "empty": "We couldn't read that file. Pick another one."
       }
     }
   },
@@ -1230,7 +1273,7 @@
     "errors": {
       "companyName": "Name must be at least 2 characters.",
       "location": "Select a governorate and city.",
-      "website": "Enter a valid URL (include https://).",
+      "website": "Enter an https link, like https://yourcompany.com.",
       "submit": "Couldn't create your profile. Try again.",
       "contactName": "Enter the contact person's name (2 to 80 characters).",
       "jobTitle": "Enter their job title (2 to 80 characters).",
@@ -1238,7 +1281,9 @@
       "socialLinks": "Fix the links marked above.",
       "accountType": "Choose an account type.",
       "accountTypeInvalid": "That account type isn't available any more. Choose another one.",
-      "logoUpload": "Your profile is saved, but the logo didn't upload. Add it from Edit profile."
+      "logoUpload": "Your profile is saved, but the logo didn't upload. Add it from Edit profile.",
+      "portfolioLinks": "Enter an https link, like https://vimeo.com/yourwork.",
+      "linkPhone": "This link shares a phone number. Use another link."
     },
     "profile": {
       "title": "Tell us about you",
@@ -3004,13 +3049,6 @@
         "BROWN": "Brown",
         "DEEP": "Deep"
       },
-      "hairColor": {
-        "BLACK": "Black",
-        "BROWN": "Brown",
-        "BLONDE": "Blonde",
-        "RED": "Red",
-        "GREY": "Grey"
-      },
       "hairTexture": {
         "STRAIGHT": "Straight",
         "WAVY": "Wavy",
@@ -3021,13 +3059,6 @@
         "SHORT": "Short",
         "MEDIUM": "Medium",
         "LONG": "Long"
-      },
-      "eyeColor": {
-        "BROWN": "Brown",
-        "HAZEL": "Hazel",
-        "GREEN": "Green",
-        "BLUE": "Blue",
-        "GREY": "Grey"
       },
       "eyewear": {
         "GLASSES": "Glasses",
@@ -3044,11 +3075,6 @@
         "dyeHair": "Dye hair",
         "shaveBeard": "Shave beard",
         "weightChange": "Gain/lose weight"
-      },
-      "travelReadiness": {
-        "OWN_GOVERNORATE": "My governorate only",
-        "ALL_EGYPT": "All of Egypt",
-        "INTERNATIONAL": "Outside Egypt"
       },
       "maritalStatus": {
         "SINGLE": "Single",
@@ -3070,14 +3096,6 @@
         "AB_NEG": "AB−",
         "O_POS": "O+",
         "O_NEG": "O−"
-      },
-      "clothingSize": {
-        "XS": "XS",
-        "S": "S",
-        "M": "M",
-        "L": "L",
-        "XL": "XL",
-        "XXL": "XXL"
       }
     },
     "field": {
@@ -3094,7 +3112,6 @@
       "eyeColor": "Eye colour",
       "tattooLocation": "Location on body",
       "lookChanges": "Open to changing my look?",
-      "travelReadiness": "Travel readiness",
       "allergies": "Allergies or health limits",
       "eyewear": "Glasses or lenses",
       "fears": "Fears",
@@ -3106,7 +3123,8 @@
       "tattoo": "Tattoo",
       "braces": "Dental braces",
       "union": "Actors' union member",
-      "passport": "Valid passport"
+      "passport": "Valid passport",
+      "build": "Build"
     },
     "errors": {
       "shoeRange": "Shoe size must be between {{min}} and {{max}}"
@@ -3520,22 +3538,17 @@
     },
     "options": {
       "public": {
-        "title": "Public",
         "body": "Producers can find you in search and open your profile."
       },
-      "applicationsOnly": {
-        "title": "Applications only",
-        "body": "You're out of search. Producers see you when you apply to their roles."
-      },
       "hidden": {
-        "title": "Hidden",
+        "body": "You're out of search. Producers see you only when you apply to their roles."
+      },
+      "verifiedProducers": {
+        "body": "Only producers ON-SET has verified can find you and open your profile."
+      },
+      "legacyHidden": {
         "body": "Nobody can find you, and you can't apply to new roles."
       }
-    },
-    "hideConfirm": {
-      "title": "Hide your profile?",
-      "body": "Producers won't find you in search, and you can't apply to new roles until you show your profile again. Applications you already sent stay with the producers.",
-      "cta": "Hide profile"
     },
     "errors": {
       "save": "Couldn't change who can see your profile. Try again.",
@@ -3774,6 +3787,60 @@
     "updated": {
       "title": "Plan updated",
       "body": "You're on {{plan}} now. Nothing was charged."
+    }
+  },
+  "values": {
+    "gender": {
+      "FEMALE": "Female",
+      "MALE": "Male",
+      "NON_BINARY": "Non-binary",
+      "PREFER_NOT_TO_SAY": "Prefer not to say"
+    },
+    "availability": {
+      "OPEN": "Open to work",
+      "LIMITED": "Limited availability",
+      "NOT_AVAILABLE": "Not available"
+    },
+    "travel": {
+      "ALL_EGYPT": "All Egypt",
+      "OWN_GOVERNORATE": "My governorate only",
+      "SELECTED_GOVERNORATES": "Selected governorates"
+    },
+    "visibility": {
+      "PUBLIC": "Public",
+      "VERIFIED_PRODUCERS": "Verified producers only",
+      "HIDDEN": "Hidden"
+    },
+    "eyeColor": {
+      "BROWN": "Brown",
+      "HAZEL": "Hazel",
+      "GREEN": "Green",
+      "BLUE": "Blue",
+      "GREY": "Grey",
+      "BLACK": "Black"
+    },
+    "hairColor": {
+      "BLACK": "Black",
+      "DARK_BROWN": "Dark brown",
+      "BROWN": "Brown",
+      "BLONDE": "Blonde",
+      "RED": "Red",
+      "GREY": "Grey",
+      "BALD": "Bald"
+    },
+    "build": {
+      "SLIM": "Slim",
+      "AVERAGE": "Average",
+      "ATHLETIC": "Athletic",
+      "BROAD": "Broad"
+    },
+    "clothingSize": {
+      "XS": "XS",
+      "S": "S",
+      "M": "M",
+      "L": "L",
+      "XL": "XL",
+      "XXL": "XXL"
     }
   }
 }

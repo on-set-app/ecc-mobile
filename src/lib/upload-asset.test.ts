@@ -51,3 +51,15 @@ describe('uploadAsset and addToSlot', () => {
     expect(mockRegisterMedia).not.toHaveBeenCalled();
   });
 });
+
+describe('uploadAsset and the voice sample', () => {
+  test('AUDIO sends the checked content type and the length on both requests', async () => {
+    await uploadAsset({ uri: 'file://take.m4a', kind: 'AUDIO', contentType: 'audio/x-m4a', durationMs: 42_000 });
+    expect(mockGetUploadUrl).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'AUDIO', contentType: 'audio/x-m4a', purpose: 'ASSET' }),
+    );
+    expect(mockRegisterMedia).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'AUDIO', mimeType: 'audio/x-m4a', durationMs: 42_000, isPrimary: false }),
+    );
+  });
+});

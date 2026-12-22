@@ -397,12 +397,7 @@
       "dob": "تاريخ الميلاد",
       "dobPlaceholder": "YYYY-MM-DD",
       "dobHelper": "اكتب التاريخ بالشكل ده: 1998-03-24. بنستخدمه عشان نحدد فئتك العمرية.",
-      "gender": "النوع",
-      "genderOptions": {
-        "MALE": "ذكر",
-        "FEMALE": "أنثى",
-        "OTHER": "غير ذلك"
-      }
+      "gender": "النوع"
     },
     "location": {
       "title": "مكان إقامتك فين؟",
@@ -600,6 +595,24 @@
       "groupLocked": {
         "COMPANY": "حساب الشركة ماينفعش يتحوّل لحساب محترف مستقل من هنا، لأن مستندات التوثيق مختلفة.",
         "INDIVIDUAL": "حساب المحترف المستقل ماينفعش يتحوّل لحساب شركة من هنا، لأن مستندات التوثيق مختلفة."
+      },
+      "country": "الدولة",
+      "countryA11y": "الدولة: {{country}}",
+      "countrySearch": "دوّر على دولة",
+      "countryNone": "مفيش دولة بالاسم ده.",
+      "portfolio": "روابط الأعمال",
+      "portfolioHelper": "لحد {{max}} روابط https لشغلك.",
+      "portfolioLinkA11y": "رابط الأعمال {{n}}",
+      "portfolioRemove": "شيل",
+      "portfolioRemoveA11y": "شيل رابط الأعمال {{n}}",
+      "portfolioAdd": "ضيف رابط",
+      "phone": "الموبايل",
+      "phoneFooter": "رقم الدخول بتاعك. إنت بس اللي بتشوفه هنا.",
+      "portfolioOpenA11y": "افتح {{link}}",
+      "region": "المحافظة أو المنطقة",
+      "errors": {
+        "governoratePick": "اختار المحافظة.",
+        "placeLength": "اكتب من حرف لحد {{max}} حرف."
       }
     },
     "errors": {
@@ -660,7 +673,8 @@
       "training": "تدريب",
       "naturalPhotos": "صور طبيعية",
       "recentBrands": "براندات آخر 12 شهر",
-      "notOpenTo": "مش موافق على"
+      "notOpenTo": "مش موافق على",
+      "voiceSample": "عينة صوت"
     },
     "gallery": {
       "photoTileA11y": "عرض الصورة",
@@ -805,7 +819,10 @@
       "shoeEu": "{{n}} EU",
       "chest": "الصدر",
       "waist": "الوسط",
-      "hips": "الهيبس"
+      "hips": "الهيبس",
+      "inseam": "طول الرجل من جوه",
+      "shoulders": "عرض الكتف",
+      "topSize": "مقاس التيشيرت"
     },
     "external": {
       "title": "أعمال خارجية",
@@ -943,27 +960,18 @@
       "clothingShoe": "اللبس · الجزمة",
       "hair": "الشعر",
       "eyesSkin": "العينين · البشرة",
-      "shoeShort": "جزمة {{n}}"
+      "shoeShort": "جزمة {{n}}",
+      "topShort": "تيشيرت {{size}}"
     },
     "availability": {
       "passport": "باسبور",
       "yes": "أيوه",
       "no": "لأ",
-      "status": {
-        "OPEN": "متاح للشغل",
-        "BUSY": "مشغول",
-        "busyUntil": "مشغول لحد {{date}}",
-        "NOT_LOOKING": "مش بدوّر على شغل"
-      },
       "statusRow": "الحالة",
-      "menuTitle": "حالة الشغل بتاعتك",
-      "busyChoice": "مشغول لحد…",
-      "busyTitle": "مشغول لحد",
-      "busyUntilLabel": "آخر يوم مشغول فيه",
-      "busyUntilHelper": "بعد اليوم ده، المنتجين هيشوفوك متاح للشغل تاني.",
       "a11y": "حالة الشغل: {{status}}",
-      "changeHint": "بيفتح قايمة تغيّرها منها.",
-      "saveFailed": "معرفناش نغيّر حالة الشغل. جرّب تاني."
+      "changeHint": "بيفتح التوافر بتاعك عشان تغيّره.",
+      "limitedFrom": "محدود · متاح من {{date}}",
+      "notAvailableFrom": "متاح من {{date}}"
     },
     "reviews": {
       "rating_zero": "{{avg}} ★",
@@ -1164,6 +1172,41 @@
           "digitals": "4 صور ديجيتالز",
           "measurements": "الصدر والوسط والهيبس"
         }
+      },
+      "availability": {
+        "intro": "المنتجين بيشوفوا ده في ملفك ولما يدوّروا.",
+        "statusHeader": "حالة الشغل",
+        "fromLabel": "متاح من",
+        "fromHelper": "سيبه فاضي لو لسه مش متأكد.",
+        "clearDate": "شيل التاريخ",
+        "travelHeader": "تقدر تشتغل فين",
+        "governoratesHeader": "المحافظات بتاعتك",
+        "errors": {
+          "window": "اختار يوم من بكره لحد سنة قدام.",
+          "governorates": "اختار محافظة واحدة على الأقل."
+        }
+      }
+    },
+    "voiceSample": {
+      "play": "شغّل عينة الصوت",
+      "pause": "وقّف عينة الصوت",
+      "remove": "امسح عينة الصوت",
+      "removeTitle": "تمسح عينة الصوت؟",
+      "removeBody": "المنتجين مش هيقدروا يسمعوها تاني.",
+      "removeFailed": "معرفناش نمسح عينة الصوت. جرّب تاني.",
+      "add": "ضيف عينة صوت",
+      "replace": "غيّرها",
+      "replaceA11y": "غيّر عينة الصوت",
+      "empty": "ضيف لحد 60 ثانية من صوتك، ملف M4A أو MP3 أو AAC. المنتجين هيسمعوه في ملفك.",
+      "uploading": "بيترفع…",
+      "uploaded": "عينة الصوت اتحفظت.",
+      "uploadFailed": "معرفناش نرفع عينة الصوت. جرّب تاني.",
+      "playFailed": "معرفناش نشغّل عينة الصوت. جرّب تاني.",
+      "errors": {
+        "type": "اختار ملف صوت M4A أو MP3 أو AAC.",
+        "size": "الملف ده أكبر من 10 ميجا. اختار ملف أصغر.",
+        "duration": "العينة دي أطول من 60 ثانية. اختار واحدة أقصر.",
+        "empty": "معرفناش نقرا الملف ده. اختار ملف تاني."
       }
     }
   },
@@ -1276,7 +1319,7 @@
     "errors": {
       "companyName": "الاسم لازم يكون حرفين على الأقل.",
       "location": "اختار المحافظة والمدينة.",
-      "website": "اكتب رابط صحيح (يبدأ بـ https://).",
+      "website": "اكتب رابط https، زي https://yourcompany.com.",
       "submit": "معرفناش نعمل ملفك. جرّب تاني.",
       "contactName": "اكتب اسم مسؤول التواصل (من 2 لـ 80 حرف).",
       "jobTitle": "اكتب المسمّى الوظيفي (من 2 لـ 80 حرف).",
@@ -1284,7 +1327,9 @@
       "socialLinks": "صلّح الروابط اللي متعلّم عليها فوق.",
       "accountType": "اختار نوع الحساب.",
       "accountTypeInvalid": "نوع الحساب ده مبقاش متاح. اختار نوع تاني.",
-      "logoUpload": "ملفك اتحفظ، بس اللوجو ماترفعش. تقدر تضيفه من تعديل الملف."
+      "logoUpload": "ملفك اتحفظ، بس اللوجو ماترفعش. تقدر تضيفه من تعديل الملف.",
+      "portfolioLinks": "اكتب رابط https، زي https://vimeo.com/yourwork.",
+      "linkPhone": "الرابط ده بيبيّن رقم تليفون. استخدم رابط تاني."
     },
     "profile": {
       "title": "احكيلنا عنك",
@@ -3204,13 +3249,6 @@
         "BROWN": "أسمر",
         "DEEP": "أسمر غامق"
       },
-      "hairColor": {
-        "BLACK": "أسود",
-        "BROWN": "بني",
-        "BLONDE": "أشقر",
-        "RED": "أحمر",
-        "GREY": "رمادي"
-      },
       "hairTexture": {
         "STRAIGHT": "ناعم",
         "WAVY": "مموج",
@@ -3221,13 +3259,6 @@
         "SHORT": "قصير",
         "MEDIUM": "متوسط",
         "LONG": "طويل"
-      },
-      "eyeColor": {
-        "BROWN": "بني",
-        "HAZEL": "عسلي",
-        "GREEN": "أخضر",
-        "BLUE": "أزرق",
-        "GREY": "رمادي"
       },
       "eyewear": {
         "GLASSES": "نضارة",
@@ -3244,11 +3275,6 @@
         "dyeHair": "صبغ الشعر",
         "shaveBeard": "حلق الدقن",
         "weightChange": "زيادة أو خسارة وزن"
-      },
-      "travelReadiness": {
-        "OWN_GOVERNORATE": "محافظتي بس",
-        "ALL_EGYPT": "كل مصر",
-        "INTERNATIONAL": "خارج مصر"
       },
       "maritalStatus": {
         "SINGLE": "أعزب/عزباء",
@@ -3270,14 +3296,6 @@
         "AB_NEG": "AB−",
         "O_POS": "O+",
         "O_NEG": "O−"
-      },
-      "clothingSize": {
-        "XS": "XS",
-        "S": "S",
-        "M": "M",
-        "L": "L",
-        "XL": "XL",
-        "XXL": "XXL"
       }
     },
     "field": {
@@ -3294,7 +3312,6 @@
       "eyeColor": "لون العين",
       "tattooLocation": "مكانه على الجسم",
       "lookChanges": "ممكن أغيّر شكلي؟",
-      "travelReadiness": "السفر للتصوير",
       "allergies": "حساسية أو قيود صحية",
       "eyewear": "نضارة / عدسات",
       "fears": "مخاوف",
@@ -3306,7 +3323,8 @@
       "tattoo": "تاتو",
       "braces": "تقويم أسنان",
       "union": "عضو نقابة الممثلين",
-      "passport": "جواز سفر ساري"
+      "passport": "جواز سفر ساري",
+      "build": "الجسم"
     },
     "errors": {
       "shoeRange": "مقاس الحذاء لازم يكون بين {{min}} و{{max}}"
@@ -3772,22 +3790,17 @@
     },
     "options": {
       "public": {
-        "title": "عام",
         "body": "المنتجين يقدروا يلاقوك في البحث ويفتحوا ملفك."
       },
-      "applicationsOnly": {
-        "title": "التقديمات بس",
-        "body": "مش هتظهر في البحث. المنتج بيشوفك لما تقدّم على أدواره."
-      },
       "hidden": {
-        "title": "مخفي",
+        "body": "مش هتظهر في البحث. المنتج بيشوفك بس لما تقدّم على أدواره."
+      },
+      "verifiedProducers": {
+        "body": "المنتجين اللي ON-SET وثّقتهم بس يقدروا يلاقوك ويفتحوا ملفك."
+      },
+      "legacyHidden": {
         "body": "محدش هيقدر يلاقيك، ومش هتقدر تقدّم على أدوار جديدة."
       }
-    },
-    "hideConfirm": {
-      "title": "تخفي ملفك؟",
-      "body": "المنتجين مش هيلاقوك في البحث، ومش هتقدر تقدّم على أدوار جديدة لحد ما تظهّر ملفك تاني. التقديمات اللي بعتها قبل كده بتفضل عند المنتجين.",
-      "cta": "اخفي الملف"
     },
     "errors": {
       "save": "معرفناش نغيّر مين يشوف ملفك. جرّب تاني.",
@@ -4062,6 +4075,60 @@
     "updated": {
       "title": "الباقة اتغيّرت",
       "body": "باقتك دلوقتي {{plan}}، ومفيش أي رسوم اتدفعت."
+    }
+  },
+  "values": {
+    "gender": {
+      "FEMALE": "أنثى",
+      "MALE": "ذكر",
+      "NON_BINARY": "غير ثنائي",
+      "PREFER_NOT_TO_SAY": "أفضّل ماقولش"
+    },
+    "availability": {
+      "OPEN": "متاح للشغل",
+      "LIMITED": "متاح بشكل محدود",
+      "NOT_AVAILABLE": "مش متاح"
+    },
+    "travel": {
+      "ALL_EGYPT": "كل مصر",
+      "OWN_GOVERNORATE": "محافظتي بس",
+      "SELECTED_GOVERNORATES": "محافظات مختارة"
+    },
+    "visibility": {
+      "PUBLIC": "عام",
+      "VERIFIED_PRODUCERS": "المنتجين الموثّقين بس",
+      "HIDDEN": "مخفي"
+    },
+    "eyeColor": {
+      "BROWN": "بني",
+      "HAZEL": "عسلي",
+      "GREEN": "أخضر",
+      "BLUE": "أزرق",
+      "GREY": "رمادي",
+      "BLACK": "أسود"
+    },
+    "hairColor": {
+      "BLACK": "أسود",
+      "DARK_BROWN": "بني غامق",
+      "BROWN": "بني",
+      "BLONDE": "أشقر",
+      "RED": "أحمر",
+      "GREY": "رمادي",
+      "BALD": "أصلع"
+    },
+    "build": {
+      "SLIM": "رفيع",
+      "AVERAGE": "متوسط",
+      "ATHLETIC": "رياضي",
+      "BROAD": "عريض"
+    },
+    "clothingSize": {
+      "XS": "XS",
+      "S": "S",
+      "M": "M",
+      "L": "L",
+      "XL": "XL",
+      "XXL": "XXL"
     }
   }
 }

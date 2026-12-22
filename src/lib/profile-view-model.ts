@@ -1,26 +1,32 @@
 import { SHOT_TYPE_LIMITS, type MediaAssetView } from '../shared/dto/media';
 import {
   isRecentBrandMonth,
+  platformToday,
   type RecentBrandView,
   type TabReadyMap,
   type TalentPublicView,
-  type UpdateTalentProfileInput,
 } from '../shared/dto/talent';
 import {
   ANY_MODELING_CATEGORY,
   AvailabilityStatuses,
-  AvailabilityStatusValues,
   MODELING_TALENT_CATEGORIES,
   type AvailabilityStatus,
   type ProfileTab as WorkTypeTab,
   type ShotType,
   type TalentCategory,
+  type TravelReadiness,
 } from '../shared/enums';
+import {
+  coerceTravelReadiness,
+  effectiveAvailability,
+  type EffectiveAvailability,
+} from '../shared/enums/value-mapping';
 import { isReadinessItemKey, type ReadinessItemKey } from '../shared/taxonomy/profile';
 
 import { isTypedPhotoSlot, type TypedPhotoSlot } from './freshness';
 import { LOCATION_PRECISION } from './profile-visibility';
 import { modelKinds, profileTabs, ProfileTabs, type ProfileScreenTab } from './profile-tabs';
+import { knowsProfileExtras } from './value-lists';
 
 // =============================================================================
 // Talent profile view model (talent profile phase, M2) — what the profile
@@ -96,6 +102,13 @@ export type ProfileViewInput = Pick<
   | 'hipsCm'
   | 'availabilityStatus'
   | 'busyUntil'
+  | 'availableFrom'
+  | 'travelGovernorates'
+  | 'build'
+  | 'inseamCm'
+  | 'shouldersCm'
+  | 'topSize'
+  | 'voiceSample'
   | 'readiness'
   | 'sectionsSavedAt'
 > & {
@@ -432,7 +445,9 @@ export function stepPhotoIndex(index: number, delta: number, count: number): num
 
 export type LookPart =
   | { readonly field: 'weightKg'; readonly value: number }
+  | { readonly field: 'build'; readonly value: NonNullable<TalentPublicView['build']> }
   | { readonly field: 'clothingSize'; readonly value: NonNullable<TalentPublicView['clothingSize']> }
+  | { readonly field: 'topSize'; readonly value: NonNullable<TalentPublicView['topSize']> }
   | { readonly field: 'shoeSizeEu'; readonly value: number }
   | { readonly field: 'hairColor'; readonly value: NonNullable<TalentPublicView['hairColor']> }
   | { readonly field: 'hairTexture'; readonly value: NonNullable<TalentPublicView['hairTexture']> }
@@ -446,17 +461,25 @@ export interface LookRow {
   readonly parts: readonly LookPart[];
 }
 
-/** "Look & sizes" for producers: Weight · Clothing · Shoe · Hair · Eyes · Skin. */
+/**
+ * "Look & sizes" for producers: Weight · Build · Clothing · Top · Shoe · Hair
+ * · Eyes · Skin. The top size (B3b) follows the clothing size: every
+ * audience reads it, whatever the producer's verification.
+ */
 export function lookRows(input: ProfileViewInput): LookRow[] {
   const rows: { key: LookRowKey; parts: (LookPart | null)[] }[] = [
     {
       key: 'weight',
-      parts: [input.weightKg !== null ? { field: 'weightKg', value: input.weightKg } : null],
+      parts: [
+        input.weightKg !== null ? { field: 'weightKg', value: input.weightKg } : null,
+        input.build ? { field: 'build', value: input.build } : null,
+      ],
     },
     {
       key: 'clothingShoe',
       parts: [
         input.clothingSize !== null ? { field: 'clothingSize', value: input.clothingSize } : null,
+        input.topSize != null ? { field: 'topSize', value: input.topSize } : null,
         input.shoeSizeEu !== null ? { field: 'shoeSizeEu', value: input.shoeSizeEu } : null,
       ],
     },
@@ -482,43 +505,61 @@ export function lookRows(input: ProfileViewInput): LookRow[] {
 
 export type AvailabilityRow =
   | { readonly key: 'status'; readonly availability: ProfileAvailability }
-  | { readonly key: 'travel'; readonly readiness: NonNullable<TalentPublicView['travelReadiness']> }
+  | {
+      readonly key: 'travel';
+      readonly readiness: TravelReadiness;
+      /** The governorates of SELECTED_GOVERNORATES, else empty. */
+      readonly governorates: readonly string[];
+    }
   | { readonly key: 'travelOpen' }
   | { readonly key: 'passport'; readonly hasPassport: boolean };
 
 /**
  * "Availability & travel": the work status (once the server sends it), how
- * far they travel (the readiness answer, else the old open-to-travel switch
- * when on) and the passport answer.
+ * far they travel (the readiness answer read on the new list, with the
+ * chosen governorates; else the old open-to-travel switch when on) and the
+ * passport answer.
  */
-export function availabilityRows(input: ProfileViewInput): AvailabilityRow[] {
+export function availabilityRows(input: ProfileViewInput, now: Date = new Date()): AvailabilityRow[] {
   const rows: AvailabilityRow[] = [];
-  const availability = availabilityOf(input);
+  const availability = availabilityOf(input, now);
   if (availability !== null) rows.push({ key: 'status', availability });
-  if (input.travelReadiness !== null) rows.push({ key: 'travel', readiness: input.travelReadiness });
-  else if (input.openToTravel) rows.push({ key: 'travelOpen' });
+  const readiness = coerceTravelReadiness(input.travelReadiness);
+  if (readiness !== null) {
+    const governorates = readiness === 'SELECTED_GOVERNORATES' ? (input.travelGovernorates ?? []) : [];
+    rows.push({ key: 'travel', readiness, governorates });
+  } else if (input.openToTravel) rows.push({ key: 'travelOpen' });
   if (input.hasPassport !== null) rows.push({ key: 'passport', hasPassport: input.hasPassport });
   return rows;
 }
 
-export type BodyMeasurementKey = 'chest' | 'waist' | 'hips';
+export type BodyMeasurementKey = 'chest' | 'waist' | 'hips' | 'inseam' | 'shoulders';
+
+type ClothingSize = NonNullable<TalentPublicView['clothingSize']>;
 
 export type MeasurementRow =
   | { readonly key: 'height' | BodyMeasurementKey; readonly cm: number | null }
-  | { readonly key: 'clothing'; readonly size: NonNullable<TalentPublicView['clothingSize']> | null }
+  | { readonly key: 'clothing' | 'topSize'; readonly size: ClothingSize | null }
   | { readonly key: 'shoe'; readonly eu: number | null };
 
-const BODY_MEASUREMENTS: readonly { readonly key: BodyMeasurementKey; readonly field: 'chestCm' | 'waistCm' | 'hipsCm' }[] = [
+const BODY_MEASUREMENTS: readonly {
+  readonly key: BodyMeasurementKey;
+  readonly field: 'chestCm' | 'waistCm' | 'hipsCm' | 'inseamCm' | 'shouldersCm';
+}[] = [
   { key: 'chest', field: 'chestCm' },
   { key: 'waist', field: 'waistCm' },
   { key: 'hips', field: 'hipsCm' },
+  { key: 'inseam', field: 'inseamCm' },
+  { key: 'shoulders', field: 'shouldersCm' },
 ];
 
 /**
- * Modeling "Measurements": Height, Chest, Waist, Hips, Clothing, Shoe. The
- * owner sees every row, an empty one with an "Add"; a producer sees filled
- * rows only. Chest, waist and hips are there once the server sends them
- * (a producer it does not show them to gets null, so no row).
+ * Modeling "Measurements": Height, Chest, Waist, Hips, Inseam, Shoulders,
+ * Clothing, Top size, Shoe. The owner sees every row, an empty one with an
+ * "Add"; a producer sees filled rows only. The rows are there once the
+ * server sends their keys. Inseam and shoulders keep the chest / waist /
+ * hips rule (a producer the server does not show them to gets null, so no
+ * row); the top size follows the clothing size and reaches every producer.
  */
 export function measurementRows(input: ProfileViewInput, mode: ProfileMode): MeasurementRow[] {
   const rows: MeasurementRow[] = [{ key: 'height', cm: input.heightCm }];
@@ -527,6 +568,7 @@ export function measurementRows(input: ProfileViewInput, mode: ProfileMode): Mea
     if (cm !== undefined) rows.push({ key, cm });
   }
   rows.push({ key: 'clothing', size: input.clothingSize });
+  if (input.topSize !== undefined) rows.push({ key: 'topSize', size: input.topSize });
   rows.push({ key: 'shoe', eu: input.shoeSizeEu });
   return isProducerLayout(mode) ? rows.filter(isMeasurementFilled) : rows;
 }
@@ -534,6 +576,7 @@ export function measurementRows(input: ProfileViewInput, mode: ProfileMode): Mea
 export function isMeasurementFilled(row: MeasurementRow): boolean {
   switch (row.key) {
     case 'clothing':
+    case 'topSize':
       return row.size !== null;
     case 'shoe':
       return row.eu !== null;
@@ -611,105 +654,40 @@ export function otherVideos(input: Pick<ProfileViewInput, 'media'>): ProfileVide
 }
 
 // -----------------------------------------------------------------------------
-// Availability (work status)
+// Availability (work status, UX phase B3a)
 // -----------------------------------------------------------------------------
 
-export interface ProfileAvailability {
-  readonly status: AvailabilityStatus;
-  /** `YYYY-MM-DD`, only while BUSY (and may be missing even then). */
-  readonly busyUntil: string | null;
-}
+export type ProfileAvailability = EffectiveAvailability;
 
 /**
- * The work status under the name, or null when the server does not send one
- * or sends a status this build doesn't know (responses aren't parsed at
- * runtime, so a newer server's status hides the pill rather than showing a
- * raw enum).
+ * The work status under the name, as it reads today: a B3a server's status
+ * and date, or an older server's BUSY / NOT_LOOKING read as the new list
+ * (src/shared/enums/value-mapping.ts). Null when the server sends none or a
+ * status this build doesn't know (responses aren't parsed at runtime, so a
+ * newer server's status hides the pill rather than showing a raw enum).
  */
 export function availabilityOf(
-  input: Pick<ProfileViewInput, 'availabilityStatus' | 'busyUntil'>,
+  input: Pick<ProfileViewInput, 'availabilityStatus' | 'busyUntil' | 'availableFrom'>,
+  now: Date = new Date(),
 ): ProfileAvailability | null {
-  const status: unknown = input.availabilityStatus;
-  if (typeof status !== 'string' || !(AvailabilityStatusValues as readonly string[]).includes(status)) return null;
-  if (input.availabilityStatus === undefined) return null;
-  const busy = input.availabilityStatus === AvailabilityStatuses.BUSY;
-  // Delta 1: a BUSY with no date reads OPEN.
-  if (busy && !input.busyUntil) return { status: AvailabilityStatuses.OPEN, busyUntil: null };
-  return { status: input.availabilityStatus, busyUntil: busy ? (input.busyUntil ?? null) : null };
+  return effectiveAvailability(input, platformToday(now));
 }
 
 export type AvailabilityTone = 'success' | 'warning' | 'neutral';
 
 /**
- * Green only for "Open to work" (a confirmed state); Busy amber-soft; Not
- * looking neutral. Responses aren't parsed at runtime, so a status a newer
- * server adds is neutral too.
+ * Green only for "Open to work" (a confirmed state); Limited amber-soft; Not
+ * available neutral.
  */
 export function availabilityTone(status: AvailabilityStatus): AvailabilityTone {
   switch (status) {
     case AvailabilityStatuses.OPEN:
       return 'success';
-    case AvailabilityStatuses.BUSY:
+    case AvailabilityStatuses.LIMITED:
       return 'warning';
     default:
       return 'neutral';
   }
-}
-
-/** The owner's choice in the status menu. BUSY carries its day. */
-export type AvailabilityChoice =
-  | { readonly status: typeof AvailabilityStatuses.OPEN | typeof AvailabilityStatuses.NOT_LOOKING }
-  | { readonly status: typeof AvailabilityStatuses.BUSY; readonly busyUntil: string };
-
-/**
- * The PATCH /talents/me body for a choice. OPEN and NOT_LOOKING send no day
- * (writing them clears it server-side; B1 refuses a day with them).
- */
-export function availabilityPatch(choice: AvailabilityChoice): UpdateTalentProfileInput {
-  return choice.status === AvailabilityStatuses.BUSY
-    ? { availabilityStatus: choice.status, busyUntil: choice.busyUntil }
-    : { availabilityStatus: choice.status };
-}
-
-/** The profile with the choice applied, for the optimistic update. */
-export function withAvailability<T extends Pick<TalentPublicView, 'availabilityStatus' | 'busyUntil'>>(
-  profile: T,
-  next: Pick<TalentPublicView, 'availabilityStatus' | 'busyUntil'>,
-): T {
-  return { ...profile, availabilityStatus: next.availabilityStatus, busyUntil: next.busyUntil };
-}
-
-export type AvailabilityFields = Pick<TalentPublicView, 'availabilityStatus' | 'busyUntil'>;
-
-/** The status fields of a profile (what the owner's status sync tracks). */
-export function availabilityFieldsOf(profile: AvailabilityFields): AvailabilityFields {
-  return { availabilityStatus: profile.availabilityStatus, busyUntil: profile.busyUntil ?? null };
-}
-
-export function sameAvailabilityFields(a: AvailabilityFields, b: AvailabilityFields): boolean {
-  return a.availabilityStatus === b.availabilityStatus && (a.busyUntil ?? null) === (b.busyUntil ?? null);
-}
-
-/**
- * The PATCH body for wanted status fields. Always carries the status (a lone
- * busyUntil is refused, delta 1); the day only with BUSY.
- */
-export function availabilityFieldsPatch(fields: AvailabilityFields): UpdateTalentProfileInput {
-  if (fields.availabilityStatus === AvailabilityStatuses.BUSY && fields.busyUntil) {
-    return availabilityPatch({ status: AvailabilityStatuses.BUSY, busyUntil: fields.busyUntil });
-  }
-  if (fields.availabilityStatus === AvailabilityStatuses.NOT_LOOKING) {
-    return availabilityPatch({ status: AvailabilityStatuses.NOT_LOOKING });
-  }
-  return availabilityPatch({ status: AvailabilityStatuses.OPEN });
-}
-
-/** A choice as the fields it writes. */
-export function choiceFields(choice: AvailabilityChoice): Pick<TalentPublicView, 'availabilityStatus' | 'busyUntil'> {
-  return {
-    availabilityStatus: choice.status,
-    busyUntil: choice.status === AvailabilityStatuses.BUSY ? choice.busyUntil : null,
-  };
 }
 
 // -----------------------------------------------------------------------------
@@ -777,6 +755,7 @@ export const ProfileEditTargets = {
   Sizes: 'sizes',
   Digitals: 'digitals',
   Measurements: 'measurements',
+  Availability: 'availability',
 } as const;
 
 export type ProfileEditTarget = (typeof ProfileEditTargets)[keyof typeof ProfileEditTargets];
@@ -859,6 +838,7 @@ export const ProfileSections = {
   About: 'about',
   Skills: 'skills',
   Videos: 'videos',
+  VoiceSample: 'voiceSample',
   Manage: 'manage',
   Languages: 'languages',
   Look: 'look',
@@ -874,6 +854,15 @@ export const ProfileSections = {
 } as const;
 
 export type ProfileSection = (typeof ProfileSections)[keyof typeof ProfileSections];
+
+/**
+ * The voice sample (UX phase B3b), or null: absent on a server before it,
+ * and only an AUDIO asset with a URL counts.
+ */
+export function voiceSampleOf(input: Pick<ProfileViewInput, 'voiceSample'>): MediaAssetView | null {
+  const sample = input.voiceSample;
+  return sample && sample.kind === 'AUDIO' && sample.url ? sample : null;
+}
 
 function hasSkills(input: ProfileViewInput): boolean {
   return input.skillsDetailed.length > 0 || input.skills.length > 0;
@@ -917,6 +906,8 @@ export function tabSections(
       add(ProfileSections.Skills, owner || hasSkills(input));
       add(ProfileSections.Showreel, actingHere && showreelOf(input) !== null);
       add(ProfileSections.Videos, otherVideos(input).length > 0);
+      // The owner on a server with the voice sample gets it empty, to add one.
+      add(ProfileSections.VoiceSample, voiceSampleOf(input) !== null || (owner && knowsProfileExtras(input)));
       add(ProfileSections.Manage, owner);
       add(ProfileSections.Languages, !owner && (input.languages.length > 0 || input.dialects.length > 0));
       add(ProfileSections.Look, !owner && lookRows(input).length > 0);
