@@ -23,6 +23,7 @@ import {
   KeyboardAvoider,
   KeyboardScrollView,
   ListGroup,
+  ListRow,
   SheetHeader,
   OptionRow,
   Stack,
@@ -50,7 +51,10 @@ import { skillPicksForSave } from '@/src/lib/skill-picks';
 import { normalizeSocialInput, socialUrlToHandle } from '@/src/lib/social-links';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
-import { knowsValueLists, offeredValues, valueLabelKey } from '@/src/lib/value-lists';
+import { knowsProfileExtras, knowsValueLists, offeredValues, valueLabelKey } from '@/src/lib/value-lists';
+import { PROFILE_DETAIL_EDITORS } from '@/src/lib/profile-edit-routes';
+import { VoiceSampleCard } from '@/src/screens/talent-profile/VoiceSampleCard';
+import type { MediaAssetView } from '@/src/shared/dto/media';
 import { SkillsAccordion } from '@/src/screens/funnel/SkillsAccordion';
 import { EditSection, FieldLabel } from '@/src/screens/profile-edit/EditSection';
 import { ExternalCreditsEditor } from '@/src/screens/profile-edit/ExternalCreditsEditor';
@@ -210,6 +214,12 @@ function ProfileEditScreen() {
   // Whether the server knows the B3a lists: then the identity goes with
   // the gender key, and Non-binary is offered.
   const [newValueLists, setNewValueLists] = useState(false);
+  // The voice sample (B3b), managed here since the profile has no edit
+  // controls; `extras` is whether the server stores one at all.
+  const [voice, setVoice] = useState<{ extras: boolean; sample: MediaAssetView | null }>({
+    extras: false,
+    sample: null,
+  });
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -226,6 +236,7 @@ function ProfileEditScreen() {
         setExternalCredits(profile.externalCredits);
         setProfilePhase(knowsProfilePhase(profile));
         setNewValueLists(knowsValueLists(profile));
+        setVoice({ extras: knowsProfileExtras(profile), sample: profile.voiceSample ?? null });
         setLoadError(null);
       })
       .catch(async (err: unknown) => {
@@ -243,6 +254,13 @@ function ProfileEditScreen() {
       cancelled = true;
     };
   }, [router, t]);
+
+  // After a voice sample upload or removal: read the sample again.
+  const reloadVoice = () => {
+    getOwnTalentProfile()
+      .then((profile) => setVoice({ extras: knowsProfileExtras(profile), sample: profile.voiceSample ?? null }))
+      .catch(() => undefined);
+  };
 
   const isDirty = form !== null && pristine !== null && JSON.stringify(form) !== pristine;
 
@@ -700,6 +718,28 @@ function ProfileEditScreen() {
                   onChanged={setExternalCredits}
                 />
               </EditSection>
+
+              {/* VOICE SAMPLE — uploaded and removed through /media, like the gallery. */}
+              {voice.extras ? (
+                <EditSection
+                  title={t('profile.sections.voiceSample')}
+                  summary={voice.sample ? t('profile.voiceSample.summarySet') : t('profile.voiceSample.summaryNone')}
+                >
+                  <VoiceSampleCard asset={voice.sample} canManage onChanged={reloadVoice} />
+                </EditSection>
+              ) : null}
+            </ListGroup>
+
+            {/* The rest of the profile: each has its own editor. The profile
+                page itself has no edit links (it reads like a producer sees it). */}
+            <ListGroup header={t('profile.editMore.title')}>
+              {PROFILE_DETAIL_EDITORS.filter((editor) => profilePhase || !editor.phase).map((editor) => (
+                <ListRow
+                  key={editor.key}
+                  title={t(editor.titleKey)}
+                  onPress={() => router.push(editor.route as never)}
+                />
+              ))}
             </ListGroup>
 
           </Stack>

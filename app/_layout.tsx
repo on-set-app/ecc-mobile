@@ -327,7 +327,7 @@ function RootStack() {
       {/* Retired sign-up steps: redirects into the talent setup. */}
       <Stack.Screen name="funnel/cats" options={{ animation: 'none' }} />
       <Stack.Screen name="funnel/skills" options={{ animation: 'none' }} />
-      <Stack.Screen name="legal" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="legal" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="auth" />
       <Stack.Screen name="role" options={{ animation: 'fade', gestureEnabled: false }} />
       <Stack.Screen name="verify-email" options={{ animation: forwardAnimation, gestureEnabled: false }} />
@@ -354,6 +354,7 @@ function RootStack() {
       <Stack.Screen name="projects/new" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/index" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/details" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="projects/[id]/edit" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/settings" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/logistics" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/roles" options={{ animation: forwardAnimation }} />
@@ -417,7 +418,8 @@ function RootStack() {
       <Stack.Screen name="plan/index" options={{ animation: 'none' }} />
       <Stack.Screen name="plan/[...rest]" options={{ animation: 'none' }} />
       {/* Read-only trust sheet (P-12) and the notifications primer (A-16). */}
-      <Stack.Screen name="trust-checks" options={{ presentation: 'modal' }} />
+      {/* Retired trust checks page: redirects to a profile, no screen of its own. */}
+      <Stack.Screen name="trust-checks" options={{ animation: 'none' }} />
       <Stack.Screen
         name="notification-primer"
         options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}

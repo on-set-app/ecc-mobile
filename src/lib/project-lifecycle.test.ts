@@ -2,7 +2,6 @@ import {
   archivedDraftAwaitsOwner,
   canArchive,
   canFinish,
-  hasProjectSettings,
   invalidTransitionMoved,
   isDeletableDraft,
   isArchivedDraft,
@@ -215,19 +214,6 @@ describe('isDeletableDraft', () => {
   });
 });
 
-describe('hasProjectSettings', () => {
-  it('has actions for live, draft and needs-changes projects', () => {
-    for (const status of ['PUBLISHED', 'DRAFT', 'REJECTED'] as const) {
-      expect(hasProjectSettings(project(status))).toBe(true);
-    }
-  });
-
-  it('has none in review or once finished', () => {
-    expect(hasProjectSettings(project('PENDING_REVIEW', { firstPublishedAt: PUBLISHED_AT }))).toBe(false);
-    expect(hasProjectSettings(project('CLOSED', { firstPublishedAt: PUBLISHED_AT }))).toBe(false);
-  });
-});
-
 // -----------------------------------------------------------------------------
 // Project team (UX phase B6, contract B6 and its addendum)
 // -----------------------------------------------------------------------------
@@ -340,26 +326,9 @@ describe('mayDeleteDraft', () => {
   });
 });
 
-describe('hasProjectSettings with a team', () => {
-  it('has something for an editor (the edit rows), on live and draft projects', () => {
-    expect(hasProjectSettings(project('PUBLISHED', { myPermission: 'EDITOR' }))).toBe(true);
-    expect(hasProjectSettings(project('DRAFT', { myPermission: 'EDITOR' }))).toBe(true);
-    expect(hasProjectSettings(archivedDraft('EDITOR'))).toBe(true);
-  });
-
-  it('has nothing for a reviewer or a viewer', () => {
-    for (const permission of ['REVIEWER', 'VIEWER'] as const) {
-      for (const status of ProjectStatusValues) {
-        expect(hasProjectSettings(project(status, { myPermission: permission }))).toBe(false);
-      }
-      expect(hasProjectSettings(archivedDraft(permission))).toBe(false);
-    }
-  });
-
+describe('Finish with a team', () => {
   it('keeps Finish on an ever-published needs-changes project for the owner only', () => {
-    expect(hasProjectSettings(project('REJECTED', { firstPublishedAt: PUBLISHED_AT, myPermission: 'OWNER' }))).toBe(
-      true,
-    );
+    expect(mayFinish(project('REJECTED', { firstPublishedAt: PUBLISHED_AT, myPermission: 'OWNER' }))).toBe(true);
     expect(mayFinish(project('REJECTED', { firstPublishedAt: PUBLISHED_AT, myPermission: 'EDITOR' }))).toBe(false);
   });
 });

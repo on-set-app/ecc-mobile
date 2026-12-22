@@ -423,7 +423,6 @@
   },
   "profile": {
     "header": {
-      "recommended": "{{n}}% موصى به",
       "projects_zero": "مفيش مشاريع",
       "projects_one": "{{count}} مشروع",
       "projects_two": "مشروعين",
@@ -433,10 +432,8 @@
     },
     "edit": "تعديل الملف",
     "editTitle": "تعديل الملف",
-    "editShort": "تعديل",
     "saveShort": "حفظ",
     "accountTitle": "الحساب",
-    "checksDone": "{{n}} من {{max}} فحوصات خلصت",
     "ratedBy": "تقييم {{avg}} من {{count}}",
     "noHeadshot": "لسه مفيش صورة وش",
     "headshotA11y": "صورة وش {{name}}",
@@ -560,10 +557,7 @@
       "age": "السن",
       "languages": "اللغات",
       "location": "الإقامة",
-      "travel": "السفر",
-      "travelYes": "متاح للسفر",
-      "dialects": "اللهجات",
-      "heightCm": "الطول / سم",
+      "heightCm": "الطول بالسم",
       "ratingValue": "{{avg}} ★",
       "reviews_zero": "مفيش تقييمات",
       "reviews_one": "تقييم واحد",
@@ -574,25 +568,15 @@
       "heightA11y": "الطول {{n}} سم",
       "ageA11y": "السن {{n}}",
       "ratingA11y": "التقييم {{avg}} من 5، {{reviews}}",
-      "playingAge": "السن اللي تقدر تمثّله",
+      "playingAge": "العمر التمثيلي",
       "playingAgeA11y": "السن اللي تقدر تمثّله من {{min}} لـ {{max}}"
     },
     "sections": {
-      "about": "نبذة",
       "craft": "المهارات الفنية",
-      "skills": "المهارات",
-      "videos": "فيديوهات",
       "links": "الروابط",
-      "manage": "إدارة البروفايل",
-      "reviews": "التقييمات والأعمال",
-      "lookChanges": "تغييرات في الشكل أوافق عليها",
-      "modelKinds": "بتعمل موديلنج لإيه",
-      "modelKindsViewer": "بيعمل موديلنج لإيه",
-      "digitals": "ديجيتالز",
       "measurements": "المقاسات",
       "playingAge": "السن اللي تقدر تمثّله",
       "training": "تدريب",
-      "naturalPhotos": "صور طبيعية",
       "recentBrands": "براندات آخر 12 شهر",
       "notOpenTo": "مش موافق على",
       "voiceSample": "عينة صوت"
@@ -727,9 +711,7 @@
       "label": "الشوريل",
       "set": "خليه الشوريل",
       "badge": "شوريل",
-      "setFailed": "معرفناش نخليه الشوريل.",
-      "uploaded": "اترفع {{month}}",
-      "playHint": "بيشغّل الشوريل على الشاشة كلها."
+      "setFailed": "معرفناش نخليه الشوريل."
     },
     "spec": {
       "height": "الطول",
@@ -743,7 +725,8 @@
       "hips": "الهيبس",
       "inseam": "طول الرجل من جوه",
       "shoulders": "عرض الكتف",
-      "topSize": "مقاس التيشيرت"
+      "topSize": "مقاس التيشيرت",
+      "weight": "الوزن"
     },
     "external": {
       "title": "أعمال خارجية",
@@ -813,16 +796,10 @@
       "why": "الملفات المكتملة بتظهر للمنتجين الأول."
     },
     "trustChecks": {
-      "title": "فحوصات الثقة",
       "email": "الإيميل اتأكّد",
       "profile": "الملف مكتمل كفاية",
       "age": "بالغ، أو موافقة ولي الأمر",
-      "id": "الهوية الرسمية اتراجعت",
-      "done": "تم",
-      "doneOn": "تم {{date}}",
-      "notYet": "لسه",
-      "openA11y": "{{summary}}. بيفتح فحوصات الثقة.",
-      "footer": "كل الملفات عليها نفس الأربع خطوات، وON-SET بتراجعها كلها. الإيميل: بعتناله كود دخول. الملف: صورة وش والبيانات الأساسية و{{min}}% على الأقل من كارت الكاستينج. السن: 18 سنة أو أكتر، أو موافقة ولي أمر اعتمدناها. الهوية: بطاقة أو جواز سفر بيراجعه شخص واحد. أرقام الموبايل مش بنوثّقها، فمش بتتحسب."
+      "id": "الهوية الرسمية اتراجعت"
     },
     "complete": {
       "headline": "البورتفوليو {{n}}% مكتمل",
@@ -846,103 +823,51 @@
       "generic": "كمّل ملفك — الملفات المكتملة بتظهر الأول"
     },
     "redactedOnSave": "اتحفظ. خبّينا أرقام التليفون أو الإيميلات أو الحسابات اللي كتبتها، المنتجين بيشوفوا بيانات التواصل بس بعد ما الحجز يتقبل.",
-    "myProfile": "البروفايل بتاعي",
+    "myProfile": "ملفي الشخصي",
     "nameAge": "{{name}}، {{age}}",
-    "photosFrom": "الصور من {{month}}",
-    "editProfile": "تعديل البروفايل",
-    "previewProfile": "شوف البروفايل زي المنتج",
+    "previewProfile": "عرض كمنتج",
     "previewHint": "بيوريك البروفايل بتاعك بالشكل اللي المنتجين بيشوفوه بيه.",
-    "previewBanner": "ده شكل البروفايل بتاعك عند المنتجين.",
-    "completeTitle": "كمّل البروفايل",
-    "editSectionA11y": "تعديل {{section}}",
+    "completeTitle": "استكمل ملفك",
     "hero": {
       "counterA11y": "صورة {{current}} من {{total}}",
       "previous": "الصورة اللي قبلها",
       "next": "الصورة اللي بعدها",
-      "editPhotos": "تعديل الصور",
-      "addPhotos": "ضيف صور",
       "openHint": "بيفتح الصورة على الشاشة كلها."
     },
     "tabs": {
       "overview": "نظرة عامة",
       "acting": "تمثيل",
       "commercial": "إعلانات",
-      "modeling": "موديلنج"
+      "modeling": "أزياء"
     },
     "manage": {
-      "languages": "اللغات واللهجات",
       "look": "الشكل والمقاسات",
       "availability": "الإتاحة والسفر",
-      "availabilityEmpty": "قول تقدر تسافر لحد فين",
       "workTypes": "أنواع الشغل"
     },
     "look": {
       "weight": "الوزن",
       "clothingShoe": "اللبس · الجزمة",
       "hair": "الشعر",
-      "eyesSkin": "العينين · البشرة",
-      "shoeShort": "جزمة {{n}}",
-      "topShort": "تيشيرت {{size}}"
+      "eyesSkin": "العينين · البشرة"
     },
     "availability": {
-      "passport": "باسبور",
-      "yes": "أيوه",
       "no": "لأ",
-      "statusRow": "الحالة",
       "a11y": "حالة الشغل: {{status}}",
       "changeHint": "بيفتح التوافر بتاعك عشان تغيّره.",
       "limitedFrom": "محدود · متاح من {{date}}",
       "notAvailableFrom": "متاح من {{date}}"
     },
-    "reviews": {
-      "rating_zero": "{{avg}} ★",
-      "rating_one": "{{avg}} ★ من منتج واحد",
-      "rating_two": "{{avg}} ★ من منتجين",
-      "rating_few": "{{avg}} ★ من {{count}} منتجين",
-      "rating_many": "{{avg}} ★ من {{count}} منتج",
-      "rating_other": "{{avg}} ★ من {{count}} منتج",
-      "onSetCredits_zero": "مفيش شغل على ON-SET",
-      "onSetCredits_one": "شغلانة واحدة على ON-SET",
-      "onSetCredits_two": "شغلانتين على ON-SET",
-      "onSetCredits_few": "{{count}} شغلانات على ON-SET",
-      "onSetCredits_many": "{{count}} شغلانة على ON-SET",
-      "onSetCredits_other": "{{count}} شغلانة على ON-SET"
-    },
     "empty": {
-      "about": "عرّف المنتجين بنفسك في كام سطر.",
-      "skills": "ضيف اللي بتعرف تعمله: رياضة، رقص، لهجة.",
-      "showreel": "ضيف شوريل قصير فيه أحسن مشاهدك.",
-      "credits": "شغلك على ON-SET بيظهر هنا لما الحجز يخلص. وتقدر تضيف شغل من برّه التطبيق كمان.",
-      "lookChanges": "قول إيه التغييرات في شكلك اللي توافق عليها عشان دور.",
-      "playingAge": "ضيف الأعمار اللي تقدر تمثّلها. الأدوار بتتطابق عليها، مش على سنك الحقيقي بس.",
       "training": "ضيف اتدربت فين: ورشة، أو معهد تمثيل، أو فرقة مسرح في الجامعة.",
-      "naturalPhotos": "ضيف صور طبيعية: من غير ميكب، في نور النهار، بابتسامة ومن غير تعبير. عملاء الإعلانات بيبصّوا عليها الأول.",
-      "recentBrands": "قول عملت إعلانات لأنهي نوع براندات في آخر 12 شهر، عشان العملاء يتجنّبوا أي تعارض.",
-      "notOpenTo": "قول إيه اللي مش هتعمله، عشان ما يوصلكش أدوار محتاجاه.",
-      "introVideo": "ضيف فيديو قصير تعرّف فيه بنفسك. المنتجين بيتفرجوا عليه قبل ما يدعوك."
+      "recentBrands": "قول عملت إعلانات لأنهي نوع براندات في آخر 12 شهر، عشان العملاء يتجنّبوا أي تعارض."
     },
     "add": {
-      "lookChanges": "ضيف تغييرات الشكل",
-      "playingAge": "ضيف السن اللي تقدر تمثّله",
       "training": "ضيف تدريب",
-      "naturalPhotos": "ضيف صور طبيعية",
-      "recentBrands": "ضيف البراندات",
-      "notOpenTo": "اختار اللي مش موافق عليه",
-      "introVideo": "ضيف فيديو تعريف"
+      "recentBrands": "ضيف البراندات"
     },
     "modeling": {
-      "digitalsHint": "حيطة سادة، من غير ميكب ولا فلتر.",
-      "digitalsTaken": "متصورة {{month}}.",
       "digitalA11y": "صورة ديجيتالز، بتفتح على الشاشة كلها"
-    },
-    "measure": {
-      "add": "ضيف",
-      "addA11y": "ضيف {{field}}"
-    },
-    "playingAge": {
-      "years": "سنة",
-      "ownerLine": "سنك {{age}}. الأدوار بتتطابق على الأعمار اللي تقدر تمثّلها، فدور عنده {{max}} سنة ممكن يوصلك برضه.",
-      "ownerLineNoAge": "الأدوار بتتطابق على الأعمار اللي تقدر تمثّلها، فدور عنده {{max}} سنة ممكن يوصلك برضه."
     },
     "readiness": {
       "title": {
@@ -972,9 +897,7 @@
       }
     },
     "recentBrands": {
-      "footnoteOwner": "المنتجين بيشوفوا نوع البراند والشهر، عشان براند منافس يتجنّب التعارض. أسماء البراندات بتفضل مخفية إلا لو اخترت تظهرها.",
-      "footnoteViewer": "نوع البراند والشهر، عشان تتجنّب التعارض مع براند منافس. أسماء البراندات بتظهر بس لو الموهبة شاركتها.",
-      "none": "مفيش إعلانات لبراندات في آخر 12 شهر."
+      "footnoteOwner": "المنتجين بيشوفوا نوع البراند والشهر، عشان براند منافس يتجنّب التعارض. أسماء البراندات بتفضل مخفية إلا لو اخترت تظهرها."
     },
     "notOpenTo": {
       "none": "إنت موافق على كل اللي في القايمة."
@@ -984,12 +907,7 @@
     },
     "intro": {
       "title": "فيديو التعريف",
-      "meet": "اتعرّف على {{name}}",
-      "playHint": "بيشغّل الفيديو على الشاشة كلها.",
       "badge": "تعريف"
-    },
-    "lookChanges": {
-      "none": "مش موافق على أي تغيير في الشكل."
     },
     "editors": {
       "errors": {
@@ -1130,7 +1048,9 @@
         "size": "الملف ده أكبر من 10 ميجا. اختار ملف أصغر.",
         "duration": "العينة دي أطول من 60 ثانية. اختار واحدة أقصر.",
         "empty": "معرفناش نقرا الملف ده. اختار ملف تاني."
-      }
+      },
+      "summarySet": "مُضافة",
+      "summaryNone": "غير مُضافة"
     },
     "talentProfileTitle": "بروفايل الموهبة",
     "shareTalentA11y": "مشاركة بروفايل {{name}}",
@@ -1140,6 +1060,73 @@
       "BEAUTY_MODEL": "تجميل",
       "FITNESS_MODEL": "لياقة / رياضة",
       "PARTS_MODEL": "أجزاء الجسم"
+    },
+    "talentProfileTitle": "ملف الموهبة",
+    "shareTalentA11y": "مشاركة بروفايل {{name}}",
+    "book": {
+      "meet": "تعرّف على {{name}}.",
+      "introVideo": "فيديو تعريفي",
+      "about": "نبذة عني",
+      "languages": "اللغات واللهجات",
+      "skills": "المهارات",
+      "appearance": "المظهر",
+      "gender": "النوع",
+      "eyes": "لون العين",
+      "hair": "لون الشعر",
+      "skin": "لون البشرة",
+      "build": "البنية",
+      "availability": "التفرغ والسفر",
+      "basedIn": "مكان الإقامة",
+      "workLocations": "أماكن العمل",
+      "travel": "السفر",
+      "openToTravel": "متاح للسفر",
+      "passport": "جواز السفر",
+      "yes": "نعم",
+      "no": "لا",
+      "experience": "الخبرة المهنية",
+      "completedBookings": "الحجوزات المكتملة",
+      "reviews": "التقييمات والثقة",
+      "identity": "الهوية",
+      "notVerified": "غير موثّق",
+      "reviewsRow": "التقييمات",
+      "ratingOutOf": "{{avg}} / 5",
+      "profilePhotos": "صور الملف",
+      "recentlyUpdated": "محدّثة مؤخرًا",
+      "photosFrom": "منذ {{month}}",
+      "links": "الأعمال والروابط",
+      "stageName": "الاسم الفني",
+      "filmTv": "السينما والتلفزيون",
+      "actingShowreel": "شريط التمثيل",
+      "training": "التدريب",
+      "performanceSamples": "نماذج الأداء",
+      "sampleN": "النموذج {{n}}",
+      "actingCredits": "الأعمال التمثيلية",
+      "naturalDigitals": "صور طبيعية",
+      "commercialDetails": "تفاصيل الإعلانات",
+      "lookChanges": "تغييرات المظهر المقبولة",
+      "notOpenTo": "غير متاح لـ",
+      "modelingPreferences": "تفضيلات عرض الأزياء",
+      "language": "اللغة",
+      "dialect": "اللهجة"
+    },
+    "video": {
+      "preview": "معاينة",
+      "playHint": "يُشغّل الفيديو على الشاشة كاملة."
+    },
+    "options": {
+      "title": "خيارات الملف",
+      "openA11y": "خيارات الملف"
+    },
+    "safety": {
+      "title": "الثقة والأمان",
+      "report": "الإبلاغ عن الملف",
+      "reportHint": "أخبرنا بأي ملاحظة لديك"
+    },
+    "manageProfile": "إدارة الملف",
+    "manageProfileHint": "يفتح الإعدادات لتعديل ملفك.",
+    "completePercent": "{{n}}%",
+    "editMore": {
+      "title": "تفاصيل أخرى للملف"
     }
   },
   "notifPrimer": {
@@ -1429,23 +1416,14 @@
     "title": "المشاريع",
     "newCta": "جديد",
     "addA11y": "مشروع جديد",
-    "steps": {
-      "basics": "الأساسيات",
-      "dates": "المواعيد",
-      "roles": "الأدوار",
-      "review": "المراجعة"
-    },
     "navTitles": {
       "new": "مشروع جديد",
-      "logistics": "المواعيد واللوكيشن",
-      "roles": "الأدوار",
       "review": "راجع المشروع"
     },
     "overview": {
       "closesOn": "التقديم بيقفل {{date}}",
       "details": "التفاصيل",
       "noDeadline": "مفيش",
-      "editSchedule": "عدّل المواعيد واللوكيشن",
       "continue": "كمّل",
       "casting": "الكاستينج"
     },
@@ -1456,8 +1434,8 @@
     "status": {
       "DRAFT": "مسودة",
       "PENDING_REVIEW": "تحت المراجعة",
-      "PUBLISHED": "منشور",
-      "CLOSED": "خلصت",
+      "PUBLISHED": "نشط",
+      "CLOSED": "منتهي",
       "REJECTED": "محتاج إجراء",
       "ARCHIVED": "متأرشف"
     },
@@ -1468,7 +1446,7 @@
       "heading": "تم إرسال المشروع"
     },
     "needsYou": {
-      "title": "مستنيك",
+      "title": "يحتاج متابعتك",
       "newApplicants_zero": "مفيش متقدمين جداد",
       "newApplicants_one": "متقدم جديد واحد",
       "newApplicants_two": "اتنين متقدمين جداد",
@@ -1516,7 +1494,6 @@
       "menu": {
         "backToNew": "ارجع للجداد",
         "closedOffers": "الملغية والمرفوضة",
-        "schedule": "المواعيد وآخر ميعاد والعنوان",
         "details": "تفاصيل المشروع"
       },
       "empty": {
@@ -1583,16 +1560,15 @@
     },
     "new": {
       "subtitle": "تقدر تعدّل أي حاجة قبل ما ترسل للمراجعة.",
-      "stepLabel": "خطوة {{current}} من {{total}}",
-      "titleLabel": "عنوان المشروع",
+      "titleLabel": "اسم المشروع",
       "titlePlaceholder": "مثال: مسلسل رمضان 2027",
       "typeLabel": "نوع المشروع",
       "descriptionLabel": "وصف المشروع",
       "descriptionPlaceholder": "كام سطر عن الفكرة وطريقة التصوير…",
-      "saveAndContinue": "التالي: المواعيد واللوكيشن",
+      "saveAndContinue": "التالي، إضافة دور",
       "saveChanges": "احفظ التعديلات",
       "editTitle": "تعديل المشروع",
-      "editSubtitle": "غيّر العنوان أو النوع أو الوصف. باقي الإعلان هيفضل زي ما هو.",
+      "editSubtitle": "تغيير الاسم أو النوع أو الوصف أو المكان يعيد هذا الإعلان إلى المراجعة. أما مواعيد التصوير وآخر موعد للتقديم وموقع الخريطة فتُطبَّق فورًا.",
       "backToReview": "الإعلان رجع للمراجعة. المواهب مش هتشوفه لحد ما فريق المراجعة يوافق عليه تاني، وده غالبًا بياخد كام ساعة.",
       "errors": {
         "type": "اختار نوع المشروع.",
@@ -1602,9 +1578,8 @@
       "liveEditConfirmTitle": "ترجّع الإعلان للمراجعة؟",
       "liveEditConfirmBody": "غيّرت العنوان أو النوع أو الوصف أو المكان. الإعلان كله هيختفي عن المواهب لحد ما فريق المراجعة يوافق عليه تاني، وده غالبًا بياخد كام ساعة.",
       "liveEditConfirmCta": "احفظ وابعت للمراجعة",
-      "saveDraft": "احفظه مسودة",
-      "draftSaved": "اتحفظت المسودة.",
-      "title": "احكيلنا عن مشروعك"
+      "saveDraft": "حفظ كمسودة",
+      "draftSaved": "اتحفظت المسودة."
     },
     "leave": {
       "discardTitle": "تلغي المشروع ده؟",
@@ -1624,21 +1599,17 @@
       "shootEndLabel": "نهاية التصوير",
       "datesHint": "اختار أول وآخر يوم تصوير.",
       "endBeforeStart": "تاريخ النهاية قبل البداية. هيظهر تنبيه لما تحفظ.",
-      "locationHeader": "اللوكيشن",
+      "locationHeader": "مكان التصوير",
       "changeLocation": "غيّر",
       "placeLabel": "المحافظة والمدينة",
       "placePlaceholder": "اختار",
       "addressLabel": "عنوان اللوكيشن",
       "addressHint": "العنوان بيظهر للموهبة بس بعد ما تأكّد حجزها.",
-      "locationReviewBody": "لو غيّرت محافظة أو مدينة إعلان منشور، هيرجع للمراجعة ويختفي عن المواهب لحد ما المراجع يوافق عليه تاني — غالبًا خلال كام ساعة.",
-      "saveChanges": "احفظ التعديلات",
       "savedChanges": "اتحفظت التعديلات.",
-      "saveAndContinue": "احفظ وكمّل",
       "dateFormatHint": "بصيغة YYYY-MM-DD",
       "errors": {
         "shootDates": "تاريخ النهاية لازم يكون يوم البداية أو بعده.",
         "dateFormat": "صيغة التاريخ لازم تكون YYYY-MM-DD.",
-        "save": "ماقدرناش نحفظ جدول التصوير. جرّب تاني.",
         "notEditable": "الإعلان ده مش قابل للتعديل دلوقتي — يا إما تحت المراجعة يا إما مقفول.",
         "deadlineAfterShoot": "آخر ميعاد للتقديم لازم يكون في أول يوم تصوير أو قبله.",
         "deadlineRequired": "اختار آخر ميعاد للتقديم.",
@@ -1661,11 +1632,7 @@
     "roles": {
       "title": "مين بتدوّر عليه؟",
       "subtitle": "ضيف الأدوار اللي محتاجها للمشروع.",
-      "header": "الأدوار ({{count}})",
-      "addCta": "ضيف دور",
-      "addFirstCta": "ضيف أول دور",
-      "empty": "لا توجد أدوار بعد.",
-      "reviewCta": "راجع وابعت",
+      "addCta": "إضافة دور",
       "reviewSoon": "المراجعة والإرسال جاي في التحديث الجاي.",
       "delete": {
         "title": "تمسح دور «{{name}}»؟",
@@ -1764,10 +1731,8 @@
       "descriptionPlaceholder": "بتدوّر على إيه؟ اكتب الشكل والخبرة وأي تفاصيل بتفرق في اختيارك.",
       "unpaidPill": "بدون أجر",
       "deferredPill": "مؤجل",
-      "ageInline": "{{range}} سنة",
       "ageInlineMinOnly": "من {{min}} سنة",
       "ageInlineMaxOnly": "حتى {{max}} سنة",
-      "ageInlineUnset": "أي عمر",
       "heightLabel": "الطول (سم)",
       "weightLabel": "الوزن (كجم)",
       "lookHelper": "اختياري زي السن. سيب الخانة فاضية لو مفيش حد.",
@@ -1812,12 +1777,6 @@
         "added": "الدور اتضاف لإعلانك المنشور.",
         "confirmBodyAdd": "إضافة دور لإعلان منشور بترجّعه للمراجعة. الإعلان كله هيختفي عن المواهب لحد ما يتوافق عليه تاني — غالبًا خلال كام ساعة."
       },
-      "headcountInline_zero": "مفيش أفراد",
-      "headcountInline_one": "{{count}} فرد",
-      "headcountInline_two": "فردين",
-      "headcountInline_few": "{{count}} أفراد",
-      "headcountInline_many": "{{count}} فرد",
-      "headcountInline_other": "{{count}} فرد",
       "ageGroupLabel": "السن المطلوب",
       "ageGroupOptions": {
         "ADULT": "البالغون فقط",
@@ -1836,10 +1795,8 @@
       "shootDatesLabel": "مواعيد التصوير",
       "tbd": "لسه ماتحددش",
       "noLocation": "لسه مفيش مكان",
-      "rolesLabel": "الأدوار ({{count}})",
       "noRolesTitle": "مفيش أدوار بعد",
       "noRolesHint": "ضيف الأدوار اللي محتاجها قبل ما ترسل للمراجعة.",
-      "draftProgressLabel": "مسوّدة — كمّل",
       "draftCompletion": "{{completed}}/{{total}} مكتمل",
       "submitCta": "ارسل للمراجعة",
       "resubmitCta": "جرّب تاني",
@@ -1847,10 +1804,6 @@
       "pendingReviewBody": "مشروعك في المراجعة دلوقتي. غالبًا بنراجعه خلال كام ساعة.",
       "publishedLabel": "الكاستينج شغّال",
       "publishedBody": "مشروعك منشور ومتاح للموهبين. تقدر تتصفح دليل المواهب.",
-      "draftReentry": {
-        "editLogistics": "المواعيد واللوكيشن",
-        "manageRoles": "إدارة الأدوار"
-      },
       "editLive": {
         "label": "عدّل الإعلان",
         "details": "العنوان والنوع والوصف والمكان",
@@ -1877,7 +1830,11 @@
       "archivedBodyTeam": "متأرشف: المواهب مش شايفاه. صاحب المشروع بس يقدر ينشره تاني.",
       "briefLabel": "وصف المشروع",
       "manage": "إدارة المشروع",
-      "settingsSubtitle": "تعديل أو إنهاء أو أرشفة"
+      "rolesTitle": "الأدوار",
+      "applicants": "المتقدمون",
+      "team": "فريق العمل",
+      "bookings": "الحجوزات",
+      "bookingsSubtitle": "العروض وتفاصيل التصوير"
     },
     "review": {
       "title": "مراجعة وإرسال",
@@ -1885,7 +1842,6 @@
       "submitCta": "ارسل للمراجعة",
       "submitting": "جاري الإرسال…",
       "teamCannotSubmit": "دورك في المشروع ده مايشملش إنك تبعته للمراجعة.",
-      "sectionIdentity": "المشروع",
       "sectionLogistics": "المواعيد واللوكيشن",
       "sectionRoles": "الأدوار ({{count}})",
       "headcountInline_zero": "مفيش حد",
@@ -1934,9 +1890,9 @@
       "error": "ماقدرناش نفتح التقديم تاني. جرّب تاني."
     },
     "segments": {
-      "live": "شغّالة",
+      "live": "نشط",
       "drafts": "مسودات",
-      "finished": "خلصت"
+      "finished": "منتهي"
     },
     "segmentEmpty": {
       "live": "مفيش إعلانات كاستينج شغّالة دلوقتي.",
@@ -1945,7 +1901,7 @@
     },
     "close": {
       "confirmTitle": "تنهي المشروع ده؟",
-      "confirmBody": "«{{title}}» هينتقل لـ«خلصت». التقديم على أدواره هيقفل.",
+      "confirmBody": "«{{title}}» هينتقل لـ«منتهي». التقديم على أدواره هيقفل.",
       "confirmCta": "إنهاء",
       "done": "المشروع خلص.",
       "blockedTitle_zero": "مفيش حجوزات شغّالة",
@@ -1964,7 +1920,6 @@
       "blockerMore_other": "· و{{count}} كمان"
     },
     "counts": {
-      "applied": "{{count}} تقديم",
       "toReview": "{{count}} للمراجعة",
       "shortlisted": "{{count}} في قائمة الترشيحات",
       "booked": "{{count}} محجوز",
@@ -1977,16 +1932,9 @@
     },
     "dashboard": {
       "title": "الكاستينج",
-      "viewAll": "كل المتقدمين",
       "applied": "قدّموا",
       "shortlisted": "قائمة الترشيحات",
       "booked": "محجوزين",
-      "roleNew_zero": "مفيش جديد",
-      "roleNew_one": "واحد جديد",
-      "roleNew_two": "اتنين جداد",
-      "roleNew_few": "{{count}} جداد",
-      "roleNew_many": "{{count}} جديد",
-      "roleNew_other": "{{count}} جديد",
       "roleApplied_zero": "مفيش متقدّمين",
       "roleApplied_one": "متقدّم واحد",
       "roleApplied_two": "متقدّمين اتنين",
@@ -2016,37 +1964,7 @@
       }
     },
     "sharedBy": "متشارك من {{owner}} · {{permission}}",
-    "createSection": "اعمل مشروع جديد",
-    "settings": {
-      "title": "إعدادات المشروع",
-      "project": "المشروع",
-      "status": "الحالة",
-      "actions": "الإجراءات",
-      "edit": {
-        "title": "تعديل المشروع",
-        "subtitle": "غيّر بيانات المشروع"
-      },
-      "schedule": {
-        "title": "المواعيد واللوكيشن",
-        "subtitle": "مواعيد التصوير وآخر ميعاد والعنوان"
-      },
-      "addRole": {
-        "title": "إضافة دور",
-        "subtitle": "اعمل دور كاستينج تاني"
-      },
-      "roles": {
-        "title": "عدّل الأدوار"
-      },
-      "statusHeader": "حالة المشروع",
-      "finish": {
-        "title": "إنهاء المشروع",
-        "subtitle": "ينتقل لـ«خلصت»"
-      },
-      "archive": {
-        "title": "أرشفة المشروع",
-        "subtitle": "يرجع للمسودات ويختفي عن المواهب"
-      }
-    },
+    "createSection": "إنشاء مشروع",
     "archive": {
       "confirmTitle": "تأرشف المشروع ده؟",
       "confirmBody": "«{{title}}» هيرجع للمسودات ومش هيظهر للمواهب. التقديمات والمحادثات هتفضل زي ما هي. ابعته للمراجعة عشان يتنشر تاني.",
@@ -2061,7 +1979,16 @@
       "cannotArchiveYet": "المشروع ده لسه ماينفعش يتأرشف.",
       "notFound": "الخطوة دي مش متاحة للمشروع ده دلوقتي."
     },
-    "createCta": "مشروع جديد"
+    "createCta": "مشروع جديد",
+    "menu": {
+      "a11y": "إجراءات المشروع",
+      "edit": "تعديل المشروع",
+      "finish": "إنهاء المشروع",
+      "archive": "أرشفة المشروع"
+    },
+    "edit": {
+      "saveFailed": "تعذّر حفظ المشروع. حاول مرة أخرى."
+    }
   },
   "applications": {
     "tabTitle": "التقديمات",
@@ -3213,13 +3140,18 @@
     "deleteConfirmProducer": "قفل الحساب كمان بيشيل فرق مشاريعك وعضويتك في مشاريع منتجين تانيين، وبيوقف لينكات العملاء اللي اتعملت من الحساب. العضويات مش بترجع لو الحساب رجع.",
     "profileAccount": "الملف والحساب",
     "profileAccountHint": "تعديل بيانات الحساب",
+    "availability": "التفرغ",
+    "availabilityHint": "حالة العمل والمواعيد والسفر",
+    "portfolio": "نماذج الأعمال",
+    "portfolioHint": "الصور والفيديو",
     "on": "مفعّل",
     "off": "متوقف",
     "languageHint": "بيغيّر لغة التطبيق لـ{{language}}",
     "darkMode": "الوضع الداكن",
     "privacySecurity": "الخصوصية والأمان",
     "privacySecurityHint": "تحكم في ظهور ملفك",
-    "privacySecurityHintProducer": "الأمان والإبلاغ",
+    "privacySecurityHintProducer": "كلمة المرور والإبلاغ وحسابك",
+    "blockedHint": "المنتجون الذين قمت بحظرهم",
     "verification": "التحقق من الهوية",
     "verificationHint": "تأكيد هويتك",
     "verified": "موثّق",
@@ -3228,6 +3160,7 @@
     "supportHint": "أسئلة شائعة وتواصل",
     "termsPrivacy": "الشروط والخصوصية",
     "termsPrivacyHint": "قواعد المنصة",
+    "agreementsHint": "الشروط والموافقات التي قبلتها",
     "signOutHint": "إنهاء الجلسة"
   },
   "reminders": {
@@ -3745,12 +3678,9 @@
     "moreRuns_other": "+{{count}} كمان"
   },
   "visibility": {
-    "title": "المشاركة والظهور",
     "rowTitle": "الظهور",
-    "groupHeader": "مين يقدر يشوف ملفك",
     "footer": "المنتجين اللي حظرتهم عمرهم ما هيشوفوا ملفك، أياً كان اختيارك.",
     "shareFooter": "الرابط بيفتح كارت الكاستينج بتاعك من غير تسجيل.",
-    "selectedA11y": "متختار",
     "seeGroupHeader": "المنتجين بيشوفوا إيه",
     "hideAge": {
       "title": "خبّي سنّي",
@@ -3776,7 +3706,6 @@
       }
     },
     "errors": {
-      "save": "معرفناش نغيّر مين يشوف ملفك. جرّب تاني.",
       "savePrivacy": "معرفناش نحفظ التغيير ده. جرّب تاني.",
       "moderation": "فريق ON-SET أخفى ملفك. الدعم بس يقدر يغيّر ده. راسلنا على support@on-set.app."
     }
@@ -3785,8 +3714,7 @@
     "title": "الحسابات المحظورة",
     "footer": "مش هيلاقوك في البحث ومش هيقدروا يبعتولك دعوات، ومش بيعرفوا إنك حظرتهم.",
     "capped": "دي آخر {{count}} حساب حظرتهم.",
-    "emptyTitle": "مش حاظر حد",
-    "emptyBody": "لو حظرت منتج من ملفه أو من الشات، هيظهر هنا.",
+    "empty": "لم تقم بحظر أي حساب. إذا حظرت منتجًا من ملفه أو من المحادثة، فسيظهر هنا.",
     "rowA11y": "{{name}}، محظور. دوس مرتين عشان تلغي الحظر.",
     "errors": {
       "load": "معرفناش نحمّل الحسابات المحظورة. جرّب تاني."
@@ -4204,11 +4132,16 @@
   "privacyPage": {
     "visibility": "ظهور الملف",
     "visibilityHint": "مين يقدر يلاقي ملفك ويفتحه",
-    "blockedHint": "المنتجين اللي حظرتهم",
-    "safety": "الأمان"
+    "safety": "الأمان",
+    "visibilityPick": "اختر من يمكنه رؤية ملفك",
+    "save": "حفظ التفضيلات",
+    "saved": "تم حفظ التفضيلات",
+    "changePassword": "تغيير كلمة المرور",
+    "changePasswordHint": "استلم رمز إعادة التعيين عبر البريد الإلكتروني",
+    "deleteFooter": "يُغلق حسابك. سنطلب منك التأكيد أولاً."
   },
   "signOutPage": {
-    "question": "تسجيل الخروج؟",
+    "question": "تسجيل الخروج من ON-SET؟",
     "body": "يمكنك تسجيل الدخول مرة أخرى في أي وقت."
   },
   "setup": {

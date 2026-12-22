@@ -18,6 +18,7 @@ import {
   hasApplicantsBoard,
   opensOnBoard,
   parseBoardView,
+  routeOpensBoard,
   scopeBookings,
   swipeAction,
   swipeDirectionAction,
@@ -306,5 +307,32 @@ describe('boardRoleId', () => {
 
   it('always opens a one-role project on its role', () => {
     expect(boardRoleId(undefined, [{ id: 'only' }])).toBe('only');
+  });
+});
+
+describe('routeOpensBoard — a project tap opens the project page', () => {
+  const role = { id: 'r1' } as never;
+  const live = { status: 'PUBLISHED' as const, roles: [role], archivedAt: null };
+
+  it('opens the page when the link does not ask for the board', () => {
+    expect(routeOpensBoard(live, {})).toBe(false);
+  });
+
+  it.each([{ board: '1' }, { segment: 'new' }, { roleId: '' }, { roleId: 'r1' }])(
+    'opens the board when the link asks (%o) and there are applicants',
+    (params) => {
+      expect(routeOpensBoard(live, params)).toBe(true);
+    },
+  );
+
+  it('never opens the board of a project talent could not apply to', () => {
+    expect(routeOpensBoard({ status: 'DRAFT', roles: [role], archivedAt: null }, { board: '1' })).toBe(false);
+    expect(routeOpensBoard({ status: 'PUBLISHED', roles: [], archivedAt: null }, { segment: 'new' })).toBe(false);
+  });
+
+  it('an archived draft with roles still shows its applicants when asked', () => {
+    expect(routeOpensBoard({ status: 'DRAFT', roles: [role], archivedAt: '2026-12-01T00:00:00.000Z' }, { board: '1' })).toBe(
+      true,
+    );
   });
 });

@@ -7,15 +7,8 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { toLocaleChoice } from '@/src/i18n/direction';
 import { isolate } from '@/src/lib/bidi';
-import { formatMonthYear } from '@/src/lib/date-format';
 import { locationLabel } from '@/src/lib/location-labels';
-import {
-  availabilityOf,
-  photosFromDate,
-  shownAge,
-  typeLine,
-  type HeroPhoto,
-} from '@/src/lib/profile-view-model';
+import { availabilityOf, shownAge, typeLine } from '@/src/lib/profile-view-model';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 
 import { AvailabilityPill } from './AvailabilityPill';
@@ -26,8 +19,8 @@ import { categoryLabel } from './profile-words';
 // (an ID check only; DESIGN.md "verification is a check next to the name"),
 // the type line, the place with the work-status pill at its end (Open to
 // work / Limited availability / Not available, with the available-from day;
-// the owner's opens the availability editor), and "Photos
-// from Nov 2026". A server without the status shows no pill. B7: a
+// the owner's opens the availability editor). A server without the status
+// shows no pill. B7: a
 // guardian-managed child's profile carries the "Guardian-managed" mark
 // (while the guardian switch is on; the screen decides), never the
 // guardian's name.
@@ -37,21 +30,19 @@ const PIN_SIZE = 18;
 
 interface Props {
   readonly profile: TalentPublicView;
-  readonly photos: readonly HeroPhoto[];
   /** Owner: the pill opens the availability editor. */
   readonly onEditAvailability?: () => void;
   /** B7: draw the "Guardian-managed" mark. */
   readonly guardianMark?: boolean;
 }
 
-export function ProfileIdentity({ profile, photos, onEditAvailability, guardianMark = false }: Props) {
+export function ProfileIdentity({ profile, onEditAvailability, guardianMark = false }: Props) {
   const { t, i18n } = useTranslation();
   const lang = toLocaleChoice(i18n.language);
   const theme = useTheme(lang);
   const age = shownAge(profile);
   const types = typeLine(profile.categories, (category) => categoryLabel(t, category));
   const place = locationLabel(profile.city, profile.governorate, lang);
-  const photosFrom = photosFromDate(photos);
   const availability = availabilityOf(profile);
 
   return (
@@ -100,11 +91,6 @@ export function ProfileIdentity({ profile, photos, onEditAvailability, guardianM
             <AvailabilityPill availability={availability} onPress={onEditAvailability} />
           ) : null}
         </View>
-      ) : null}
-      {photosFrom !== null ? (
-        <Text variant="footnote" tone="secondary">
-          {t('profile.photosFrom', { month: formatMonthYear(photosFrom, lang) })}
-        </Text>
       ) : null}
     </View>
   );

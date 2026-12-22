@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/src/lib/api';
 import { getProject } from '@/src/lib/project-client';
-import { BOARD_PARAM_ON, hasApplicantsBoard, opensOnBoard } from '@/src/lib/project-board';
+import { routeOpensBoard } from '@/src/lib/project-board';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { ProjectBoard } from '@/src/screens/projects/board/ProjectBoard';
@@ -12,20 +12,18 @@ import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPag
 import type { ProjectView } from '@/src/shared/dto/project';
 
 // =============================================================================
-// /projects/[id] — a project (simplification step 4).
+// /projects/[id] — a project.
 // -----------------------------------------------------------------------------
-// A live or closed project with roles opens on its applicants board (New ·
-// Shortlist · Offers · Booked, src/screens/projects/board). Anything else
-// (a draft, a project in review or needing changes, one without roles)
-// opens on the project overview, as before. The project is read once here
+// A project tap opens the project page (ProjectOverview): its details, its
+// roles list and the "…" menu with Edit, Finish, Archive and Delete. The
+// applicants board (New · Shortlist · Offers · Booked,
+// src/screens/projects/board) opens when the link asks for it and the
+// project has applicants to show (routeOpensBoard): `board=1` (the page's
+// Applicants and Bookings rows), `segment` (new | shortlist | offers |
+// booked | no, from the Needs you rows and the old
+// /projects/[id]/applications route, which redirects here) and `roleId`
+// (the role to open on; empty = all roles). The project is read once here
 // to choose; each view then keeps itself fresh on focus.
-//
-// Params: `roleId` (the role to open on; empty = all roles) and `segment`
-// (new | shortlist | offers | booked | no), set by the Needs you rows and by
-// the old /projects/[id]/applications route, which redirects here. `board=1`
-// opens an archived draft's applicants (its Roles list sends it): archived
-// from live, its applications keep their state, but it opens on its details,
-// where its next step (submit again, or finish) is.
 // =============================================================================
 
 type Load =
@@ -36,7 +34,12 @@ type Load =
 function ProjectScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { id, board } = useLocalSearchParams<{ id: string; board?: string }>();
+  const { id, board, segment, roleId } = useLocalSearchParams<{
+    id: string;
+    board?: string;
+    segment?: string;
+    roleId?: string;
+  }>();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -58,9 +61,7 @@ function ProjectScreen() {
   }, [id, t, attempt]);
 
   if (load.status === 'ready') {
-    const onBoard =
-      opensOnBoard(load.project) || (board === BOARD_PARAM_ON && hasApplicantsBoard(load.project));
-    return onBoard ? (
+    return routeOpensBoard(load.project, { board, segment, roleId }) ? (
       <ProjectBoard initialProject={load.project} />
     ) : (
       <ProjectOverview initialProject={load.project} />
