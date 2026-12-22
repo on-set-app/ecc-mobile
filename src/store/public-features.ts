@@ -9,6 +9,7 @@ import { createPublicFeaturesStore } from '../lib/public-features';
 //
 //   app start            refreshPublicFeatures()             — app/_layout.tsx
 //   sign-in              refreshPublicFeatures()             — app/_layout.tsx
+//   back to the app      refreshPublicFeatures()             — app/_layout.tsx
 //   a refusal saying the guardian switch is off
 //                        markGuardianMinorsOff(), then a forced refresh
 //   screens              useGuardianMinors()

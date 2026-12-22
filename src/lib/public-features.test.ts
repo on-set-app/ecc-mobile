@@ -1,4 +1,4 @@
-import { PUBLIC_FEATURES_MAX_AGE_MS, createPublicFeaturesStore } from './public-features';
+import { PUBLIC_FEATURES_MAX_AGE_MS, PUBLIC_FEATURES_TIMEOUT_MS, createPublicFeaturesStore } from './public-features';
 
 function setup(answers: (() => Promise<unknown>)[]) {
   let clock = 1_000;
@@ -92,5 +92,23 @@ describe('public features store', () => {
     expect(store.getSnapshot().guardianMinors).toBe(false);
     await store.refresh();
     expect(fetchFeatures).toHaveBeenCalledTimes(3);
+  });
+
+  it('counts a request with no answer in time as a failure, and turns off', async () => {
+    jest.useFakeTimers();
+    try {
+      const { store } = setup([on, () => new Promise(() => undefined)]);
+      await store.refresh();
+      expect(store.getSnapshot().guardianMinors).toBe(true);
+      const hung = store.refresh({ force: true });
+      jest.advanceTimersByTime(PUBLIC_FEATURES_TIMEOUT_MS - 1);
+      await Promise.resolve();
+      expect(store.getSnapshot().guardianMinors).toBe(true);
+      jest.advanceTimersByTime(1);
+      await hung;
+      expect(store.getSnapshot().guardianMinors).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

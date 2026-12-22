@@ -17,7 +17,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, View } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
 import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -143,6 +143,14 @@ function RootLayoutInner() {
   useEffect(() => {
     if (signedInUserId) void refreshPublicFeatures();
   }, [signedInUserId]);
+
+  // B7: and so does coming back to the app, on the same one-minute cache.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshPublicFeatures();
+    });
+    return () => subscription.remove();
+  }, []);
 
   // Old builds left recorded self-tape takes on the device. Delete them once
   // per launch, after the first frame so startup never waits on the disk.
