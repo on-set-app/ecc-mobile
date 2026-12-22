@@ -21,7 +21,6 @@
     },
     "continue": "Continue",
     "back": "Back",
-    "skip": "Skip",
     "done": "Done",
     "cancel": "Cancel",
     "ok": "OK",
@@ -280,8 +279,6 @@
     },
     "accountType": {
       "title": "Choose your account",
-      "subtitle": "Pick the one that fits you. You choose once.",
-      "childNote": "For children, a parent or legal guardian creates and manages the account.",
       "TALENT": {
         "title": "Talent",
         "sub": "Actor, model, creator or voice talent"
@@ -301,70 +298,29 @@
     }
   },
   "funnel": {
-    "cats": {
-      "title": "What do you do?",
-      "sub": "Pick everything that applies — at least one. Producers search by it.",
-      "hintPick": "Pick at least one to continue",
-      "count": "{{n}} of {{max}} selected"
-    },
     "skills": {
-      "title": "Your skills",
       "tagAdult": "Adult 18+",
-      "sub": "Optional. Pick only what you can really do; better matches if you add a few.",
       "selected": "Selected",
       "warnTip": "This skill is checked at booking. Declaring it falsely leads to account suspension.",
       "skip": "Skip for now",
       "capReached": "You can pick up to {{max}} skills.",
       "count_one": "1 skill",
       "count_other": "{{count}} skills"
-    },
-    "steps": {
-      "label": "Sign-up steps",
-      "cats": "What you do",
-      "skills": "Skills",
-      "account": "Account",
-      "profile": "Profile"
     }
   },
   "wizard": {
-    "step": "Step {{current}} of {{total}}",
-    "stepsLabel": "Profile steps",
-    "stepLabels": {
-      "basics": "Basics",
-      "photos": "Photos",
-      "trust": "Trust"
-    },
-    "finishCta": "Finish and see my profile",
     "basics2": {
-      "title": "Your basics",
-      "sub": "Producers filter by these first, so keep them accurate.",
       "required": "Required",
-      "later": "You can add these later",
       "skip": "Skip for now",
-      "weight": "Weight (kg)",
-      "alreadySaved": "Your basics are already saved — edit them any time from your profile."
+      "weight": "Weight (kg)"
     },
     "photos": {
-      "title": "Add three photos",
-      "sub": "A clear headshot doubles the chance a producer opens your profile.",
-      "headshot": "Headshot",
-      "fullBody": "Full body",
-      "profile": "Side profile",
-      "note": "Plain background, daylight, no filters. Photos are yours — you can delete them any time.",
       "capturedQ": "When was this photo taken?",
       "capturedHelp": "Not the upload date — when the photo was actually taken"
     },
     "verifyChecklist": {
-      "title": "Get verified",
-      "sub": "Verified profiles get 5× more callbacks. It takes about a minute.",
-      "email": "Email confirmed",
-      "id": "National ID",
-      "idSub": "ID scan and selfie match",
-      "statusUnavailable": "Could not check your ID status. Tap to try again.",
       "face": "Face match with your photos",
-      "soon": "Coming soon",
-      "whyId": "Didit checks your ID and selfie. Producers see your verified badge, never your documents.",
-      "start": "Start"
+      "soon": "Coming soon"
     },
     "basics": {
       "title": "Who should producers see?",
@@ -373,7 +329,6 @@
       "displayNamePlaceholder": "e.g. Nour Fathy",
       "dob": "Date of birth",
       "dobPlaceholder": "YYYY-MM-DD",
-      "dobHelper": "Format: 1998-03-24. Used to compute age buckets.",
       "gender": "Gender"
     },
     "location": {
@@ -456,14 +411,8 @@
       "submit": "Create my profile"
     },
     "errors": {
-      "displayName": "Display name must be at least 2 characters.",
-      "dob": "Enter a valid date of birth.",
-      "dobUnderage": "Minors require guardian consent — coming soon.",
       "gender": "Select a gender.",
-      "location": "Select a governorate and city.",
-      "categories": "Pick at least one category.",
       "bio": "Keep it under 500 characters.",
-      "submit": "Couldn't create your profile. Try again.",
       "height": "Height must be between 100 and 230 cm."
     },
     "identity": {
@@ -1192,26 +1141,12 @@
     "settingsRow": "Notifications on this device"
   },
   "producerWizard": {
-    "steps": {
-      "label": "Profile steps",
-      "group": "Group",
-      "type": "Type",
-      "about": "About you",
-      "verify": "Verification"
-    },
-    "accountType": {
-      "title": "What describes you best?",
-      "subtitle": "Choose the type that fits your work."
-    },
     "contact": {
       "name": "Contact person",
       "namePlaceholder": "e.g. Mona Adel",
       "jobTitle": "Job title",
       "jobTitlePlaceholder": "e.g. Casting director",
       "helper": "Only you and the ON-SET team see the contact person. Talent don't."
-    },
-    "extras": {
-      "title": "More about you (optional)"
     },
     "about": {
       "label": "About",
@@ -1222,8 +1157,6 @@
       "note": "Talent see these on your profile."
     },
     "role": {
-      "title": "How do you cast?",
-      "subtitle": "Choose what fits best. It decides which documents we ask for.",
       "options": {
         "studio": {
           "title": "Production company",
@@ -1247,16 +1180,13 @@
       "title": "Your identity",
       "subtitle": "Shown to talent when you reach out.",
       "companyName": "Company name",
-      "companyNamePlaceholder": "e.g. Nile Pictures",
-      "freelanceName": "Your professional name",
-      "freelanceNamePlaceholder": "e.g. Omar Hassan"
+      "freelanceName": "Your professional name"
     },
     "presence": {
       "title": "Your presence",
       "subtitle": "Optional. Adds credibility to your profile.",
       "website": "Website or link",
-      "websitePlaceholder": "https://…",
-      "websiteHelper": "IMDb, Instagram, Behance, or your own site."
+      "websitePlaceholder": "https://…"
     },
     "errors": {
       "companyName": "Name must be at least 2 characters.",
@@ -1274,18 +1204,7 @@
       "linkPhone": "This link shares a phone number. Use another link."
     },
     "profile": {
-      "title": "Tell us about you",
-      "subtitle": "Who you are, how to reach you, and where you're based.",
-      "location": "Location",
-      "submit": "Create my profile"
-    },
-    "verification": {
-      "title": "Verify your account",
-      "subtitleCompany": "To verify a company, we only need the national ID of the person who represents it. The other documents are optional.",
-      "subtitleIndividual": "To verify you, we only need your national ID.",
-      "goLiveNote": "You can do this later, but your first project can't go live until your verification is approved.",
-      "start": "Start verification",
-      "later": "Later"
+      "location": "Location"
     }
   },
   "tabs": {
@@ -4015,5 +3934,90 @@
   "signOutPage": {
     "question": "Sign out of ON-SET?",
     "body": "You can sign in again at any time."
+  },
+  "setup": {
+    "basics": {
+      "title": "Your talent profile",
+      "displayName": "Display name",
+      "dob": "Date of birth (18+)",
+      "dobPlaceholder": "Choose a date",
+      "gender": "Gender",
+      "place": "Governorate / city",
+      "height": "Height / cm",
+      "playingAge": "Playing age",
+      "from": "From",
+      "to": "To",
+      "errors": {
+        "displayName": "Enter a name of 2 to 80 characters.",
+        "dob": "Choose your date of birth.",
+        "adultsOnly": "You need to be 18 or older to sign up.",
+        "gender": "Choose a gender.",
+        "governorate": "Choose your governorate and city.",
+        "height": "Enter a height from 100 to 230 cm.",
+        "playingAgeBoth": "Enter both ages, or leave both empty.",
+        "playingAgeRange": "Use ages from 13 to 99, the first no higher than the second."
+      }
+    },
+    "categories": {
+      "title": "What do you do?",
+      "sub": "Choose all the categories that fit your work.",
+      "notice": "Choose more than one talent type in a single account.",
+      "errors": {
+        "none": "Choose at least one category.",
+        "submit": "Your profile could not be saved. Try again."
+      }
+    },
+    "portfolio": {
+      "title": "Add your portfolio",
+      "notice": "Use recent, natural and representative photos. No filters needed.",
+      "photos": "Photo slots",
+      "video": "Introduction video",
+      "slots": {
+        "headshot": "Natural headshot",
+        "fullBody": "Full-body photo",
+        "alternate": "Alternate headshot",
+        "lifestyle": "Lifestyle / smile"
+      },
+      "mainPhoto": "Main profile photo",
+      "addOrReplace": "Add or replace",
+      "added": "Added",
+      "uploadSample": "Upload sample",
+      "finish": "Finish setup",
+      "skip": "Skip for now",
+      "errors": {
+        "upload": "The photo could not be uploaded. Try again."
+      }
+    },
+    "done": {
+      "title": "Account ready",
+      "headline": "You're on set.",
+      "body": "Your profile is ready to explore. Complete verification and portfolio details at any time.",
+      "open": "Open ON-SET"
+    },
+    "producer": {
+      "title": "Producer information",
+      "accountType": "Account type",
+      "accountTypePlaceholder": "Choose your account type",
+      "companyName": "Company / professional name",
+      "website": "Website (optional)",
+      "email": "Email address",
+      "country": "Country",
+      "egypt": "Egypt",
+      "city": "City",
+      "biography": "Biography",
+      "social": "Social",
+      "portfolio": "Portfolio",
+      "portfolioPlaceholder": "https://",
+      "save": "Save",
+      "errors": {
+        "accountType": "Choose your account type.",
+        "portfolio": "Enter a full link that starts with https://, or leave it empty."
+      }
+    },
+    "gate": {
+      "title": "Verify your account first",
+      "discoverBody": "Talent search opens to verified producers. Verification takes a few minutes to start.",
+      "cta": "Start verification"
+    }
   }
 }
