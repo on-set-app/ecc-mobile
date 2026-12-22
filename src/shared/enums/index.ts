@@ -6,8 +6,22 @@ export const Roles = {
   ADMIN: 'ADMIN',
 } as const satisfies Record<string, UserRole>;
 
+/**
+ * The `gender` key: what every view carries and what shipped builds send.
+ * UX phase B3a keeps it as it was; the finer answer travels in the optional
+ * `genderIdentity` key (GenderIdentityValues). Old → new reading rules are in
+ * ./value-mapping.ts.
+ */
 export const GenderValues = ['MALE', 'FEMALE', 'OTHER'] as const;
 export type Gender = (typeof GenderValues)[number];
+
+/** B3a: the talent's own answer, in the order the pickers show it (Female, Male, Non-binary, Prefer not to say). */
+export const GenderIdentityValues = ['FEMALE', 'MALE', 'NON_BINARY', 'PREFER_NOT_TO_SAY'] as const;
+export type GenderIdentity = (typeof GenderIdentityValues)[number];
+
+/** B3a: every value the talent gender column may hold (filters take any of them). */
+export const StoredGenderValues = ['MALE', 'FEMALE', 'OTHER', 'NON_BINARY', 'PREFER_NOT_TO_SAY'] as const;
+export type StoredGender = (typeof StoredGenderValues)[number];
 
 // Production round 1 (decision 4) — what a ROLE can ask for. Talent-side
 // Gender (with OTHER) is untouched.
@@ -186,8 +200,19 @@ export const DIALECT_PICKER_ORDER: readonly Dialect[] = [
   DIALECT_OTHER,
 ];
 
-export const ProfileVisibilityValues = ['PUBLIC', 'APPLICATIONS_ONLY', 'HIDDEN'] as const;
+/**
+ * B3a: who can see a talent profile, most open first. APPLICATIONS_ONLY is
+ * the old value (stored as sent, read as HIDDEN: ./value-mapping.ts).
+ */
+export const ProfileVisibilityValues = ['PUBLIC', 'VERIFIED_PRODUCERS', 'HIDDEN'] as const;
 export type ProfileVisibility = (typeof ProfileVisibilityValues)[number];
+export const LegacyProfileVisibilityValues = ['APPLICATIONS_ONLY'] as const;
+export type LegacyProfileVisibility = (typeof LegacyProfileVisibilityValues)[number];
+export const ProfileVisibilityInputValues = [
+  ...ProfileVisibilityValues,
+  ...LegacyProfileVisibilityValues,
+] as const;
+export type ProfileVisibilityInput = (typeof ProfileVisibilityInputValues)[number];
 
 export const LocationPrecisionValues = ['CITY', 'GOVERNORATE'] as const;
 export type LocationPrecision = (typeof LocationPrecisionValues)[number];
@@ -252,9 +277,9 @@ export function producerEntityTypeForAccountGroup(group: ProducerAccountGroup): 
   return producerEntityTypeForGroup(PRODUCER_GROUP_COMPANY_TYPE[group]);
 }
 
-// Production round 3: AUDIO (dialect voice samples) is retired — the API
-// neither accepts nor emits it.
-export const MediaKindValues = ['IMAGE', 'VIDEO'] as const;
+// Production round 3 retired the per-dialect voice-over; UX phase B3b
+// brings AUDIO back as the talent's one voice sample (never in the gallery).
+export const MediaKindValues = ['IMAGE', 'VIDEO', 'AUDIO'] as const;
 export type MediaKind = (typeof MediaKindValues)[number];
 
 // Social platforms a talent may link on their public profile. Rendered as
@@ -548,6 +573,11 @@ export const NotificationTypeValues = [
   // {role} on {project} was cancelled.") and never says why. Opens
   // /applications/<applicationId>.
   'PRODUCER_BOOKING_CANCELLED',
+  // UX phase B6 (project team): to the invitee, opens /project-invites; and
+  // to the owner when someone joins, opens /projects/<id>/team. Both have
+  // subjectType 'project' and are rendered by the server.
+  'PROJECT_TEAM_INVITE',
+  'PROJECT_TEAM_JOINED',
 ] as const;
 export type NotificationType = (typeof NotificationTypeValues)[number];
 
@@ -764,16 +794,25 @@ export const ProfileTabValues = ['ACTING', 'COMMERCIAL', 'MODELING'] as const;
 export type ProfileTab = (typeof ProfileTabValues)[number];
 
 /**
- * The talent's work status. BUSY carries a `busyUntil` day; the server reads
- * a BUSY past that day as OPEN.
+ * The talent's work status (B3a). LIMITED and NOT_AVAILABLE may carry an
+ * `availableFrom` day. BUSY (with `busyUntil`) and NOT_LOOKING are the old
+ * values: a server before B3a sends and takes them, and ./value-mapping.ts
+ * reads them as the new ones.
  */
-export const AvailabilityStatusValues = ['OPEN', 'BUSY', 'NOT_LOOKING'] as const;
+export const AvailabilityStatusValues = ['OPEN', 'LIMITED', 'NOT_AVAILABLE'] as const;
 export type AvailabilityStatus = (typeof AvailabilityStatusValues)[number];
 export const AvailabilityStatuses = {
   OPEN: 'OPEN',
-  BUSY: 'BUSY',
-  NOT_LOOKING: 'NOT_LOOKING',
+  LIMITED: 'LIMITED',
+  NOT_AVAILABLE: 'NOT_AVAILABLE',
 } as const satisfies Record<string, AvailabilityStatus>;
+export const LegacyAvailabilityStatusValues = ['BUSY', 'NOT_LOOKING'] as const;
+export type LegacyAvailabilityStatus = (typeof LegacyAvailabilityStatusValues)[number];
+export const AvailabilityStatusInputValues = [
+  ...AvailabilityStatusValues,
+  ...LegacyAvailabilityStatusValues,
+] as const;
+export type AvailabilityStatusInput = (typeof AvailabilityStatusInputValues)[number];
 
 /** "Brands in the last 12 months": the brand's category (labels in taxonomy/profile.ts). */
 export const BrandCategoryValues = [
@@ -790,17 +829,30 @@ export type BrandCategory = (typeof BrandCategoryValues)[number];
 
 // --- ON-SET Phase 2: comp-card attribute enums. Mirror backend ----------
 // Wire identifiers only — display strings live in i18n.
+/**
+ * B3a, in the order the editor shows it. SELECTED_GOVERNORATES goes with a
+ * non-empty `travelGovernorates`. INTERNATIONAL is the old value (read as
+ * ALL_EGYPT: ./value-mapping.ts).
+ */
 export const TravelReadinessValues = [
-  'OWN_GOVERNORATE',
   'ALL_EGYPT',
-  'INTERNATIONAL',
+  'OWN_GOVERNORATE',
+  'SELECTED_GOVERNORATES',
 ] as const;
 export type TravelReadiness = (typeof TravelReadinessValues)[number];
+export const LegacyTravelReadinessValues = ['INTERNATIONAL'] as const;
+export type LegacyTravelReadiness = (typeof LegacyTravelReadinessValues)[number];
+export const TravelReadinessInputValues = [
+  ...TravelReadinessValues,
+  ...LegacyTravelReadinessValues,
+] as const;
+export type TravelReadinessInput = (typeof TravelReadinessInputValues)[number];
 
 export const ClothingSizeValues = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const;
 export type ClothingSize = (typeof ClothingSizeValues)[number];
 
-export const HairColorValues = ['BLACK', 'BROWN', 'BLONDE', 'RED', 'GREY'] as const;
+/** B3a added DARK_BROWN and BALD; in the order the pickers show it. */
+export const HairColorValues = ['BLACK', 'DARK_BROWN', 'BROWN', 'BLONDE', 'RED', 'GREY', 'BALD'] as const;
 export type HairColor = (typeof HairColorValues)[number];
 
 export const HairTextureValues = ['STRAIGHT', 'WAVY', 'CURLY', 'COARSE'] as const;
@@ -809,8 +861,13 @@ export type HairTexture = (typeof HairTextureValues)[number];
 export const HairLengthValues = ['SHORT', 'MEDIUM', 'LONG'] as const;
 export type HairLength = (typeof HairLengthValues)[number];
 
-export const EyeColorValues = ['BROWN', 'HAZEL', 'GREEN', 'BLUE', 'GREY'] as const;
+/** B3a added BLACK. */
+export const EyeColorValues = ['BROWN', 'HAZEL', 'GREEN', 'BLUE', 'GREY', 'BLACK'] as const;
 export type EyeColor = (typeof EyeColorValues)[number];
+
+/** B3a: build (TalentProfile.build and a role criterion). */
+export const BodyBuildValues = ['SLIM', 'AVERAGE', 'ATHLETIC', 'BROAD'] as const;
+export type BodyBuild = (typeof BodyBuildValues)[number];
 
 export const EyewearValues = ['GLASSES', 'LENSES', 'NONE'] as const;
 export type Eyewear = (typeof EyewearValues)[number];
@@ -859,3 +916,64 @@ export const RoleAgeGroups = {
 // --- ON-SET Phase 2: legal consent. Mirror backend ----------------------
 export const ConsentDocValues = ['TERMS', 'PRIVACY'] as const;
 export type ConsentDoc = (typeof ConsentDocValues)[number];
+
+// --- UX phase B6: project team. Mirror backend src/shared/enums ---------
+// A project's owner brings other producer accounts on as editors, reviewers
+// or viewers. OWNER is implicit (the project's producer) and only ever on
+// the wire; members are stored with one of the other three.
+export const ProjectPermissionValues = ['OWNER', 'EDITOR', 'REVIEWER', 'VIEWER'] as const;
+export type ProjectPermission = (typeof ProjectPermissionValues)[number];
+
+export const ProjectPermissions = {
+  Owner: 'OWNER',
+  Editor: 'EDITOR',
+  Reviewer: 'REVIEWER',
+  Viewer: 'VIEWER',
+} as const satisfies Record<string, ProjectPermission>;
+
+/** What an invite or a member row can hold: never OWNER. */
+export const ProjectMemberPermissionValues = ['EDITOR', 'REVIEWER', 'VIEWER'] as const satisfies readonly ProjectPermission[];
+export type ProjectMemberPermission = (typeof ProjectMemberPermissionValues)[number];
+
+/** EXPIRED is also reported for a PENDING row past its expiresAt. */
+export const ProjectInviteStatusValues = ['PENDING', 'ACCEPTED', 'DECLINED', 'REVOKED', 'EXPIRED'] as const;
+export type ProjectInviteStatus = (typeof ProjectInviteStatusValues)[number];
+
+export const ProjectInviteStatuses = {
+  Pending: 'PENDING',
+  Accepted: 'ACCEPTED',
+  Declined: 'DECLINED',
+  Revoked: 'REVOKED',
+  Expired: 'EXPIRED',
+} as const satisfies Record<string, ProjectInviteStatus>;
+
+/** The actions of the permission matrix (src/shared/constants/project-team.ts). */
+export const ProjectActionValues = [
+  'PROJECT_VIEW',
+  'APPLICATIONS_MARK_SEEN',
+  'PROJECT_EDIT',
+  'PROJECT_SUBMIT',
+  'PROJECT_CLOSE',
+  'PROJECT_DELETE',
+  'ROLE_EDIT',
+  'APPLICANT_VIEW',
+  'APPLICANT_SHORTLIST',
+  'APPLICANT_DECIDE',
+  'NOTE_VIEW',
+  'NOTE_WRITE',
+  'NOTE_DELETE_ANY',
+  'BOOKING_VIEW',
+  'OFFER_SEND',
+  'BOOKING_MANAGE',
+  'TALENT_INVITE',
+  'CLIENT_LINK_MANAGE',
+  'MESSAGE',
+  'TEAM_VIEW',
+  'TEAM_MANAGE',
+  'TEAM_LEAVE',
+] as const;
+export type ProjectAction = (typeof ProjectActionValues)[number];
+
+/** Which side wrote a message (MessageView.fromSide). */
+export const MessageSideValues = ['TALENT', 'PRODUCER'] as const;
+export type MessageSide = (typeof MessageSideValues)[number];

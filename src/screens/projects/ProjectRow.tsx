@@ -11,9 +11,11 @@ import {
   usePressFeedback,
 } from '@/src/design/components';
 import { radius, space } from '@/src/design/tokens';
+import { isolate } from '@/src/lib/bidi';
 import { locationLabel } from '@/src/lib/location-labels';
 import { projectStatusKey } from '@/src/lib/project-lifecycle';
 import { hasAnyCount, type CardCounters } from '@/src/lib/project-stats';
+import { projectPermissionOf } from '@/src/lib/project-team';
 import { formatProjectWhen } from '@/src/screens/projects/format-date';
 import type { ProjectView } from '@/src/shared/dto/project';
 import { useProjectTypeDisplay } from '@/src/store/project-types';
@@ -25,7 +27,8 @@ import { useProjectTypeDisplay } from '@/src/store/project-types';
 // unseen applicants wait, one meta line "Type · dates · place", the funnel
 // as a sentence once the call has been out, the status tag where the shelf
 // does not already say it (an archived draft always says Archived), and the
-// drill-in chevron. A card in a list: it never owns glass.
+// drill-in chevron. A project the producer joined (UX phase B6) also says
+// whose it is and their role on it. A card in a list: it never owns glass.
 // =============================================================================
 
 export interface ProjectRowProps {
@@ -74,6 +77,15 @@ export function ProjectRow({ project, showStatus, counters, onPress }: ProjectRo
       : null;
   const statusKey = projectStatusKey(project);
   const statusLabel = showStatus ? t(`projects.status.${statusKey}`) : null;
+  // B6: a project the producer joined says whose it is and their role.
+  const permission = projectPermissionOf(project);
+  const shared =
+    permission !== 'OWNER' && project.ownerName
+      ? t('projects.sharedBy', {
+          owner: isolate(project.ownerName),
+          permission: t(`projectTeam.permission.${permission}`),
+        })
+      : null;
 
   return (
     <Animated.View style={press.style}>
@@ -82,7 +94,7 @@ export function ProjectRow({ project, showStatus, counters, onPress }: ProjectRo
         onPressIn={press.onPressIn}
         onPressOut={press.onPressOut}
         accessibilityRole="button"
-        accessibilityLabel={[project.title, statusLabel, fresh, meta, counts].filter(Boolean).join(', ')}
+        accessibilityLabel={[project.title, statusLabel, fresh, meta, shared, counts].filter(Boolean).join(', ')}
       >
         {({ pressed }) => (
           <Surface
@@ -106,6 +118,11 @@ export function ProjectRow({ project, showStatus, counters, onPress }: ProjectRo
               <Text variant="subhead" tone="secondary" numberOfLines={2}>
                 {meta}
               </Text>
+              {shared ? (
+                <Text variant="footnote" tone="secondary" numberOfLines={1}>
+                  {shared}
+                </Text>
+              ) : null}
               {counts ? (
                 <Text variant="footnote" tone="secondary" numberOfLines={2}>
                   {counts}

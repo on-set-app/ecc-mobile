@@ -9,8 +9,8 @@ import { SIGNED_IN_GATE_HREF, SIGNED_OUT_HREF } from './route-access';
 type AppRouter = ReturnType<typeof useRouter>;
 
 /**
- * End the session and land on the signed-out entry (/welcome: the Sign up /
- * Sign in choice) with nothing signed-in left behind.
+ * End the session and land on the signed-out entry (/welcome: the photo
+ * slides with Get started and Sign in) with nothing signed-in left behind.
  *
  * `router.replace` alone swaps only the top screen: the tabs (and any pushed
  * screen) stayed mounted under the entry, still holding the old account's
@@ -20,16 +20,6 @@ export async function signOutToWelcome(router: AppRouter): Promise<void> {
   await endSession();
   if (router.canDismiss()) router.dismissAll();
   router.replace(SIGNED_OUT_HREF as never);
-}
-
-/**
- * The same sign-out, then a signed-out screen on top of the entry (a reset
- * link opened while signed in: app/auth/_layout.tsx). Back returns to the
- * entry, never to the old account.
- */
-export async function signOutThenOpen(router: AppRouter, href: unknown): Promise<void> {
-  await signOutToWelcome(router);
-  router.push(href as never);
 }
 
 async function endSession(): Promise<void> {
@@ -78,8 +68,8 @@ export function rootStack(navigation: NavigatorLike): NavigatorLike | null {
  * underneath and the back swipe on the first signed-in screen returned to it.
  */
 export function enterSignedIn(navigation: NavigatorLike, router: AppRouter): void {
-  // Signing in does not mark the intro seen: only Skip and Get Started do
-  // (src/lib/intro-gate.ts).
+  // Signing in does not mark the welcome slides seen: only Skip, Get
+  // started and Sign in on them do (src/lib/intro-gate.ts).
   const root = rootStack(navigation);
   if (!root) {
     // Never expected; still reach the gate rather than strand the user.

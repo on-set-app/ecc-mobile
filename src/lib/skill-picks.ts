@@ -22,8 +22,9 @@ import {
 // Round 4 set 3 (B2): ladders come from the taxonomy's `levelScales`
 // (skill-levels.ts) and cover BACKGROUND/LICENCE too. A pick may have no
 // level on any scale; a server's `level: null` reads as no level. On save,
-// skillPicksForSave sends that "no level" as null for BACKGROUND/LICENCE
-// picks (absent would keep the stored level there) and as absent elsewhere.
+// skillPicksForSave sends that "no level" as null on the scales in
+// SKILL_SCALES_KEEPING_ABSENT_LEVEL (absent would keep the stored level
+// there) and as absent elsewhere.
 // =============================================================================
 
 type SkillIndex = ReadonlyMap<string, SkillIndexEntry>;

@@ -4,14 +4,13 @@ import { View } from 'react-native';
 
 import { ProfileCheckState } from '@/src/components/ProfileCheckState';
 import { useTheme } from '@/src/design/theme';
-import { AUTH_ROUTES } from '@/src/lib/auth-routes';
-import { isIntroSeen, isSignedOutSinceLaunch } from '@/src/lib/intro';
-import { signedOutEntryRoute } from '@/src/lib/intro-gate';
+import { AUTH_ROUTES, VERIFY_EMAIL_ROUTE } from '@/src/lib/auth-routes';
 import { PRODUCER_ONBOARDING_ROUTE, resumesProducerOnboarding } from '@/src/lib/producer-onboarding-flow';
-import { accountHasNoName } from '@/src/lib/post-auth';
+import { SIGNED_IN_STEPS, signedInStep } from '@/src/lib/post-auth';
 import { peekReturnPath, takeReturnPath } from '@/src/lib/return-path';
-import { homeHrefForRole } from '@/src/lib/route-access';
+import { ROLE_PICKER_HREF, SIGNED_OUT_HREF, homeHrefForRole } from '@/src/lib/route-access';
 import { Roles } from '@/src/shared/enums';
+import { isEmailVerifyOffered } from '@/src/store/email-verify-offer';
 import { getTalentOnboarding } from '@/src/store/onboarding';
 import { isProducerOnboardingPending } from '@/src/store/producer-onboarding';
 import { useSession } from '@/src/store/session';
@@ -25,24 +24,18 @@ export default function Index() {
   const holding = <View style={{ flex: 1, backgroundColor: theme.bg }} />;
 
   if (session.status === 'loading') return holding;
-  if (session.status === 'signed-out') {
-    // A launch that is signed out from the start sees the intro photos (until
-    // Skip or Get Started), then the entry screen with the Sign up / Sign in
-    // choice; the account type is picked after the code, by new users only.
-    // A session lost on the way goes straight to the entry
-    // (src/lib/intro-gate.ts).
-    const entry = signedOutEntryRoute({
-      introSeen: isIntroSeen(),
-      signedOutSinceLaunch: isSignedOutSinceLaunch(),
-    });
-    return <Redirect href={entry as never} />;
-  }
+  // Signed out: Welcome, the photo slides (which slide it opens on is
+  // src/lib/intro-gate.ts).
+  if (session.status === 'signed-out') return <Redirect href={SIGNED_OUT_HREF as never} />;
 
   const { pair, profileStatus } = session;
-  // A new account closed on the name step comes back to it: the name is
-  // null in the stored session until the step saves it.
-  if (accountHasNoName(pair.user)) return <Redirect href={AUTH_ROUTES.Name as never} />;
-  if (!pair.user.roleConfirmed) return <Redirect href="/role" />;
+  // B1, after sign-up: the name (null until saved, so closing the app there
+  // does not skip it), the account type, then Verify email after a password
+  // sign-up on this device (src/lib/post-auth.ts, signedInStep).
+  const step = signedInStep({ user: pair.user, verifyOffered: isEmailVerifyOffered(pair.user.id) });
+  if (step === SIGNED_IN_STEPS.Name) return <Redirect href={AUTH_ROUTES.Name as never} />;
+  if (step === SIGNED_IN_STEPS.AccountType) return <Redirect href={ROLE_PICKER_HREF as never} />;
+  if (step === SIGNED_IN_STEPS.VerifyEmail) return <Redirect href={VERIFY_EMAIL_ROUTE as never} />;
   if (profileStatus === 'loading') return holding;
   if (profileStatus === 'error') return <ProfileCheckState failed />;
   if (profileStatus === 'missing') {

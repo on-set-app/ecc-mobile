@@ -31,6 +31,7 @@ import { getProducerPublicProfile } from '@/src/lib/profile-client';
 import { isRetryableProfileLoad } from '@/src/lib/profile-load-error';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
+import { ProducerPresenceFacts } from '@/src/screens/producer/ProducerPresenceFields';
 import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
 import { ProductionsPanel } from '@/src/screens/ProductionsPanel';
 import { ReportSheet } from '@/src/screens/ReportSheet';
@@ -321,6 +322,9 @@ function ProfileBody({
           <ListRow kind="fact" title={t('profile.producer.website')} value={profile.website} />
         </ListGroup>
       ) : null}
+
+      {/* UX phase B3b: country and portfolio links, where the server sends them. */}
+      <ProducerPresenceFacts country={profile.country} portfolioLinks={profile.portfolioLinks} />
 
       <SocialLinksRow links={profile.socialLinks ?? []} />
 

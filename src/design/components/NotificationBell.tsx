@@ -2,16 +2,17 @@ import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { useTheme } from '../theme';
-import { MIN_TOUCH_TARGET, space } from '../tokens';
+import { RoundButton } from './RoundButton';
 
 import { ApiError } from '@/src/lib/api';
 import { fetchUnreadCountAndSyncBadge } from '@/src/lib/app-badge';
 
 // =============================================================================
-// NotificationBell — header chip that links to /notifications.
+// NotificationBell — the round glass bell of a tab root's header, linking to
+// /notifications.
 // -----------------------------------------------------------------------------
 // Polls the unread count on focus + every minute while focused. Renders an
 // tally-red unread dot when count > 0 (no number — keeps the chip glanceable; precise
@@ -20,7 +21,10 @@ import { fetchUnreadCountAndSyncBadge } from '@/src/lib/app-badge';
 // =============================================================================
 
 const POLL_MS = 60_000;
-const BELL_ICON_SIZE = 22;
+const BELL_ICON_SIZE = 19;
+/** The unread dot, laid on the round button's top-end edge. */
+const UNREAD_DOT = 10;
+const UNREAD_DOT_INSET = 3;
 
 export function NotificationBell() {
   const router = useRouter();
@@ -49,48 +53,35 @@ export function NotificationBell() {
   );
 
   return (
-    <Pressable
-      onPress={() => router.push('/notifications')}
-      hitSlop={12}
-      accessibilityRole="button"
-      accessibilityLabel={
-        unread > 0 ? t('notifications.bellA11yUnread') : t('notifications.bellA11y')
-      }
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: space[1],
-        minWidth: MIN_TOUCH_TARGET,
-        minHeight: MIN_TOUCH_TARGET,
-      }}
-    >
-      <View>
-        {/* Real bell glyph from the FontAwesome6 set the design system already
-            uses (RatingStars, SocialIcon). Sized to match the header settings
-            gear so the two header affordances read as a pair. */}
-        <FontAwesome6
-          name={'bell' as never}
-          solid={unread > 0}
-          size={BELL_ICON_SIZE}
-          color={theme.text.primary}
+    <View>
+      <RoundButton
+        onPress={() => router.push('/notifications')}
+        accessibilityLabel={
+          unread > 0 ? t('notifications.bellA11yUnread') : t('notifications.bellA11y')
+        }
+      >
+        {({ color }) => (
+          // The FontAwesome6 bell the design system already uses (RatingStars,
+          // SocialIcon); filled while something is unread.
+          <FontAwesome6 name={'bell' as never} solid={unread > 0} size={BELL_ICON_SIZE} color={color} />
+        )}
+      </RoundButton>
+      {unread > 0 ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            end: UNREAD_DOT_INSET,
+            top: UNREAD_DOT_INSET,
+            width: UNREAD_DOT,
+            height: UNREAD_DOT,
+            borderRadius: UNREAD_DOT / 2,
+            backgroundColor: theme.tally,
+            borderWidth: 1.5,
+            borderColor: theme.bg,
+          }}
         />
-        {unread > 0 ? (
-          <View
-            style={{
-              position: 'absolute',
-              end: -2,
-              top: -2,
-              width: 10,
-              height: 10,
-              borderRadius: 5,
-              backgroundColor: theme.tally,
-              borderWidth: 1.5,
-              borderColor: theme.bg,
-            }}
-          />
-        ) : null}
-      </View>
-    </Pressable>
+      ) : null}
+    </View>
   );
 }

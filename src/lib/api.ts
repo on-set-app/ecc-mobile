@@ -1,8 +1,9 @@
 import Constants from 'expo-constants';
 
 import type { TokenPair } from '../shared/dto/auth';
-import { clearSession, getAccessToken, getRefreshToken, setSession } from '../store/session';
+import { clearSession, getAccessToken, getRefreshToken, setRefreshedSession } from '../store/session';
 
+import { reportRefusal } from './account-type-required';
 import { resolveApiBaseUrl } from './api-base-url';
 import { conditionalGet, type ConditionalGetResult } from './conditional-get';
 
@@ -73,6 +74,13 @@ type RequestOptions = {
   anonymous?: boolean;
   /** Extra request headers (e.g. the referral reads' X-Device-Id). */
   headers?: Record<string, string>;
+  /**
+   * Opt-in for the contract B8 calls, which tell a server without their
+   * route by its status: a failure whose body is not JSON (a gateway's or
+   * proxy's HTML 404 / 405 page) becomes an ApiError with that status.
+   * Every other caller keeps the parse error such a body has always thrown.
+   */
+  nonJsonErrorAsApiError?: boolean;
   /** Internal: prevents infinite refresh loops. */
   _retried?: boolean;
 };
@@ -85,30 +93,82 @@ type ErrorEnvelope = {
   params?: Record<string, unknown>;
 };
 
-let pendingRefresh: Promise<TokenPair | null> | null = null;
+/** A refresh's answer: the new pair, or the refresh token that was refused. */
+type RefreshResult = { kind: 'refreshed' } | { kind: 'refused'; refreshToken: string } | { kind: 'none' };
 
-async function refreshOnce(): Promise<TokenPair | null> {
+let pendingRefresh: Promise<RefreshResult> | null = null;
+
+/** The answers that mean the refresh token itself was refused. */
+const REFRESH_REFUSED_STATUSES = new Set([400, 401, 403]);
+
+/**
+ * One POST /auth/refresh at a time. The new pair is kept only while the
+ * session still holds the refresh token it was made with (a sign-out or a
+ * newer session meanwhile wins).
+ */
+async function refreshOnce(): Promise<RefreshResult> {
   if (pendingRefresh) return pendingRefresh;
   const refreshToken = getRefreshToken();
-  if (!refreshToken) return null;
-  pendingRefresh = (async () => {
+  if (!refreshToken) return { kind: 'none' };
+  pendingRefresh = (async (): Promise<RefreshResult> => {
     try {
       const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ refreshToken }),
       });
-      if (!res.ok) return null;
+      // Only a refusal of the token itself ends the session; a busy server,
+      // a 5xx or the 429 limit says nothing about the token.
+      if (REFRESH_REFUSED_STATUSES.has(res.status)) return { kind: 'refused', refreshToken };
+      if (!res.ok) return { kind: 'none' };
       const pair = (await res.json()) as TokenPair;
-      await setSession(pair);
-      return pair;
+      return (await setRefreshedSession(pair, refreshToken)) ? { kind: 'refreshed' } : { kind: 'none' };
     } catch {
-      return null;
+      return { kind: 'none' };
     } finally {
       pendingRefresh = null;
     }
   })();
   return pendingRefresh;
+}
+
+/**
+ * Swap the stored refresh token for a new pair now, through the same single
+ * refresh every 401 uses, so one refresh token is never sent twice at once.
+ * True when the session holds the new pair.
+ */
+export async function refreshSessionNow(): Promise<boolean> {
+  return (await refreshOnce()).kind === 'refreshed';
+}
+
+/**
+ * After a 401 with `usedToken`: retry when the session already holds a newer
+ * access token (another call refreshed, or a new sign-in), else refresh.
+ * The session is cleared only when the refresh token the server refused is
+ * still the stored one.
+ */
+async function recoverFrom401(usedToken: string | null): Promise<'retry' | 'fail'> {
+  const current = getAccessToken();
+  if (current && current !== usedToken) return 'retry';
+  const result = await refreshOnce();
+  if (result.kind === 'refreshed') return 'retry';
+  if (result.kind === 'refused' && getRefreshToken() === result.refreshToken) await clearSession();
+  else if (getAccessToken() && getAccessToken() !== usedToken) return 'retry';
+  return 'fail';
+}
+
+/**
+ * The response body. Not JSON throws, unless `tolerate` (a failure the
+ * caller opted in for, see nonJsonErrorAsApiError): then it reads as none.
+ */
+function parseBody(text: string, tolerate: boolean): unknown {
+  if (!text) return null;
+  if (!tolerate) return JSON.parse(text) as unknown;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
 }
 
 export async function apiRequest<T>(
@@ -130,12 +190,11 @@ export async function apiRequest<T>(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
-  if (!anonymous && response.status === 401 && !_retried) {
-    const refreshed = await refreshOnce();
-    if (refreshed) {
+  // A caller-supplied token is the caller's to renew.
+  if (!anonymous && !accessToken && response.status === 401 && !_retried) {
+    if ((await recoverFrom401(token)) === 'retry') {
       return apiRequest<T>(path, { ...options, _retried: true });
     }
-    await clearSession();
   }
 
   if (response.status === 204) {
@@ -143,10 +202,13 @@ export async function apiRequest<T>(
   }
 
   const text = await response.text();
-  const payload = text ? (JSON.parse(text) as unknown) : null;
+  const payload = parseBody(text, !response.ok && options.nonJsonErrorAsApiError === true);
 
   if (!response.ok) {
     const env = (payload as ErrorEnvelope | null) ?? {};
+    // B1: 403 ACCOUNT_TYPE_REQUIRED from any route opens Choose your account
+    // (unless the session has a newer token than this request carried).
+    reportRefusal(response.status, env.code, token);
     throw new ApiError(
       response.status,
       env.code,

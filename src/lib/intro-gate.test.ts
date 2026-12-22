@@ -1,39 +1,25 @@
-import {
-  INTRO_NEXT_ROUTE,
-  INTRO_ROUTE,
-  nextSignedOutSinceLaunch,
-  signedOutEntryRoute,
-} from './intro-gate';
-import { SIGNED_OUT_HREF } from './route-access';
+import { nextSignedOutSinceLaunch, welcomeOpeningSlide } from './intro-gate';
 
-describe('intro gate routes', () => {
-  it('names the intro route and hands over to the Sign up / Sign in entry', () => {
-    expect(INTRO_ROUTE).toBe('/intro');
-    expect(INTRO_NEXT_ROUTE).toBe(SIGNED_OUT_HREF);
-    expect(INTRO_NEXT_ROUTE).toBe('/welcome');
-  });
-});
+const COUNT = 3;
 
-describe('signedOutEntryRoute', () => {
-  it('first launch, signed out: the intro comes before the entry screen', () => {
-    expect(signedOutEntryRoute({ introSeen: false, signedOutSinceLaunch: true })).toBe(INTRO_ROUTE);
+describe('welcomeOpeningSlide', () => {
+  it('first launch, signed out: slide 1', () => {
+    expect(welcomeOpeningSlide({ introSeen: false, signedOutSinceLaunch: true, count: COUNT })).toBe(0);
   });
 
-  it('once Skip or Get Started was pressed: straight to the entry screen', () => {
-    expect(signedOutEntryRoute({ introSeen: true, signedOutSinceLaunch: true })).toBe(
-      INTRO_NEXT_ROUTE,
-    );
+  it('once Skip, Get started or Sign in was pressed: the last slide, with Get started and Sign in', () => {
+    expect(welcomeOpeningSlide({ introSeen: true, signedOutSinceLaunch: true, count: COUNT })).toBe(2);
   });
 
-  // A session that expires (a 401 the refresh cannot fix) is a sign-in to
-  // redo, not a first launch: the entry screen, never the photos.
-  it('a session lost after launch goes to the entry screen, even if the intro is unseen', () => {
-    expect(signedOutEntryRoute({ introSeen: false, signedOutSinceLaunch: false })).toBe(
-      INTRO_NEXT_ROUTE,
-    );
-    expect(signedOutEntryRoute({ introSeen: true, signedOutSinceLaunch: false })).toBe(
-      INTRO_NEXT_ROUTE,
-    );
+  // A session that expires (a 401 the refresh cannot fix) or a sign-out is a
+  // sign-in to redo, not a first launch: the last slide, never slide 1.
+  it('a session lost or ended after launch opens on the last slide, even if unseen', () => {
+    expect(welcomeOpeningSlide({ introSeen: false, signedOutSinceLaunch: false, count: COUNT })).toBe(2);
+    expect(welcomeOpeningSlide({ introSeen: true, signedOutSinceLaunch: false, count: COUNT })).toBe(2);
+  });
+
+  it('never opens before the first slide', () => {
+    expect(welcomeOpeningSlide({ introSeen: true, signedOutSinceLaunch: false, count: 0 })).toBe(0);
   });
 });
 
@@ -57,11 +43,9 @@ describe('nextSignedOutSinceLaunch (the latch behind signedOutSinceLaunch)', () 
     expect(nextSignedOutSinceLaunch(true, 'signed-out')).toBe(true);
   });
 
-  it('expired at launch: hydrated signed in, then cleared, goes to the entry screen', () => {
+  it('expired at launch: hydrated signed in, then cleared, opens on the last slide', () => {
     let latch = nextSignedOutSinceLaunch(null, 'signed-in');
     latch = nextSignedOutSinceLaunch(latch, 'signed-out');
-    expect(signedOutEntryRoute({ introSeen: false, signedOutSinceLaunch: latch === true })).toBe(
-      INTRO_NEXT_ROUTE,
-    );
+    expect(welcomeOpeningSlide({ introSeen: false, signedOutSinceLaunch: latch === true, count: COUNT })).toBe(2);
   });
 });

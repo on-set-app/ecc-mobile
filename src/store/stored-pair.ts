@@ -1,4 +1,5 @@
 import type { TokenPair } from '../shared/dto/auth';
+import type { PlanView } from '../shared/dto/plan';
 
 /**
  * Read the session saved on the device, or null when it is unusable.
@@ -38,17 +39,34 @@ function hasName(fullName: string | null | undefined): fullName is string {
 
 /**
  * The pair to store when the server hands the app a new one (sign-in, token
- * refresh, POST /auth/role) while `previous` is stored.
+ * refresh, POST /auth/account-type) while `previous` is stored.
  *
  * A name the name step saved only on this device (a server without PATCH
  * /me answered 404/405/501) must survive the server's next `fullName: null`,
  * or the root gate would send the user back to the name step after every
  * refresh. So for the same account, a missing or blank name from the server
  * keeps the stored one; a name from the server always wins; another account
- * is taken as it comes.
+ * is taken as it comes. Likewise a server older than contract B4 sends no
+ * plan: the stored plan (and when it changed) is kept.
  */
 export function mergeIncomingPair(previous: TokenPair | null, incoming: TokenPair): TokenPair {
   if (!previous || previous.user.id !== incoming.user.id) return incoming;
-  if (hasName(incoming.user.fullName) || !hasName(previous.user.fullName)) return incoming;
-  return { ...incoming, user: { ...incoming.user, fullName: previous.user.fullName } };
+  let user = incoming.user;
+  if (user.plan === undefined && previous.user.plan !== undefined) {
+    user = { ...user, plan: previous.user.plan, planChangedAt: previous.user.planChangedAt };
+  }
+  if (!hasName(user.fullName) && hasName(previous.user.fullName)) {
+    user = { ...user, fullName: previous.user.fullName };
+  }
+  return user === incoming.user ? incoming : { ...incoming, user };
+}
+
+/**
+ * The stored pair with the account's plan as GET / PUT /v1/me/plan answered
+ * it (contract B4). The next token response carries the plan too, so this
+ * only keeps the session current between them.
+ */
+export function pairWithPlan(pair: TokenPair, view: PlanView): TokenPair {
+  if (pair.user.plan === view.plan && pair.user.planChangedAt === view.planChangedAt) return pair;
+  return { ...pair, user: { ...pair.user, plan: view.plan, planChangedAt: view.planChangedAt } };
 }

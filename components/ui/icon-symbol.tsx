@@ -76,12 +76,32 @@ const MAPPING = {
   'sparkles': 'auto-awesome',
   'heart': 'favorite',
   'person.2': 'people',
-  // Project settings rows (UI/UX step 4a).
+  // Project settings rows (UI/UX step 4a); Finish uses 'checkmark.circle' below.
   'plus': 'add',
   'gearshape': 'settings',
-  'checkmark.circle': 'check-circle-outline',
   'archivebox': 'archive',
   'link': 'link',
+  // Settings, privacy, support and notification rows.
+  'bell': 'notifications-none',
+  'iphone': 'smartphone',
+  'moon': 'dark-mode',
+  'lock': 'lock-outline',
+  'eye': 'visibility',
+  'eye.slash': 'visibility-off',
+  'exclamationmark.triangle': 'warning-amber',
+  'hand.raised': 'block',
+  'flag': 'outlined-flag',
+  'doc.text': 'description',
+  'questionmark.circle': 'help-outline',
+  'rectangle.portrait.and.arrow.right': 'logout',
+  // Talent screens: the row icons of Up next, the timeline and the shoot.
+  'clock': 'schedule',
+  'phone': 'phone',
+  'checkmark.circle': 'check-circle-outline',
+  'mappin': 'place',
+  'banknote': 'payments',
+  'building.2': 'business',
+  'number': 'tag',
 } satisfies IconMapping;
 
 /**

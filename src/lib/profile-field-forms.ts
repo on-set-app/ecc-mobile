@@ -1,6 +1,8 @@
 import {
   BODY_MEASUREMENT_MAX_CM,
   BODY_MEASUREMENT_MIN_CM,
+  INSEAM_CM_MAX,
+  INSEAM_CM_MIN,
   isRecentBrandMonth,
   platformToday,
   PLAYING_AGE_MAX,
@@ -8,6 +10,8 @@ import {
   RECENT_BRAND_NAME_MAX,
   RECENT_BRANDS_MAX,
   RECENT_BRANDS_WINDOW_MONTHS,
+  SHOULDERS_CM_MAX,
+  SHOULDERS_CM_MIN,
   TRAINING_MAX,
   TRAINING_TEXT_MAX,
   TRAINING_YEAR_MAX,
@@ -18,7 +22,7 @@ import {
   type RecentBrandView,
   type TrainingView,
 } from '../shared/dto/talent';
-import type { BrandCategory } from '../shared/enums';
+import type { BrandCategory, ClothingSize } from '../shared/enums';
 import { NOT_OPEN_TO_CHIPS, isNotOpenToChip, type NotOpenToChip } from '../shared/taxonomy/profile';
 
 // =============================================================================
@@ -99,33 +103,65 @@ export function checkPlayingAge(draft: PlayingAgeDraft): FormCheck<ProfilePatch,
 }
 
 // -----------------------------------------------------------------------------
-// Chest, waist and hips
+// Measurements: chest, waist and hips; inseam, shoulders and top size (B3b)
 // -----------------------------------------------------------------------------
 
-export const MEASUREMENT_FIELDS = ['chestCm', 'waistCm', 'hipsCm'] as const;
+export const MEASUREMENT_FIELDS = ['chestCm', 'waistCm', 'hipsCm', 'inseamCm', 'shouldersCm'] as const;
 export type MeasurementField = (typeof MEASUREMENT_FIELDS)[number];
-export type MeasurementsDraft = Readonly<Record<MeasurementField, string>>;
-/** A filled box outside 40–200 cm. An empty one erases the value. */
+
+/** The fields a server before B3b does not store. */
+const PROFILE_EXTRA_FIELDS: readonly MeasurementField[] = ['inseamCm', 'shouldersCm'];
+
+/** The cm range of each box. */
+export const MEASUREMENT_RANGES: Readonly<Record<MeasurementField, { readonly min: number; readonly max: number }>> = {
+  chestCm: { min: BODY_MEASUREMENT_MIN_CM, max: BODY_MEASUREMENT_MAX_CM },
+  waistCm: { min: BODY_MEASUREMENT_MIN_CM, max: BODY_MEASUREMENT_MAX_CM },
+  hipsCm: { min: BODY_MEASUREMENT_MIN_CM, max: BODY_MEASUREMENT_MAX_CM },
+  inseamCm: { min: INSEAM_CM_MIN, max: INSEAM_CM_MAX },
+  shouldersCm: { min: SHOULDERS_CM_MIN, max: SHOULDERS_CM_MAX },
+};
+
+/** The boxes the editor shows: inseam and shoulders once the server stores them. */
+export function measurementFields(knowsExtras: boolean): readonly MeasurementField[] {
+  return knowsExtras ? MEASUREMENT_FIELDS : MEASUREMENT_FIELDS.filter((f) => !PROFILE_EXTRA_FIELDS.includes(f));
+}
+
+export type MeasurementsDraft = Readonly<Record<MeasurementField, string>> & {
+  readonly topSize: ClothingSize | null;
+};
+/** A filled box outside its range. An empty one erases the value. */
 export type MeasurementsErrors = Partial<Record<MeasurementField, 'range'>>;
 
 export function measurementsDraft(
-  profile: Partial<Readonly<Record<MeasurementField, number | null>>>,
+  profile: Partial<Readonly<Record<MeasurementField, number | null>>> & { readonly topSize?: ClothingSize | null },
 ): MeasurementsDraft {
   return {
     chestCm: numberText(profile.chestCm),
     waistCm: numberText(profile.waistCm),
     hipsCm: numberText(profile.hipsCm),
+    inseamCm: numberText(profile.inseamCm),
+    shouldersCm: numberText(profile.shouldersCm),
+    topSize: profile.topSize ?? null,
   };
 }
 
-export function checkMeasurements(draft: MeasurementsDraft): FormCheck<ProfilePatch, MeasurementsErrors> {
+/**
+ * Every shown box goes on each Save (empty erases); the top size too, once
+ * the server stores it (null erases).
+ */
+export function checkMeasurements(
+  draft: MeasurementsDraft,
+  knowsExtras = false,
+): FormCheck<ProfilePatch, MeasurementsErrors> {
   const errors: { -readonly [K in MeasurementField]?: 'range' } = {};
-  const body: Record<string, number | null> = {};
-  for (const field of MEASUREMENT_FIELDS) {
+  const body: Record<string, unknown> = {};
+  for (const field of measurementFields(knowsExtras)) {
     const cm = wholeNumber(draft[field]);
-    if (cm !== null && !inRange(cm, BODY_MEASUREMENT_MIN_CM, BODY_MEASUREMENT_MAX_CM)) errors[field] = 'range';
+    const { min, max } = MEASUREMENT_RANGES[field];
+    if (cm !== null && !inRange(cm, min, max)) errors[field] = 'range';
     body[field] = cm;
   }
+  if (knowsExtras) body.topSize = draft.topSize;
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   const patch = parsePatch(body);
   return patch ? { ok: true, patch } : { ok: false, errors: { chestCm: 'range' } };

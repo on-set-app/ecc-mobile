@@ -8,7 +8,7 @@ import { factsRowStacks, type FactCell } from '@/src/lib/detail-layout';
 
 // =============================================================================
 // The solid pieces of a detail screen (RoleDetail board): the white section
-// card that leads the page, its facts row, and the titled sections below.
+// card that leads the page and its facts row (the project page).
 // Everything here is content, so it is solid: `surface` on the `bg` canvas,
 // the card radius, hairlines. Glass stays on the floating chrome.
 // =============================================================================
@@ -19,18 +19,6 @@ export function SectionCard({ children, gap = 3 }: { children: ReactNode; gap?: 
     <Surface padding={4} style={{ gap: space[gap] }}>
       {children}
     </Surface>
-  );
-}
-
-/** A titled section under the lead card: "About the role", "Who they want". */
-export function DetailSection({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <View style={{ gap: space[2] }}>
-      <Text variant="title3" accessibilityRole="header" style={{ paddingHorizontal: space[1] }}>
-        {title}
-      </Text>
-      {children}
-    </View>
   );
 }
 

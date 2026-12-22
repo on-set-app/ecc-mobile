@@ -19,6 +19,7 @@ import {
   settleResolved,
   submitBlockers,
   visibleFieldErrors,
+  withoutListRow,
   type FieldErrorMap,
   type FormErrorState,
   type ServerFormErrors,
@@ -94,6 +95,8 @@ export interface FormErrors<F extends string> {
   fieldRef(field: F): (node: HostInstance | null) => void;
   /** Callback ref for the field's text box, focused when it is the first bad field. */
   inputRef(field: F): (node: TextInputInstance | null) => void;
+  /** Move the keyboard to the field's text box (the keyboard's Next). */
+  focus(field: F): void;
   /**
    * Callback ref for the field's FieldError, for a field with no text box:
    * screen-reader focus lands on the error line (an accessible element)
@@ -104,6 +107,11 @@ export interface FormErrors<F extends string> {
   validate(): boolean;
   /** A server refusal mapped to this form (see serverErrorToFormErrors). */
   showServerErrors(result: ServerFormErrors<F>): void;
+  /**
+   * Row `index` of a list of numbered fields was removed: its errors go and
+   * the later rows' move up with them (withoutListRow).
+   */
+  removeListRow(fields: readonly F[], index: number): void;
   /** Set or clear the one form message directly (a new one is shown and read out). */
   setMessage(message: string | null): void;
   /** Callback ref for the FormMessage, so a new message is scrolled into view. */
@@ -274,6 +282,9 @@ export function useFormErrors<F extends string>({
     }
   };
 
+  const removeListRow = (fields: readonly F[], index: number) =>
+    setState((prev) => withoutListRow(prev, fields, index));
+
   const setMessage = (message: string | null) => {
     revealGeneration.current += 1;
     setState((prev) => ({ ...prev, message }));
@@ -287,9 +298,11 @@ export function useFormErrors<F extends string>({
     blur: (field) => setState((prev) => revealField(prev, field, errors)),
     fieldRef: (field) => refCallbacks.field.get(field) ?? noopRef,
     inputRef: (field) => refCallbacks.input.get(field) ?? noopRef,
+    focus: (field) => nodes.inputs.get(field)?.focus(),
     errorRef: (field) => refCallbacks.error.get(field) ?? noopRef,
     validate,
     showServerErrors,
+    removeListRow,
     setMessage,
     messageRef: () => messageRef,
     reveals: settled.reveals,

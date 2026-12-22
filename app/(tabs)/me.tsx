@@ -1,7 +1,7 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,7 +16,6 @@ import {
   Text,
   VerifiedMark,
   pickInitials,
-  useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
@@ -29,7 +28,6 @@ import { accountTypeLabel } from '@/src/lib/producer-account-types';
 import {
   getOwnProducerProfile,
   getProducerLifetimeStats,
-  getProducerPlan,
 } from '@/src/lib/producer-client';
 import {
   producerVerificationRow,
@@ -40,20 +38,10 @@ import {
   IS_PUBLIC_PROFILE_WEB_LIVE,
   shareTalentProfile,
 } from '@/src/lib/share-profile';
-import {
-  availabilityFieldsOf,
-  availabilityFieldsPatch,
-  choiceFields,
-  sameAvailabilityFields,
-  withAvailability,
-  type AvailabilityChoice,
-  type AvailabilityFields,
-} from '@/src/lib/profile-view-model';
-import { createSingleFlightSync, type SingleFlightSync } from '@/src/lib/single-flight-sync';
-import { visibilityTitleKey } from '@/src/lib/profile-visibility';
 import { INVITE_FRIENDS_ROUTE } from '@/src/lib/referral-routes';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
-import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
+import { getOwnTalentProfile } from '@/src/lib/talent-client';
+import { valueLabelKey } from '@/src/lib/value-lists';
 import {
   parseVerificationChecks,
   verificationSummary,
@@ -66,7 +54,8 @@ import {
 import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import { ProducerLifetimeTiles } from '@/src/screens/producer/ProducerLifetimeTiles';
-import { ProducerPlanCard } from '@/src/screens/producer/ProducerPlanCard';
+import { useSessionPlan } from '@/src/screens/plan/use-account-plan';
+import { planCopyKeys } from '@/src/lib/plan';
 import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
 import { useInviteFriendsRow } from '@/src/screens/referral/useInviteFriendsRow';
 import { ProducerVerificationRow } from '@/src/screens/verification/ProducerVerificationRow';
@@ -81,10 +70,10 @@ import type { CreditView } from '@/src/shared/dto/credits';
 import type {
   ProducerLifetimeStats,
   ProducerOwnView,
-  ProducerPlanView,
 } from '@/src/shared/dto/producer';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import { Roles } from '@/src/shared/enums';
+import { coerceProfileVisibility } from '@/src/shared/enums/value-mapping';
 import { useProducerAccountTypes } from '@/src/store/producer-account-types';
 import { useSession } from '@/src/store/session';
 
@@ -173,13 +162,6 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
   const [credits, setCredits] = useState<OwnCredits | undefined>(undefined);
   const [refreshing, setRefreshing] = useState(false);
   const inviteRow = useInviteFriendsRow();
-  const toast = useToast();
-  // The status pill's writes, one at a time (see single-flight-sync).
-  const availabilitySyncRef = useRef<SingleFlightSync<AvailabilityFields> | null>(null);
-  const copyRef = useRef({ t, toast });
-  useEffect(() => {
-    copyRef.current = { t, toast };
-  }, [t, toast]);
   // Stale-while-revalidate: once fresh data rendered, a failed refetch keeps
   // it on screen instead of flipping to an error state.
   const hasLoadedRef = useRef(false);
@@ -188,15 +170,7 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
 
   const load_ = useCallback(async () => {
     try {
-      // A status write started after this read was sent (or still in
-      // flight) wins over it; otherwise the read is the truth. A sync made
-      // since the read was sent counts from generation 0.
-      const startedAt = availabilitySyncRef.current?.generation;
-      const fresh = await getOwnTalentProfile();
-      const sync = availabilitySyncRef.current;
-      const profile = sync
-        ? withAvailability(fresh, sync.observe(availabilityFieldsOf(fresh), startedAt ?? 0))
-        : fresh;
+      const profile = await getOwnTalentProfile();
       setLoad({ status: 'ready', profile });
       hasLoadedRef.current = true;
       // The ON-SET credits come with the public read of the same profile.
@@ -239,46 +213,6 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
     setRefreshing(false);
   }, [load_]);
 
-  // The status pill's menu: shown at once, written with PATCH /talents/me
-  // one request at a time. A failure puts back the last status the server
-  // confirmed (with a toast); only the status fields change, so a refetch
-  // that landed meanwhile is kept.
-  const readyProfile = load.status === 'ready' ? load.profile : null;
-  useEffect(() => {
-    if (readyProfile === null || availabilitySyncRef.current !== null) return;
-    availabilitySyncRef.current = createSingleFlightSync<AvailabilityFields, TalentPublicView>({
-      initial: availabilityFieldsOf(readyProfile),
-      send: (fields) => updateTalentProfile(availabilityFieldsPatch(fields)),
-      confirmedOf: (saved) => availabilityFieldsOf(saved),
-      equal: sameAvailabilityFields,
-      onShow: (fields) =>
-        setLoad((prev) =>
-          prev.status === 'ready' ? { status: 'ready', profile: withAvailability(prev.profile, fields) } : prev,
-        ),
-      // The saved profile is the freshest read; keep the status the user
-      // still wants on top of it.
-      onReply: (saved) =>
-        setLoad({
-          status: 'ready',
-          profile: withAvailability(saved, availabilitySyncRef.current?.wanted ?? availabilityFieldsOf(saved)),
-        }),
-      onFailure: (err) => {
-        const { t: tr, toast: tst } = copyRef.current;
-        tst.showError(apiErrorCopy(err, tr, { fallbackKey: 'profile.availability.saveFailed' }));
-      },
-    });
-  }, [readyProfile]);
-  useEffect(
-    () => () => {
-      availabilitySyncRef.current?.dispose();
-      availabilitySyncRef.current = null;
-    },
-    [],
-  );
-
-  const onChangeAvailability = useCallback((choice: AvailabilityChoice) => {
-    availabilitySyncRef.current?.set(choiceFields(choice));
-  }, []);
   const onEdit = useMemo(() => profileEditHandler((route) => router.push(route as never)), [router]);
 
   if (load.status !== 'ready') {
@@ -300,6 +234,7 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
   }
 
   const profile = load.profile;
+  const visibility = coerceProfileVisibility(profile.visibility);
   const onShare = () =>
     // Slug URL when backfilled (on-set.app/p/{slug}); id URL otherwise. The
     // caption sells the no-signup web page.
@@ -319,7 +254,6 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
       bottomInset={tabBar.overlap}
       scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
       onEdit={onEdit}
-      onChangeAvailability={onChangeAvailability}
       // The producer layout of this same profile, with no actions.
       onPreview={() =>
         router.push({
@@ -334,7 +268,7 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
         <ListGroup>
           <ListRow
             title={t('visibility.rowTitle')}
-            value={profile.visibility ? t(visibilityTitleKey(profile.visibility)) : undefined}
+            value={visibility ? t(valueLabelKey('visibility', visibility)) : undefined}
             onPress={() => router.push('/share-visibility' as never)}
           />
           {/* Talent referral program: only when the server has it. */}
@@ -372,29 +306,29 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
   const router = useRouter();
   const [load, setLoad] = useState<ProducerLoad>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
-  // Independent fetches that fall back to null: a verification, stats or
-  // plan hiccup never blocks rendering the account.
+  // Independent fetches that fall back to null: a verification or stats
+  // hiccup never blocks rendering the account.
   const [checks, setChecks] = useState<VerificationCheckRow[]>([]);
   const [summary, setSummary] = useState<ProducerVerificationSummary | null>(null);
   const [stats, setStats] = useState<ProducerLifetimeStats | null>(null);
-  const [plan, setPlan] = useState<ProducerPlanView | null>(null);
+  // FREE or PRO (contract B4), as the session holds it: no request here;
+  // Plan and Settings check it with the server.
+  const plan = useSessionPlan();
   const hasLoadedRef = useRef(false);
 
   const load_ = useCallback(async () => {
     try {
-      const [profile, verifications, verificationSummary_, lifetime, planView] = await Promise.all([
+      const [profile, verifications, verificationSummary_, lifetime] = await Promise.all([
         getOwnProducerProfile(),
         listOwnVerifications().catch(() => []),
         // Null on a server without the summary: the row reads the checks.
         loadProducerVerificationSummaryQuietly(),
         getProducerLifetimeStats().catch(() => null),
-        getProducerPlan().catch(() => null),
       ]);
       setLoad({ status: 'ready', profile });
       setChecks(parseVerificationChecks(verifications));
       setSummary(verificationSummary_);
       setStats(lifetime);
-      setPlan(planView);
       hasLoadedRef.current = true;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -508,7 +442,13 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
           </ListGroup>
 
           <ProducerLifetimeTiles stats={stats} />
-          <ProducerPlanCard plan={plan} />
+          <ListGroup>
+            <ListRow
+              title={t('plan.title')}
+              value={t(planCopyKeys(plan).name)}
+              onPress={() => router.push('/plan' as never)}
+            />
+          </ListGroup>
         </ScrollView>
       </SafeAreaView>
     </View>

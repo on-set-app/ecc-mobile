@@ -281,6 +281,18 @@ export function swipeDirectionAction(dx: number, isRtl: boolean): SwipeAction | 
   return towardEnd ? SwipeActions.Shortlist : SwipeActions.Reject;
 }
 
+/**
+ * How far the row follows a drag. Toward a direction it can't take (a
+ * reviewer's Not this time) it rubber-bands: it eases toward, and never
+ * passes, BLOCKED_MAX_FRACTION of the row's width.
+ */
+export function swipeTravel(dx: number, isRtl: boolean, width: number, rejects: boolean): number {
+  if (rejects || swipeDirectionAction(dx, isRtl) !== SwipeActions.Reject) return dx;
+  const limit = width * BOARD_SWIPE.BLOCKED_MAX_FRACTION;
+  if (limit <= 0) return 0;
+  return Math.sign(dx) * limit * (1 - Math.exp(-Math.abs(dx) / limit));
+}
+
 /** The action a released drag commits, or null when it springs back. */
 export function swipeAction(
   dx: number,

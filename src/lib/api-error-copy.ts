@@ -1,3 +1,4 @@
+import { CONSENT_ERROR_CODES } from '../shared/constants/consents';
 import { ApiError } from './api';
 import { APPLICATION_CLOSED_COPY_KEY } from './application-error-codes';
 import { BOOKING_CLOSED_COPY_KEYS, THREAD_LOCK_COPY_KEYS } from './booking-closed';
@@ -62,6 +63,15 @@ export const API_ERROR_CODE_COPY: Readonly<Record<string, string>> = {
   MEDIA_INTRO_INVALID_KIND: 'profile.gallery.errors.introInvalidKind',
   MEDIA_SHOT_TYPE_INVALID_KIND: 'profile.gallery.errors.shotTypeInvalidKind',
   SAVED_TALENT_LIMIT: 'talentSaved.errors.limit',
+  // Contract B5: a tick refused on its own (an old wording, or a kind the
+  // endpoint does not take). Only an app update fixes either.
+  [CONSENT_ERROR_CODES.KindNotAllowed]: 'consents.errors.kindNotAllowed',
+  [CONSENT_ERROR_CODES.VersionUnknown]: 'consents.errors.versionUnknown',
+  // UX phase B6 (project team): a member's permission does not allow the
+  // action (the owner changed it), or the owner's account is on hold. The
+  // screen says so and reads again (src/lib/project-team.ts).
+  PROJECT_PERMISSION_DENIED: 'projectTeam.errors.permissionDenied',
+  PROJECT_OWNER_UNAVAILABLE: 'projectTeam.errors.ownerUnavailable',
 };
 
 /**

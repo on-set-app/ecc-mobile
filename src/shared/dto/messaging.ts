@@ -5,6 +5,7 @@ import {
   ConversationStatusValues,
   LeakageKindValues,
   MessageKindValues,
+  MessageSideValues,
   ThreadStateValues,
   ShootModeValues,
 } from '../enums';
@@ -32,6 +33,10 @@ import { BookingView } from './booking';
  */
 export const SendMessageInput = z.object({
   body: z.string().trim().min(1).max(2000),
+  // UX B2: the USER message of this thread being replied to. Null or absent
+  // = not a reply. A SYSTEM line or a message of another thread is refused
+  // with 400 REPLY_TARGET_INVALID (see ReplyTargetRefusalReasonValues).
+  replyToMessageId: z.string().min(1).max(64).nullable().optional(),
 });
 export type SendMessageInput = z.infer<typeof SendMessageInput>;
 
@@ -47,6 +52,14 @@ export type MarkThreadReadInput = z.infer<typeof MarkThreadReadInput>;
 // List queries
 // ---------------------------------------------------------------------------
 
+/** A query-string boolean: only the words `true` and `false`. */
+const QueryBoolean = z.enum(['true', 'false']).transform((value) => value === 'true');
+
+/** Longest inbox search the server accepts (after trimming). */
+export const THREAD_SEARCH_MAX_LENGTH = 100;
+/** The most threads one inbox page may ask for. */
+export const THREAD_PAGE_LIMIT_MAX = 50;
+
 export const ListThreadsQuery = z.object({
   // 'open' shows only threads where closedAt IS NULL; 'all' includes
   // closed threads (for paper-trail review). Default 'open' since the
@@ -55,8 +68,19 @@ export const ListThreadsQuery = z.object({
   // ON-SET Phase 2: filter the inbox by denormalized conversation status
   // (PENDING / CONFIRMED / ARCHIVED). Omitted = all statuses.
   status: z.enum(ConversationStatusValues).optional(),
+  // UX B2 inbox filters, combinable with each other and with state/status.
+  // unread=true: only threads with unreadCount > 0 for the caller.
+  // pinned=true: only threads the caller pinned. false = no filter.
+  unread: QueryBoolean.optional(),
+  pinned: QueryBoolean.optional(),
+  // Case-insensitive substring over the other side's name, the project and
+  // role titles and the text of USER messages. Blank = no filter.
+  q: z.string().trim().max(THREAD_SEARCH_MAX_LENGTH).optional(),
+  // Opaque. The server reads a position out of it (pin time, lastMessageAt,
+  // id); a malformed or foreign one is 400 VALIDATION_FAILED "Invalid
+  // pagination cursor".
   cursor: z.string().optional(),
-  limit: z.coerce.number().int().min(1).max(50).default(20),
+  limit: z.coerce.number().int().min(1).max(THREAD_PAGE_LIMIT_MAX).default(20),
 });
 export type ListThreadsQuery = z.infer<typeof ListThreadsQuery>;
 
@@ -136,6 +160,11 @@ export const ThreadView = z.object({
   // thread. Never sent to the producer (they only see a closed thread).
   // Optional so an older backend still parses.
   closedByBlock: z.boolean().optional().default(false),
+  // UX B2: the CALLER's pin (the other side's pin is never shown) and when
+  // it was set. Pinned threads lead the inbox, newest pin first. Optional
+  // so an older backend still parses; the B2 server always sends both.
+  pinned: z.boolean().optional(),
+  pinnedAt: z.string().datetime().nullable().optional(),
 });
 export type ThreadView = z.infer<typeof ThreadView>;
 
@@ -162,6 +191,22 @@ export const ThreadListResult = z.object({
   nextCursor: z.string().nullable(),
 });
 export type ThreadListResult = z.infer<typeof ThreadListResult>;
+
+/**
+ * UX B2: the message a reply answers, as the reader sees it now. `excerpt`
+ * is its current text, whitespace collapsed, cut at 100 code points with
+ * "…" as the 100th. `kind` is always USER today (SYSTEM lines cannot be
+ * replied to).
+ */
+export const MessageQuoteSchema = z.object({
+  id: z.string(),
+  kind: z.enum(MessageKindValues),
+  // Sender user id; null if the account row is gone.
+  fromId: z.string().nullable(),
+  fromSide: z.enum(['TALENT', 'PRODUCER']).nullable(),
+  excerpt: z.string(),
+});
+export type MessageQuote = z.infer<typeof MessageQuoteSchema>;
 
 /**
  * Single message row. Sender preview is intentionally compact — the
@@ -193,6 +238,17 @@ export const MessageView = z.object({
   // thread's embedded booking. NULL otherwise.
   bookingId: z.string().nullable(),
   createdAt: z.string().datetime(),
+  // UX B2: the quoted message when this one is a reply, null otherwise.
+  // Optional so an older backend still parses.
+  replyTo: MessageQuoteSchema.nullable().optional(),
+  // UX phase B6 (project team). The side that wrote the message (null on
+  // SYSTEM lines): a teammate's message sits on the viewer's side even
+  // though its fromId is not the viewer's. Absent on an older server.
+  fromSide: z.enum(MessageSideValues).nullable().optional(),
+  // On a person's message written from the producer side: the writer's own
+  // producer profile id (a teammate's, not always the project's). Null
+  // otherwise.
+  fromProducerId: z.string().nullable().optional(),
 });
 export type MessageView = z.infer<typeof MessageView>;
 
@@ -203,6 +259,32 @@ export const MessageListResult = z.object({
   nextCursor: z.string().nullable(),
 });
 export type MessageListResult = z.infer<typeof MessageListResult>;
+
+/**
+ * Response shape for `POST /v1/threads/mark-all-read` (body none or `{}`):
+ * every thread the caller can list, open and closed, is now read on the
+ * caller's side.
+ */
+export const MarkAllThreadsReadResultSchema = z.object({
+  // Threads that had something unread for the caller and are now read;
+  // 0 when nothing was unread.
+  count: z.number().int().min(0),
+});
+export type MarkAllThreadsReadResult = z.infer<typeof MarkAllThreadsReadResultSchema>;
+
+// ---------------------------------------------------------------------------
+// Reply refusals
+// ---------------------------------------------------------------------------
+
+/** 400 on send when `replyToMessageId` names something that can't be quoted. */
+export const REPLY_TARGET_INVALID = 'REPLY_TARGET_INVALID';
+
+/**
+ * `params.reason` of REPLY_TARGET_INVALID: NOT_IN_THREAD (unknown id or
+ * another thread's message, one answer for both) or SYSTEM_MESSAGE.
+ */
+export const ReplyTargetRefusalReasonValues = ['NOT_IN_THREAD', 'SYSTEM_MESSAGE'] as const;
+export type ReplyTargetRefusalReason = (typeof ReplyTargetRefusalReasonValues)[number];
 
 // ---------------------------------------------------------------------------
 // Anti-leakage feedback

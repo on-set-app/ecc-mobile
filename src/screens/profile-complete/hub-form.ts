@@ -1,11 +1,13 @@
 import type { z } from 'zod';
 
 import { normalizeSocialInput, socialUrlToHandle } from '@/src/lib/social-links';
+import { knowsValueLists } from '@/src/lib/value-lists';
 import type { SocialLink, TalentPublicView } from '@/src/shared/dto/talent';
 import type { UpdateTalentProfileInput } from '@/src/shared/dto/talent';
 import {
   SocialPlatformValues,
   type BloodType,
+  type BodyBuild,
   type ClothingSize,
   type EducationLevel,
   type EyeColor,
@@ -16,7 +18,6 @@ import {
   type MaritalStatus,
   type SkinTone,
   type SocialPlatform,
-  type TravelReadiness,
 } from '@/src/shared/enums';
 import {
   FEAR_CHIPS,
@@ -37,6 +38,9 @@ import {
 // screen renders from — never a fixed 22. Otherwise a MODEL fills every
 // visible field and reads "21 of 22" forever (review finding).
 //
+// UX phase B3a: travel moved to the availability editor, and build takes its
+// place among the 14, only where the server knows the B3a lists (13 otherwise).
+//
 // Toggles are tri-state `boolean | null`: null = never answered (server NULL
 // and untouched locally). A toggle counts once it is explicitly true OR
 // false — the Yes/No selector always sets a boolean, so "answered" is
@@ -47,19 +51,21 @@ import {
 export interface HubApplicability {
   /** Union membership only makes sense for actors (plan §1.1). */
   unionMember: boolean;
+  /** Build, and the B3a eye and hair colours, need a server that knows them. */
+  newValueLists: boolean;
 }
 
 /** Single source of truth for the conditional rows — screen AND counts. */
 export function hubApplicability(p: TalentPublicView): HubApplicability {
-  return { unionMember: p.categories.includes('ACTOR') };
+  return { unionMember: p.categories.includes('ACTOR'), newValueLists: knowsValueLists(p) };
 }
 
 export const HUB_G1_TOTAL = 4;
-/** 14 selects/texts + the 3 unconditional toggles (tattoo, braces, passport). */
-const HUB_G2_BASE_TOTAL = 17;
+/** 13 selects/texts + the 3 unconditional toggles (tattoo, braces, passport). */
+const HUB_G2_BASE_TOTAL = 16;
 
 export function hubG2Total(a: HubApplicability): number {
-  return HUB_G2_BASE_TOTAL + (a.unionMember ? 1 : 0);
+  return HUB_G2_BASE_TOTAL + (a.unionMember ? 1 : 0) + (a.newValueLists ? 1 : 0);
 }
 
 export function hubTotalFields(a: HubApplicability): number {
@@ -81,7 +87,7 @@ export interface HubFormState {
   tiktok: string;
   /** "Other profile" — stored on the WEBSITE platform slot. */
   other: string;
-  // --- G2: appearance & details (14 selects/texts) -----------------------
+  // --- G2: appearance & details (13 selects/texts + build) ---------------
   skinTone: SkinTone | null;
   clothingSize: ClothingSize | null;
   /** Raw digits; validated 20–60 EU at save time. */
@@ -90,7 +96,7 @@ export interface HubFormState {
   hairTexture: HairTexture | null;
   hairLength: HairLength | null;
   eyeColor: EyeColor | null;
-  travelReadiness: TravelReadiness | null;
+  build: BodyBuild | null;
   eyewear: Eyewear | null;
   bloodType: BloodType | null;
   maritalStatus: MaritalStatus | null;
@@ -132,7 +138,7 @@ export function hubFormFromProfile(p: TalentPublicView): HubFormState {
     hairTexture: p.hairTexture,
     hairLength: p.hairLength,
     eyeColor: p.eyeColor,
-    travelReadiness: p.travelReadiness,
+    build: p.build ?? null,
     eyewear: p.eyewear,
     // Owner-only keys (B2): /talents/me always sends them; absent reads as unset.
     bloodType: p.bloodType ?? null,
@@ -191,7 +197,7 @@ export function countHubFields(f: HubFormState, a: HubApplicability): HubFieldCo
     f.other.trim() !== '',
   ];
   const g2Checks = [
-    // 14 selects / texts
+    // 13 selects / texts (+ build where the server knows it)
     f.skinTone !== null,
     f.clothingSize !== null,
     parseShoeSize(f.shoeSizeEu) !== null,
@@ -199,7 +205,7 @@ export function countHubFields(f: HubFormState, a: HubApplicability): HubFieldCo
     f.hairTexture !== null,
     f.hairLength !== null,
     f.eyeColor !== null,
-    f.travelReadiness !== null,
+    ...(a.newValueLists ? [f.build !== null] : []),
     f.eyewear !== null,
     f.bloodType !== null,
     f.maritalStatus !== null,
@@ -361,9 +367,7 @@ export function buildHubPatch(
     payload.hairLength = f.hairLength;
   }
   if (f.eyeColor !== null && f.eyeColor !== profile.eyeColor) payload.eyeColor = f.eyeColor;
-  if (f.travelReadiness !== null && f.travelReadiness !== profile.travelReadiness) {
-    payload.travelReadiness = f.travelReadiness;
-  }
+  if (f.build !== null && f.build !== (profile.build ?? null)) payload.build = f.build;
   if (f.eyewear !== null && f.eyewear !== profile.eyewear) payload.eyewear = f.eyewear;
   if (f.bloodType !== null && f.bloodType !== profile.bloodType) payload.bloodType = f.bloodType;
   if (f.maritalStatus !== null && f.maritalStatus !== profile.maritalStatus) {

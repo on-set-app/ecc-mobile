@@ -3,6 +3,8 @@
 **Route:** `/(tabs)/projects` (`?segment=live|drafts|finished` opens that shelf once) · **File:** `app/(tabs)/projects.tsx`
 **Who sees it:** signed-in producers (tab hidden for talent; talent deep-links see a placeholder)
 
+> **Project team (B6).** While the producer has pending project invitations, a row "N project invitations" above the list opens `/project-invites`; the count is read with the list (pull to refresh waits for it) and a failed read hides the row. Projects the producer joined are listed too; their card adds "Shared by {company} · {role}".
+
 ## Purpose
 The producer's home: what needs them now, their projects on three shelves, and the way to start a new one (UI/UX step 4a).
 
