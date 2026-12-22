@@ -105,7 +105,7 @@ The system tab bar has no lens, makes hidden tabs unreachable (`NativeTabs.Trigg
 
 Decorative motion is the **press ripple** (glass controls and the gold primary), the **screen enter** (`EnterView`, inside every `ScreenShell`: a short rise and a hair of scale), the **moving background** (`MotionBackdrop`: a slow drift on a photo) and the **lens** gliding between tabs with the glass spring. Durations and curves are `motion` tokens.
 
-- It runs only when the system **Reduce Motion** setting is off **and** the in-app **Motion effects** switch (Settings) is on (`motionAllowed`, `src/lib/motion.ts`; the switch is `src/store/motion-effects.ts`, persisted, on by default). Otherwise backgrounds stand still (a still frame when one is given), there is no ripple and no enter animation, and the lens jumps.
+- It runs only when the system **Reduce Motion** setting is off (`motionAllowed`, `src/lib/motion.ts`; `useMotionAllowed`, `hooks/use-motion-allowed.ts`). There is no in-app switch. Otherwise backgrounds stand still (a still frame when one is given), there is no ripple and no enter animation, and the lens jumps.
 - The Settings subtitle says which applies: on (naming Liquid Glass only where glass is really drawn), reduced by the switch, or reduced by the device.
 - Feedback that does not move (the pressed fill, haptics) stays either way.
 
@@ -117,7 +117,7 @@ Decorative motion is the **press ripple** (glass controls and the gold primary),
 
 ## Banned
 
-Hand-drawn glass outside the material component, glass on glass, decorative gradients other than the gold primary, the lens and the media scrim, motion that ignores Reduce Motion or the Motion effects switch, `TouchableOpacity`, emoji icons, small labels above headings, web-style centred modals for picking.
+Hand-drawn glass outside the material component, glass on glass, decorative gradients other than the gold primary, the lens and the media scrim, motion that ignores Reduce Motion, `TouchableOpacity`, emoji icons, small labels above headings, web-style centred modals for picking.
 
 ## Verification
 

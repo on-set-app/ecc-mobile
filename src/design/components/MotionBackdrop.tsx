@@ -10,7 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { useAccessibilitySettings } from '@/hooks/use-accessibility-settings';
+import { useMotionAllowed } from '@/hooks/use-motion-allowed';
 
 import { motion } from '../tokens';
 
@@ -43,7 +43,7 @@ export interface MotionBackdropProps {
  * the system Reduce Motion setting. Hidden from screen readers.
  */
 export function DriftView({ style, children }: { style?: StyleProp<ViewStyle>; children: ReactNode }) {
-  const allowed = !useAccessibilitySettings().reduceMotion;
+  const allowed = useMotionAllowed();
   const drift = useSharedValue(0);
 
   useEffect(() => {
@@ -83,7 +83,7 @@ export function DriftView({ style, children }: { style?: StyleProp<ViewStyle>; c
 }
 
 export function MotionBackdrop({ source, stillSource, contentPosition = 'center' }: MotionBackdropProps) {
-  const allowed = !useAccessibilitySettings().reduceMotion;
+  const allowed = useMotionAllowed();
   return (
     <View
       pointerEvents="none"

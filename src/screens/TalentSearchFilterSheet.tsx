@@ -26,7 +26,7 @@ import { FormSheet } from '@/src/screens/casting/FormSheet';
 // chips removed on the Discover screen are reflected on reopen.
 //
 // Filters today: talent type, gender, age range, governorate and open to
-// travel. Skills, dialects and saved searches are deferred.
+// travel. Skills and dialects are deferred.
 // =============================================================================
 
 export interface TalentSearchFilters {
@@ -54,7 +54,7 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const [filters, setFilters] = useState<TalentSearchFilters>(initial);
   // Round 4 set 3 (B1): the nine types; a MODEL filter already applied
-  // (a saved search) stays listed as "Modeling (any type)" but is never
+  // stays listed as "Modeling (any type)" but is never
   // offered for a new pick. No old-server fallback here: only a talent's
   // own profile says which server this is, so producers always get the
   // nine and rely on the backend deploying set 3 first.

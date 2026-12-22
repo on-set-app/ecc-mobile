@@ -425,18 +425,6 @@
       "placementNote": "Placed: the film reel replaces the check disc; the green check stays reserved for a confirmed booking."
     },
     {
-      "route": "/saved-searches/edit",
-      "file": "app/saved-searches/edit.tsx",
-      "flow": "form",
-      "step": null,
-      "kind": "viewfinder",
-      "motif": "A director's viewfinder over casting cards: framing the search",
-      "placement": "SheetHeader modal: above the Name input, both ?id= edit and ?filters= new",
-      "align": "start",
-      "treatment": "include",
-      "status": "placed"
-    },
-    {
       "route": "/applications/[id]/notes",
       "file": "app/applications/[id]/notes.tsx",
       "flow": "form",

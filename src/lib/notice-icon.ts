@@ -43,7 +43,6 @@ const ICONS: Record<string, NoticeIcon> = {
   PROJECT_TEAM_JOINED: 'person.2',
   [NotificationTypes.RoleMatched]: 'film',
   [NotificationTypes.SavedRoleDeadline]: 'film',
-  [NotificationTypes.SavedSearchMatch]: 'film',
   [NotificationTypes.MessageReceived]: 'bubble.left',
   [NotificationTypes.VerificationApproved]: 'checkmark.seal.fill',
   [NotificationTypes.VerificationRejected]: 'checkmark.seal.fill',

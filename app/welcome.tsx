@@ -19,7 +19,7 @@ import {
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useAccessibilitySettings } from '@/hooks/use-accessibility-settings';
+import { useMotionAllowed } from '@/hooks/use-motion-allowed';
 import { Wordmark } from '@/src/components/Wordmark';
 import { Button, MediaPanel, Text } from '@/src/design/components';
 import { WELCOME_MEDIA } from '@/src/design/intro-scrim';
@@ -101,7 +101,7 @@ function WelcomeScreen() {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const direction = useLayoutDirection();
-  const motionAllowed = !useAccessibilitySettings().reduceMotion;
+  const motionAllowed = useMotionAllowed();
 
   const [frame, setFrame] = useState({ width: window.width, height: window.height });
   const [index, setIndex] = useState(() =>

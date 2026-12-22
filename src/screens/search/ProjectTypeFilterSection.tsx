@@ -23,7 +23,7 @@ import { useProjectTypes } from '@/src/store/project-types';
 // archived nodes. With more than one group, each group's title is followed
 // by an "All <group>" chip (`projectTypeGroup`) and its types
 // (`projectTypeKey`). A filter already applied that the list no longer
-// offers (an old saved search's `projectType`, an archived key or group)
+// offers (an old `projectType`, an archived key or group)
 // stays listed, selected, so it can be seen and cleared.
 //
 // A server without the list (404): the 8 old types (`projectType`), as
