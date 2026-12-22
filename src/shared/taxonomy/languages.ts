@@ -20,15 +20,15 @@ export const TALENT_LANGUAGES = [
 export type TalentLanguage = (typeof TALENT_LANGUAGES)[number];
 
 const LANGUAGE_AR: Record<TalentLanguage, string> = {
-  Arabic: 'العربي',
-  English: 'الإنجليزي',
-  French: 'الفرنساوي',
-  German: 'الألماني',
-  Italian: 'الإيطالي',
-  Spanish: 'الإسباني',
-  Turkish: 'التركي',
-  Russian: 'الروسي',
-  Chinese: 'الصيني',
+  Arabic: 'العربية',
+  English: 'الإنجليزية',
+  French: 'الفرنسية',
+  German: 'الألمانية',
+  Italian: 'الإيطالية',
+  Spanish: 'الإسبانية',
+  Turkish: 'التركية',
+  Russian: 'الروسية',
+  Chinese: 'الصينية',
 };
 
 /** ISO 639-1 codes some older rows carry instead of the name. */
