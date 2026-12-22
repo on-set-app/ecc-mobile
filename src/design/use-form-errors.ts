@@ -61,6 +61,7 @@ import {
 //   </View>
 //   <FormMessage ref={form.messageRef()} message={form.message} />
 //   onPress={() => { if (!form.validate()) return; … }}
+//   onPress={() => { if (!form.validate(['consent'])) return; … }}  // one field
 // =============================================================================
 
 /** The scroll view a form lives in: enough of ScrollView to bring a field into view. */
@@ -103,8 +104,12 @@ export interface FormErrors<F extends string> {
    * rather than on the field's wrapper, which may not be one.
    */
   errorRef(field: F): (node: HostInstance | null) => void;
-  /** Submit: true when the form is good to send; otherwise reveals and reports. */
-  validate(): boolean;
+  /**
+   * Submit: true when the form is good to send; otherwise reveals and reports.
+   * `only` checks just those fields (an action that needs one of them, like
+   * Apple and Google needing the consent tick); the others are left as they are.
+   */
+  validate(only?: readonly F[]): boolean;
   /** A server refusal mapped to this form (see serverErrorToFormErrors). */
   showServerErrors(result: ServerFormErrors<F>): void;
   /**
@@ -260,14 +265,15 @@ export function useFormErrors<F extends string>({
     }, MEASURE_DELAY_MS);
   };
 
-  const validate = () => {
+  const validate = (only?: readonly F[]) => {
+    const scope = only ? order.filter((field) => only.includes(field)) : order;
     revealGeneration.current += 1;
-    const next = revealAll(settled, errors, order);
+    const next = revealAll(settled, errors, scope);
     setState(next);
     // Standing server errors stay shown but do not block: the server judges
     // the resend. Focus and the count still cover everything on screen.
-    if (errorCount(submitBlockers(errors, order)) === 0) return true;
-    reveal(visibleFieldErrors(next, errors, order, values), null);
+    if (errorCount(submitBlockers(errors, scope)) === 0) return true;
+    reveal(visibleFieldErrors(next, errors, scope, values), null);
     return false;
   };
 

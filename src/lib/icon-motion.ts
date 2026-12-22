@@ -105,16 +105,6 @@ export function iconTriggerMotion(
 }
 
 /**
- * Whether an entrance should play when its art mounts. Art that can unmount
- * and remount while its state stays on screen (hidden at big text sizes or
- * in a short landscape window, then shown again on rotate; an error view in
- * between) plays its entrance only the first time it is shown.
- */
-export function entrancePlaysOnMount(input: { entrance: boolean; shownBefore: boolean }): boolean {
-  return input.entrance && !input.shownBefore;
-}
-
-/**
  * The next state of a selectable tile's trigger, evaluated on every render.
  * A tile's icon plays only for a selection the person just made with a
  * press: the press "arms" the tile, and if the render that follows the press

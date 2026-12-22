@@ -3,8 +3,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ScrollViewInstance } from 'react-native';
 
-import { Button, FormMessage, Stack, Text } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
+import { Button, FormCard, FormMessage } from '@/src/design/components';
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { forgotPassword, resetPassword } from '@/src/lib/auth-client';
 import { AUTH_ROUTES } from '@/src/lib/auth-routes';
@@ -28,7 +27,7 @@ import { useLocalizedIssues } from '@/src/screens/auth/use-localized-issues';
 import { useResendCooldown } from '@/src/screens/auth/useResendCooldown';
 
 // =============================================================================
-// Reset password (B1) — /auth/reset, after Forgot password sent a code
+// Reset password (B1; minimal layout 2026-12-22) — /auth/reset, after Forgot password sent a code
 // (`email` param). "We sent a 6-digit code to …", the code (one-time-code
 // autofill; Arabic-Indic digits and spaces are fine, sent normalised), the
 // new password (8–128, Show / Hide) and "Save password": POST
@@ -148,48 +147,26 @@ function ResetPasswordForm({ email }: { email: string }) {
   return (
     <AuthScreen
       title={t('auth.reset.title')}
+      lead={t('auth.reset.lead', { email })}
       onBack={() => safeBack(router, AUTH_ROUTES.Forgot as never)}
       scrollRef={scrollRef}
-      footer={
-        <Button
-          label={t('auth.reset.save')}
-          variant="primary"
-          size="lg"
-          fullWidth
-          loading={submitting}
-          onPress={() => void onSave()}
-        />
-      }
     >
-      <WithPageIllustration kind="envelope">
-        <Text variant="callout" tone="secondary">
-          {t('auth.reset.lead', { email })}
-        </Text>
-      </WithPageIllustration>
-      <Stack gap={4}>
-        <Stack gap={1}>
-          <CodeInput
-            ref={form.inputRef('code')}
-            value={code}
-            onChangeText={(next) => {
-              setCode(next);
-              setCodeRefused(false);
-              setSentAgain(false);
-            }}
-            onBlur={() => form.blur('code')}
-            onSubmitEditing={() => form.focus('password')}
-            returnKeyType="next"
-            readOnly={submitting}
-            helper={sentAgain ? t('auth.code.sentAgain') : undefined}
-            error={form.errorFor('code')}
-          />
-          <ResendButton
-            secondsLeft={cooldown.secondsLeft}
-            busy={resending}
-            emphasized={codeRefused && !waiting}
-            onPress={() => void onResend()}
-          />
-        </Stack>
+      <FormCard>
+        <CodeInput
+          ref={form.inputRef('code')}
+          value={code}
+          onChangeText={(next) => {
+            setCode(next);
+            setCodeRefused(false);
+            setSentAgain(false);
+          }}
+          onBlur={() => form.blur('code')}
+          onSubmitEditing={() => form.focus('password')}
+          returnKeyType="next"
+          readOnly={submitting}
+          helper={sentAgain ? t('auth.code.sentAgain') : undefined}
+          error={form.errorFor('code')}
+        />
         <PasswordInput
           ref={form.inputRef('password')}
           purpose="new"
@@ -203,8 +180,22 @@ function ResetPasswordForm({ email }: { email: string }) {
           helper={t('auth.form.passwordHint')}
           error={form.errorFor('password')}
         />
-        <FormMessage ref={form.messageRef()} message={form.message} />
-      </Stack>
+      </FormCard>
+      <ResendButton
+        secondsLeft={cooldown.secondsLeft}
+        busy={resending}
+        emphasized={codeRefused && !waiting}
+        onPress={() => void onResend()}
+      />
+      <FormMessage ref={form.messageRef()} message={form.message} />
+      <Button
+        label={t('auth.reset.save')}
+        variant="primary"
+        size="lg"
+        fullWidth
+        loading={submitting}
+        onPress={() => void onSave()}
+      />
     </AuthScreen>
   );
 }

@@ -15,7 +15,6 @@ import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import {
   ICON_APPEAR_MOTION,
   ICON_SELECT_MOTION,
-  entrancePlaysOnMount,
   IconEffects,
   IconGlyphs,
   iconMountMotion,
@@ -199,23 +198,4 @@ export function useSelectIconTrigger(selected: boolean): { trigger: number; arm:
     setState((current) => (current.armed ? current : { ...current, armed: true }));
   }, []);
   return { trigger: state.trigger, arm };
-}
-
-/**
- * For art whose AnimatedIcon can unmount and remount while the host stays
- * mounted (PageIllustration hides the art at big text sizes and in short
- * windows): the entrance plays only the first time the
- * art is shown. Spread the result onto AnimatedIcon. `onShown` is also
- * passed on, for a host that must latch higher up.
- */
-export function useFirstEntrance(
-  entrance: boolean,
-  onShown?: () => void,
-): { playOnMount: boolean; onShown: () => void } {
-  const [shownBefore, setShownBefore] = useState(false);
-  const markShown = useCallback(() => {
-    setShownBefore(true);
-    onShown?.();
-  }, [onShown]);
-  return { playOnMount: entrancePlaysOnMount({ entrance, shownBefore }), onShown: markShown };
 }
