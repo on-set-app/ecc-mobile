@@ -11,7 +11,8 @@ One list of rows, each with its icon box and a second line saying where it stand
 | Row | Second line | Does |
 |---|---|---|
 | Profile / account | Edit account information | `/profile-edit` (talent) or `/producer-profile-edit` (producer) |
-| Notifications | On / Off (the device permission; none where the API is missing) | `/notification-tiers` |
+| Notifications (switch) | When off, everything still shows up under the bell in the app (the hint, also read by the switch) | the account's push switch (below) |
+| Notifications on this device | On / Off (the device permission; none where the API is missing) | `/notification-tiers` |
 | Language | the current language | switches to the other language at once (layout direction included); the hint names the target |
 | Dark mode (switch) | On / Off (shown only; the switch announces its state, so there is no hint) | one switch showing the scheme on screen. Until it is touched the app follows the phone (the stored preference stays System); once flipped, Light or Dark is stored and holds, and nothing in the UI returns to following the phone (the owner's choice). A device that already stored Light or Dark keeps it (`src/lib/dark-mode-switch.ts`) |
 | Motion effects (switch) | On (· Liquid Glass where glass is drawn), Reduced · still backgrounds, or reduced by the device's Reduce Motion | `src/store/motion-effects.ts`, with a toast |
@@ -22,7 +23,15 @@ One list of rows, each with its icon box and a second line saying where it stand
 | Terms & privacy | Platform rules | `/legal?tab=terms` |
 | Sign out | End session | `/sign-out` |
 
-No contact details row, and no push On/Off row here yet: that waits for the account's push preference on the backend; today's device permission row stays on Notifications.
+No contact details row.
+
+### The push switch
+
+The Notifications switch is the account's push setting (`GET` / `PATCH /v1/me/notification-settings` `{ pushEnabled }`, contract B8; `src/lib/push-switch.ts`, wired by `src/screens/settings/use-push-switch.ts`). With it off the server sends no push of any kind to the account; bell notifications, the unread count and the badge go on as before, and the device stays registered, so switching back on pushes again at once.
+
+- Read on every focus of Settings. A flip shows at once and is sent; the server's answer stands. The switch is disabled while a change is on its way, and a read that started before a change never overwrites it.
+- A refused change puts the switch back with a toast: the suspended line for `ACCOUNT_SUSPENDED`, otherwise what went wrong ("Couldn't change notifications. Try again.").
+- Until the first read answers, when it fails, and on a server without the route (the read answers 404), there is no switch: one Notifications row with the device's On / Off opens `/notification-tiers`, as before B8. With the switch, that row follows it as "Notifications on this device", so the notification page (the device permission and its turn-on action) is still one tap away.
 
 Then, alone and red with no chevron: **Delete my account** → confirm sheet → `DELETE /v1/me` → toast and sign out. A suspended account gets a sheet pointing to support (`ACCOUNT_SUSPENDED`).
 
@@ -48,19 +57,42 @@ Switch rows (`PrivacySwitchRow` with an icon) put the label and the hint on the 
 
 - Questions as rows (How do applications work?, How do payments work?); a tap opens the answer in a read-only sheet with Done.
 - Report a concern (`/report`).
-- Contact support: Subject and Message, then Submit request (enabled once both are filled). The form clears only when the request is known to have arrived; otherwise what was typed stays.
+- Contact support: Subject (3 to 120 characters, one line) and Message (10 to 2000), then Submit request. Submit checks both as the server will (the counts are taken after the server's own clean-up: control and invisible characters out, then trimmed) and shows what is wrong under each field. Sent: the toast "Request sent" and the form clears; otherwise what was typed stays.
 
 ### How a request is submitted
 
-Both forms submit through `src/lib/support-requests.ts` (`submitSupportRequest`, `submitGeneralConcern`; the hook `src/screens/settings/use-support-requests.ts` wires them to the device). Until the support endpoint (`POST /v1/support`) and general reports (`POST /v1/reports` without a target) exist, the module hands the request to the email app, addressed to support, with the subject and message filled in; with no email app, a sheet gives the address with Copy address. The submit functions return `'sent' | 'handedOff' | 'failed'`; the email handoff is never `'sent'` (the app cannot know the email went out), so no success toast is shown and the form keeps the text. Instead a handoff shows an info toast, "Finish sending it in your email app.", so a safety report is not silently left unsent; it is part of the interim path (raised in the hook on `'handedOff'`) and goes away with the endpoints, which bring the success toasts. The forms themselves never mention email, so moving to the endpoints changes only the module and the hook.
+Both forms submit through `src/lib/support-requests.ts` (`submitSupportRequest`, `submitGeneralConcern`; the hook `src/screens/settings/use-support-requests.ts` wires them to the API and the device). They resolve to `'sent'`, `'handedOff'` or `'failed'` with the refusal, which the form places.
+
+What each form sends (contract B8):
+
+| Form | Request | Body |
+|---|---|---|
+| Contact support | `POST /v1/support` | `{ subject, message }`: the subject on one line, the message with its line breaks (LF), both cleaned and trimmed (`src/shared/dto/safe-text.ts`) |
+| Report a concern | `POST /v1/reports` | `{ subjectType: "GENERAL", reason, notes, consents: [{ kind: "REPORT_GOOD_FAITH", version: "2026-12-21" }] }`, no `subjectId`. The version is kept once, in `REPORT_GOOD_FAITH_CONSENT` (`src/shared/dto/report.ts`) |
+
+Reasons: Suspicious casting → `SUSPICIOUS_CASTING`, Harassment or inappropriate contact → `HARASSMENT`, Misleading profile → `FAKE_PROFILE`, Privacy concern → `PRIVACY_CONCERN`, Other → `OTHER`. Targeted reports (the report sheet and the block fallback) send what they always sent; `CreateReportInput` is a union of the two kinds, and `ReportView.subjectId` is null on a GENERAL report only.
+
+The server may replace contact details in either text with `[hidden]`; the app shows nothing for it.
+
+Refusals:
+
+| Answer | Shown |
+|---|---|
+| 400 `VALIDATION_FAILED` on a field (`params.field`) | that field's line under it (the same words as the client-side check) |
+| 400 `CONSENT_REQUIRED`, `CONSENT_VERSION_UNKNOWN`, `CONSENT_KIND_NOT_ALLOWED` (report) | under the tick box: "Your confirmation couldn't be recorded just now. Try again in a little while." |
+| 429 `RATE_LIMITED` with `retryAfterSeconds` | above the button: "You've sent a few of these lately. You can send another in N minutes" (about N hours past an hour; without the seconds, "a little later") |
+| 403 `ACCOUNT_SUSPENDED` | above the button: the suspended line |
+| no reply, a 5xx, anything else | a toast |
+
+**While B8 is not live.** A server without it answers 404 or 405 on `POST /v1/support` (a gateway's non-JSON 404 / 405 page counts: `apiRequest` keeps its status), and an older `POST /v1/reports` answers 404 / 405 or 400 `VALIDATION_FAILED` on `subjectType`. Then, and only then, the module hands the request to the email app, addressed to support, with the subject and message filled in (the report's subject is "Report a concern: <reason>"); with no email app, a sheet gives the address with Copy address. The handoff is never `'sent'` (the app cannot know the email went out): no success toast, the form keeps the text, and an info toast says "Finish sending it in your email app.", so a safety report is not silently left unsent. Any other failure is a failure, never a handoff. The forms never mention email.
 
 ## Report a concern
 
 **Route:** `/report` · **File:** `app/report.tsx`
 
-- Reason chips (a radio group labelled "Reason", each chip announced checked or not): Suspicious casting, Harassment or inappropriate contact, Misleading profile, Privacy concern, Other; then Describe the concern.
+- Reason chips (a radio group labelled "Reason", each chip announced checked or not): Suspicious casting, Harassment or inappropriate contact, Misleading profile, Privacy concern, Other; then Describe the concern (10 to 1000 characters).
 - A tick box: "I confirm this report is submitted in good faith." (`TickBox`, announced as a checkbox).
-- Submit report, enabled once a reason is picked, the description is filled and the box is ticked. The page goes back only when the report is known to have arrived; otherwise it stays with what was typed. See How a request is submitted above.
+- Submit report checks all three and shows what is missing under each (the chips, the description, the tick box), bringing the first into view. Sent: the toast "Report sent" and the page goes back; otherwise it stays with what was typed. See How a request is submitted above.
 - A concern about one profile, project or message is reported from that screen (the report sheet and `POST /reports`); the page says so.
 
 ## Sign out
