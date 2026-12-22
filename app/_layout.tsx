@@ -18,6 +18,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState, Platform, View } from 'react-native';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -262,6 +263,8 @@ function RootLayoutInner() {
 
   return (
     <SafeAreaProvider>
+    {/* The keyboard rule's engine (KeyboardAvoider, KeyboardScrollView). */}
+    <KeyboardProvider>
     <AccessibilitySettingsProvider>
     <ThemeProvider value={navTheme}>
       <LayoutDirectionProvider>
@@ -274,6 +277,7 @@ function RootLayoutInner() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
     </ThemeProvider>
     </AccessibilitySettingsProvider>
+    </KeyboardProvider>
     </SafeAreaProvider>
   );
 }
@@ -320,8 +324,9 @@ function RootStack() {
       <Stack.Screen name="index" />
       {/* The signed-out entry: the photo slides, Get started and Sign in. */}
       <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
-      <Stack.Screen name="funnel/cats" options={{ animation: forwardAnimation }} />
-      <Stack.Screen name="funnel/skills" options={{ animation: forwardAnimation }} />
+      {/* Retired sign-up steps: redirects into the talent setup. */}
+      <Stack.Screen name="funnel/cats" options={{ animation: 'none' }} />
+      <Stack.Screen name="funnel/skills" options={{ animation: 'none' }} />
       <Stack.Screen name="legal" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="auth" />
       <Stack.Screen name="role" options={{ animation: 'fade', gestureEnabled: false }} />
@@ -329,6 +334,7 @@ function RootStack() {
       <Stack.Screen name="talent-onboarding" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="guardian-setup" options={{ animation: forwardAnimation, gestureEnabled: false }} />
       <Stack.Screen name="producer-onboarding" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="setup-done" options={{ animation: 'fade', gestureEnabled: false }} />
       <Stack.Screen name="profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="profile-work-types" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="profile-playing-age" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />

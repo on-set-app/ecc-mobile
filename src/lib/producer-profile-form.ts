@@ -21,27 +21,30 @@ import type { ProducerWizardMode } from './producer-onboarding-flow';
 import { normalizeSocialInput } from './social-links';
 
 // =============================================================================
-// The producer sign-up profile step, checked field by field (round 4, F) and
-// turned into the create request (set 3, contract §5.1/§5.4). Returns copy
-// keys per field — the screen translates them and useFormErrors decides when
-// each is shown. Pure.
+// The producer setup form ("Producer information" with the company details),
+// checked field by field (round 4, F) and turned into the create request
+// (set 3, contract §5.1/§5.4). Returns copy keys per field — the screen
+// translates them and useFormErrors decides when each is shown. Pure.
 // =============================================================================
 
-/** Screen order (contract §5.3): the required answers, then the optional ones. */
+/** Screen order, so the first error is the topmost. */
 export const PRODUCER_PROFILE_FIELDS = [
+  'accountType',
   'companyName',
+  'website',
   'contactName',
   'jobTitle',
   'phone',
   'location',
   'about',
-  'website',
   'socialLinks',
+  'portfolioLink',
 ] as const;
 
 export type ProducerProfileField = (typeof PRODUCER_PROFILE_FIELDS)[number];
 
 export const PRODUCER_PROFILE_ERROR_COPY = {
+  accountType: 'setup.producer.errors.accountType',
   companyName: 'producerWizard.errors.companyName',
   contactName: 'producerWizard.errors.contactName',
   jobTitle: 'producerWizard.errors.jobTitle',
@@ -50,6 +53,7 @@ export const PRODUCER_PROFILE_ERROR_COPY = {
   phone: 'validation.phone.invalidFormat',
   about: 'producerWizard.errors.about',
   socialLinks: 'producerWizard.errors.socialLinks',
+  portfolioLink: 'setup.producer.errors.portfolio',
 } as const satisfies Record<ProducerProfileField, string>;
 
 /** A website or portfolio link that gives out a phone number (B3b). */
@@ -63,7 +67,7 @@ export type ProducerSocialRaw = Readonly<Partial<Record<SocialPlatform, string>>
 
 export interface ProducerProfileDraft {
   readonly group: ProducerAccountGroup | null;
-  /** The type picked on the type step; null when none was picked. */
+  /** The type picked with the group; null when none was picked. */
   readonly accountTypeKey: string | null;
   readonly companyName: string;
   readonly contactName: string;
@@ -75,6 +79,8 @@ export interface ProducerProfileDraft {
   readonly phone: string;
   readonly about: string;
   readonly socialRaw: ProducerSocialRaw;
+  /** One link to the producer's work (B3b portfolioLinks); optional. */
+  readonly portfolioLink: string;
 }
 
 /**
@@ -150,6 +156,7 @@ export function producerProfileIssues(
   options: { readonly contactPerson: boolean },
 ): Partial<Record<ProducerProfileField, string>> {
   const issues: Partial<Record<ProducerProfileField, string>> = {};
+  if (!input.group) issues.accountType = PRODUCER_PROFILE_ERROR_COPY.accountType;
   if (input.companyName.trim().length < COMPANY_NAME_MIN) {
     issues.companyName = PRODUCER_PROFILE_ERROR_COPY.companyName;
   }
@@ -169,6 +176,8 @@ export function producerProfileIssues(
   if (invalidProducerSocialPlatforms(input.socialRaw).length > 0) {
     issues.socialLinks = PRODUCER_PROFILE_ERROR_COPY.socialLinks;
   }
+  if (!isOptionalWebsiteValid(input.portfolioLink)) issues.portfolioLink = PRODUCER_PROFILE_ERROR_COPY.portfolioLink;
+  else if (linkGivesOutPhone(input.portfolioLink)) issues.portfolioLink = PRODUCER_LINK_PHONE_COPY;
   return issues;
 }
 
@@ -177,7 +186,8 @@ export function producerProfileIssues(
  *   legacy  — the set-2 body: `companyType` and none of the set-3 fields;
  *   current — `accountGroup` (never `companyType`: exactly one is allowed),
  *             the resolved type, the contact person for organisations, and
- *             the optional extras only when filled in.
+ *             the optional extras (about, social links, the portfolio
+ *             link) only when filled in.
  */
 export function buildCreateProducerProfile(
   draft: ProducerProfileDraft,
@@ -213,6 +223,8 @@ export function buildCreateProducerProfile(
     if (about.length > 0) body.about = about;
     const socialLinks = toProducerSocialLinks(draft.socialRaw);
     if (socialLinks.length > 0) body.socialLinks = socialLinks;
+    const portfolio = draft.portfolioLink.trim();
+    if (portfolio.length > 0) body.portfolioLinks = [portfolio];
   }
   for (const key of Object.keys(body)) if (body[key] === undefined) delete body[key];
   return body;

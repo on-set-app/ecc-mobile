@@ -25,6 +25,7 @@ const VALID: ProducerProfileDraft = {
   phone: '1012345678',
   about: '',
   socialRaw: {},
+  portfolioLink: '',
 };
 
 describe('producerProfileIssues', () => {
@@ -45,10 +46,13 @@ describe('producerProfileIssues', () => {
           phone: '12',
           about: 'x'.repeat(1001),
           socialRaw: { INSTAGRAM: 'https://tiktok.com/@a' },
+          group: null,
+          portfolioLink: 'nope',
         },
         { contactPerson: true },
       ),
     ).toEqual({
+      accountType: 'setup.producer.errors.accountType',
       companyName: 'producerWizard.errors.companyName',
       contactName: 'producerWizard.errors.contactName',
       jobTitle: 'producerWizard.errors.jobTitle',
@@ -57,6 +61,7 @@ describe('producerProfileIssues', () => {
       phone: 'validation.phone.invalidFormat',
       about: 'producerWizard.errors.about',
       socialLinks: 'producerWizard.errors.socialLinks',
+      portfolioLink: 'setup.producer.errors.portfolio',
     });
   });
 
@@ -182,5 +187,34 @@ describe('linkGivesOutPhone (B3b)', () => {
     expect(producerProfileIssues({ ...VALID, website: 'https://wa.me/201001234567' }, { contactPerson: true })).toEqual({
       website: 'producerWizard.errors.linkPhone',
     });
+  });
+});
+
+describe('the setup form\'s portfolio link', () => {
+  it('is sent as a one-link portfolioLinks only when filled, and the body passes the schema', () => {
+    const filled = buildCreateProducerProfile(
+      { ...VALID, portfolioLink: ' https://vimeo.com/studio ' },
+      { mode: 'current', taxonomy: SEED },
+    );
+    expect(filled.portfolioLinks).toEqual(['https://vimeo.com/studio']);
+    expect(CreateProducerProfileInput.safeParse(filled).success).toBe(true);
+    const empty = buildCreateProducerProfile(VALID, { mode: 'current', taxonomy: SEED });
+    expect(empty).not.toHaveProperty('portfolioLinks');
+    expect(CreateProducerProfileInput.safeParse(empty).success).toBe(true);
+  });
+
+  it('is never sent to a set-2 server', () => {
+    const legacy = buildCreateProducerProfile(
+      { ...VALID, portfolioLink: 'https://vimeo.com/studio' },
+      { mode: 'legacy', taxonomy: SEED },
+    );
+    expect(legacy).not.toHaveProperty('portfolioLinks');
+    expect(CreateProducerProfileInput.safeParse(legacy).success).toBe(true);
+  });
+
+  it('refuses a link that gives out a phone number, under the portfolio field', () => {
+    expect(
+      producerProfileIssues({ ...VALID, portfolioLink: 'https://wa.me/201001234567' }, { contactPerson: true }),
+    ).toEqual({ portfolioLink: 'producerWizard.errors.linkPhone' });
   });
 });

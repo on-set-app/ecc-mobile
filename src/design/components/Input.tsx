@@ -11,15 +11,13 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { inputTextAlign } from '../../i18n/direction';
+import { FIELD_MIN_HEIGHT, INPUT_MAX_FONT_SCALE, ROW_VALUE_MIN_HEIGHT, inputTextLayout } from '../input-text';
 import { useLayoutDirection } from '../../i18n/layout-direction-context';
 import { fontFamilyFor, radius, space, typography } from '../tokens';
 import { useTheme } from '../theme';
 import { FieldFootnote } from './FormErrors';
 import { Text } from './Text';
 
-const FIELD_MIN_HEIGHT = 50;
-/** A form-card row's value: one line of the callout style. */
-const ROW_VALUE_MIN_HEIGHT = typography.scale.callout.lineHeight + 4;
 const MULTILINE_MIN_HEIGHT = 72;
 
 interface Props extends TextInputProps {
@@ -81,6 +79,11 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
   // centred), so a caller's taller input overflowed it and the placeholder
   // spilled above the border. Multiline grows the box and top-aligns text.
   const multiline = rest.multiline === true;
+  const locale = i18n.language === 'en' ? 'en' : 'ar';
+  // Single line: no line height (it pushes iOS text off centre); the input
+  // fills the box and the platform centres it. Multiline: the language's
+  // line height, text from the top (src/design/input-text.ts).
+  const textLayout = inputTextLayout(multiline, locale);
   const row = appearance === 'row';
 
   // ON-SET 2: the outline identifies the control (borderControl, 1.5 pt,
@@ -127,18 +130,18 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
       >
         {prefix ? (
           // Render prefix as a raw RNText (not the design Text variant) so we
-          // can set fontSize/fontWeight/lineHeight/paddingVertical to EXACTLY
-          // match the TextInput. Variant inheritance was making the prefix
-          // sit on a slightly different baseline + a different effective
-          // weight than the user-typed digits, which read as a noticeable
-          // misalignment on real devices.
+          // can set fontSize/fontWeight/paddingVertical to EXACTLY match the
+          // TextInput. Variant inheritance was making the prefix sit on a
+          // slightly different baseline + a different effective weight than
+          // the user-typed digits, which read as a noticeable misalignment
+          // on real devices. Like the single-line input it has no line
+          // height of its own: both are the font's line, centred in the row.
           <RNText
-            maxFontSizeMultiplier={1.6}
+            maxFontSizeMultiplier={INPUT_MAX_FONT_SCALE}
             style={{
               marginEnd: prefixVariant === 'inline-content' ? space[1] : space[2],
-              fontFamily: fontFamilyFor(i18n.language === 'en' ? 'en' : 'ar'),
+              fontFamily: fontFamilyFor(locale),
               fontSize: typography.scale.callout.size,
-              lineHeight: typography.scale.callout.lineHeight,
               color:
                 prefixVariant === 'inline-content'
                   ? theme.text.primary
@@ -170,14 +173,13 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
             onBlur?.(e);
           }}
           placeholderTextColor={theme.text.tertiary}
-          maxFontSizeMultiplier={1.6}
-          textAlignVertical={multiline ? 'top' : rest.textAlignVertical}
+          maxFontSizeMultiplier={INPUT_MAX_FONT_SCALE}
           style={[
             {
               flex: 1,
-              fontFamily: fontFamilyFor(i18n.language === 'en' ? 'en' : 'ar'),
+              ...textLayout,
+              fontFamily: fontFamilyFor(locale),
               fontSize: typography.scale.callout.size,
-              lineHeight: typography.scale.callout.lineHeight,
               color: theme.text.primary,
               // A TextInput aligns physically, and unset it follows the
               // device language on iOS — pin it to the app's start side.

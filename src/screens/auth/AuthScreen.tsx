@@ -1,8 +1,8 @@
 import type { ReactNode, RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { View, type ScrollViewInstance } from 'react-native';
 
-import { BackGlyph, KeyboardAvoider, RoundButton, ScreenShell, Stack, Text } from '@/src/design/components';
+import { BackGlyph, KeyboardAvoider, KeyboardScrollView, RoundButton, ScreenShell, Stack, Text } from '@/src/design/components';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 
 // =============================================================================
@@ -43,9 +43,8 @@ export function AuthScreen({ title, lead, onBack, actions, scrollRef, bottom, fo
   return (
     <ScreenShell>
       <KeyboardAvoider>
-        <ScrollView
+        <KeyboardScrollView
           ref={scrollRef}
-          keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             flexGrow: 1,
             paddingHorizontal: space[4],
@@ -92,7 +91,7 @@ export function AuthScreen({ title, lead, onBack, actions, scrollRef, bottom, fo
               {bottom}
             </>
           ) : null}
-        </ScrollView>
+        </KeyboardScrollView>
         {footer ? (
           <View style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[4], gap: space[2] }}>
             {footer}

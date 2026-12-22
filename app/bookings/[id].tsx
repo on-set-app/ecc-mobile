@@ -9,6 +9,7 @@ import {
   Button,
   FloatingActionBar,
   Input,
+  KeyboardScrollView,
   ListGroup,
   ListRow,
   RatingInput,
@@ -666,7 +667,7 @@ function BookingDetailScreen() {
         />
       }
     >
-      <ScrollView
+      <KeyboardScrollView
         scrollIndicatorInsets={primary ? barInset.scrollIndicatorInsets : undefined}
         contentContainerStyle={{
           paddingHorizontal: space[4],
@@ -775,7 +776,7 @@ function BookingDetailScreen() {
             / Mandy / StarNow) all ship verified work history on the
             profile instead. The new entry points are the View Profile
             chips on the role / application detail. */}
-      </ScrollView>
+      </KeyboardScrollView>
     </ProjectPage>
   );
 }

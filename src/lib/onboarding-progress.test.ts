@@ -1,24 +1,25 @@
 import {
   EMPTY_BASICS_DRAFT,
-  initialTalentOnboardingStep,
   parseProgress,
   serialiseProgress,
 } from './onboarding-progress';
 
-const STEPS = 3;
+const STEPS = 4;
 
 describe('parseProgress', () => {
   it('round-trips what the wizard saved', () => {
     const progress = {
       step: 1,
       basics: {
+        displayName: 'Salma',
         dob: '1995-04-02',
         gender: 'FEMALE',
         governorate: 'Aswan',
-        typedName: 'Salma',
-        heightCm: '168',
-        weightKg: '',
+        city: null,
         phone: '01012345678',
+        heightCm: '168',
+        playingAgeMin: '22',
+        playingAgeMax: '30',
       },
     };
     expect(parseProgress(serialiseProgress(progress), STEPS)).toEqual(progress);
@@ -58,15 +59,13 @@ describe('parseProgress', () => {
     const old = '{"step":0,"basics":{"dob":"1995-04-02","gender":"MALE","governorate":"Cairo","typedName":"","heightCm":"","weightKg":""}}';
     expect(parseProgress(old, STEPS)?.basics.phone).toBe('');
   });
-});
 
-
-describe('initialTalentOnboardingStep', () => {
-  it.each([0, 1, 2])('requires Basics for a missing profile even with saved step %s', (step) => {
-    expect(initialTalentOnboardingStep(false, { step, basics: EMPTY_BASICS_DRAFT })).toBe(0);
-  });
-  it('resumes optional steps only after the server confirms the profile exists', () => {
-    expect(initialTalentOnboardingStep(true, null)).toBe(1);
-    expect(initialTalentOnboardingStep(true, { step: 2, basics: EMPTY_BASICS_DRAFT })).toBe(2);
+  it('keeps the name typed in an older build as the display name, and drops the weight', () => {
+    const old = '{"step":1,"basics":{"dob":"1995-04-02","gender":"MALE","governorate":"Cairo","typedName":"Omar","heightCm":"180","weightKg":"80","phone":""}}';
+    const basics = parseProgress(old, STEPS)?.basics;
+    expect(basics?.displayName).toBe('Omar');
+    expect(basics).not.toHaveProperty('weightKg');
+    expect(basics).not.toHaveProperty('typedName');
   });
 });
+

@@ -63,6 +63,17 @@
 </MediaPanel>
 ```
 
+## Keyboard and fields
+
+One behaviour on iOS and Android, for every screen and sheet with a text field (`src/design/components/KeyboardAvoider.tsx`, on `react-native-keyboard-controller`):
+
+- **The form area shrinks above the keyboard.** Wrap the screen's body in `KeyboardAvoider` (the frames `AuthScreen`, `SettingsPage`, `ProjectPage` and `FormSheet` already are) and put the fields in `KeyboardScrollView`.
+- **The focused field is always in view**, 24 clear of the keyboard or of the bar riding on it, when the keyboard opens, when focus moves and when a multiline field grows. The content stays scrollable while the keyboard is open, and a tap on a button lands on the first touch.
+- **The main button:** a pinned bottom action (`BottomBar`, an `AuthScreen` footer, a sheet's footer, the chat composer) is the avoider's last child and rides above the keyboard. A button inside the form scrolls with it. The floating dock (`FloatingActionBar`) steps aside while the keyboard is up. A sheet's bar verb stays in its bar.
+- A list under a search field (tabs, pickers) sits in a `KeyboardAvoider` too, so its last rows stay reachable.
+- Never import React Native's `KeyboardAvoidingView` or set a `keyboardVerticalOffset`: `src/design/keyboard-usage.test.ts` fails.
+- **Field text:** a single-line field has no `lineHeight` (on iOS it pushes the text below centre); the input fills its box and the platform centres the font's line, which leaves room for Arabic marks at the largest text size. A multiline field keeps the language's line height and starts at the top. Raw `TextInput` lives only in `Input`, `SearchField` and the chat composer (`src/design/input-text.ts`).
+
 ## Noise budget
 
 - **Say each thing once per screen.** A status, a date or a fee appears on the most specific element only.

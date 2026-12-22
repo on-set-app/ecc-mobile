@@ -36,6 +36,7 @@ import { LOCATION_PICK_MODES } from '@/src/lib/location-search';
 import { SIGNED_IN_GATE_HREF } from '@/src/lib/route-access';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import { setUpGuardianProfile } from '@/src/lib/talent-client';
+import { valueLabelKey } from '@/src/lib/value-lists';
 import { AuthScreen } from '@/src/screens/auth/AuthScreen';
 import { LocationField } from '@/src/screens/location/LocationField';
 import { FieldBlock } from '@/src/screens/projects/RoleFormFields';
@@ -249,7 +250,8 @@ function GuardianSetupForm({ accountName }: { accountName: string }) {
             onChange={setGender}
             options={RoleGenderValues.map((value) => ({
               value,
-              label: t(`wizard.basics.genderOptions.${value}`),
+              // The value lists' labels: the key this used before did not exist.
+              label: t(valueLabelKey('gender', value)),
             }))}
           />
         </FieldBlock>
