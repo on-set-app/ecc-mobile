@@ -3589,6 +3589,7 @@
     "subject": "Subject",
     "message": "Message",
     "submit": "Submit request",
+    "finishInEmailApp": "Finish sending it in your email app.",
     "noMailTitle": "No email app found",
     "noMailBody": "Write to us at {{email}}.",
     "copyEmail": "Copy address",

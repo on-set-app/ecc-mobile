@@ -3853,6 +3853,7 @@
     "subject": "الموضوع",
     "message": "الرسالة",
     "submit": "إرسال الطلب",
+    "finishInEmailApp": "كمّل الإرسال من تطبيق الإيميل.",
     "noMailTitle": "مفيش تطبيق إيميل",
     "noMailBody": "ابعتلنا على {{email}}.",
     "copyEmail": "انسخ العنوان",

@@ -16,8 +16,10 @@ import {
 // =============================================================================
 // The submit actions of Help & support and Report a concern, wired to the
 // device (src/lib/support-requests.ts), resolving to the submit outcome.
-// While requests are handed to the email app, a device with no email app
-// gets a sheet with the support address and Copy (outcome 'failed').
+// While requests are handed to the email app, a handoff says to finish
+// sending there (an info toast, never a success), and a device with no
+// email app gets a sheet with the support address and Copy (outcome
+// 'failed').
 // =============================================================================
 
 export function useSupportRequests(): {
@@ -57,8 +59,13 @@ export function useSupportRequests(): {
     },
   };
 
+  const sayIfHandedOff = (outcome: SubmitOutcome): SubmitOutcome => {
+    if (outcome === 'handedOff') toast.showInfo(t('support.finishInEmailApp'));
+    return outcome;
+  };
+
   return {
-    submitSupportRequest: (request) => submitSupportRequest(request, deps),
-    submitGeneralConcern: (concern) => submitGeneralConcern(concern, deps),
+    submitSupportRequest: (request) => submitSupportRequest(request, deps).then(sayIfHandedOff),
+    submitGeneralConcern: (concern) => submitGeneralConcern(concern, deps).then(sayIfHandedOff),
   };
 }
