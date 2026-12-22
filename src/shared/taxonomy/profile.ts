@@ -45,14 +45,14 @@ export function talentTabs(categories: readonly string[]): ProfileTab[] {
 export const BRAND_CATEGORY_LABELS: Readonly<
   Record<BrandCategory, { readonly en: string; readonly ar: string }>
 > = {
-  FOOD_DRINKS: { en: 'Food & drinks', ar: 'أكل ومشروبات' },
-  TELECOM: { en: 'Telecom', ar: 'اتصالات' },
-  BANKING: { en: 'Banking', ar: 'بنوك' },
-  CARS: { en: 'Cars', ar: 'عربيات' },
-  BEAUTY: { en: 'Beauty', ar: 'تجميل' },
-  FASHION: { en: 'Fashion', ar: 'موضة' },
-  TECH: { en: 'Tech', ar: 'تكنولوجيا' },
-  OTHER: { en: 'Other', ar: 'حاجة تانية' },
+  FOOD_DRINKS: { en: 'Food & drinks', ar: 'الأغذية والمشروبات' },
+  TELECOM: { en: 'Telecom', ar: 'الاتصالات' },
+  BANKING: { en: 'Banking', ar: 'الخدمات المصرفية' },
+  CARS: { en: 'Cars', ar: 'السيارات' },
+  BEAUTY: { en: 'Beauty', ar: 'التجميل' },
+  FASHION: { en: 'Fashion', ar: 'الأزياء' },
+  TECH: { en: 'Tech', ar: 'التكنولوجيا' },
+  OTHER: { en: 'Other', ar: 'أخرى' },
 };
 
 /**

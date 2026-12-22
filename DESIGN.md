@@ -91,7 +91,7 @@ One behaviour on iOS and Android, for every screen and sheet with a text field (
 
 ## Copy and consent
 
-- Every string is in `en.json` and `ar.json` (Egyptian Arabic, Latin digits). The locale parity test holds both files to the same keys.
+- Every string is in `en.json` and `ar.json` (formal Modern Standard Arabic, Latin digits; glossary in `docs/i18n/ar-style.md`). The locale parity test holds both files to the same keys.
 - Consent is a sentence under the action, not a checkbox gate, unless the law or the product requires an explicit tick.
 - **Stored ticks.** Apply, submitting a project, sending an offer, filing a report and confirming a plan each ask for their ticks (`ConsentTicks`, one `TickBox` per tick) right above the action, and the action's button waits for them. A tick is stored by the server with the version of its wording; the wording lives in the locale files per kind and version (`consents.ticks.<KIND>.<version>`), so a new wording is a new version beside the old one, never an edit of it.
 - **Plans cost nothing.** FREE and PRO are chosen in the app; no price, payment, receipt or trial is shown anywhere, and every plan screen says that nothing is charged.

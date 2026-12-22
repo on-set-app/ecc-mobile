@@ -42,7 +42,7 @@ describe('seed Arabic label overrides', () => {
     expect(index.get('بوكس')?.label.ar).toBe('ملاكمة');
     expect(index.get('بكاء عند الطلب')?.label.ar).toBe('بكاء عند الطلب');
     const drive = SKILL_TAXONOMY_SEED.groups.find((g) => g.slug === 'drive');
-    expect(drive?.name.ar).toBe('السواقة');
+    expect(drive?.name.ar).toBe('القيادة');
     const sport = SKILL_TAXONOMY_SEED.groups.find((g) => g.slug === 'sport');
     expect(sport?.sections.map((s) => s.title?.ar)).toEqual([
       'رياضات عامة',

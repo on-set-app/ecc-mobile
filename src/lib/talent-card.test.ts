@@ -266,7 +266,7 @@ describe('placeLine', () => {
   it('reads "Cairo · Active today" in the UI language', () => {
     expect(plain(placeLine({ row: ROW, reel: null }, tEn, 'en'))).toBe('Cairo · Active today');
     expect(plain(placeLine({ row: ROW, reel: null }, tAr, 'ar'))).toBe(
-      'القاهرة · آخر نشاط النهارده',
+      'القاهرة · نشط اليوم',
     );
   });
 
@@ -308,7 +308,7 @@ describe('talentCardA11yLabel', () => {
   it('uses the Arabic comma and Latin digits in Arabic', () => {
     const label = talentCardA11yLabel({ row: ROW, reel: { durationSec: 48 } }, tAr, 'ar');
     expect(plain(label)).toBe(
-      'Nour Hassan، موثّق، ممثل · 25–34، القاهرة · آخر نشاط النهارده، تقييم 4.8 من 3، شوريل، 0:48',
+      'Nour Hassan، موثّق، ممثل · 25–34، القاهرة · نشط اليوم، تقييم 4.8 من 3، شريط الأعمال، 0:48',
     );
     expect(label).not.toMatch(/[٠-٩]/);
   });

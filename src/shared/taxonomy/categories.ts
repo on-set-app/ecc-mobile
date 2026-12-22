@@ -45,31 +45,31 @@ export const CATEGORY_META: readonly CategoryMeta[] = [
     value: 'COMMERCIAL_TALENT',
     iconPath: 'm3 11 18-5v12L3 14v-3zM11.6 16.8a3 3 0 1 1-5.8-1.6',
     label: { ar: 'وجه إعلاني', en: 'Commercial Talent' },
-    blurb: { ar: 'إعلانات للتلفزيون والأونلاين', en: 'TV and online commercials' },
+    blurb: { ar: 'إعلانات للتلفزيون والإنترنت', en: 'TV and online commercials' },
   },
   {
     value: 'FASHION_MODEL',
     iconPath: CAMERA_PATH,
-    label: { ar: 'موديل فاشون / إديتوريال', en: 'Fashion / editorial modeling' },
-    blurb: { ar: 'عروض أزياء ولوك بوك وجلسات تصوير', en: 'Runway, lookbooks, editorial shoots' },
+    label: { ar: 'عرض أزياء / تصوير تحريري', en: 'Fashion / editorial modeling' },
+    blurb: { ar: 'عروض أزياء وكتالوجات وجلسات تصوير', en: 'Runway, lookbooks, editorial shoots' },
   },
   {
     value: 'BEAUTY_MODEL',
     symbol: 'sparkles',
-    label: { ar: 'موديل بيوتي', en: 'Beauty modeling' },
+    label: { ar: 'عرض منتجات التجميل', en: 'Beauty modeling' },
     blurb: { ar: 'مكياج وعناية بالبشرة والشعر', en: 'Makeup, skincare and hair' },
   },
   {
     value: 'FITNESS_MODEL',
     symbol: 'dumbbell',
-    label: { ar: 'موديل فيتنس / رياضة', en: 'Fitness / sports modeling' },
-    blurb: { ar: 'لبس رياضي وتصوير رياضي', en: 'Sportswear and active shoots' },
+    label: { ar: 'عرض أزياء رياضية / لياقة', en: 'Fitness / sports modeling' },
+    blurb: { ar: 'ملابس رياضية وتصوير رياضي', en: 'Sportswear and active shoots' },
   },
   {
     value: 'PARTS_MODEL',
     symbol: 'paintbrush',
-    label: { ar: 'موديل أجزاء', en: 'Parts modeling' },
-    blurb: { ar: 'لقطات قريبة للإيدين والرجلين والشعر', en: 'Hands, feet, hair close-ups' },
+    label: { ar: 'عرض أجزاء الجسم', en: 'Parts modeling' },
+    blurb: { ar: 'لقطات قريبة لليدين والقدمين والشعر', en: 'Hands, feet, hair close-ups' },
   },
   {
     value: 'CONTENT_CREATOR',
@@ -77,7 +77,7 @@ export const CATEGORY_META: readonly CategoryMeta[] = [
       'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2',
     label: { ar: 'صانع محتوى', en: 'Content Creator' },
     blurb: {
-      ar: 'محتوى سوشيال ميديا بالكلام قدّام الكاميرا',
+      ar: 'محتوى لمواقع التواصل بالتحدث أمام الكاميرا',
       en: 'Social content — talks to camera',
     },
   },
@@ -93,7 +93,7 @@ export const CATEGORY_META: readonly CategoryMeta[] = [
     value: 'EXTRA',
     iconPath:
       'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
-    label: { ar: 'كومبارس', en: 'Extra / Background' },
+    label: { ar: 'مجاميع', en: 'Extra / Background' },
     blurb: { ar: 'ظهور في الخلفية ومشاهد المجاميع', en: 'Background and crowd scenes' },
   },
   {
@@ -101,8 +101,8 @@ export const CATEGORY_META: readonly CategoryMeta[] = [
     // offers (src/lib/talent-types.ts); the kind is a detail on the profile.
     value: 'MODEL',
     iconPath: CAMERA_PATH,
-    label: { ar: 'موديل', en: 'Model' },
-    blurb: { ar: 'فاشون وتصوير منتجات وكتالوجات', en: 'Fashion, products, catalogue' },
+    label: { ar: 'عارض أزياء', en: 'Model' },
+    blurb: { ar: 'أزياء وتصوير منتجات وكتالوجات', en: 'Fashion, products, catalogue' },
   },
 ];
 

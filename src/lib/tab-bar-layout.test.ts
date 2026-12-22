@@ -84,7 +84,7 @@ const MEASURED_LABELS: Record<'en' | 'ar', Record<string, { text: string; width:
     'tabs.account': { text: 'Account', width: 45.4 },
   },
   ar: {
-    'tabs.today': { text: 'النهارده', width: 32.3 },
+    'tabs.today': { text: 'اليوم', width: 21.7 },
     'tabs.roles': { text: 'الأدوار', width: 25.3 },
     'tabs.messagesTab': { text: 'الرسائل', width: 32.3 },
     'tabs.profileTab': { text: 'ملفي', width: 22.7 },
