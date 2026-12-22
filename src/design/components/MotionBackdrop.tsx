@@ -10,17 +10,18 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { useMotionAllowed } from '@/hooks/use-motion-effects';
+import { useAccessibilitySettings } from '@/hooks/use-accessibility-settings';
 
 import { motion } from '../tokens';
 
 // =============================================================================
 // MotionBackdrop — a moving background image behind a calm, low-content
-// screen (welcome, sign-in, success; DESIGN.md, Motion). The photo drifts
+// screen (welcome, sign-in, success; DESIGN.md, Motion). A photo drifts
 // slowly — scale 1.01 → 1.09 and a 7 pt rise over 13 s, there and back —
-// and an animated image (GIF / animated WebP) plays. With Reduce Motion or
-// Motion effects off it is still: `stillSource` (or the first frame) with
-// no drift.
+// and an animated image (GIF / animated WebP) plays. A texture that moves
+// by itself (TextureBackdrop) turns the drift off. With the system Reduce
+// Motion setting on it is still: `stillSource` (or the first frame) with no
+// drift. The in-app Motion effects switch does not hold it.
 //
 // Decorative only: it is hidden from screen readers and never carries text.
 // Lay text over it on a surface or a scrim that holds contrast by itself.
@@ -35,14 +36,25 @@ export interface MotionBackdropProps {
   stillSource?: ImageSource | number;
   /** Where the image is anchored when cropped (expo-image contentPosition). */
   contentPosition?: 'center' | 'top' | 'bottom';
+  /** The slow drift; off for a texture whose own frames move. On by default. */
+  drift?: boolean;
+  /** The image's opacity over what lies behind it. */
+  opacity?: number;
 }
 
-export function MotionBackdrop({ source, stillSource, contentPosition = 'center' }: MotionBackdropProps) {
-  const allowed = useMotionAllowed();
+export function MotionBackdrop({
+  source,
+  stillSource,
+  contentPosition = 'center',
+  drift: drifts = true,
+  opacity = 1,
+}: MotionBackdropProps) {
+  // Only the system setting holds it still (DESIGN.md, Motion).
+  const allowed = !useAccessibilitySettings().reduceMotion;
   const drift = useSharedValue(0);
 
   useEffect(() => {
-    if (!allowed) {
+    if (!allowed || !drifts) {
       cancelAnimation(drift);
       drift.value = 0;
       return;
@@ -53,7 +65,7 @@ export function MotionBackdrop({ source, stillSource, contentPosition = 'center'
       true,
     );
     return () => cancelAnimation(drift);
-  }, [allowed, drift]);
+  }, [allowed, drift, drifts]);
 
   const style = useAnimatedStyle(() => {
     const { fromScale, toScale, rise } = motion.drift;
@@ -70,9 +82,9 @@ export function MotionBackdrop({ source, stillSource, contentPosition = 'center'
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}
+      style={[StyleSheet.absoluteFill, { overflow: 'hidden', opacity }]}
     >
-      <Animated.View style={[StyleSheet.absoluteFill, allowed ? style : null]}>
+      <Animated.View style={[StyleSheet.absoluteFill, allowed && drifts ? style : null]}>
         <Image
           source={allowed ? source : (stillSource ?? source)}
           autoplay={allowed}

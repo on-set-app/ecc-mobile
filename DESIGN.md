@@ -21,7 +21,8 @@
 ## Layout rules
 
 - **Lead with the answer.** A detail screen puts the deciding facts in one line under the title. Secondary facts follow as fact rows: label leading, value trailing.
-- **Shared parts:** `Section` (a titled block with an optional trailing text action), `ListGroup` and `ListRow` (rows 63 high, with an optional leading `IconBox`; fact rows 44), `ListGroupCell` (the same card drawn a row at a time inside a `FlatList`, for a long paged list such as the inbox), `Tile` (a glass card with a photo, for a role or a project; a placeholder stands in for a missing photo, and an accessory such as the bookmark sits in its bottom-end corner), `Hero` (the large photo with its chips, counter, paging and action), `Chip`, `Tag`, `Segment` (segmented tabs with a raised thumb), `SearchField`, `Button`, `RoundButton`, `TickBox` (a tick box row: the box leading, its sentence beside it, the whole row one checkbox at least 48 high; never glass).
+- **Shared parts:** `Section` (a titled block with an optional trailing text action), `ListGroup` and `ListRow` (rows 63 high, with an optional leading `IconBox`; fact rows 44), `ListGroupCell` (the same card drawn a row at a time inside a `FlatList`, for a long paged list such as the inbox), `Tile` (a glass card with a photo, for a role or a project; a placeholder stands in for a missing photo, and an accessory such as the bookmark sits in its bottom-end corner), `Hero` (the large photo with its chips, counter, paging and action), `Chip`, `Tag`, `Segment` (segmented tabs with a raised thumb), `SearchField`, `Button`, `RoundButton`, `TickBox` (a tick box row: the box leading, its sentence beside it, the whole row one checkbox at least 48 high; never glass), `EmptyState` (an empty or failed list: one glass card with one ink sentence and at most one gold text button, or `inline`, one muted centred phrase inside a list's own card), `SuccessScreen` (the event in the header, the ivory glass circle with its check, the result, one line, one gold button, on the moving texture).
+- **No illustrations.** A header leads with its title; an empty list says so in an `EmptyState`; a success is the `SuccessScreen`.
 - **No spec-sheet grids** of icon, label and value cells. **No hero-metric blocks**; counts go into a sentence. **No small label above a heading.**
 - Spacing: 16 screen margin, 12 inside a section, 24 between groups, 32 between sections.
 - Corners (`radius`): icon box 13, media inside a tile 14, field 16, search 18, tile 20, segmented track 22, card 23, button and hero 25, sheet 30, tab bar 35, pills for chips and tags.
@@ -47,8 +48,11 @@
   action={<OverlayPill … />}
 />
 
-// A still-or-drifting photo behind a welcome or empty screen (still with motion off).
+// A still-or-drifting photo behind a welcome screen (still with motion off).
 <MotionBackdrop source={{ uri: reel }} stillSource={{ uri: still }} />
+
+// The moving ivory texture (amber in dark, at 0.45) behind a success screen.
+<TextureBackdrop texture="ivory" />
 ```
 
 ## Noise budget
@@ -95,9 +99,9 @@ The system tab bar has no lens, makes hidden tabs unreachable (`NativeTabs.Trigg
 
 ## Motion
 
-Decorative motion is the **press ripple** (glass controls and the gold primary), the **screen enter** (`EnterView`, inside every `ScreenShell`: a short rise and a hair of scale), the **moving background** (`MotionBackdrop`: a slow drift on a photo) and the **lens** gliding between tabs with the glass spring. Durations and curves are `motion` tokens.
+Decorative motion is the **press ripple** (glass controls and the gold primary), the **screen enter** (`EnterView`, inside every `ScreenShell`: a short rise and a hair of scale), the **moving background** (`MotionBackdrop`: a slow drift on a photo; `TextureBackdrop`: the ivory or amber texture, which moves in its own frames), the **success mark** (the circle pops in and its check draws itself) and the **lens** gliding between tabs with the glass spring. Durations and curves are `motion` tokens.
 
-- It runs only when the system **Reduce Motion** setting is off **and** the in-app **Motion effects** switch (Settings) is on (`motionAllowed`, `src/lib/motion.ts`; the switch is `src/store/motion-effects.ts`, persisted, on by default). Otherwise backgrounds stand still (a still frame when one is given), there is no ripple and no enter animation, and the lens jumps.
+- It runs only when the system **Reduce Motion** setting is off **and** the in-app **Motion effects** switch (Settings) is on (`motionAllowed`, `src/lib/motion.ts`; the switch is `src/store/motion-effects.ts`, persisted, on by default). Otherwise there is no ripple and no enter animation, and the lens jumps. The moving backgrounds and the success mark follow the system **Reduce Motion** setting alone: with it on, backgrounds stand still (a still frame when one is given) and the mark is simply there.
 - The Settings subtitle says which applies: on (naming Liquid Glass only where glass is really drawn), reduced by the switch, or reduced by the device.
 - Feedback that does not move (the pressed fill, haptics) stays either way.
 

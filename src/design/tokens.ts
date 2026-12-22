@@ -259,6 +259,39 @@ export const color = {
   /** The ripple that spreads from a touch on glass and on the amber primary. */
   ripple: { light: 'rgba(255, 255, 255, 0.4)', dark: 'rgba(255, 255, 255, 0.14)' },
 
+  /**
+   * The success moment (SuccessScreen): the ivory glass circle and its
+   * check, the body ink, and the texture behind them.
+   */
+  successMoment: {
+    /** The circle's radial fill, from the lit top-start to the rim; the same in both schemes. */
+    circle: {
+      light: 'rgba(255, 254, 249, 0.87)',
+      middle: 'rgba(230, 210, 168, 0.49)',
+      rim: 'rgba(216, 190, 167, 0.5)',
+    },
+    /** The circle's solid twin (Reduce Transparency, Increase Contrast). */
+    circleSolid: { light: '#EFE3CC', dark: '#D9C7A6' },
+    circleEdge: '#FFFFFF',
+    /** The two halo rings around the circle, inner then outer. */
+    halo: ['rgba(255, 255, 255, 0.27)', 'rgba(255, 255, 255, 0.145)'],
+    /** The warm drop under the circle. */
+    shadow: 'rgba(164, 122, 60, 0.25)',
+    /** The drawn check: warm brown, or near-black on the ivory circle in dark. */
+    check: { light: '#865825', dark: '#241B12' },
+    /** The line under the title. */
+    body: { light: '#655B4B', dark: '#FFFFFF' },
+    /**
+     * The lightest and darkest points of the texture behind the screen, over
+     * every frame and the still (ivory in light; amber at 0.45 over the
+     * canvas in dark). scripts/check-contrast.ts checks the text on both.
+     */
+    texture: {
+      lightest: { light: '#FCF8ED', dark: '#5C5446' },
+      darkest: { light: '#E5D3BB', dark: '#121110' },
+    },
+  },
+
   /** Shadow colours, from faint (cards) to strong (bars and sheets). */
   shadow: {
     sm: { light: 'rgba(70, 59, 37, 0.06)', dark: 'rgba(0, 0, 0, 0.30)' },
