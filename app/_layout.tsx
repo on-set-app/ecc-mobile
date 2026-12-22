@@ -47,6 +47,7 @@ import {
 } from '@/src/store/producer-account-types';
 import { hydrateMotionEffects } from '@/src/store/motion-effects';
 import { hydrateProjectTypes, refreshProjectTypes } from '@/src/store/project-types';
+import { refreshPublicFeatures } from '@/src/store/public-features';
 import { hydrateSkillTaxonomy, refreshSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { hydrateLocale } from '@/src/i18n';
 import { forwardAnimationFor } from '@/src/i18n/direction';
@@ -125,6 +126,8 @@ function RootLayoutInner() {
     void refreshSkillTaxonomy();
     void refreshProducerAccountTypes();
     void refreshProjectTypes();
+    // B7: the guardian switch, off until the server says on.
+    void refreshPublicFeatures();
   }, []);
 
   // Every later status feeds the intro gate's launch latch too: a sign-in
@@ -132,6 +135,14 @@ function RootLayoutInner() {
   useEffect(() => {
     noteSessionStatus(session.status);
   }, [session.status]);
+
+  // B7: a sign-in reads the switches again (an answer under a minute old
+  // serves, as the server caches it): the account type picker and the
+  // guardian setup follow them.
+  const signedInUserId = session.status === 'signed-in' ? session.pair.user.id : null;
+  useEffect(() => {
+    if (signedInUserId) void refreshPublicFeatures();
+  }, [signedInUserId]);
 
   // Old builds left recorded self-tape takes on the device. Delete them once
   // per launch, after the first frame so startup never waits on the disk.
