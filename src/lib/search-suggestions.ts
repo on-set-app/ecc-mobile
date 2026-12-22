@@ -1,4 +1,5 @@
 // Relative imports: jest's logic project resolves no path aliases.
+import { TALENT_SEARCH_SKILLS_MAX } from '../shared/dto/talent';
 import type { Dialect, TalentCategory } from '../shared/enums';
 import type { LocalizedLabelView, SkillGroupView } from '../shared/taxonomy/skill-taxonomy';
 import { EgyptGovernorates, MajorCities, type EgyptGovernorate } from '../shared/taxonomy/egypt';
@@ -232,6 +233,7 @@ export function withTalentSuggestion(
 ): TalentFilterState {
   switch (suggestion.kind) {
     case SUGGESTION_KINDS.SKILL:
+      if (!state.skills.includes(suggestion.value) && state.skills.length >= TALENT_SEARCH_SKILLS_MAX) return state;
       return { ...state, skills: added(state.skills, suggestion.value, true) };
     case SUGGESTION_KINDS.LANGUAGE:
       return { ...state, languages: added(state.languages, suggestion.value, true) };

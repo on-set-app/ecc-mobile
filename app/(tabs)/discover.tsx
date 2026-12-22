@@ -621,7 +621,7 @@ export default function DiscoverScreen() {
             <NoMatches
               suggestions={load.without}
               chipLabel={chipLabel}
-              onDrop={(chip) => applyFilters(removeTalentFilterChip(filters, chip))}
+              onDrop={(dropped) => applyFilters(dropped.reduce(removeTalentFilterChip, filters))}
               onClear={() => applyFilters(clearTalentFilters(filters))}
             />
           ) : (
@@ -692,10 +692,11 @@ function NoMatches({
 }: {
   suggestions: readonly DropSuggestion[];
   chipLabel: (chip: TalentFilterChip) => string;
-  onDrop: (chip: TalentFilterChip) => void;
+  onDrop: (chips: readonly TalentFilterChip[]) => void;
   onClear: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   if (suggestions.length === 0) {
     return (
       <EmptyState
@@ -709,12 +710,15 @@ function NoMatches({
       <EmptyState message={t('discover.empty.noMatches')} />
       {suggestions.map((s) => (
         <Button
-          key={s.chip.key}
-          label={t('discover.empty.without', { filter: chipLabel(s.chip), count: s.count })}
+          key={s.chips.map((chip) => chip.key).join('|')}
+          label={t('discover.empty.without', {
+            filter: joinList(s.chips.map(chipLabel), lang),
+            count: s.count,
+          })}
           variant="secondary"
           size="md"
           fullWidth
-          onPress={() => onDrop(s.chip)}
+          onPress={() => onDrop(s.chips)}
         />
       ))}
       <Button

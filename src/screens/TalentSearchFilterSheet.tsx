@@ -40,14 +40,19 @@ import {
   type TalentFilterState,
 } from '@/src/lib/talent-search-filters';
 import { offeredCategories, talentCategoryLabel } from '@/src/lib/talent-types';
-import { ROLE_HEIGHT_CM_MAX, ROLE_HEIGHT_CM_MIN } from '@/src/shared/dto/project';
-import { TalentSearchSortValues, type TalentSearchSort } from '@/src/shared/dto/talent';
+import {
+  TALENT_SEARCH_HEIGHT_MAX_CM,
+  TALENT_SEARCH_HEIGHT_MIN_CM,
+  TALENT_SEARCH_SKILLS_MAX,
+} from '@/src/shared/dto/talent';
 import {
   BodyBuildValues,
   DIALECT_PICKER_ORDER,
   GenderIdentityValues,
   HairColorValues,
+  TalentSearchSortValues,
   type Dialect,
+  type TalentSearchSort,
 } from '@/src/shared/enums';
 import { EgyptGovernorates, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
 import { pickableGroups } from '@/src/shared/taxonomy/skill-taxonomy';
@@ -74,7 +79,7 @@ import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 // =============================================================================
 
 const AGE_BOUNDS = { min: 13, max: 99 } as const;
-const HEIGHT_BOUNDS = { min: ROLE_HEIGHT_CM_MIN, max: ROLE_HEIGHT_CM_MAX } as const;
+const HEIGHT_BOUNDS = { min: TALENT_SEARCH_HEIGHT_MIN_CM, max: TALENT_SEARCH_HEIGHT_MAX_CM } as const;
 /** Wait this long after the last change before asking for a count. */
 const COUNT_DEBOUNCE_MS = 300;
 const SEARCH_MAX_LENGTH = 60;
@@ -262,6 +267,8 @@ export function TalentSearchFilterSheet({ visible, initial, caps, onApply, onCan
                 if (kind === OPTION_KINDS.LANGUAGE) return { ...p, languages: togglePick(p.languages, value, true) };
                 if (kind === OPTION_KINDS.DIALECT)
                   return { ...p, dialects: togglePick(p.dialects, value as Dialect, true) };
+                // The server takes TALENT_SEARCH_SKILLS_MAX; past it a tick only removes.
+                if (!p.skills.includes(value) && p.skills.length >= TALENT_SEARCH_SKILLS_MAX) return p;
                 return { ...p, skills: togglePick(p.skills, value, true) };
               })
             }

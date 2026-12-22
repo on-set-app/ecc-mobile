@@ -1,22 +1,30 @@
 // Relative imports: jest's logic project resolves no path aliases.
 import {
-  TalentMissingValues,
-  TalentSearchCount,
-  type TalentMissing,
+  TALENT_COUNT_CAP,
+  TALENT_COUNT_SUGGESTIONS_MAX,
+  TALENT_SEARCH_SKILLS_MAX,
+  TalentCountResult,
+  TalentCountSuggestion,
   type TalentSearchQuery,
   type TalentSearchRow,
-  type TalentSearchSort,
 } from '../shared/dto/talent';
-import type {
-  BodyBuild,
-  Dialect,
-  GenderIdentity,
-  HairColor,
-  TalentCategory,
+import {
+  TalentSearchLanguageValues,
+  TalentSearchMissingValues,
+  type BodyBuild,
+  type Dialect,
+  type GenderIdentity,
+  type HairColor,
+  type TalentCategory,
+  type TalentCountFilter,
+  type TalentSearchLanguage,
+  type TalentSearchMissing,
+  type TalentSearchSort,
 } from '../shared/enums';
 import type { EgyptGovernorate } from '../shared/taxonomy/egypt';
 import { languageLabel } from '../shared/taxonomy/languages';
 
+import { todayCalendarDay } from './calendar-days';
 import { governorateLabel, type LocationLang } from './location-labels';
 import type { TalentSearchCaps } from './search-seams';
 import { displayTalentCategory, talentCategoryLabel } from './talent-types';
@@ -95,6 +103,9 @@ function listParam<T>(list: readonly T[], multi: boolean): T | T[] | undefined {
  * left out, never sent to be ignored. With `caps.includeMaybe` the search
  * also asks for "Might also fit" rows (not the count).
  */
+const SEARCH_LANGUAGES: ReadonlySet<string> = new Set(TalentSearchLanguageValues);
+const isSearchLanguage = (value: string): value is TalentSearchLanguage => SEARCH_LANGUAGES.has(value);
+
 export function toTalentSearchQuery(
   state: TalentFilterState,
   caps: TalentSearchCaps,
@@ -116,15 +127,22 @@ export function toTalentSearchQuery(
   if (hairColor !== undefined) query.hairColor = hairColor;
 
   if (caps.skillsLanguages) {
-    if (state.skills.length > 0) query.skills = [...state.skills];
-    if (state.languages.length > 0) query.languages = [...state.languages];
+    // The server takes at most TALENT_SEARCH_SKILLS_MAX (the sheet stops there).
+    if (state.skills.length > 0) query.skills = state.skills.slice(0, TALENT_SEARCH_SKILLS_MAX);
+    const languages = state.languages.filter(isSearchLanguage);
+    if (languages.length > 0) query.languages = languages;
     if (state.dialects.length > 0) query.dialects = [...state.dialects];
   }
   if (caps.heightRange) {
     if (state.heightMin !== undefined) query.heightMin = state.heightMin;
     if (state.heightMax !== undefined) query.heightMax = state.heightMax;
   }
-  if (caps.freeFrom && state.freeFrom) query.freeFrom = state.freeFrom;
+  // Today or later in Cairo, or the server refuses it: a day picked before
+  // midnight that has since passed is sent as today.
+  if (caps.freeFrom && state.freeFrom) {
+    const today = todayCalendarDay();
+    query.freeFrom = state.freeFrom < today ? today : state.freeFrom;
+  }
   if (caps.hasReel && state.hasReel) query.hasReel = true;
   if (caps.sort && state.sort) query.sort = state.sort;
   if (caps.includeMaybe && !options.forCount) query.includeMaybe = true;
@@ -306,7 +324,7 @@ export function talentChipLabel(
 // -----------------------------------------------------------------------------
 
 /** The count route caps each count at 100; 100 shows as "99+". */
-export const RESULT_COUNT_CAP = 100;
+export const RESULT_COUNT_CAP = TALENT_COUNT_CAP;
 
 export function formatResultCount(total: number): string {
   return total >= RESULT_COUNT_CAP ? '99+' : String(total);
@@ -314,7 +332,8 @@ export function formatResultCount(total: number): string {
 
 /** A filter to drop and the exact matches it would give. */
 export interface DropSuggestion {
-  readonly chip: TalentFilterChip;
+  /** The applied chips it drops: one value, or the whole filter. */
+  readonly chips: readonly TalentFilterChip[];
   readonly count: number;
 }
 
@@ -325,75 +344,69 @@ export interface TalentCountAnswer {
   readonly without: readonly DropSuggestion[];
 }
 
-const PARAM_KINDS: Readonly<Record<string, TalentChipKind>> = {
+const PARAM_KINDS: Readonly<Record<TalentCountFilter, TalentChipKind>> = {
   governorate: TALENT_CHIP_KINDS.GOVERNORATE,
   category: TALENT_CHIP_KINDS.CATEGORY,
-  ageMin: TALENT_CHIP_KINDS.AGE,
-  ageMax: TALENT_CHIP_KINDS.AGE,
   gender: TALENT_CHIP_KINDS.GENDER,
+  age: TALENT_CHIP_KINDS.AGE,
   skills: TALENT_CHIP_KINDS.SKILL,
   languages: TALENT_CHIP_KINDS.LANGUAGE,
   dialects: TALENT_CHIP_KINDS.DIALECT,
-  heightMin: TALENT_CHIP_KINDS.HEIGHT,
-  heightMax: TALENT_CHIP_KINDS.HEIGHT,
+  height: TALENT_CHIP_KINDS.HEIGHT,
   build: TALENT_CHIP_KINDS.BUILD,
   hairColor: TALENT_CHIP_KINDS.HAIR_COLOR,
   freeFrom: TALENT_CHIP_KINDS.FREE_FROM,
   hasReel: TALENT_CHIP_KINDS.HAS_REEL,
 };
 
-/** Kinds whose chip carries no value: a range or a switch. */
-const VALUELESS: ReadonlySet<TalentChipKind> = new Set([
-  TALENT_CHIP_KINDS.AGE,
-  TALENT_CHIP_KINDS.HEIGHT,
-  TALENT_CHIP_KINDS.HAS_REEL,
-]);
-
 /**
- * The applied chip a server reference names (a query key and, for a list,
- * a value), or null when it names nothing applied.
+ * The applied chips a server suggestion names: with a value (skills,
+ * languages, dialects), the chip with that value; without one, every chip
+ * of that filter (several cities, both ends of a range). None when it names
+ * nothing applied.
  */
-export function chipForParam(
+export function chipsForParam(
   ref: { readonly filter: string; readonly value?: string },
   applied: readonly TalentFilterChip[],
-): TalentFilterChip | null {
-  const kind = PARAM_KINDS[ref.filter];
-  if (!kind) return null;
-  return (
-    applied.find(
-      (chip) => chip.kind === kind && (VALUELESS.has(kind) || ref.value === undefined || chip.value === ref.value),
-    ) ?? null
-  );
+): TalentFilterChip[] {
+  const kind = (PARAM_KINDS as Readonly<Record<string, TalentChipKind | undefined>>)[ref.filter];
+  if (!kind) return [];
+  return applied.filter((chip) => chip.kind === kind && (ref.value === undefined || chip.value === ref.value));
 }
 
 /**
- * GET /v1/talents/count's answer (seam), or null when it is missing or
- * malformed (the Apply button then reads plain "Apply filters"). A `without`
- * entry naming no applied filter is dropped; at most 3 are kept.
+ * GET /v1/talents/count's answer, or null when it is missing or malformed
+ * (the Apply button then reads plain "Apply filters"). A `without` entry
+ * naming no applied filter is dropped; at most 3 are kept.
  */
 export function readTalentSearchCount(
   raw: unknown,
   applied: readonly TalentFilterChip[],
 ): TalentCountAnswer | null {
-  const parsed = TalentSearchCount.safeParse(raw);
-  if (!parsed.success) {
-    // A malformed `without` alone must not cost the counts.
-    const counts = TalentSearchCount.omit({ without: true }).safeParse(raw);
-    return counts.success ? { exact: counts.data.exact, maybe: counts.data.maybe, without: [] } : null;
-  }
-  const without = (parsed.data.without ?? []).flatMap((entry) => {
-    const chip = chipForParam(entry, applied);
-    return chip ? [{ chip, count: entry.count }] : [];
+  const counts = TalentCountResult.omit({ without: true }).safeParse(raw);
+  if (!counts.success) return null;
+  // Entry by entry: one this build cannot read (a filter added later) costs
+  // only itself, never the counts or the other suggestions.
+  const entries = (raw as { without?: unknown }).without;
+  const without = (Array.isArray(entries) ? entries : []).flatMap((entry) => {
+    const parsed = TalentCountSuggestion.safeParse(entry);
+    if (!parsed.success) return [];
+    const chips = chipsForParam(parsed.data, applied);
+    return chips.length > 0 ? [{ chips, count: parsed.data.count }] : [];
   });
-  return { exact: parsed.data.exact, maybe: parsed.data.maybe, without: without.slice(0, 3) };
+  return {
+    exact: counts.data.exact,
+    maybe: counts.data.maybe,
+    without: without.slice(0, TALENT_COUNT_SUGGESTIONS_MAX),
+  };
 }
 
-const MISSING_SET: ReadonlySet<string> = new Set(TalentMissingValues);
+const MISSING_SET: ReadonlySet<string> = new Set(TalentSearchMissingValues);
 
 /** What a "Might also fit" row misses, known values only, in a fixed order. */
-export function rowMissing(row: TalentSearchRow): TalentMissing[] {
+export function rowMissing(row: TalentSearchRow): TalentSearchMissing[] {
   const missing = row.missing ?? [];
-  return TalentMissingValues.filter((value) => MISSING_SET.has(value) && missing.includes(value));
+  return TalentSearchMissingValues.filter((value) => MISSING_SET.has(value) && missing.includes(value));
 }
 
 /**

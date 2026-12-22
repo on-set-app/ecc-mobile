@@ -11,6 +11,9 @@ import {
   ContentTypeValues,
   CreditBillingValues,
   DialectValues,
+  TalentCountFilterValues,
+  TalentSearchLanguageValues,
+  TalentSearchSortValues,
   EducationLevelValues,
   ExperienceLevelValues,
   EyeColorValues,
@@ -761,12 +764,15 @@ export const BlockedProducerList = z.object({
 });
 export type BlockedProducerList = z.infer<typeof BlockedProducerList>;
 
-/** The talent search orders (seam: today's server has no sort). Absent: today's order. */
-export const TalentSearchSortValues = ['BEST_FIT', 'RECENT'] as const;
-export type TalentSearchSort = (typeof TalentSearchSortValues)[number];
-
 /** Most skills one search may require. */
 export const TALENT_SEARCH_SKILLS_MAX = 10;
+/** The height filter's bounds, whole cm. */
+export const TALENT_SEARCH_HEIGHT_MIN_CM = 100;
+export const TALENT_SEARCH_HEIGHT_MAX_CM = 230;
+/** The live count's ceiling: shown as "99+". */
+export const TALENT_COUNT_CAP = 100;
+/** Most "drop this filter" suggestions a zero count carries. */
+export const TALENT_COUNT_SUGGESTIONS_MAX = 3;
 /** Most values any other repeatable key may carry. */
 export const TALENT_SEARCH_LIST_MAX = 30;
 
@@ -784,14 +790,14 @@ const oneOrMany = <T extends z.ZodTypeAny>(item: T) =>
 export const TalentSearchSeamFields = {
   /** Stored skill values; a talent must have all. */
   skills: z.array(z.string().min(1)).max(TALENT_SEARCH_SKILLS_MAX).optional(),
-  /** The app's language names (TALENT_LANGUAGES); all. */
-  languages: z.array(z.string().min(1)).max(TALENT_SEARCH_LIST_MAX).optional(),
+  /** The nine English language names; all. */
+  languages: z.array(z.enum(TalentSearchLanguageValues)).max(TalentSearchLanguageValues.length).optional(),
   /** All. */
   dialects: z.array(z.enum(DialectValues)).max(TALENT_SEARCH_LIST_MAX).optional(),
   /** Whole cm, inclusive. */
-  heightMin: z.coerce.number().int().min(100).max(230).optional(),
-  heightMax: z.coerce.number().int().min(100).max(230).optional(),
-  /** "Free on my dates": the first shoot day, YYYY-MM-DD, today or later. */
+  heightMin: z.coerce.number().int().min(TALENT_SEARCH_HEIGHT_MIN_CM).max(TALENT_SEARCH_HEIGHT_MAX_CM).optional(),
+  heightMax: z.coerce.number().int().min(TALENT_SEARCH_HEIGHT_MIN_CM).max(TALENT_SEARCH_HEIGHT_MAX_CM).optional(),
+  /** "Free on my dates": the first shoot day, YYYY-MM-DD, today or later in Cairo (platform day). */
   freeFrom: z.string().regex(CALENDAR_DAY_PATTERN).optional(),
   /** `true` only. */
   hasReel: z.literal(true).optional(),
@@ -800,27 +806,27 @@ export const TalentSearchSeamFields = {
   includeMaybe: z.literal(true).optional(),
 } as const;
 
-/** What a "Might also fit" row misses (seam: a row's `missing`). */
-export const TalentMissingValues = ['HEIGHT', 'BUILD', 'HAIR_COLOR', 'FREE_FROM'] as const;
-export type TalentMissing = (typeof TalentMissingValues)[number];
+/** One "drop this filter" suggestion of a zero count. */
+export const TalentCountSuggestion = z.object({
+  filter: z.enum(TalentCountFilterValues),
+  /** Set for skills, languages and dialects: the one value. Absent: the whole filter. */
+  value: z.string().optional(),
+  /** Exact matches without it. */
+  count: z.number().int().min(1).max(TALENT_COUNT_CAP),
+});
+export type TalentCountSuggestion = z.infer<typeof TalentCountSuggestion>;
 
 /**
- * Search plan seam (response): GET /v1/talents/count, a route today's server
- * does not have. Each count is capped at 100 (shown "99+"). `without` comes
- * only with `suggest=true` and only when both counts are 0: up to 3 applied
- * filters to drop, largest first: `filter` is the query key, `value` the
- * one value of a repeatable key, `count` the exact matches without it.
- * An older server has no such route and answers 404.
+ * GET /v1/talents/count: each count capped at TALENT_COUNT_CAP (100, shown
+ * "99+"). `without` only with `suggest=true` and both counts 0, biggest
+ * first. An older server has no such route and answers 404.
  */
-export const TalentSearchCount = z.object({
-  exact: z.number().int().min(0),
-  maybe: z.number().int().min(0),
-  without: z
-    .array(z.object({ filter: z.string(), value: z.string().optional(), count: z.number().int().min(0) }))
-    .max(3)
-    .optional(),
+export const TalentCountResult = z.object({
+  exact: z.number().int().min(0).max(TALENT_COUNT_CAP),
+  maybe: z.number().int().min(0).max(TALENT_COUNT_CAP),
+  without: z.array(TalentCountSuggestion).max(TALENT_COUNT_SUGGESTIONS_MAX).optional(),
 });
-export type TalentSearchCount = z.infer<typeof TalentSearchCount>;
+export type TalentCountResult = z.infer<typeof TalentCountResult>;
 
 // Producer-side talent search query + paginated result. Filters mirror the
 // backend; row shape is intentionally smaller than TalentPublicView (drops

@@ -3,13 +3,14 @@ import { createInstance, type TFunction } from 'i18next';
 import ar from '../i18n/locales/ar.json';
 import en from '../i18n/locales/en.json';
 import type { TalentSearchRow } from '../shared/dto/talent';
+import { todayCalendarDay } from './calendar-days';
 import {
   TALENT_SEARCH_CAPS_ALL,
   TALENT_SEARCH_CAPS_TODAY,
 } from './search-seams';
 import {
   EMPTY_TALENT_FILTERS,
-  chipForParam,
+  chipsForParam,
   clearTalentFilters,
   formatResultCount,
   readTalentSearchCount,
@@ -54,6 +55,19 @@ const FULL: TalentFilterState = {
   hasReel: true,
   sort: 'RECENT',
 };
+
+describe('the merged contract (GET /v1/talents)', () => {
+  test('at most 10 skills, the nine languages only, freeFrom never before today in Cairo', () => {
+    const skills = Array.from({ length: 12 }, (_, i) => `skill ${i}`);
+    const query = toTalentSearchQuery(
+      { ...EMPTY_TALENT_FILTERS, skills, languages: ['French', 'Klingon'], freeFrom: '2000-01-01' },
+      TALENT_SEARCH_CAPS_ALL,
+    );
+    expect(query.skills).toHaveLength(10);
+    expect(query.languages).toEqual(['French']);
+    expect(query.freeFrom).toBe(todayCalendarDay());
+  });
+});
 
 describe('togglePick', () => {
   test('one value until the server takes lists: a pick replaces, the held value clears', () => {
@@ -248,17 +262,34 @@ describe('the seam answers', () => {
         maybe: 0,
         without: [
           { filter: 'skills', value: 'سباحة', count: 6 },
-          { filter: 'heightMin', count: 3 },
-          { filter: 'unknownKey', count: 9 },
+          { filter: 'height', count: 3 },
+          { filter: 'somethingNew', count: 9 },
+          { filter: 'governorate', count: 11 },
         ],
       },
       applied,
     );
     expect(answer?.exact).toBe(0);
-    expect(answer?.without.map((w) => [w.chip.key, w.count])).toEqual([
-      ['skill:سباحة', 6],
-      ['height', 3],
+    // The server's filter names: "height" is both ends; a filter this build
+    // does not know is skipped; a governorate without a value drops them all.
+    expect(answer?.without.map((w) => [w.chips.map((c) => c.key), w.count])).toEqual([
+      [['skill:سباحة'], 6],
+      [['height'], 3],
+      [['governorate:Cairo', 'governorate:Giza'], 11],
     ]);
+  });
+
+  test('age is the server name for the age range', () => {
+    const withAge = talentFilterChips({ ...EMPTY_TALENT_FILTERS, ageMin: 20, ageMax: 30 }, TALENT_SEARCH_CAPS_TODAY);
+    expect(chipsForParam({ filter: 'age' }, withAge).map((c) => c.key)).toEqual(['age']);
+    expect(chipsForParam({ filter: 'ageMin' }, withAge)).toEqual([]);
+  });
+
+  test('a count above the cap, or a 0 suggestion, is not the contract', () => {
+    expect(readTalentSearchCount({ exact: 101, maybe: 0 }, applied)).toBeNull();
+    expect(
+      readTalentSearchCount({ exact: 0, maybe: 0, without: [{ filter: 'hasReel', count: 0 }] }, applied)?.without,
+    ).toEqual([]);
   });
 
   test("an older server's answer (none, or malformed) reads as no count", () => {
@@ -276,8 +307,10 @@ describe('the seam answers', () => {
   });
 
   test('a reference to a filter not applied names nothing', () => {
-    expect(chipForParam({ filter: 'governorate', value: 'Aswan' }, applied)).toBeNull();
-    expect(chipForParam({ filter: 'governorate', value: 'Giza' }, applied)?.key).toBe('governorate:Giza');
+    expect(chipsForParam({ filter: 'governorate', value: 'Aswan' }, applied)).toEqual([]);
+    expect(chipsForParam({ filter: 'governorate', value: 'Giza' }, applied).map((c) => c.key)).toEqual([
+      'governorate:Giza',
+    ]);
   });
 
   test('maybe rows are the rows with a missing key, after the exact ones', () => {
