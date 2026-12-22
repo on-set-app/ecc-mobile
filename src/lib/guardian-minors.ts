@@ -2,6 +2,7 @@
 import type { GuardianConsentStatus } from '../shared/dto/guardian';
 import { RoleAgeGroups, Roles, type RoleAgeGroup } from '../shared/enums';
 
+import { GUARDIAN_SETUP_ROUTE, TALENT_ONBOARDING_ROUTE } from './auth-routes';
 import { isMinorApplicant } from './role-fit';
 
 // =============================================================================
@@ -27,11 +28,6 @@ export const GUARDIAN_ERROR_CODES = {
   /** 403 from either guardian route while the switch is off. */
   Unavailable: 'ACCOUNT_TYPE_UNAVAILABLE',
 } as const satisfies Record<string, string>;
-
-/** The guardian setup screen: the child's profile, made by the guardian. */
-export const GUARDIAN_SETUP_ROUTE = '/guardian-setup';
-/** The talent profile wizard (an adult's own profile). */
-export const TALENT_ONBOARDING_ROUTE = '/talent-onboarding';
 
 interface CodedError {
   readonly status?: number;

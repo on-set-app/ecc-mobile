@@ -3,9 +3,8 @@ import en from '../i18n/locales/en.json';
 import { GuardianConsentStatusValues, GUARDIAN_CONSENT_KIND, GUARDIAN_CONSENT_VERSION } from '../shared/dto/guardian';
 
 import { accountTypeChoices } from './code-auth';
+import { GUARDIAN_SETUP_ROUTE, TALENT_ONBOARDING_ROUTE } from './auth-routes';
 import {
-  GUARDIAN_SETUP_ROUTE,
-  TALENT_ONBOARDING_ROUTE,
   applicantMarks,
   counterpartyGuardianName,
   guardianConsentView,

@@ -316,6 +316,7 @@ function RootStack() {
       <Stack.Screen name="role" options={{ animation: 'fade', gestureEnabled: false }} />
       <Stack.Screen name="verify-email" options={{ animation: forwardAnimation, gestureEnabled: false }} />
       <Stack.Screen name="talent-onboarding" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="guardian-setup" options={{ animation: forwardAnimation, gestureEnabled: false }} />
       <Stack.Screen name="producer-onboarding" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="profile-work-types" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />

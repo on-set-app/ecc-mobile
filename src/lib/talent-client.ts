@@ -11,12 +11,22 @@ import type {
   UpdateTalentProfileInput,
 } from '../shared/dto/talent';
 import type { BlockProducerInput } from '../shared/dto/block';
+import type { GuardianSetupBody } from '../shared/dto/guardian';
 import type { TalentPrompt } from '../shared/enums';
 import { noteOwnTalentProfile } from '../store/talent-types';
 import { apiRequest } from './api';
 
 export function createTalentProfile(input: CreateTalentProfileInput): Promise<TalentPublicView> {
   return apiRequest<TalentPublicView>('/talents/me', { method: 'POST', body: input });
+}
+
+/**
+ * B7: a guardian account sets up its child's profile (switch on). 201, or
+ * 200 with the same view for a repeat of the same body; the refusals are in
+ * src/shared/dto/guardian.ts and placed by src/lib/guardian-setup.ts.
+ */
+export function setUpGuardianProfile(input: GuardianSetupBody): Promise<TalentPublicView> {
+  return apiRequest<TalentPublicView>('/talents/me/guardian-setup', { method: 'POST', body: input }).then(noted);
 }
 
 /**

@@ -68,7 +68,8 @@ function VerifyEmailScreen() {
   async function alreadyVerified() {
     try {
       const me = await getMe();
-      await setSessionUser({ emailVerified: me.emailVerified ?? true });
+      // The account as GET /me has it now, B7's guardian mark included.
+      await setSessionUser({ emailVerified: me.emailVerified ?? true, guardian: me.guardian });
     } catch {
       await setSessionUser({ emailVerified: true });
     }

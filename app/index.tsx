@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { ProfileCheckState } from '@/src/components/ProfileCheckState';
 import { useTheme } from '@/src/design/theme';
 import { AUTH_ROUTES, VERIFY_EMAIL_ROUTE } from '@/src/lib/auth-routes';
+import { talentProfileSetupRoute } from '@/src/lib/guardian-minors';
 import { PRODUCER_ONBOARDING_ROUTE, resumesProducerOnboarding } from '@/src/lib/producer-onboarding-flow';
 import { SIGNED_IN_STEPS, signedInStep } from '@/src/lib/post-auth';
 import { peekReturnPath, takeReturnPath } from '@/src/lib/return-path';
@@ -13,11 +14,13 @@ import { Roles } from '@/src/shared/enums';
 import { isEmailVerifyOffered } from '@/src/store/email-verify-offer';
 import { getTalentOnboarding } from '@/src/store/onboarding';
 import { isProducerOnboardingPending } from '@/src/store/producer-onboarding';
+import { useGuardianMinors } from '@/src/store/public-features';
 import { useSession } from '@/src/store/session';
 
 export default function Index() {
   const session = useSession();
   const theme = useTheme();
+  const guardianMinors = useGuardianMinors();
 
   // A-01: never a blank white frame while the session or profile loads —
   // the canvas colour, so the gate is invisible in both themes.
@@ -39,7 +42,11 @@ export default function Index() {
   if (profileStatus === 'loading') return holding;
   if (profileStatus === 'error') return <ProfileCheckState failed />;
   if (profileStatus === 'missing') {
-    if (pair.user.role === Roles.TALENT) return <Redirect href="/talent-onboarding" />;
+    // B7: a guardian account sets up its child's profile instead (only
+    // while the guardian switch is on).
+    if (pair.user.role === Roles.TALENT) {
+      return <Redirect href={talentProfileSetupRoute(pair.user, guardianMinors) as never} />;
+    }
     if (pair.user.role === Roles.PRODUCER) {
       return <Redirect href={PRODUCER_ONBOARDING_ROUTE as never} />;
     }

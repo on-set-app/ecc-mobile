@@ -43,7 +43,9 @@ import type { Gender } from '@/src/shared/enums';
 import { type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
 import { LocationField } from '@/src/screens/location/LocationField';
 import { ReferralCodeField } from '@/src/screens/auth/ReferralCodeField';
-import { TALENT_FUNNEL_ROUTES } from '@/src/lib/auth-routes';
+import { GUARDIAN_SETUP_ROUTE, TALENT_FUNNEL_ROUTES } from '@/src/lib/auth-routes';
+import { isGuardianSetupRequired } from '@/src/lib/guardian-minors';
+import { refreshPublicFeatures } from '@/src/store/public-features';
 import { clearFunnel, getFunnel, type FunnelState } from '@/src/store/funnel';
 import { markProfilePresent, useSession } from '@/src/store/session';
 
@@ -245,6 +247,14 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
       markProfilePresent();
       onDone();
     } catch (err) {
+      // B7: 409 GUARDIAN_SETUP_REQUIRED — a guardian account makes its
+      // child's profile by guardian setup (the switch is on, whatever this
+      // device last read). Read the switches and go there.
+      if (isGuardianSetupRequired(err)) {
+        void refreshPublicFeatures({ force: true });
+        router.replace(GUARDIAN_SETUP_ROUTE as never);
+        return;
+      }
       // 409 — profile already exists (returning user): navigationally a
       // success, the remaining steps only add media on top of it. Tell the
       // user their edits on THIS screen were not applied (review finding:

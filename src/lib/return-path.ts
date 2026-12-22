@@ -21,7 +21,7 @@
 /** Routes that would bounce straight back here, or re-enter the sign-in flow. */
 const NEVER_RETURN_TO = ['/', '/welcome', '/role', '/profile-complete'];
 
-const AUTH_PREFIXES = ['/auth', '/funnel', '/talent-onboarding', '/producer-onboarding'];
+const AUTH_PREFIXES = ['/auth', '/funnel', '/talent-onboarding', '/guardian-setup', '/producer-onboarding'];
 
 /**
  * A return path must be an in-app absolute path. Anything else — an external
