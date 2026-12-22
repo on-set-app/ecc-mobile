@@ -28,6 +28,7 @@ import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { bookingClosedNoteKey, bookingHeadlineKey, isBookingClosed } from '@/src/lib/booking-closed';
+import { calendarDayToLocalDate } from '@/src/lib/apply-deadline';
 import { isBookingClosedError, parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { shouldShowScheduleCheck } from '@/src/lib/conflict';
 import { isolate } from '@/src/lib/bidi';
@@ -94,6 +95,11 @@ import { useSession } from '@/src/store/session';
 // amber primary in the floating action bar. Decline is destructive and has
 // a text label, so it stays a solid button in the page
 // (bookingDetailActions in src/lib/detail-layout.ts).
+//
+// B8, producer side: the offer's Reply by day while it is open (quietly
+// marked once passed: the talent can still answer), the Usage rights in
+// full, and the talent's own marks ("Talent confirmed attendance", "Talent
+// marked the shoot done") as dated steps. Each only when set.
 //
 // Simplification step 2: a booking with `closed: true` (a block stands
 // between the two sides) has no actions at all: no bar, no "…", no
@@ -411,10 +417,25 @@ function BookingDetailScreen() {
   const timeline = [
     { key: 'issued', label: t('bookings.issuedAtLabel'), at: booking.issuedAt },
     { key: 'accepted', label: t('bookings.acceptedAtLabel'), at: booking.acceptedAt },
+    ...(viewer === 'PRODUCER'
+      ? [
+          {
+            key: 'attending',
+            label: t('bookings.talentAttendanceConfirmedAtLabel'),
+            at: booking.talentAttendanceConfirmedAt,
+          },
+          { key: 'talentDone', label: t('bookings.talentCompletedAtLabel'), at: booking.talentCompletedAt },
+        ]
+      : []),
     { key: 'declined', label: t('bookings.declinedAtLabel'), at: booking.declinedAt },
     { key: 'cancelled', label: t('bookings.cancelledAtLabel'), at: booking.cancelledAt },
     { key: 'completed', label: t('bookings.completedAtLabel'), at: booking.completedAt },
   ].filter((row): row is { key: string; label: string; at: string } => row.at != null);
+
+  // B8: the reply-by day belongs to the open offer; usage rights stay.
+  const replyBy =
+    viewer === 'PRODUCER' && booking.status === 'ISSUED' && booking.replyBy ? booking.replyBy : null;
+  const usageTerms = viewer === 'PRODUCER' ? booking.usageTerms ?? null : null;
 
   return (
     <ProjectPage
@@ -526,6 +547,14 @@ function BookingDetailScreen() {
               leading={<Avatar photoUrl={counterpartyPhoto} name={counterpartyName} size={COUNTERPART_AVATAR} />}
             />
           ) : null}
+          {replyBy ? (
+            <ListRow
+              kind="fact"
+              title={t('bookings.replyByLabel')}
+              subtitle={booking.replyByPassed ? t('bookings.replyByPassedProducer') : undefined}
+              value={formatDayYear(calendarDayToLocalDate(replyBy), lang)}
+            />
+          ) : null}
           {timeline.map((row) => (
             <ListRow
               key={row.key}
@@ -535,6 +564,14 @@ function BookingDetailScreen() {
             />
           ))}
         </ListGroup>
+
+        {usageTerms ? (
+          <Section title={t('bookings.usageTermsLabel')}>
+            <Surface padding={4}>
+              <Text variant="callout">{isolate(usageTerms)}</Text>
+            </Surface>
+          </Section>
+        ) : null}
 
         {/* The producer's way back to the casting decision behind it. */}
         {viewer === 'PRODUCER' ? (

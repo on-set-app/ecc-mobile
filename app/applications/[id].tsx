@@ -8,6 +8,7 @@ import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
   Avatar,
   Button,
+  DateField,
   FloatingActionBar,
   FormSheet,
   Input,
@@ -60,6 +61,17 @@ import {
   projectAcceptsCastingActions,
 } from '@/src/lib/applicant-role-context';
 import { getProducerBooking, issueBooking } from '@/src/lib/booking-client';
+import { calendarDayToLocalDate } from '@/src/lib/apply-deadline';
+import {
+  issueBookingBody,
+  offerFieldErrors,
+  REPLY_BY_ISSUE_COPY,
+  replyByBounds,
+  replyByIssue,
+  USAGE_TERMS_ISSUE_COPY,
+  usageTermsIssue,
+  type OfferFieldErrors,
+} from '@/src/lib/offer-extras';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
 import { talentProfileHref } from '@/src/lib/talent-profile-route';
 import { isOutsideRange, rangeFit } from '@/src/lib/role-look';
@@ -71,7 +83,9 @@ import { PagerChevron, VerifiedCheck } from '@/src/screens/casting/CastingBits';
 import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { MediaViewerModal } from '@/src/screens/talent-profile/MediaViewerModal';
 import type { MediaAssetView } from '@/src/shared/dto/media';
-import type { ProjectView, RoleView } from '@/src/shared/dto/project';
+import { USAGE_TERMS_MAX_LENGTH } from '@/src/shared/dto/booking';
+import { shootDayToIso, type ProjectView, type RoleView } from '@/src/shared/dto/project';
+import { CALENDAR_DAY_LENGTH } from '@/src/shared/constants/schedule';
 import type { ApplicationView } from '@/src/shared/dto/application';
 import { BookingStatuses, type ApplicationStatus, type BookingStatus } from '@/src/shared/enums';
 import { isolate, numberRange } from '@/src/lib/bidi';
@@ -130,6 +144,9 @@ function ProducerApplicationDetailScreen() {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [busy, setBusy] = useState(false);
   const [bookSheetOpen, setBookSheetOpen] = useState(false);
+  // The server's refusal of the offer's reply-by day or usage rights, shown
+  // under the field until it is edited or the sheet closes.
+  const [offerErrors, setOfferErrors] = useState<OfferFieldErrors>({});
   // Where this applicant sits in the list the producer is walking. Null when
   // they did not arrive from one — a producer following a push notification
   // is not reviewing a queue, and "Applicant 1 of 24" would be a fiction.
@@ -422,11 +439,11 @@ function ProducerApplicationDetailScreen() {
     }
   };
 
-  const onBookConfirm = async (note: string) => {
+  const onBookConfirm = async (offer: OfferDraft) => {
     if (busy || !id) return;
     setBusy(true);
     try {
-      const booking = await issueBooking(id, { note: note.trim() || undefined });
+      const booking = await issueBooking(id, issueBookingBody(offer));
       setBookSheetOpen(false);
       toast.showSuccess(t('bookings.issuedSuccess'));
       // Navigate into the new booking detail so the producer sees the
@@ -436,6 +453,11 @@ function ProducerApplicationDetailScreen() {
         params: { id: booking.id },
       } as never);
     } catch (err) {
+      const fieldErrors = offerFieldErrors(err);
+      if (fieldErrors) {
+        setOfferErrors(fieldErrors);
+        return;
+      }
       toast.showServerError(
         apiErrorCopy(err, t, {
           fallbackKey: 'bookings.errors.issueFailed',
@@ -445,6 +467,11 @@ function ProducerApplicationDetailScreen() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const closeOfferSheet = () => {
+    setBookSheetOpen(false);
+    setOfferErrors({});
   };
 
   const onBack = () => safeBack(router, backFallback);
@@ -686,8 +713,10 @@ function ProducerApplicationDetailScreen() {
             role={context?.role ?? null}
             project={context?.project ?? null}
             busy={busy}
+            serverErrors={offerErrors}
+            onFieldEdited={(field) => setOfferErrors((prev) => ({ ...prev, [field]: undefined }))}
             onConfirm={onBookConfirm}
-            onCancel={() => setBookSheetOpen(false)}
+            onCancel={closeOfferSheet}
           />
         </>
       }
@@ -911,7 +940,22 @@ function MediaStrip({
 // project), then the terms the booking takes from the role as they stand
 // (pay, shoot dates), the optional note, and under the button the sentence
 // that ON-SET does not handle payments or contracts.
+//
+// B8: an optional Reply by day (the calendar the app uses for dates, from
+// today in Cairo up to the first shoot day) with Remove date once picked,
+// and optional Usage rights (at most 1000). Both are informational: the
+// talent can still answer after the day. Each is sent only when set
+// (offer-extras.ts), and a refusal of either lands under its field.
 // =============================================================================
+
+/** What the sheet sends: the note and the two optional B8 terms. */
+interface OfferDraft {
+  note: string;
+  /** A Cairo calendar day, `YYYY-MM-DD`, or null. */
+  replyBy: string | null;
+  usageTerms: string;
+}
+
 function OfferSheet({
   visible,
   talentName,
@@ -919,6 +963,8 @@ function OfferSheet({
   role,
   project,
   busy,
+  serverErrors,
+  onFieldEdited,
   onConfirm,
   onCancel,
 }: {
@@ -929,20 +975,40 @@ function OfferSheet({
   role: RoleView | null;
   project: ProjectView | null;
   busy: boolean;
-  onConfirm: (note: string) => void;
+  /** The server's refusal of a field, until that field is edited. */
+  serverErrors: OfferFieldErrors;
+  onFieldEdited: (field: keyof OfferFieldErrors) => void;
+  onConfirm: (offer: OfferDraft) => void;
   onCancel: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const [note, setNote] = useState('');
+  const [replyBy, setReplyBy] = useState<string | null>(null);
+  const [usageTerms, setUsageTerms] = useState('');
 
   // Reset the draft whenever the sheet closes (cancel, scrim tap, or a
   // successful confirm) so a stale note never leaks into the next open.
   const [wasVisible, setWasVisible] = useState(visible);
   if (wasVisible !== visible) {
     setWasVisible(visible);
-    if (!visible) setNote('');
+    if (!visible) {
+      setNote('');
+      setReplyBy(null);
+      setUsageTerms('');
+    }
   }
+
+  const shootStart = project?.shootStart ?? null;
+  const bounds = replyByBounds(shootStart);
+  const replyIssue = replyByIssue(replyBy, shootStart) ?? serverErrors.replyBy ?? null;
+  const usageIssue = usageTermsIssue(usageTerms) ?? serverErrors.usageTerms ?? null;
+  const canSend = !busy && replyIssue === null && usageIssue === null;
+
+  const pickReplyBy = (iso: string | null) => {
+    setReplyBy(iso ? iso.slice(0, CALENDAR_DAY_LENGTH) : null);
+    onFieldEdited('replyBy');
+  };
 
   const roleLine = role && project ? [role.title, project.title].join(' · ') : null;
   const dates = project ? shootSpan(project, lang, t) : null;
@@ -961,9 +1027,9 @@ function OfferSheet({
             variant="primary"
             size="lg"
             fullWidth
-            disabled={busy}
+            disabled={!canSend}
             loading={busy}
-            onPress={() => onConfirm(note)}
+            onPress={() => onConfirm({ note, replyBy, usageTerms })}
           />
           <Text variant="footnote" tone="secondary" align="center">
             {t('applications.producer.offerNoPayments')}
@@ -1002,6 +1068,47 @@ function OfferSheet({
         })}
         multiline
         numberOfLines={3}
+      />
+
+      <Stack gap={2}>
+        <DateField
+          label={t('applications.producer.offerReplyByLabel')}
+          helper={t('applications.producer.offerReplyByHint')}
+          error={replyIssue ? t(REPLY_BY_ISSUE_COPY[replyIssue]) : undefined}
+          value={replyBy ? shootDayToIso(replyBy) : null}
+          onChange={pickReplyBy}
+          // Cairo days, not the phone's: the same bounds the server applies.
+          minDate={calendarDayToLocalDate(bounds.min)}
+          maxDate={bounds.max ? calendarDayToLocalDate(bounds.max) : undefined}
+          placeholder={t('common.pickDate')}
+          disabled={busy}
+        />
+        {replyBy ? (
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Button
+              label={t('applications.producer.offerReplyByClear')}
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              onPress={() => pickReplyBy(null)}
+            />
+          </View>
+        ) : null}
+      </Stack>
+
+      <Input
+        label={t('applications.producer.offerUsageLabel')}
+        value={usageTerms}
+        onChangeText={(text) => {
+          setUsageTerms(text);
+          onFieldEdited('usageTerms');
+        }}
+        placeholder={t('applications.producer.offerUsagePlaceholder')}
+        error={usageIssue ? t(USAGE_TERMS_ISSUE_COPY[usageIssue], { max: USAGE_TERMS_MAX_LENGTH }) : undefined}
+        maxLength={USAGE_TERMS_MAX_LENGTH}
+        multiline
+        numberOfLines={3}
+        editable={!busy}
       />
     </FormSheet>
   );

@@ -21,7 +21,8 @@ The header is drawn in the page (`ProjectPage`, UI/UX step 4b) for both sides; t
 - The schedule check (`ConflictNotice`) on the talent's read of an ISSUED offer.
 - **Decline** (talent, ISSUED): a solid secondary button in the page; destructive with a text label, so not in the floating bar.
 - "You can mark it complete after <date>" under the ticket while Mark complete waits for the shoot to end.
-- One inset group: the other side (avatar, name, Talent / Producer), then each step with its date (issued, accepted, declined, cancelled, completed).
+- One inset group: the other side (avatar, name, Talent / Producer), then each step with its date (issued, accepted, declined, cancelled, completed). For the producer the group also carries, each only when set: **Reply by** while the offer is open (the Cairo calendar day; once `replyByPassed`, a quiet "The day has passed. They can still answer." under it), and the talent's own marks as steps, **Talent confirmed attendance** and **Talent marked the shoot done** (neither changes the status or unlocks rating).
+- **Usage rights** (producer, `usageTerms`, when set): the text in full, in its own direction.
 - **Manage booking** (producer): a View application row that opens the application behind the booking.
 - Paid-on-time attestation (talent, COMPLETED + PAID), **RatingSection** (COMPLETED), and the footnotes (closed note, waiting for completion, paid directly; for the producer while ISSUED or ACCEPTED, that the fee is paid to the talent directly and ON-SET doesn't handle payments or contracts).
 - **FloatingActionBar** with the one amber primary (`bookingDetailActions` in `src/lib/detail-layout.ts`):

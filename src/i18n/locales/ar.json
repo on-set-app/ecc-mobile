@@ -2258,6 +2258,18 @@
       "payLabel": "الأجر",
       "offerFooter": "الأجر هو المكتوب على الدور دلوقتي، وتسويته بينك وبين {{name}} مباشرة. الرد ممكن يكون قبول أو اعتذار.",
       "offerNoteLabel": "ملاحظة، اختياري",
+      "offerReplyByLabel": "آخر ميعاد للرد، اختياري",
+      "offerReplyByHint": "للمعلومية بس. يقدر يرد بعد اليوم ده برضه.",
+      "offerReplyByClear": "شيل التاريخ",
+      "offerUsageLabel": "حقوق الاستخدام، اختياري",
+      "offerUsagePlaceholder": "الشغل هيتعرض فين ولمدة قد إيه",
+      "offerErrors": {
+        "replyByPast": "اختار النهارده أو يوم بعده.",
+        "replyByAfterShoot": "اختار يوم في أول يوم تصوير أو قبله.",
+        "replyByInvalid": "اختار يوم تاني.",
+        "usageTooLong": "خليها {{max}} حرف بالكتير.",
+        "usageInvalid": "راجع الكلام ده وجرّب تاني."
+      },
       "viewFullProfile": "شوف الملف كامل",
       "headshotA11y": "صورة {{name}}",
       "select": {
@@ -2549,6 +2561,8 @@
     "acceptedAtLabel": "اتقبل",
     "completedAtLabel": "خلص",
     "noteFromProducer": "ملاحظة من المنتج",
+    "replyByLabel": "آخر ميعاد للرد",
+    "usageTermsLabel": "حقوق الاستخدام",
     "declineReasonLabel": "سبب الاعتذار",
     "cancellationReasonLabel": "سبب الإلغاء",
     "shootDatesLabel": "مواعيد التصوير",
@@ -2611,7 +2625,10 @@
     "detailTitle": "تفاصيل الحجز",
     "manageSection": "إدارة الحجز",
     "viewApplication": "عرض الطلب",
-    "producerPaysDirectly": "الأجر بيتدفع للموهبة مباشرةً. ON-SET مالوش دخل بالدفع أو العقود."
+    "producerPaysDirectly": "الأجر بيتدفع للموهبة مباشرةً. ON-SET مالوش دخل بالدفع أو العقود.",
+    "replyByPassedProducer": "اليوم ده عدّى، بس لسه يقدر يرد.",
+    "talentAttendanceConfirmedAtLabel": "الموهبة أكّدت الحضور",
+    "talentCompletedAtLabel": "الموهبة سجّلت إن التصوير خلص"
   },
   "rating": {
     "sectionLabel": "التقييمات",

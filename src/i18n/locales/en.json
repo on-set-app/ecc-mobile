@@ -2157,6 +2157,18 @@
       "payLabel": "Pay",
       "offerFooter": "Pay comes from the role as it stands, and you settle it directly with {{name}}. They can accept or decline.",
       "offerNoteLabel": "Note, optional",
+      "offerReplyByLabel": "Reply by, optional",
+      "offerReplyByHint": "Just for reference. They can still answer after this day.",
+      "offerReplyByClear": "Remove date",
+      "offerUsageLabel": "Usage rights, optional",
+      "offerUsagePlaceholder": "Where and for how long the work can be used",
+      "offerErrors": {
+        "replyByPast": "Pick today or a later day.",
+        "replyByAfterShoot": "Pick a day on or before the first shoot day.",
+        "replyByInvalid": "Pick another day.",
+        "usageTooLong": "Keep it to {{max}} characters.",
+        "usageInvalid": "Check this text and try again."
+      },
       "viewFullProfile": "View full profile",
       "headshotA11y": "Headshot of {{name}}",
       "select": {
@@ -2400,6 +2412,8 @@
     "acceptedAtLabel": "Accepted",
     "completedAtLabel": "Completed",
     "noteFromProducer": "Note from producer",
+    "replyByLabel": "Reply by",
+    "usageTermsLabel": "Usage rights",
     "declineReasonLabel": "Decline reason",
     "cancellationReasonLabel": "Cancellation reason",
     "shootDatesLabel": "Shoot dates",
@@ -2462,7 +2476,10 @@
     "detailTitle": "Booking details",
     "manageSection": "Manage booking",
     "viewApplication": "View application",
-    "producerPaysDirectly": "The fee is paid directly to the talent. ON-SET doesn't handle payments or contracts."
+    "producerPaysDirectly": "The fee is paid directly to the talent. ON-SET doesn't handle payments or contracts.",
+    "replyByPassedProducer": "The day has passed. They can still answer.",
+    "talentAttendanceConfirmedAtLabel": "Talent confirmed attendance",
+    "talentCompletedAtLabel": "Talent marked the shoot done"
   },
   "rating": {
     "sectionLabel": "Ratings",
