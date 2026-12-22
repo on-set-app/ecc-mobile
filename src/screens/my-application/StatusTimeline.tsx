@@ -1,23 +1,27 @@
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
 
-import { Text } from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import type { IconSymbolName } from '@/components/ui/icon-symbol';
+import { ListGroup, ListRow } from '@/src/design/components';
 import { formatDayYear } from '@/src/lib/date-format';
-import { TIMELINE_STEPS, type TimelineStep, type TimelineStepKey } from '@/src/lib/application-timeline';
+import {
+  TIMELINE_STEPS,
+  type TimelineStep,
+  type TimelineStepKey,
+  type TimelineStepState,
+} from '@/src/lib/application-timeline';
 
 // =============================================================================
-// StatusTimeline — the vertical stage list of pilot T-11.
-// -----------------------------------------------------------------------------
-// Done: ink dot. Current: the amber dot (DESIGN: amber marks the current
-// step) and an ink label. Upcoming: an outlined dot and a tertiary label, no
-// date and no "expected" wording — they are simply not done yet.
+// StatusTimeline — the application's stages as one card of icon rows: a
+// check for a done step, a clock for the current one, a calendar for what
+// is still to come (muted, undated, "Not yet": no "expected" wording, they
+// are simply not done yet). The model is src/lib/application-timeline.ts.
 // =============================================================================
 
-const DOT = 12;
-const RAIL = 2;
-const ROW_MIN_HEIGHT = 44;
+const STEP_ICONS: Record<TimelineStepState, IconSymbolName> = {
+  done: 'checkmark.circle',
+  current: 'clock',
+  upcoming: 'calendar',
+};
 
 export function useStepLabel(): (key: TimelineStepKey) => string {
   const { t } = useTranslation();
@@ -44,63 +48,32 @@ export function useStepLabel(): (key: TimelineStepKey) => string {
 export function StatusTimeline({ steps }: { steps: readonly TimelineStep[] }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? ('en' as const) : ('ar' as const);
-  const theme = useTheme(lang);
   const label = useStepLabel();
 
   return (
-    <View accessibilityRole="list" accessibilityLabel={t('myApplication.timelineA11y')}>
-      {steps.map((step, i) => {
+    <ListGroup>
+      {steps.map((step) => {
         const upcoming = step.state === 'upcoming';
-        const current = step.state === 'current';
         const date = step.at ? formatDayYear(step.at, lang) : null;
-        const a11y = [label(step.key), date ?? (upcoming ? t('myApplication.upcomingA11y') : null)]
-          .filter(Boolean)
-          .join(', ');
-        const nextUpcoming = steps[i + 1]?.state === 'upcoming';
+        const subtitle = date ?? (upcoming ? t('myApplication.notYet') : undefined);
         return (
-          <View key={step.key} style={styles.row} accessible accessibilityLabel={a11y}>
-            <View style={styles.markerColumn}>
-              <View
-                style={[
-                  styles.dot,
-                  upcoming
-                    ? { borderWidth: RAIL, borderColor: theme.borderControl }
-                    : { backgroundColor: current ? theme.accent : theme.text.primary },
-                ]}
-              />
-              {i < steps.length - 1 ? (
-                <View
-                  style={[
-                    styles.rail,
-                    { backgroundColor: nextUpcoming ? theme.border : theme.text.primary },
-                  ]}
-                />
-              ) : null}
-            </View>
-            <View style={styles.body}>
-              <Text
-                variant={current ? 'headline' : 'callout'}
-                tone={upcoming ? 'tertiary' : 'primary'}
-              >
-                {label(step.key)}
-              </Text>
-              {date ? (
-                <Text variant="footnote" tone="secondary">
-                  {date}
-                </Text>
-              ) : null}
-            </View>
-          </View>
+          <ListRow
+            key={step.key}
+            icon={STEP_ICONS[step.state]}
+            title={label(step.key)}
+            subtitle={subtitle}
+            // Upcoming steps read muted: they are simply not done yet.
+            disabled={upcoming}
+            accessibilityLabel={[
+              label(step.key),
+              step.state === 'current' ? t('myApplication.currentA11y') : null,
+              subtitle,
+            ]
+              .filter(Boolean)
+              .join(', ')}
+          />
         );
       })}
-    </View>
+    </ListGroup>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: space[3], minHeight: ROW_MIN_HEIGHT },
-  markerColumn: { width: DOT, alignItems: 'center', paddingTop: 5 },
-  dot: { width: DOT, height: DOT, borderRadius: DOT / 2 },
-  rail: { width: RAIL, flex: 1, marginVertical: 2 },
-  body: { flex: 1, paddingBottom: space[3], gap: 2 },
-});

@@ -68,9 +68,12 @@ flowchart TD
 | Doc | Route | Audience |
 |---|---|---|
 | [tabs-layout](tabs-layout.md) | `/(tabs)` | all (role-gated tabs) |
-| [tabs-explore](tabs-explore.md) | `/(tabs)/explore` | both roles |
+| [tabs-hub](tabs-hub.md) | `/(tabs)/hub` | talent (Today) |
+| [tabs-explore](tabs-explore.md) | `/(tabs)/explore` | talent (Roles) |
 | [tabs-discover](tabs-discover.md) | `/(tabs)/discover` | producer |
 | [tabs-applications](tabs-applications.md) | `/my-applications` (old `/(tabs)/applications` redirects) | talent |
+| [invitations](invitations.md) | `/invitations` | talent |
+| [saved-roles](saved-roles.md) | `/saved` | talent |
 | [tabs-messages](tabs-messages.md) | `/(tabs)/messages` | both roles |
 | [tabs-bookings](tabs-bookings.md) | `/(tabs)/bookings` | retired: redirects (producer → Projects, talent → My applications) |
 | [tabs-projects](tabs-projects.md) | `/(tabs)/projects` | producer |
@@ -79,9 +82,10 @@ flowchart TD
 ### Detail & flow screens
 | Doc | Route | Audience |
 |---|---|---|
-| [detail-role](detail-role.md) | `/roles/[id]` | talent (apply) |
+| [detail-role](detail-role.md) | `/roles/[id]`, `/roles/[id]/apply`, `/roles/[id]/applied` | talent (apply) |
+| [detail-my-application](detail-my-application.md) | `/my-applications/[id]` | talent |
 | [detail-application](detail-application.md) | `/applications/[id]` | producer |
-| [detail-booking](detail-booking.md) | `/bookings/[id]` | both (role-aware) |
+| [detail-booking](detail-booking.md) | `/bookings/[id]` (talent: also `/accepted`, `/review`) | both (role-aware) |
 | [detail-thread](detail-thread.md) | `/threads/[id]` | both participants |
 | [notifications](notifications.md) | `/notifications` | both roles |
 | [producer-saved-talent](producer-saved-talent.md) | `/saved-talent` | producer |
@@ -120,7 +124,7 @@ flowchart TD
 ## Shared surfaces (not routes, but user-visible)
 
 Bottom sheets and overlays owned by screens above, documented inside them:
-ReportSheet (public profiles), ConsentTicks (the stored ticks on apply, project review, both offer sheets, the report sheet and the plan confirmation), InviteToApplySheet (talent public profile), TalentSearchFilterSheet (discover), BookConfirmSheet (application detail), ReasonSheet (booking detail), SendOfferSheet + CancelDeclineSheet (thread), MediaViewerModal (talent profile gallery), DateField sheet (forms), rating input (booking detail).
+ReportSheet (public profiles), ConsentTicks (the stored ticks on apply, project review, both offer sheets, the report sheet and the plan confirmation), InviteToApplySheet (talent public profile), TalentSearchFilterSheet (discover), BookConfirmSheet (application detail), ReasonSheet (booking detail), RoleFilterSheet (Roles), SendOfferSheet + CancelDeclineSheet (thread), MediaViewerModal (talent profile gallery), DateField sheet (forms), rating input (booking detail).
 
 ## Conventions that apply everywhere
 

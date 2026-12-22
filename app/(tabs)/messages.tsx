@@ -62,7 +62,7 @@ import { TipPlacements } from '@/src/lib/notification-tip';
 import { useDebouncedValue } from '@/src/lib/use-debounced-value';
 import { listStamp } from '@/src/screens/messaging/list-stamp';
 import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOffTip';
-import { VerifiedMark } from '@/src/screens/search/RoleCard';
+import { VerifiedMark } from '@/src/screens/search/RoleTile';
 import { THREAD_SEARCH_MAX_LENGTH, type ThreadView } from '@/src/shared/dto/messaging';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';

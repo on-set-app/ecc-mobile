@@ -1316,7 +1316,6 @@
     "account": "Account"
   },
   "explore": {
-    "title": "Open castings",
     "subtitle": "Roles open right now. Tap any to see details and apply.",
     "empty": "No open roles right now. Check back soon.",
     "emptyHint": "New casting calls land here as producers publish them.",
@@ -2019,8 +2018,6 @@
     "myEmpty": "You haven't applied to any roles yet.",
     "myEmptyHint": "Browse projects to find your next casting.",
     "segmentApplications": "Applications",
-    "segmentInvitations": "Invitations",
-    "segmentApplied": "Applied",
     "sectionInProgress": "In progress",
     "sectionClosed": "Closed",
     "invitationsEmpty": "No invitations right now.",
@@ -2028,7 +2025,7 @@
     "emptyForProducer": "No applications yet for this project.",
     "applyCta": "Apply for this role",
     "alreadyAppliedLabel": "You applied",
-    "applyTitle": "Apply",
+    "applyTitle": "Apply to role",
     "applySubtitle": "Add a quick note (optional). The producer sees this with your headshot.",
     "noteLabel": "Note (optional)",
     "notePlaceholder": "Why this role? Anything you want the producer to know.",
@@ -2092,7 +2089,7 @@
     "withdrawConfirmTitle": "Withdraw this application?",
     "withdrawConfirmBody": "The producer stops seeing you for this role, and you cannot apply to it again.",
     "withdrawSuccess": "Application withdrawn.",
-    "applySuccess": "Application sent.",
+    "applySuccess": "Application sent",
     "fit": {
       "title": "This role asks for something else",
       "gender": "The producer wrote this role for {{gender}} talent.",
@@ -2177,7 +2174,18 @@
       },
       "contextFailed": "Couldn't load this project, so its actions are hidden for now.",
       "messageCta": "Message {{name}}"
-    }
+    },
+    "segment": {
+      "all": "All",
+      "submitted": "Submitted",
+      "offers": "Offers"
+    },
+    "segmentEmpty": "No applications in this state.",
+    "segmentEmptyHint": "Choose All to see every application.",
+    "showMore": "Show more",
+    "segmentOlder": "Nothing here among your recent applications.",
+    "segmentOlderHint": "Older applications may have some.",
+    "loadOlder": "Check older applications"
   },
   "applicantNotes": {
     "title": "Notes · {{name}}",
@@ -2445,7 +2453,6 @@
     "noteLabel": "Optional note (shoot date, pickup info)",
     "issuedSuccess": "Booking offered. Waiting for the talent.",
     "acceptCta": "Accept",
-    "acceptSuccess": "Booking accepted.",
     "declineCta": "Decline",
     "declineSuccess": "Booking declined.",
     "declineSheetTitle": "Decline this booking?",
@@ -2475,6 +2482,8 @@
     "acceptedAtLabel": "Accepted",
     "completedAtLabel": "Completed",
     "noteFromProducer": "Note from producer",
+    "replyByLabel": "Reply by",
+    "usageTermsLabel": "Usage rights",
     "declineReasonLabel": "Decline reason",
     "cancellationReasonLabel": "Cancellation reason",
     "shootDatesLabel": "Shoot dates",
@@ -2511,7 +2520,6 @@
     "timelineLabel": "Timeline",
     "declinedAtLabel": "Declined",
     "cancelledAtLabel": "Cancelled",
-    "paidDirectly": "Paid directly by the producer, not through ON-SET.",
     "headline": {
       "talent": {
         "ISSUED": "{{name}} is offering you this role.",
@@ -2533,6 +2541,48 @@
       "cancelled": "This booking was cancelled.",
       "talentNote": "You blocked this producer, so this booking is read only.",
       "producerNote": "This booking is closed."
+    },
+    "offerTitle": "Offer details",
+    "shootTitle": "Shoot details",
+    "shootLabel": "Shoot",
+    "dateLabel": "Date",
+    "roleLabel": "Role",
+    "rateLabel": "Proposed rate",
+    "contactLabel": "Contact",
+    "callProducer": "Call the producer",
+    "callA11y": "Call {{name}}, {{phone}}",
+    "callHint": "Opens your phone app",
+    "callFailed": "Couldn't open your phone app.",
+    "offerNote": "ON-SET does not handle payments, contracts or negotiations between talent and producer. Confirm the dates and agree the pay and usage terms directly.",
+    "discussTerms": "Discuss terms",
+    "declineOffer": "Decline offer",
+    "accepted": {
+      "title": "You're booked.",
+      "body": "The producer can now share the shoot plan. Agree all the commercial terms directly.",
+      "viewShoot": "View shoot details"
+    },
+    "referenceLabel": "Reference",
+    "replyByPassedTalent": "The day has passed. You can still answer.",
+    "talentSteps": {
+      "confirmAttendance": "Confirm attendance",
+      "confirmAttendanceHint": "Lets the producer know you'll be there",
+      "attendanceConfirmed": "Attendance confirmed. The producer can see it.",
+      "attendanceConfirmedAt": "You confirmed attendance",
+      "markDone": "Mark shoot complete",
+      "markDoneHint": "Lets the producer know the shoot is done",
+      "markDoneConfirm": {
+        "title": "Mark the shoot complete?",
+        "message": "The producer sees it on the booking. Ratings open when the producer marks the booking complete.",
+        "cta": "Mark complete"
+      },
+      "markedDone": "Thanks. The producer can see the shoot is done.",
+      "markedDoneAt": "You marked the shoot done",
+      "errors": {
+        "tooEarly": "You can mark the shoot complete after it ends on {{date}}.",
+        "changed": "This booking has changed. Here's where it stands now.",
+        "gone": "This booking isn't available any more.",
+        "failed": "Couldn't save that. Try again."
+      }
     }
   },
   "rating": {
@@ -2857,7 +2907,8 @@
       "alreadyApplied": "{{name}} already applied to this role.",
       "roleNotOpen": "This role isn't open for invites anymore.",
       "notAllowed": "You can't invite {{name}} to this role."
-    }
+    },
+    "title": "Invitations"
   },
   "reel": {
     "closeA11y": "Close video",
@@ -2921,7 +2972,6 @@
     "detail": {
       "apply": "Apply",
       "freeToApply": "Free to apply",
-      "about": "About the role",
       "whoTheyWant": "Who they want",
       "yourCalendar": "Your schedule",
       "calendarFree": "Free",
@@ -2934,7 +2984,14 @@
       "paidOnTime": "{{pct}}% paid on time",
       "paidOnTimeNote": "Paid on time is reported by talent who worked with them, not checked by ON-SET.",
       "verifiedProducer": "Verified by ON-SET",
-      "notVerified": "Not verified yet"
+      "notVerified": "Not verified yet",
+      "title": "Role details",
+      "brief": "Casting brief",
+      "deadline": "Application deadline",
+      "whatToSubmit": "What to submit",
+      "whatToSubmitBody": "Your profile, a recent headshot and a short introduction.",
+      "owner": "Project owner",
+      "payNote": "Compensation is indicative; agree terms and usage rights directly with the producer."
     },
     "project": {
       "rolesTitle": "Roles ({{count}})",
@@ -2944,9 +3001,16 @@
       "openA11y": "View the project {{title}}"
     },
     "apply": {
-      "noteLabel": "Note, optional",
+      "noteLabel": "Optional message",
       "noteHint": "The producer sees this with your headshot.",
-      "send": "Send application"
+      "send": "Submit application",
+      "yourApplication": "Your application",
+      "privacyNote": "Your contact details stay private until you choose to share them.",
+      "notOpen": "You can't apply to this role now: you've applied already, or it has closed."
+    },
+    "applied": {
+      "body": "Follow it in My applications. The producer's answer shows there too.",
+      "viewApplications": "View applications"
     }
   },
   "talent": {
@@ -3135,9 +3199,7 @@
     }
   },
   "myApplication": {
-    "title": "Application",
-    "timelineA11y": "Application timeline",
-    "upcomingA11y": "not yet",
+    "title": "Application details",
     "steps": {
       "offer": "Offer",
       "seen": "Seen"
@@ -3158,7 +3220,10 @@
       "viewBooking": "View booking"
     },
     "notFound": "We couldn't find this application.",
-    "messageProducer": "Message the producer"
+    "messageProducer": "Message producer",
+    "timeline": "Timeline",
+    "notYet": "Not yet",
+    "currentA11y": "current step"
   },
   "verifyIdentity": {
     "title": "Verify your identity",
@@ -3241,7 +3306,7 @@
     }
   },
   "savedRoles": {
-    "title": "Saved",
+    "title": "Saved roles",
     "closedHeader": "Closed",
     "removeClosed": "Remove all",
     "removedOne": "Removed {{title}}",
@@ -3308,8 +3373,7 @@
     "subtitle": "Casting calls ranked by how well they fit your profile.",
     "placeholder": "Search roles, projects…",
     "tabs": {
-      "open": "Open calls",
-      "drafts": "Saved"
+      "open": "Open calls"
     },
     "sort": {
       "match": "Best match",
@@ -3347,8 +3411,7 @@
     "filters": {
       "title": "Filters",
       "titleCount": "Filters · {{count}}",
-      "show": "Show",
-      "resetAll": "Reset filters",
+      "resetAll": "Clear filters",
       "closeA11y": "Close filters",
       "reset": "Reset",
       "showResults": "Show results",
@@ -3359,11 +3422,18 @@
       "anyInGroup": "All {{group}}",
       "pay": "Compensation",
       "gender": "Gender",
-      "governorate": "Governorate"
+      "governorate": "Governorate",
+      "sheetTitle": "Filter roles",
+      "apply": "Apply filters"
     },
     "emptyQuery": "Nothing matches “{{query}}”",
     "emptyQueryHint": "Try a shorter or different word.",
-    "clearSearch": "Clear search"
+    "clearSearch": "Clear search",
+    "savedRoles": "Saved roles",
+    "segment": {
+      "invited": "Invited",
+      "applied": "Applied"
+    }
   },
   "home": {
     "prompts": {
@@ -3405,13 +3475,13 @@
       "shootTomorrow": "Shoot tomorrow",
       "invites_one": "{{count}} invitation to apply",
       "invites_other": "{{count}} invitations to apply",
-      "invitesWhere": "In Apps · {{projects}}",
-      "invitesHint": "Opens your invitations in Apps",
+      "invitesHint": "Opens your invitations",
       "deadline": "Saved role closes {{when}}",
       "deadlineToday": "Saved role closes today",
       "deadlineTomorrow": "Saved role closes tomorrow",
       "photos_one": "Add {{count}} photo to your profile",
-      "photos_other": "Add {{count}} photos to your profile"
+      "photos_other": "Add {{count}} photos to your profile",
+      "applicationsSubtitle": "Track your applications and offers"
     },
     "roles": {
       "title": "Roles for you",
@@ -3842,5 +3912,16 @@
       "XL": "XL",
       "XXL": "XXL"
     }
+  },
+  "roleTile": {
+    "open": "Open role"
+  },
+  "review": {
+    "title": "Review your experience",
+    "rowSubtitle": "Rate working with this producer",
+    "rating": "Rating",
+    "yourReview": "Your review",
+    "note": "Reviews are about professionalism and the experience, not anyone's appearance.",
+    "submit": "Submit review"
   }
 }

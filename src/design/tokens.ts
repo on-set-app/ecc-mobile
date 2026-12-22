@@ -434,6 +434,8 @@ export const size = {
   row: 63,
   /** A label / value fact row. */
   factRow: 44,
+  /** The least height of a multi-line text field (a note to a producer). */
+  textArea: 112,
   /** The icon box at the start of a row. */
   iconBox: 41,
   icon: 20,

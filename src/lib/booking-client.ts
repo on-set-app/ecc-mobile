@@ -135,3 +135,28 @@ export function attestBookingPayment(
     { method: 'POST', body: input },
   );
 }
+
+/**
+ * B8 — the booked talent confirms they will attend. ACCEPTED only;
+ * idempotent (a repeat answers the first time). No status change. Errors:
+ * BOOKING_INVALID_TRANSITION (409), BOOKING_CLOSED (403), NOT_FOUND (404).
+ */
+export function confirmMyBookingAttendance(bookingId: string): Promise<BookingView> {
+  return apiRequest<BookingView>(
+    `/bookings/me/${encodeURIComponent(bookingId)}/confirm-attendance`,
+    { method: 'POST', body: {} },
+  );
+}
+
+/**
+ * B8 — the talent's side of "the shoot is done". Same errors as
+ * confirm-attendance, plus BOOKING_INVALID_TRANSITION with `params.shootEnd`
+ * before the last shoot day has ended. Sets `talentCompletedAt` only: the
+ * status stays ACCEPTED and rating still waits for COMPLETED.
+ */
+export function completeMyBooking(bookingId: string): Promise<BookingView> {
+  return apiRequest<BookingView>(
+    `/bookings/me/${encodeURIComponent(bookingId)}/complete`,
+    { method: 'POST', body: {} },
+  );
+}
