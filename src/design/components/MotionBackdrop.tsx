@@ -1,6 +1,6 @@
 import { Image, type ImageSource } from 'expo-image';
-import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, type ReactNode } from 'react';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -18,9 +18,9 @@ import { motion } from '../tokens';
 // MotionBackdrop — a moving background image behind a calm, low-content
 // screen (welcome, sign-in, success; DESIGN.md, Motion). The photo drifts
 // slowly — scale 1.01 → 1.09 and a 7 pt rise over 13 s, there and back —
-// and an animated image (GIF / animated WebP) plays. With Reduce Motion on
-// it is still: `stillSource` (or the first frame) with
-// no drift.
+// and an animated image (GIF / animated WebP) plays. Under the system Reduce
+// Motion setting it is still: `stillSource` (or the first frame) with no
+// drift.
 //
 // Decorative only: it is hidden from screen readers and never carries text.
 // Lay text over it on a surface or a scrim that holds contrast by itself.
@@ -37,7 +37,12 @@ export interface MotionBackdropProps {
   contentPosition?: 'center' | 'top' | 'bottom';
 }
 
-export function MotionBackdrop({ source, stillSource, contentPosition = 'center' }: MotionBackdropProps) {
+/**
+ * The drift alone, on whatever it holds: scale 1.01 → 1.09 and a 7 pt rise
+ * over 13 s, there and back, from the centre of `style`'s box. Still with
+ * the system Reduce Motion setting. Hidden from screen readers.
+ */
+export function DriftView({ style, children }: { style?: StyleProp<ViewStyle>; children: ReactNode }) {
   const allowed = useMotionAllowed();
   const drift = useSharedValue(0);
 
@@ -55,7 +60,7 @@ export function MotionBackdrop({ source, stillSource, contentPosition = 'center'
     return () => cancelAnimation(drift);
   }, [allowed, drift]);
 
-  const style = useAnimatedStyle(() => {
+  const driftStyle = useAnimatedStyle(() => {
     const { fromScale, toScale, rise } = motion.drift;
     return {
       transform: [
@@ -66,13 +71,27 @@ export function MotionBackdrop({ source, stillSource, contentPosition = 'center'
   });
 
   return (
+    <Animated.View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[style, allowed ? driftStyle : null]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+export function MotionBackdrop({ source, stillSource, contentPosition = 'center' }: MotionBackdropProps) {
+  const allowed = useMotionAllowed();
+  return (
     <View
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}
     >
-      <Animated.View style={[StyleSheet.absoluteFill, allowed ? style : null]}>
+      <DriftView style={StyleSheet.absoluteFill}>
         <Image
           source={allowed ? source : (stillSource ?? source)}
           autoplay={allowed}
@@ -81,7 +100,7 @@ export function MotionBackdrop({ source, stillSource, contentPosition = 'center'
           style={StyleSheet.absoluteFill}
           accessible={false}
         />
-      </Animated.View>
+      </DriftView>
     </View>
   );
 }
