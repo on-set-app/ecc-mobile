@@ -56,14 +56,24 @@ interface ListProps {
   header: ReactNode;
   contentContainerStyle: StyleProp<ViewStyle>;
   scrollIndicatorInsets?: Insets;
+  /** How many pending invitations the Invited read found, after each read. */
+  onInvitationCount?: (count: number) => void;
 }
 
-export function RolesSegmentList({ kind, ...props }: ListProps & { kind: RolesSegmentKind }) {
-  return kind === 'invited' ? <InvitedList {...props} /> : <AppliedList {...props} />;
+export function RolesSegmentList({
+  kind,
+  onInvitationCount,
+  ...props
+}: ListProps & { kind: RolesSegmentKind }) {
+  return kind === 'invited' ? (
+    <InvitedList {...props} onInvitationCount={onInvitationCount} />
+  ) : (
+    <AppliedList {...props} />
+  );
 }
 
 /** The segment's read: on focus, on pull, and when booking data changes. */
-function useSegmentLoad<T>(read: () => Promise<T[]>) {
+function useSegmentLoad<T>(read: () => Promise<T[]>, onLoaded?: (items: T[]) => void) {
   const { t } = useTranslation();
   const [load, setLoad] = useState<Load<T>>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
@@ -71,6 +81,7 @@ function useSegmentLoad<T>(read: () => Promise<T[]>) {
     try {
       const items = await read();
       setLoad({ status: 'ready', items });
+      onLoaded?.(items);
     } catch (err) {
       setLoad((prev) =>
         prev.status === 'ready'
@@ -78,7 +89,7 @@ function useSegmentLoad<T>(read: () => Promise<T[]>) {
           : { status: 'error', message: apiErrorCopy(err, t, { fallbackKey: 'applications.errors.load' }) },
       );
     }
-  }, [read, t]);
+  }, [read, t, onLoaded]);
   useFocusEffect(
     useCallback(() => {
       void refresh();
@@ -140,19 +151,27 @@ function readApplications(): Promise<ApplicationView[]> {
   return listOwnApplications({ limit: PAGE_SIZE }).then((r) => r.items);
 }
 
-function InvitedList({ query, lang, ...scroll }: ListProps) {
+function InvitedList({ query, lang, onInvitationCount, ...scroll }: ListProps) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { load, setLoad, refresh, refreshing, onRefresh } = useSegmentLoad(readInvitations);
+  const reportCount = useCallback(
+    (items: InvitationView[]) => onInvitationCount?.(items.length),
+    [onInvitationCount],
+  );
+  const { load, setLoad, refresh, refreshing, onRefresh } = useSegmentLoad(readInvitations, reportCount);
   const onDecline = useDeclineInvitation(
     useCallback(
-      (invite: InvitationView) =>
+      (invite: InvitationView) => {
         setLoad((prev) =>
           prev.status === 'ready'
             ? { status: 'ready', items: prev.items.filter((row) => row.id !== invite.id) }
             : prev,
-        ),
-      [setLoad],
+        );
+        if (load.status === 'ready') {
+          onInvitationCount?.(load.items.filter((row) => row.id !== invite.id).length);
+        }
+      },
+      [load, onInvitationCount, setLoad],
     ),
   );
   const items =

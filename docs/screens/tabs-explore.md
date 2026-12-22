@@ -10,10 +10,10 @@ Find open roles, and keep an eye on the ones the talent was invited to or applie
 - The "Roles" tab; Today's "See all"; "Browse roles" on empty states.
 
 ## UI structure
-- **Tab root header** (`ScreenHeader`, large title "Roles"), with two round glass buttons: Saved roles (bookmark; the count is in its label) → `/saved`, and, on All only, Filters (filters glyph; a count badge while filters are on, and the count in its label) → the filter sheet.
+- **Tab root header** (`ScreenHeader`, large title "Roles"), with two round glass buttons: Saved roles (bookmark; the count is in its label) → `/saved`, and Filters (on All only; its slot stays empty elsewhere so Saved does not move; filters glyph; a count badge while filters are on, and the count in its label) → the filter sheet.
 - `SearchField`: "Search roles, projects…" (debounced; applied from 2 characters).
 - `Segment`: All / Invited / Applied.
-- Two quiet links: My applications → `/my-applications`, Invitations → `/invitations` ("Invitations · N" while some are pending).
+- Two quiet links: My applications → `/my-applications`, Invitations → `/invitations` ("Invitations · N" once the Invited segment has read them; no read of its own).
 - **All**: Best match / Newest chips and "Save search" (with a search or filters on); then the open roles as **tiles in two columns** (`RoleTile` on `Tile`): the cover (or the project type's art), "role · project", "talent type · city", and one meta line: closed / ended, else the talent's application status, else the fee with a near deadline ("2 days left") or the match tier, else "Open role". The bookmark sits in the tile's corner.
 - **Invited** / **Applied** (`RolesSegmentList`): the pending invitations (`InvitationCard`) and the newest applications (`ApplicationRows`), narrowed by the search text on the device (typing there does not re-read the All feed; All applies the text on return). Pull to refresh; they also re-read when booking data changes.
 

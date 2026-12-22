@@ -32,13 +32,13 @@ import { BookmarkGlyph, FilterGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { radius, size, space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
+import { roundButtonMetrics, RoundButtonSizes } from '@/src/lib/floating-chrome';
 import { isolate } from '@/src/lib/bidi';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import {
   projectTypeFilterForServer,
   projectTypeFilterSignature,
 } from '@/src/lib/project-types';
-import { listMyInvitations } from '@/src/lib/invitation-client';
 import { inPairs } from '@/src/lib/role-tile';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import {
@@ -58,7 +58,7 @@ import { RoleTile, TileGridRow } from '@/src/screens/search/RoleTile';
 import { RoleFilterSheet, type RoleFilters } from '@/src/screens/search/RoleFilterSheet';
 import { RolesSegmentList, type RolesSegmentKind } from '@/src/screens/search/RolesSegmentList';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
-import { InvitationStatuses, type DiscoverSort } from '@/src/shared/enums';
+import type { DiscoverSort } from '@/src/shared/enums';
 import { ensureProjectTypesFresh, useProjectTypes } from '@/src/store/project-types';
 
 // =============================================================================
@@ -89,8 +89,8 @@ type RolesSegment = 'all' | RolesSegmentKind;
 
 /** The filter count badge on the round Filters button. */
 const COUNT_BADGE_SIZE = 18;
-/** Pending invitations counted for the Invitations link (one page). */
-const INVITATION_COUNT_LIMIT = 50;
+/** A round button's hit box: the empty slot Filters leaves off All. */
+const ROUND_BUTTON_SLOT = roundButtonMetrics(RoundButtonSizes.Regular).hitBox;
 
 const PAGE_SIZE = 20;
 const END_REACHED_THRESHOLD = 0.4;
@@ -152,6 +152,8 @@ function SearchScreen() {
   // Saved count for the bookmark's label. Read on focus (Saved can change it),
   // then kept in step locally as bookmarks toggle.
   const [savedCount, setSavedCount] = useState<number | null>(null);
+  // Pending invitations, as the Invited segment last read them (no read of
+  // its own): shown on the Invitations link once known.
   const [invitationCount, setInvitationCount] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -377,8 +379,8 @@ function SearchScreen() {
   );
 
   /**
-   * The saved and invitation counts, read on every focus: coming back from
-   * Saved or Invitations may have changed them.
+   * The saved count, read on every focus: one `limit=1` request buys it, and
+   * coming back from Saved may have changed it.
    */
   useFocusEffect(
     useCallback(() => {
@@ -388,13 +390,6 @@ function SearchScreen() {
           if (!cancelled && r.total !== null) setSavedCount(r.total);
         })
         // A count is not worth an error state. Staying null drops it.
-        .catch(() => undefined);
-      void listMyInvitations({ limit: INVITATION_COUNT_LIMIT })
-        .then((r) => {
-          if (!cancelled) {
-            setInvitationCount(r.items.filter((invite) => invite.status === InvitationStatuses.Pending).length);
-          }
-        })
         .catch(() => undefined);
       return () => {
         cancelled = true;
@@ -511,6 +506,7 @@ function SearchScreen() {
               {({ color }) => <BookmarkGlyph size={size.icon} color={color} />}
             </RoundButton>
             {/* Filters narrow the All feed only, so the button is there only. */}
+            {/* The slot keeps its size off All, so Saved does not shift. */}
             {segment === 'all' ? (
               <View>
                 <RoundButton
@@ -544,7 +540,9 @@ function SearchScreen() {
                   </View>
                 ) : null}
               </View>
-            ) : null}
+            ) : (
+              <View style={{ width: ROUND_BUTTON_SLOT, height: ROUND_BUTTON_SLOT }} />
+            )}
           </>
         }
       />
@@ -638,6 +636,7 @@ function SearchScreen() {
           header={header}
           contentContainerStyle={contentStyle}
           scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
+          onInvitationCount={setInvitationCount}
         />
         {filterSheet}
       </ScreenShell>
