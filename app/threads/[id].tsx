@@ -55,7 +55,7 @@ import {
   typography,
 } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { messagePlacement, type MessagePlacement } from '@/src/lib/project-team';
+import { messagePlacement, threadPinAllowed, type MessagePlacement } from '@/src/lib/project-team';
 import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { syncAppBadge } from '@/src/lib/app-badge';
 import { isolate } from '@/src/lib/bidi';
@@ -96,7 +96,7 @@ import {
 import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { getProject } from '@/src/lib/project-client';
 import { cityLabel } from '@/src/lib/location-labels';
-import { BookingStatuses } from '@/src/shared/enums';
+import { BookingStatuses, type ProjectPermission } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 import type {
   MessageQuote,
@@ -461,7 +461,8 @@ function ThreadDetailScreen() {
     }
   }, [errorAudience, id, t, threadLoad, toast]);
 
-  // Producer side: the project, read for the role's pay on the offer sheet.
+  // Producer side: the project, read for the role's pay on the offer sheet
+  // and the viewer's permission on it (UX phase B6: only the owner pins).
   // Best-effort.
   const projectIdForPay =
     threadLoad.status === 'ready' &&
@@ -470,6 +471,11 @@ function ThreadDetailScreen() {
       : null;
   // The role's pay, shown on the send-offer sheet (the booking snapshots it).
   const [offerPay, setOfferPay] = useState<OfferPay | null>(null);
+  // The viewer's permission on the project, tagged with the project's id.
+  const [projectAccess, setProjectAccess] = useState<{
+    projectId: string;
+    myPermission?: ProjectPermission;
+  } | null>(null);
   const roleIdForPay =
     threadLoad.status === 'ready' ? threadLoad.thread.context.roleId : null;
   useEffect(() => {
@@ -478,6 +484,7 @@ function ThreadDetailScreen() {
     void getProject(projectIdForPay)
       .then((project) => {
         if (cancelled) return;
+        setProjectAccess({ projectId: projectIdForPay, myPermission: project.myPermission });
         const role = project.roles.find((r) => r.id === roleIdForPay);
         setOfferPay(role ? { payStatus: role.payStatus, payAmountEgp: role.payAmountEgp } : null);
       })
@@ -676,18 +683,28 @@ function ThreadDetailScreen() {
       thread.booking.status === 'DECLINED' ||
       thread.booking.status === 'CANCELLED');
 
-  // The options sheet: Pin / Unpin for both sides; the talent can also
-  // block (or unblock) the producer when the server sent their profile id.
+  // The options sheet: Pin / Unpin for the talent and the project's owner
+  // (a teammate's pin is the owner's inbox state, so they get none); the
+  // talent can also block (or unblock) the producer when the server sent
+  // their profile id.
+  const pinAllowed = threadPinAllowed(
+    viewerRole,
+    projectAccess?.projectId === thread.context.projectId ? projectAccess : null,
+  );
   const openThreadMenu = () => {
     confirmSheet.show({
       presentation: 'menu',
       title: t('block.menuTitle'),
       cancelLabel: t('common.cancel'),
       actions: [
-        {
-          label: thread.pinned ? t('messaging.pin.unpin') : t('messaging.pin.pin'),
-          onPress: () => void togglePin(),
-        },
+        ...(pinAllowed
+          ? [
+              {
+                label: thread.pinned ? t('messaging.pin.unpin') : t('messaging.pin.pin'),
+                onPress: () => void togglePin(),
+              },
+            ]
+          : []),
         ...(blockableProducerId
           ? [
               {
@@ -781,7 +798,8 @@ function ThreadDetailScreen() {
         onBack={goBack}
         thread={thread}
         onOpenCounterparty={openCounterparty}
-        onOptions={openThreadMenu}
+        // A teammate has nothing in the sheet (no pin, no block): no button.
+        onOptions={pinAllowed || blockableProducerId ? openThreadMenu : undefined}
       />
       <ThreadContextBar thread={thread} lang={lang} viewerRole={viewerRole} onPress={openContext} />
 

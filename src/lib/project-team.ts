@@ -57,6 +57,22 @@ export function projectAllows(
   return projectPermissionAllows(projectPermissionOf(project), action);
 }
 
+/**
+ * Whether the thread screen offers Pin / Unpin. The producer side's pin is
+ * the project owner's inbox state: a teammate's pin is a server no-op (and
+ * their thread reads pinned false), so only the OWNER sees the action. The
+ * talent's pin is their own. Until the project has loaded, or when its read
+ * failed, there is no project context and the action stays as before; a
+ * server without teams sends no myPermission, which means the owner.
+ */
+export function threadPinAllowed(
+  viewerSide: MessageSide,
+  project: { myPermission?: ProjectPermission } | null | undefined,
+): boolean {
+  if (viewerSide !== 'PRODUCER' || !project) return true;
+  return projectPermissionOf(project) === ProjectPermissions.Owner;
+}
+
 function errorCode(err: unknown): string | undefined {
   if (typeof err !== 'object' || err === null) return undefined;
   const code = (err as { code?: unknown }).code;

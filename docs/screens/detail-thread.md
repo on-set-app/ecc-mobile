@@ -13,7 +13,7 @@ A 1:1 chat around an application, with the live booking offer as an interactive 
 
 ## UI structure
 - **ChatHeader** (drawn in the page): round Back (mirrored in Arabic, read first; the edge swipe stays), the other side's avatar (40), name and verified mark, and a round options button. The name is the screen's header and is never inside a button. The avatar is a separate button (48 pt box) that opens the applicant (producer) or the producer's profile (talent, when the server sent `profileId`); not from a closed thread.
-- **Options sheet** (menu): "Pin conversation" / "Unpin" for both sides; "Block" / "Unblock" for the talent when the producer's profile id is known.
+- **Options sheet** (menu): "Pin conversation" / "Unpin" for the talent and, on the producer side, the project's owner only (a team member's pin would be the owner's inbox state, so they get none; until the project loads the action shows as before); "Block" / "Unblock" for the talent when the producer's profile id is known. A team member with nothing in the sheet gets no options button.
 - **Project bar** (`ThreadContextBar`):
   - A folder mark, "Role · Project", the shoot days and city.
   - Trailing: the one status (the live booking's, otherwise the application's), and a drill-in chevron (mirrored in Arabic) when it leads somewhere.
