@@ -342,22 +342,22 @@ function RootStack() {
       <Stack.Screen name="guardian-setup" options={{ animation: forwardAnimation, gestureEnabled: false }} />
       <Stack.Screen name="producer-onboarding" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="setup-done" options={{ animation: 'fade', gestureEnabled: false }} />
-      <Stack.Screen name="profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-work-types" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-playing-age" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-training" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-brands" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-not-open-to" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-measurements" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-availability" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-intro-video" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-look-details" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-work-preferences" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-specialties" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="producer-profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      {/* Verification: the status pages are pushed; the producer form is a sheet over its page. */}
+      <Stack.Screen name="profile-edit" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-work-types" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-playing-age" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-training" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-brands" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-not-open-to" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-measurements" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-availability" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-intro-video" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-look-details" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-work-preferences" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-specialties" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="producer-profile-edit" options={{ animation: forwardAnimation }} />
+      {/* Verification: the status pages and the producer form are pushed pages. */}
       <Stack.Screen name="verify-producer/index" options={{ animation: forwardAnimation }} />
-      <Stack.Screen name="verify-producer/submit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="verify-producer/submit" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="verify-producer/identity" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="verify-identity/index" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="verify-identity/start" options={{ animation: forwardAnimation }} />
@@ -373,7 +373,7 @@ function RootStack() {
       <Stack.Screen name="projects/[id]/applications" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="applications/[id]" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="applications/[id]/notes" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="projects/[id]/client-links/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="projects/[id]/client-links/new" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/client-links" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/team" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="project-invites" options={{ animation: forwardAnimation }} />
@@ -440,10 +440,7 @@ function RootStack() {
       <Stack.Screen name="roles/[id]/applied" options={{ animation: 'fade', gestureEnabled: false }} />
       {/* The talent's project page (round 4, "Project page B"). */}
       <Stack.Screen name="roles/project/[id]" options={{ animation: forwardAnimation }} />
-      <Stack.Screen
-        name="projects/[id]/role-builder"
-        options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-      />
+      <Stack.Screen name="projects/[id]/role-builder" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="(tabs)" />
     </Stack>
   );

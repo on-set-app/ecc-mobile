@@ -100,6 +100,7 @@ const MAPPING = {
   'flag': 'outlined-flag',
   'doc.text': 'description',
   'questionmark.circle': 'help-outline',
+  'info.circle': 'info-outline',
   'rectangle.portrait.and.arrow.right': 'logout',
   // Talent screens: the row icons of Up next, the timeline and the shoot.
   'clock': 'schedule',
@@ -109,6 +110,9 @@ const MAPPING = {
   'banknote': 'payments',
   'building.2': 'business',
   'number': 'tag',
+  // Producer casting screens: invitations, bookings and notes.
+  'checkmark': 'check',
+  'note.text': 'sticky-note-2',
 } satisfies IconMapping;
 
 /**

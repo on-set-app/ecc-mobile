@@ -97,7 +97,7 @@ function SupportScreen() {
         {FAQS.map((faq) => (
           <ListRow
             key={faq}
-            icon="questionmark.circle"
+            icon="info.circle"
             title={t(`support.faq.${faq}.question`)}
             subtitle={t(`support.faq.${faq}.hint`)}
             onPress={() => openAnswer(faq)}
@@ -136,7 +136,6 @@ function SupportScreen() {
             multiline
             textAlignVertical="top"
           />
-          <FormMessage ref={form.messageRef()} message={form.message} />
           <Button
             label={t('support.submit')}
             size="lg"
@@ -144,6 +143,8 @@ function SupportScreen() {
             loading={sending}
             onPress={() => void onSubmit()}
           />
+          {/* A refusal tied to no field, right under the Submit it answers. */}
+          <FormMessage ref={form.messageRef()} message={form.message} />
         </Stack>
       </Section>
     </SettingsPage>

@@ -1,12 +1,11 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
 import {
   Button,
   EmptyState,
-  ListGroup,
   ListRow,
   NotificationBell,
   RoundButton,
@@ -17,7 +16,7 @@ import {
   Stack,
   Text,
 } from '@/src/design/components';
-import { PersonGlyph, PlusGlyph } from '@/src/design/icons/glyphs';
+import { PlusGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
@@ -44,7 +43,6 @@ import {
   type ProjectSegment,
 } from '@/src/lib/project-segments';
 import { ProjectRow } from '@/src/screens/projects/ProjectRow';
-import { VerifyBanner, VerifyPendingNote } from '@/src/screens/projects/VerifyBanner';
 import type { ProjectView } from '@/src/shared/dto/project';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
@@ -56,7 +54,8 @@ import { useSession } from '@/src/store/session';
 // the producer's home tab) and a round "+" for a new project trailing. No
 // floating primary on a tab root (DESIGN.md).
 //
-// Then "Needs you": one inset group with up to three rows (new applicants on
+// Then "Needs you": one inset group, led by the account's rows (verify the
+// account, the verification in review, project invitations), then up to three rows (new applicants on
 // a role, offers waiting for a reply, a shoot coming up or bookings to mark
 // complete; src/lib/producer-today.ts), each opening the project board on the
 // right segment or the booking. The list paints first; "Needs you" fills in
@@ -239,6 +238,44 @@ function ProjectsList() {
   const projects = load.status === 'ready' ? load.projects : null;
   const shelves = useMemo(() => partitionProjects(projects ?? []), [projects]);
 
+  // The account's own rows, first in Needs you (the design draws no banner):
+  // Q2.2 (P-17) says up front that verification gates publishing, before a
+  // producer walks the whole composer and gets refused at Submit (only once
+  // we know for sure, never during the first fetch); B6's invitations onto
+  // other producers' projects follow.
+  const accountRows: ReactElement[] = [];
+  if (verification === 'none') {
+    accountRows.push(
+      <ListRow
+        key="verify"
+        icon="lock"
+        title={t('projects.verifyBanner.title')}
+        subtitle={t('projects.needsYou.verifySubtitle')}
+        onPress={() => router.push(VERIFY_PRODUCER_ROUTE as never)}
+      />,
+    );
+  } else if (verification === 'pending') {
+    accountRows.push(
+      <ListRow
+        key="verify-pending"
+        icon="clock"
+        title={t('projects.verifyBanner.pendingTitle')}
+        subtitle={t('projects.needsYou.verifyPendingSubtitle')}
+      />,
+    );
+  }
+  if (projectInvites > 0) {
+    accountRows.push(
+      <ListRow
+        key="invites"
+        icon="paperplane"
+        title={t('projectInvites.row', { count: projectInvites })}
+        subtitle={t('projectInvites.rowSubtitle')}
+        onPress={() => router.push('/project-invites' as never)}
+      />,
+    );
+  }
+
   // The page header: large title leading, bell and "+" trailing. "+" hides
   // on the empty state, whose own button says the same.
   const titleRow = (
@@ -317,28 +354,8 @@ function ProjectsList() {
     >
       {titleRow}
 
-      {/* Q2.2 (P-17): say up front that verification gates publishing,
-          before a producer walks the whole composer and gets refused at
-          Submit. Only once we know for sure — never during the first fetch. */}
-      {verification === 'none' ? (
-        <VerifyBanner onPress={() => router.push(VERIFY_PRODUCER_ROUTE as never)} />
-      ) : null}
-      {verification === 'pending' ? <VerifyPendingNote /> : null}
-
-      {projectInvites > 0 ? (
-        <ListGroup>
-          <ListRow
-            title={t('projectInvites.row', { count: projectInvites })}
-            subtitle={t('projectInvites.rowSubtitle')}
-            leading={<PersonGlyph size={20} color={theme.text.primary} />}
-            chevron
-            onPress={() => router.push('/project-invites' as never)}
-          />
-        </ListGroup>
-      ) : null}
-
       {needsYou ? (
-        <NeedsYou rows={needsYou.rows} capped={needsYou.capped} onOpen={onOpenNeed} />
+        <NeedsYou rows={needsYou.rows} capped={needsYou.capped} onOpen={onOpenNeed} accountRows={accountRows} />
       ) : (
         <View
           style={{ minHeight: NEEDS_YOU_SLOT_HEIGHT, alignItems: 'center', justifyContent: 'center' }}

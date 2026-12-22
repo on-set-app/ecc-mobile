@@ -4,18 +4,16 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
 import {
-  Avatar,
-  Button,
-  ScreenHeader,
-  ScreenShell,
+  EmptyState,
+  ListGroup,
+  ListRow,
+  Notice,
   Stack,
-  Surface,
-  Text,
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { size, space } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolate } from '@/src/lib/bidi';
@@ -23,14 +21,16 @@ import { formatDayYear } from '@/src/lib/date-format';
 import { projectTeamErrorMessage } from '@/src/lib/project-team';
 import { acceptProjectInvite, declineProjectInvite, listMyProjectInvites } from '@/src/lib/project-team-client';
 import { safeBack } from '@/src/lib/safe-back';
+import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { PROJECT_TEAM_ERROR_CODES, type MyProjectInviteView } from '@/src/shared/dto/project-team';
 
 // =============================================================================
 // Project invitations (UX phase B6) — /project-invites.
 // -----------------------------------------------------------------------------
-// The invited producer's inbox: one card per pending invite (the project,
-// who invited them and as what, what that role can do, when it runs out) with
-// Accept and Decline. Accept joins and opens the project; Decline asks first.
+// The invited producer's inbox, in the design's invitations shape: one flush
+// card of rows (send icon, "Project · Owner", "Editor · Expires …"). A row
+// opens a sheet that says what the invitation allows, with Accept (joins and
+// opens the project) and Decline.
 // Reached from the PROJECT_TEAM_INVITE notice (its actionRoute) and from the
 // Projects tab's invitations row. Invites go to the sign-in email, so until
 // it is verified the list is empty and the screen says how to fix that.
@@ -122,11 +122,21 @@ export function ProjectInvitesScreen() {
       'projectInvites.errors.accept',
     );
 
-  const confirmDecline = (invite: MyProjectInviteView) => {
+  // A row opens one sheet: what the invitation is (who, as what, what that
+  // allows, when it runs out), then Accept or Decline. The sheet is the
+  // confirmation, so Decline runs at once from it.
+  const openInvite = (invite: MyProjectInviteView) => {
+    if (busyId) return;
+    const permission = t(`projectTeam.permission.${invite.permission}`);
     confirmSheet.show({
-      title: t('projectInvites.declineTitle'),
-      message: t('projectInvites.declineBody', { owner: isolate(invite.ownerName) }),
+      title: invite.projectTitle,
+      message: [
+        t('projectInvites.invitedAs', { owner: isolate(invite.ownerName), permission }),
+        t(`projectTeam.permissionHint.${invite.permission}`),
+        t('projectInvites.expires', { date: formatDayYear(invite.expiresAt, lang) }),
+      ].join(' '),
       actions: [
+        { label: t('projectInvites.accept'), variant: 'primary', onPress: () => accept(invite) },
         {
           label: t('projectInvites.decline'),
           variant: 'destructive',
@@ -146,143 +156,77 @@ export function ProjectInvitesScreen() {
     });
   };
 
-  const header = (
-    <ScreenHeader title={t('projectInvites.title')} onBack={() => safeBack(router, '/(tabs)/projects')} />
-  );
+  const onBack = () => safeBack(router, '/(tabs)/projects');
+  const title = t('projectInvites.title');
 
   if (load.status !== 'ready') {
     return (
-      <ScreenShell>
-        <View style={{ paddingHorizontal: space[4], paddingTop: space[2] }}>{header}</View>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[6] }}>
-          {load.status === 'loading' ? (
-            <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
-          ) : (
-            <Stack gap={3} style={{ alignItems: 'center' }}>
-              <Text variant="callout" tone="secondary" align="center">
-                {load.message}
-              </Text>
-              <Button
-                label={t('common.retry')}
-                variant="secondary"
-                size="md"
-                onPress={() => {
+      <ProjectPage title={title} onBack={onBack}>
+        {load.status === 'loading' ? (
+          <ProjectPageState error={null} errorTitle={title} />
+        ) : (
+          <View style={{ paddingHorizontal: space[4], paddingTop: space[2] }}>
+            <EmptyState
+              message={load.message}
+              action={{
+                label: t('common.retry'),
+                onPress: () => {
                   setLoad({ status: 'loading' });
                   void refresh();
-                }}
-              />
-            </Stack>
-          )}
-        </View>
-      </ScreenShell>
+                },
+              }}
+            />
+          </View>
+        )}
+      </ProjectPage>
     );
   }
 
-  const empty = !load.emailVerified
-    ? { title: t('projectInvites.unverified'), body: t('projectInvites.unverifiedHint') }
-    : load.items.length === 0
-      ? { title: t('projectInvites.empty'), body: t('projectInvites.emptyHint') }
-      : null;
-
   return (
-    <ScreenShell>
+    <ProjectPage title={title} onBack={onBack}>
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],
           paddingBottom: space[16],
-          gap: space[3],
+          gap: space[6],
         }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
         }
       >
-        {header}
-        {empty ? (
-          <Stack gap={2} style={{ alignItems: 'center', paddingTop: space[10], paddingHorizontal: space[4] }}>
-            <Text variant="title3" align="center">
-              {empty.title}
-            </Text>
-            <Text variant="callout" tone="secondary" align="center">
-              {empty.body}
-            </Text>
+        {!load.emailVerified ? (
+          <Stack gap={3}>
+            <EmptyState message={t('projectInvites.unverified')} />
+            <Notice message={t('projectInvites.unverifiedHint')} />
           </Stack>
+        ) : load.items.length === 0 ? (
+          <EmptyState message={t('projectInvites.emptyHint')} />
         ) : (
-          load.items.map((invite) => (
-            <InviteCard
-              key={invite.id}
-              invite={invite}
-              lang={lang}
-              busy={busyId === invite.id}
-              disabled={busyId !== null}
-              onAccept={() => accept(invite)}
-              onDecline={() => confirmDecline(invite)}
-            />
-          ))
+          <ListGroup>
+            {load.items.map((invite) => {
+              const permission = t(`projectTeam.permission.${invite.permission}`);
+              const rowTitle = [isolate(invite.projectTitle), isolate(invite.ownerName)].join(' · ');
+              const subtitle = [
+                permission,
+                t('projectInvites.expiresShort', { date: formatDayYear(invite.expiresAt, lang) }),
+              ].join(' · ');
+              return (
+                <ListRow
+                  key={invite.id}
+                  icon="paperplane"
+                  title={rowTitle}
+                  subtitle={subtitle}
+                  disabled={busyId !== null}
+                  trailing={busyId === invite.id ? <ActivityIndicator color={theme.text.secondary} /> : undefined}
+                  onPress={() => openInvite(invite)}
+                  accessibilityLabel={`${rowTitle}, ${subtitle}`}
+                />
+              );
+            })}
+          </ListGroup>
         )}
       </ScrollView>
-    </ScreenShell>
-  );
-}
-
-/** One invite: the project, who and as what, what that role does, the expiry. */
-function InviteCard({
-  invite,
-  lang,
-  busy,
-  disabled,
-  onAccept,
-  onDecline,
-}: {
-  invite: MyProjectInviteView;
-  lang: 'en' | 'ar';
-  busy: boolean;
-  disabled: boolean;
-  onAccept: () => void;
-  onDecline: () => void;
-}) {
-  const { t } = useTranslation();
-  const permission = t(`projectTeam.permission.${invite.permission}`);
-  const project = isolate(invite.projectTitle);
-  return (
-    <Surface padding={4}>
-      <Stack gap={3}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-          <Avatar name={invite.ownerName} photoUrl={invite.ownerLogoUrl} size={size.iconBox} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text variant="headline" numberOfLines={2}>
-              {invite.projectTitle}
-            </Text>
-            <Text variant="subhead" tone="secondary">
-              {t('projectInvites.invitedAs', { owner: isolate(invite.ownerName), permission })}
-            </Text>
-          </View>
-        </View>
-        <Text variant="footnote" tone="secondary">
-          {`${t(`projectTeam.permissionHint.${invite.permission}`)} ${t('projectInvites.expires', {
-            date: formatDayYear(invite.expiresAt, lang),
-          })}`}
-        </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-          <Button
-            label={t('projectInvites.accept')}
-            variant="tinted"
-            size="sm"
-            loading={busy}
-            disabled={disabled}
-            onPress={onAccept}
-            accessibilityLabel={t('projectInvites.acceptA11y', { project })}
-          />
-          <Button
-            label={t('projectInvites.decline')}
-            variant="ghost"
-            size="sm"
-            disabled={disabled}
-            onPress={onDecline}
-            accessibilityLabel={t('projectInvites.declineA11y', { project })}
-          />
-        </View>
-      </Stack>
-    </Surface>
+    </ProjectPage>
   );
 }

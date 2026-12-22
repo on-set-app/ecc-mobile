@@ -4,10 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 
 import {
-  Avatar,
-  BookingOfferCard,
   Button,
-  FloatingActionBar,
   Input,
   KeyboardScrollView,
   ListGroup,
@@ -16,13 +13,13 @@ import {
   RatingStars,
   Section,
   ScreenHeader,
+  Notice,
   Stack,
   Surface,
+  Tag,
   Text,
   useConfirmSheet,
-  useFloatingActionBarInset,
   useToast,
-  type FloatingActionPrimary,
 } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -30,7 +27,6 @@ import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
 import {
   BOOKING_CLOSED_COPY_KEYS,
   bookingClosedNoteKey,
-  bookingHeadlineKey,
   isBookingClosed,
 } from '@/src/lib/booking-closed';
 import { calendarDayToLocalDate } from '@/src/lib/apply-deadline';
@@ -40,7 +36,6 @@ import {
   talentShootStepRefusal,
   type TalentShootStepRefusal,
 } from '@/src/lib/booking-error-codes';
-import { isolate } from '@/src/lib/bidi';
 import { formatDayYear } from '@/src/lib/date-format';
 import {
   bookingDetailActions,
@@ -49,6 +44,11 @@ import {
   type TalentShootStep,
 } from '@/src/lib/detail-layout';
 import { getProject } from '@/src/lib/project-client';
+import { getApplication } from '@/src/lib/application-client';
+import { projectEditHref } from '@/src/lib/retired-project-routes';
+import { bookingStatusTone } from '@/src/design/status-tones';
+import { bookingDates, bookingFee, bookingPlace } from '@/src/lib/booking-facts';
+import { Fact, FactsCard } from '@/src/screens/casting/FactsCard';
 import { isProjectTeamRefusal, projectAllows } from '@/src/lib/project-team';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -108,10 +108,8 @@ import { useSession } from '@/src/store/session';
 // round Back, "Booking details" and the round "…" (Cancel). The ticket is
 // the lead card with the facts (the usage rights among them); Manage
 // booking opens the application; the payment line says the producer pays
-// directly; Mark complete is the amber primary in the floating action bar.
-// For the talent, Accept offer is that primary and Decline offer a
-// destructive button in the page (bookingDetailActions in
-// src/lib/detail-layout.ts).
+// directly; Mark complete is an amber button in the page
+// (bookingDetailActions in src/lib/detail-layout.ts).
 //
 // B8, producer side: the offer's Reply by day while it is open (quietly
 // marked once passed: the talent can still answer) and the talent's own
@@ -119,10 +117,8 @@ import { useSession } from '@/src/store/session';
 // dated steps. Each only when set.
 //
 // The producer's layout: round Back and the round "…" (Cancel) float on
-// top; the ticket is the lead card with the facts; Mark complete is the
-// amber primary in the floating action bar. For the talent, Accept offer is
-// that primary and Decline offer a destructive button in the page
-// (bookingDetailActions in src/lib/detail-layout.ts).
+// top; the ticket is the lead card with the facts; Mark complete is an
+// amber button in the page (bookingDetailActions in src/lib/detail-layout.ts).
 //
 // The talent's side is drawn by TalentBookingBody under "Offer details" or
 // "Shoot details" in the page. Accepting confirms in a sheet, then shows
@@ -182,7 +178,6 @@ function BookingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const session = useSession();
   // Room under the content for the floating action bar.
-  const barInset = useFloatingActionBarInset();
 
   // Resolve role — used to pick the correct fetch endpoint + action bar.
   // Defaults to TALENT for unauthenticated edges (shouldn't reach here).
@@ -211,6 +206,10 @@ function BookingDetailScreen() {
   // Producer: whether the caller may manage this booking (B6). False until
   // the booking's project is read.
   const [mayManage, setMayManage] = useState(false);
+  // Producer: Manage booking's rows, each where the permission allows it.
+  const [mayEditProject, setMayEditProject] = useState(false);
+  const [mayMessage, setMayMessage] = useState(false);
+  const [producerThreadId, setProducerThreadId] = useState<string | null>(null);
 
   // Double-blind ratings block for COMPLETED bookings. Non-fatal on error:
   // the block simply doesn't render, and the focus effect refetches on the
@@ -238,9 +237,17 @@ function BookingDetailScreen() {
           setMayManage(true);
         } else {
           getProject(booking.role.projectId)
-            .then((project) => setMayManage(projectAllows(project, 'BOOKING_MANAGE')))
+            .then((project) => {
+              setMayManage(projectAllows(project, 'BOOKING_MANAGE'));
+              setMayEditProject(projectAllows(project, 'PROJECT_EDIT'));
+              setMayMessage(projectAllows(project, 'MESSAGE'));
+            })
             .catch(() => setMayManage(false));
         }
+        // Message talent: the chat lives on the application. Best-effort.
+        getApplication(booking.applicationId)
+          .then((app) => setProducerThreadId(app.threadId ?? null))
+          .catch(() => undefined);
       }
     } catch (err) {
       const message =
@@ -513,8 +520,6 @@ function BookingDetailScreen() {
     viewer === 'PRODUCER'
       ? booking.talent?.displayName ?? ''
       : booking.producer?.companyName ?? '';
-  const counterpartyPhoto =
-    viewer === 'PRODUCER' ? booking.talent?.primaryPhotoUrl ?? null : null;
   const hasCounterparty = viewer === 'PRODUCER' ? booking.talent != null : booking.producer != null;
 
   // Withdrawing or cancelling is destructive, so it lives behind the round
@@ -547,7 +552,9 @@ function BookingDetailScreen() {
   // The one committing action, in the floating bar. QA 2026-11-02: Mark
   // complete waits for the shoot to end (the server refuses it before then);
   // the date it waits for reads in the page.
-  const primary: FloatingActionPrimary | null =
+  // The committing action, a button in the page (the dock is only on the
+  // talent profile and the applicant screen).
+  const primary: { label: string; loading: boolean; disabled?: boolean; onPress: () => void } | null =
     actions.primary?.action === 'accept'
       ? {
           label: t('offerCard.accept'),
@@ -656,7 +663,6 @@ function BookingDetailScreen() {
       title={pageTitle}
       onBack={goBack}
       actions={actions.more ? <DetailMoreButton onPress={openMore} disabled={busy} /> : undefined}
-      bottomBar={primary ? <FloatingActionBar primary={primary} /> : undefined}
       overlays={
         <BookingReasonSheet
           mode={closed ? null : reasonMode}
@@ -669,73 +675,83 @@ function BookingDetailScreen() {
       }
     >
       <KeyboardScrollView
-        scrollIndicatorInsets={primary ? barInset.scrollIndicatorInsets : undefined}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],
-          paddingBottom: primary ? barInset.contentPadding : space[16],
+          paddingBottom: space[16],
           gap: space[6],
         }}
       >
-        {/* Lead with the answer: one sentence says where this booking
-            stands; the ticket below carries the terms and the one status. */}
-        <Text variant="title2" accessibilityRole="header" uiDirection>
-          {t(bookingHeadlineKey(booking, viewer), {
-            name: isolate(counterpartyName),
-          })}
-        </Text>
-
-        <Stack gap={3}>
-          {/* The heading above states the status, so the ticket drops its pill. */}
-          <BookingOfferCard
-            booking={booking}
-            viewerRole={viewer}
-            actionable={false}
-            showStatus={false}
-            showBlockNote={false}
-          />
-
+        {/* The design's booking: one facts card under the status chip, the
+            talent first; the timeline's dates in the same card. */}
+        <Stack gap={2}>
+          <FactsCard
+            head={
+              <Tag
+                label={t(`bookings.status.${booking.status.toLowerCase()}`, { defaultValue: booking.status })}
+                tone={bookingStatusTone(booking.status)}
+                alignSelf="flex-start"
+              />
+            }
+          >
+            <Fact label={t('bookings.talentLabel')} value={hasCounterparty ? counterpartyName : null} />
+            <Fact label={t('bookings.projectLabel')} value={booking.role?.projectTitle} />
+            <Fact label={t('bookings.roleLabel')} value={booking.role?.title} />
+            <Fact label={t('bookings.shootDatesLabel')} value={bookingDates(booking, lang, t)} />
+            <Fact label={t('bookings.locationLabel')} value={bookingPlace(booking, lang)} />
+            <Fact label={t('bookings.payLabel')} value={bookingFee(booking, lang, t)} />
+            {replyBy ? (
+              <Fact
+                label={replyBy.label}
+                value={replyBy.note ? `${replyBy.day} · ${replyBy.note}` : replyBy.day}
+              />
+            ) : null}
+            {timeline.map((row) => (
+              <Fact key={row.key} label={row.label} value={formatDayYear(row.at, lang)} />
+            ))}
+          </FactsCard>
+          {primary ? (
+            <Button
+              label={primary.label}
+              variant="primary"
+              size="lg"
+              fullWidth
+              loading={primary.loading}
+              disabled={primary.disabled}
+              onPress={primary.onPress}
+            />
+          ) : null}
           {completeAfter ? (
-            <Text variant="footnote" tone="secondary" align="center">
+            <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
               {t('bookings.completeAfterShoot', { date: formatDayYear(completeAfter, lang) })}
             </Text>
           ) : null}
         </Stack>
 
-        {/* Who and when, one inset group: the other side first, then each
-            step of the booking with its date. */}
-        <ListGroup>
-          {hasCounterparty ? (
-            <ListRow
-              title={counterpartyName}
-              subtitle={t(viewer === 'PRODUCER' ? 'bookings.talentLabel' : 'bookings.producerLabel')}
-              leading={<Avatar photoUrl={counterpartyPhoto} name={counterpartyName} size={COUNTERPART_AVATAR} />}
-            />
-          ) : null}
-          {replyBy ? (
-            // Spoken as the label, the day, then the passed note.
-            <ListRow
-              kind="fact"
-              title={replyBy.label}
-              subtitle={replyBy.note ?? undefined}
-              value={replyBy.day}
-              accessibilityLabel={[replyBy.label, replyBy.day, replyBy.note].filter(Boolean).join(', ')}
-            />
-          ) : null}
-          {timeline.map((row) => (
-            <ListRow
-              key={row.key}
-              kind="fact"
-              title={row.label}
-              value={formatDayYear(row.at, lang)}
-            />
-          ))}
-        </ListGroup>
-
-        {/* The producer's way back to the casting decision behind it. */}
+        {/* Manage booking: the talent's chat, the application behind it,
+            and (booked, for who may edit the project) where the call time
+            and the address are shared: the project's logistics. */}
         <Section title={t('bookings.manageSection')}>
           <ListGroup>
+            {booking.status === 'ACCEPTED' && !closed && mayEditProject ? (
+              <ListRow
+                icon="mappin"
+                title={t('bookings.shareLogistics')}
+                subtitle={t('bookings.shareLogisticsSubtitle')}
+                onPress={() => router.push(projectEditHref(booking.role?.projectId ?? '') as never)}
+              />
+            ) : null}
+            {producerThreadId && mayMessage && !closed ? (
+              <ListRow
+                icon="bubble.left"
+                title={t('bookings.messageTalent')}
+                onPress={() =>
+                  router.push({ pathname: '/threads/[id]', params: { id: producerThreadId } } as never)
+                }
+              />
+            ) : null}
             <ListRow
+              icon="person.crop.circle"
               title={t('bookings.viewApplication')}
               onPress={() =>
                 router.push({
@@ -758,16 +774,10 @@ function BookingDetailScreen() {
           />
         ) : null}
 
-        {/* What happens next, once, as a footnote under everything. */}
-        {closedNoteKey ? (
-          <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-            {t(closedNoteKey)}
-          </Text>
-        ) : null}
+        {/* What happens next, once, as the closing note. */}
+        {closedNoteKey ? <Notice message={t(closedNoteKey)} /> : null}
         {!closed && (booking.status === 'ISSUED' || booking.status === 'ACCEPTED') ? (
-          <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-            {t('bookings.producerPaysDirectly')}
-          </Text>
+          <Notice message={t('bookings.producerPaysDirectly')} />
         ) : null}
 
         {/* Phase 3 of Credits/Productions refactor: the review CTA +
@@ -782,7 +792,6 @@ function BookingDetailScreen() {
   );
 }
 
-const COUNTERPART_AVATAR = 40;
 
 // =============================================================================
 // RatingSection — double-blind per-booking ratings (COMPLETED only).
@@ -807,15 +816,7 @@ function RatingSection({
   const { t } = useTranslation();
 
   return (
-    <Stack gap={2}>
-      <Text
-        variant="footnote"
-        tone="secondary"
-        accessibilityRole="header"
-        style={{ paddingHorizontal: space[4] }}
-      >
-        {t('rating.sectionLabel')}
-      </Text>
+    <Section title={t(ratings.mine || closed ? 'rating.sectionLabel' : 'review.title')}>
       <Surface padding={4}>
         <Stack gap={5}>
           {ratings.mine ? (
@@ -838,7 +839,9 @@ function RatingSection({
           ) : null}
         </Stack>
       </Surface>
-    </Stack>
+      {/* The design's closing note under the review form. */}
+      {!ratings.mine && !closed ? <Notice message={t('review.note')} /> : null}
+    </Section>
   );
 }
 
@@ -877,11 +880,12 @@ function RatingForm({
 
   return (
     <Stack gap={3}>
-      <Text variant="headline" tone="primary">
-        {t('rating.title')}
+      <Text variant="subhead" weight="600">
+        {t('review.rating')}
       </Text>
       <RatingInput value={score} onChange={setScore} disabled={busy} />
       <Input
+        label={t('review.yourReview')}
         value={comment}
         onChangeText={setComment}
         placeholder={t('rating.commentPlaceholder')}
@@ -890,8 +894,9 @@ function RatingForm({
         maxLength={RATING_COMMENT_MAX_LENGTH}
       />
       <Button
-        label={t('rating.submit')}
+        label={t('review.submit')}
         variant="primary"
+        size="lg"
         fullWidth
         loading={busy}
         disabled={busy || score < RATING_MIN_SCORE}
