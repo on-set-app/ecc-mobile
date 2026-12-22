@@ -149,9 +149,9 @@ export function archiveProject(id: string): Promise<ProjectView> {
 /**
  * ON-SET Phase 9 — every dashboard number for every project the caller owns.
  *
- * One round trip for the whole tab. Projects with no roles are ABSENT from
- * the result rather than zero-filled — treat a missing entry as all-zeroes,
- * which is what `statsByProjectId` does.
+ * One round trip for the whole tab (its Needs you rows). Projects with no
+ * roles are ABSENT from the result rather than zero-filled — treat a missing
+ * entry as all-zeroes.
  */
 export function listOwnProjectStats(): Promise<ProjectStats[]> {
   return apiRequest<ProjectStats[]>('/projects/me/stats', { method: 'GET' });

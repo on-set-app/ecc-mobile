@@ -8,7 +8,7 @@ import { firstPublishedAtOf } from './role-removal';
 
 // =============================================================================
 // Project lifecycle — Archive and Finish (UX B3b, "Archive and finish a
-// project"), as Project settings offers them.
+// project"), as the project page's "…" menu offers them.
 // -----------------------------------------------------------------------------
 //   Archive  POST /projects/:id/archive  PUBLISHED → DRAFT with archivedAt set
 //            (off every talent surface; submit sends it back to review).
@@ -18,7 +18,7 @@ import { firstPublishedAtOf } from './role-removal';
 // Both refuse over a live booking (409 PROJECT_HAS_LIVE_BOOKINGS, params
 // { liveBookingCount, blockers[] }), and a state the server will not move
 // from is 409 PROJECT_INVALID_TRANSITION. The server is the authority; these
-// only decide which rows Project settings shows and how a refusal is said.
+// only decide which "…" items the project page shows and how a refusal is said.
 //
 // A server without B3b has no archive route and closes only PUBLISHED
 // projects. It also never sends the `archivedAt` key, so the key's presence
@@ -134,19 +134,6 @@ export function mayArchive(project: LifecycleFields): boolean {
 /** Delete a never-published draft: PROJECT_DELETE, owner only. */
 export function mayDeleteDraft(project: LifecycleFields): boolean {
   return isDeletableDraft(project) && projectAllows(project, 'PROJECT_DELETE');
-}
-
-/**
- * Whether Project settings has anything to offer the caller: editing the
- * project or its roles (live, draft or needs changes), Finish, Archive or
- * Delete, each as their permission allows. A project in review or a
- * finished one has none, and neither has a project the caller may only
- * look at (a reviewer or a viewer), so its entry points are hidden.
- */
-export function hasProjectSettings(project: LifecycleFields): boolean {
-  const edits =
-    isEditableState(project) && (projectAllows(project, 'PROJECT_EDIT') || projectAllows(project, 'ROLE_EDIT'));
-  return edits || mayFinish(project) || mayArchive(project) || mayDeleteDraft(project);
 }
 
 /** The status key a label is read from: archived drafts say so. */

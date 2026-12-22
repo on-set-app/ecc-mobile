@@ -6,6 +6,7 @@ import {
   RETIRED_TAPES_ROUTE,
   TALENT_APPLICATIONS_ROUTE,
 } from './retired-tape-routes';
+import { retiredProjectRouteLanding } from './retired-project-routes';
 import { homeHrefForRole } from './route-access';
 import { VERIFICATION_STATUS_ROUTES } from './verification-routes';
 
@@ -31,6 +32,10 @@ import { VERIFICATION_STATUS_ROUTES } from './verification-routes';
 // Self-tapes were removed (retired-tape-routes.ts). A tape notice — any TAPE_*
 // type, or any route under /tapes, /tape-requests or /(tabs)/tapes — opens
 // the /tapes redirect, which lands on Applications for the viewer's role.
+//
+// A project's settings, roles list and Dates & location pages were folded
+// into the project page and its one Edit project form
+// (retired-project-routes.ts): a notice naming one opens where it went.
 //
 // Saved searches were removed (talents keep Saved roles). A saved-search
 // notice — SAVED_SEARCH_MATCH, or its /saved?seg=searches route — and any
@@ -134,7 +139,12 @@ export function noticeRoute(actionRoute: unknown, type?: unknown): string | null
   if (typeof type === 'string' && Object.prototype.hasOwnProperty.call(TYPE_ROUTES, type)) return TYPE_ROUTES[type];
   if (isRetiredTapeNoticeType(type) || isRetiredTapeRoute(actionRoute)) return RETIRED_TAPES_ROUTE;
   if (typeof actionRoute !== 'string' || actionRoute.length === 0) return null;
-  return statusRouteFor(actionRoute) ?? retiredRouteLanding(actionRoute) ?? actionRoute;
+  return (
+    statusRouteFor(actionRoute) ??
+    retiredRouteLanding(actionRoute) ??
+    retiredProjectRouteLanding(actionRoute) ??
+    actionRoute
+  );
 }
 
 /** Push tap: `data` is the notification's untyped data payload. */

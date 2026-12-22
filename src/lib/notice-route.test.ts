@@ -75,6 +75,14 @@ describe('noticeRoute', () => {
     expect(noticeRoute(`${VERIFY_IDENTITY_ROUTE}/`)).toBe(VERIFY_IDENTITY_ROUTE);
   });
 
+  it('opens Edit project or the project page for the retired project editing routes', () => {
+    expect(noticeRoute('/projects/p1/logistics?mode=edit')).toBe('/projects/p1/edit');
+    expect(noticeRoute('/projects/new?id=p1')).toBe('/projects/p1/edit');
+    expect(noticeRoute('/projects/p1/settings')).toBe('/projects/p1');
+    expect(noticeRoute('/projects/p1/roles')).toBe('/projects/p1');
+    expect(noticeRoute('/projects/p1')).toBe('/projects/p1');
+  });
+
   it('passes every other route through untouched', () => {
     expect(noticeRoute('/bookings/b1')).toBe('/bookings/b1');
     expect(noticeRoute('/threads/t1?focus=1')).toBe('/threads/t1?focus=1');

@@ -354,6 +354,7 @@ function RootStack() {
       <Stack.Screen name="projects/new" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/index" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/details" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="projects/[id]/edit" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/settings" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/logistics" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/roles" options={{ animation: forwardAnimation }} />
