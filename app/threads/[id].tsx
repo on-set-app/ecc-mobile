@@ -58,6 +58,7 @@ import {
 } from '@/src/lib/chat-time';
 import { caretAtEnd } from '@/src/lib/chat-quick-actions';
 import { formatDayYear, formatTime } from '@/src/lib/date-format';
+import { counterpartyGuardianName } from '@/src/lib/guardian-minors';
 import { ChatActionsButton } from '@/src/screens/messaging/ChatActionsButton';
 import { ChatQuickBar } from '@/src/screens/messaging/ChatQuickBar';
 import { COMPOSER_FIELD_LIFT, COMPOSER_MIN_HEIGHT } from '@/src/screens/messaging/composer-metrics';
@@ -85,6 +86,7 @@ import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { getProject } from '@/src/lib/project-client';
 import { cityLabel } from '@/src/lib/location-labels';
 import { BookingStatuses } from '@/src/shared/enums';
+import { useGuardianMinors } from '@/src/store/public-features';
 import { useSession } from '@/src/store/session';
 import type {
   MessageView,
@@ -899,7 +901,9 @@ function ThreadDetailScreen() {
 // "Role · Project" with the shoot days and city under it, and the one status
 // of the conversation trailing (the booking's when there is a live one,
 // otherwise the application's). Tapping it opens the other side's context:
-// the producer gets the applicant, the talent the role.
+// the producer gets the applicant, the talent the role. B7 (guardian switch
+// on): with a guardian-managed child, the producer reads who they are
+// writing to: "Guardian-managed · via Mona". The child is never contacted.
 // =============================================================================
 
 const LIVE_BOOKING_STATUSES = new Set(['ISSUED', 'ACCEPTED', 'COMPLETED']);
@@ -919,6 +923,12 @@ function ThreadContextBar({
   const { t } = useTranslation();
   const theme = useTheme(lang);
   const { context } = thread;
+  const guardianMinors = useGuardianMinors();
+  const guardianName =
+    viewerRole === 'PRODUCER' ? counterpartyGuardianName(thread.counterparty, guardianMinors) : null;
+  const guardianLine = guardianName
+    ? `${t('guardian.mark')} · ${t('guardian.via', { name: isolate(guardianName) })}`
+    : null;
   // `?? null` tolerates cached payloads that predate the Phase-2 fields.
   // shootSpan writes them the app's one way (date-format.ts).
   const dates = shootSpan(
@@ -948,7 +958,9 @@ function ThreadContextBar({
         !onPress
           ? undefined
           : viewerRole === 'PRODUCER'
-          ? t('messaging.openApplicantA11y', { name: isolate(thread.counterparty.displayName) })
+          ? [t('messaging.openApplicantA11y', { name: isolate(thread.counterparty.displayName) }), guardianLine]
+              .filter(Boolean)
+              .join(', ')
           : t('messaging.openRoleA11y', { role: isolate(context.roleTitle) })
       }
       style={({ pressed }) => ({
@@ -973,6 +985,11 @@ function ThreadContextBar({
         {logistics ? (
           <Text variant="footnote" tone="secondary" numberOfLines={1}>
             {logistics}
+          </Text>
+        ) : null}
+        {guardianLine ? (
+          <Text variant="footnote" tone="secondary" numberOfLines={1}>
+            {guardianLine}
           </Text>
         ) : null}
       </View>

@@ -27,8 +27,9 @@ import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { governorateLabel } from '@/src/lib/location-labels';
 import { joinList } from '@/src/lib/date-format';
 import { withProducerRoute } from '@/src/lib/route-guard';
-import { isMinorApplicant } from '@/src/lib/role-fit';
+import { applicantMarks } from '@/src/lib/guardian-minors';
 import { skillLabels } from '@/src/lib/skill-labels';
+import { useGuardianMinors } from '@/src/store/public-features';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -109,6 +110,7 @@ const BOTTOM_BAR_CLEARANCE = 96;
 
 function ProducerApplicationDetailScreen() {
   const { t, i18n } = useTranslation();
+  const guardianMinors = useGuardianMinors();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
@@ -491,6 +493,7 @@ function ProducerApplicationDetailScreen() {
     );
   }
   const { talent } = app;
+  const marks = applicantMarks(talent, guardianMinors);
 
   const castingOpen = projectAcceptsCastingActions(context?.project ?? null);
   const roleHint = context ? applicantRoleHint(talent, context.role) : null;
@@ -701,12 +704,14 @@ function ProducerApplicationDetailScreen() {
               {talent.verifiedAt ? <VerifiedCheck size={20} /> : null}
             </View>
             <Text variant="subhead" tone="secondary">
-              {/* Q1 (P-27): a minor is flagged where the age is read. */}
-              {isMinorApplicant(talent) ? (
+              {/* Q1 (P-27): a minor is flagged where the age is read; B7
+                  (switch on): a guardian-managed child, calmly. */}
+              {marks.minorWarning ? (
                 <Text variant="subhead" tone="danger">
                   {`${t('applications.minor', { defaultValue: 'Minor' })} · `}
                 </Text>
               ) : null}
+              {marks.guardianMark ? `${t('guardian.mark')} · ` : null}
               {meta}
             </Text>
             {roleHint ? (

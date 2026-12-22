@@ -24,9 +24,11 @@ import {
   type TalentCardReel,
   type TypeParts,
 } from '@/src/lib/talent-card';
+import { showsGuardianMark } from '@/src/lib/guardian-minors';
 import { VerifiedCheck } from '@/src/screens/casting/CastingBits';
 import type { TalentSearchRow } from '@/src/shared/dto/talent';
 import type { TalentCategory } from '@/src/shared/enums';
+import { useGuardianMinors } from '@/src/store/public-features';
 
 // =============================================================================
 // TalentCard — "Talent card — A" (round 4 E2): a white card holding a tall
@@ -34,7 +36,9 @@ import type { TalentCategory } from '@/src/shared/enums';
 // the name with the verified mark, "Actor · 25–34" and "Cairo · Active
 // today · ★ 4.8 (3)" (the rating once the talent has one). No reel: the photo alone, nothing greyed out. No photo: the
 // initials avatar on the chip fill. The card is one button with one spoken
-// label (src/lib/talent-card.ts builds every line).
+// label (src/lib/talent-card.ts builds every line). B7: a guardian-managed
+// child's profile adds the "Guardian-managed" line while the guardian
+// switch is on; never the guardian's name.
 // =============================================================================
 
 /** Headshot frame, width : height (4:5 portrait). */
@@ -82,12 +86,14 @@ export function TalentCard({ row, reel, filterCategory, width, singleColumn, onP
   // same as no photo. Tied to row id + URL, so a recycled cell retries.
   const [failedPhoto, setFailedPhoto] = useState<FailedPhoto | null>(null);
   const photoUrl = row.primaryPhotoUrl;
+  const guardianLine = showsGuardianMark(row, useGuardianMinors()) ? t('guardian.mark') : null;
+  const a11yLabel = talentCardA11yLabel(input, t, lang);
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={talentCardA11yLabel(input, t, lang)}
+      accessibilityLabel={guardianLine ? `${a11yLabel}, ${guardianLine}` : a11yLabel}
       style={({ pressed }) => ({ width, opacity: pressed ? PRESSED_OPACITY : 1 })}
     >
       <Surface padding={CARD_PADDING} style={{ flex: 1 }}>
@@ -147,6 +153,11 @@ export function TalentCard({ row, reel, filterCategory, width, singleColumn, onP
             <GridTypeLine parts={typeParts(input, t)} />
           )}
           <PlaceLine place={place} rating={rating} />
+          {guardianLine ? (
+            <Text variant="footnote" tone="secondary" numberOfLines={singleColumn ? undefined : 1}>
+              {guardianLine}
+            </Text>
+          ) : null}
         </View>
       </Surface>
     </Pressable>
