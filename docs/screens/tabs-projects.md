@@ -3,6 +3,8 @@
 **Route:** `/(tabs)/projects` · **File:** `app/(tabs)/projects.tsx`
 **Who sees it:** signed-in producers (tab hidden for talent; talent deep-links see a placeholder)
 
+> **Project team (B6).** While the producer has pending project invitations, a row "N project invitations" above the list opens `/project-invites`; the count is read with the list (pull to refresh waits for it) and a failed read hides the row. Projects the producer joined are listed too; their card adds "Shared by {company} · {role}".
+
 ## Purpose
 Producer's list of their own projects with status badges, plus the primary "create project" entry point (persistent FAB).
 

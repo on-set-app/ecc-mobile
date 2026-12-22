@@ -6,7 +6,7 @@ import { REFERRAL_DEVICE_ID_MAX_LENGTH } from '../shared/dto/referral';
 // =============================================================================
 // The install id — a random UUID made once per install and kept on the device
 // (docs/referral/CONTRACT.md §3, §4). It is sent as `deviceId` on a talent's
-// POST /auth/role and as the X-Device-Id header on the referral reads, so the
+// POST /auth/account-type (B1) and as the X-Device-Id header on the referral reads, so the
 // server can rate-limit code checks per device and flag a self-referral.
 // It identifies the install, not the person: a reinstall makes a new one.
 // `uuid.v4` is Expo's built-in native UUID (no new native module).

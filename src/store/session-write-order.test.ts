@@ -3,9 +3,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { TokenPair } from '../shared/dto/auth';
 import { clearSession, getAccessToken, setSession, setSessionPlan } from './session';
 
-// The session in memory is updated before it is saved, and what is saved is
-// the pair just put in memory, so the last write is always the latest pair:
-// a plan write racing a token refresh never saves stale tokens back.
+// Writes are queued (setSession, setSessionPlan, sign-out), and a new pair
+// is put in memory before it is saved, the same pair: the last write is
+// always the latest pair, so a plan write racing a token refresh never saves
+// stale tokens back.
 
 jest.mock('react', () => ({ useSyncExternalStore: (_s: unknown, getSnapshot: () => unknown) => getSnapshot() }));
 jest.mock('@react-native-async-storage/async-storage', () => {
@@ -41,11 +42,22 @@ beforeEach(async () => {
   await clearSession();
 });
 
-test('a token refresh is in memory before its save resolves', async () => {
+test('a token refresh is in memory when its save starts', async () => {
   await setSession(pair('a1'));
-  const refreshing = setSession(pair('a2'));
+  const inMemoryAtSave: (string | null)[] = [];
+  const setItem = AsyncStorage.setItem as jest.Mock;
+  const original = setItem.getMockImplementation();
+  setItem.mockImplementation(async (key: string, value: string) => {
+    if (key === TOKEN_KEY) inMemoryAtSave.push(getAccessToken());
+    return original?.(key, value);
+  });
+  try {
+    await setSession(pair('a2'));
+  } finally {
+    setItem.mockImplementation(original);
+  }
+  expect(inMemoryAtSave).toEqual(['a2']);
   expect(getAccessToken()).toBe('a2');
-  await refreshing;
   expect((await saved()).accessToken).toBe('a2');
 });
 

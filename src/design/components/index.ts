@@ -39,7 +39,15 @@ export { FormSheet, SheetSectionLabel, type FormSheetProps, type FormSheetVerb }
 export { HeaderTextButton } from './HeaderTextButton';
 export { Hero, type HeroProps } from './Hero';
 export { Input } from './Input';
-export { DisclosureChevron, IconBox, ListGroup, ListRow, type ListRowProps } from './ListGroup';
+export {
+  DisclosureChevron,
+  IconBox,
+  ListGroup,
+  ListGroupCell,
+  ListRow,
+  type ListGroupCellProps,
+  type ListRowProps,
+} from './ListGroup';
 export { MotionBackdrop, type MotionBackdropProps } from './MotionBackdrop';
 export { NativeHeader, type HeaderAction } from './NativeHeader';
 export {

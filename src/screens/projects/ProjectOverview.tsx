@@ -17,7 +17,7 @@ import {
   useConfirmSheet,
 } from '@/src/design/components';
 import { usePayLabel } from '@/src/design/components/PayBadge';
-import { CheckGlyph, PlusGlyph } from '@/src/design/icons/glyphs';
+import { CheckGlyph, PersonGlyph, PlusGlyph } from '@/src/design/icons/glyphs';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
@@ -30,6 +30,7 @@ import { projectRowSubtitle } from '@/src/lib/client-links';
 import { locationLabel } from '@/src/lib/location-labels';
 import { getProject, getProjectStats } from '@/src/lib/project-client';
 import { isClosable } from '@/src/lib/project-segments';
+import { projectAllows, projectPermissionOf } from '@/src/lib/project-team';
 import {
   hasProjectLocation,
   projectSubmitBlockers,
@@ -116,7 +117,10 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
       setLoad({ status: 'ready', project });
       if (statRows) setStats(statRows);
       hasLoadedRef.current = true;
-      if (project.status === 'PUBLISHED' || project.status === 'CLOSED') {
+      if (
+        (project.status === 'PUBLISHED' || project.status === 'CLOSED') &&
+        projectAllows(project, 'CLIENT_LINK_MANAGE')
+      ) {
         listClientLinks(id)
           .then((result) => setClientLinks(result.items))
           .catch(() => undefined);
@@ -182,6 +186,9 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
   }
 
   const { project } = load;
+  // UX phase B6: what the caller's permission on the project allows.
+  const can = (action: Parameters<typeof projectAllows>[1]) => projectAllows(project, action);
+  const permission = projectPermissionOf(project);
   const go = (pathname: string, params: Record<string, string> = {}) =>
     router.push({ pathname, params: { id: project.id, ...params } } as never);
 
@@ -207,7 +214,7 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
   // Production round 1: a role is editable from here wherever the builder
   // can save it — a live call (decision G) or an unfrozen draft.
   const rolesEditable =
-    project.status === 'PUBLISHED' || (project.status === 'DRAFT' && !project.rolesFrozen);
+    (project.status === 'PUBLISHED' || (project.status === 'DRAFT' && !project.rolesFrozen)) && can('ROLE_EDIT');
   // Roles can be added only through the deadline's day, or while the
   // server's canAddRoles says so; existing ones stay editable. The footer
   // says why the Add row is gone.
@@ -215,7 +222,9 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
   const canAddRole = rolesEditable && addBlock === null;
   const isDraft = project.status === 'DRAFT';
   const deletable =
-    (project.status === 'DRAFT' || project.status === 'REJECTED') && !firstPublishedAtOf(project);
+    (project.status === 'DRAFT' || project.status === 'REJECTED') &&
+    !firstPublishedAtOf(project) &&
+    can('PROJECT_DELETE');
 
   // DRAFT steps — one row per section; tap jumps to it. Round 2: the
   // location is part of Dates & location, and submit needs it too.
@@ -234,6 +243,8 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
   ].join(' · ');
   // Applicants exist only once the call has been live.
   const hasFunnel = project.status === 'PUBLISHED' || project.status === 'CLOSED';
+  const showLinks = hasFunnel && can('CLIENT_LINK_MANAGE');
+  const hasTeams = project.myPermission !== undefined;
   const roleStats = new Map<string, RoleStats>((stats?.roles ?? []).map((r) => [r.roleId, r]));
   const onDraftContinue = () => {
     if (draftComplete) go('/projects/[id]/review');
@@ -243,9 +254,10 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
 
   // The "…" menu: every project action lives here, never on the cards. Built
   // on tap, not during render.
-  const editable =
-    project.status === 'PUBLISHED' || isDraft || project.status === 'REJECTED';
-  const hasMenu = editable || isClosable(project) || deletable;
+  const mayEdit = can('PROJECT_EDIT');
+  const editable = (project.status === 'PUBLISHED' || isDraft || project.status === 'REJECTED') && mayEdit;
+  const closable = isClosable(project) && can('PROJECT_CLOSE');
+  const hasMenu = editable || closable || deletable;
   const openMenu = () => {
     const actions: ConfirmSheetAction[] = [];
     if (editable) {
@@ -261,14 +273,14 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
           go('/projects/[id]/logistics', project.status === 'PUBLISHED' ? { mode: 'edit' } : {}),
       });
     }
-    if (project.status === 'PUBLISHED' && hasRoles) {
+    if (project.status === 'PUBLISHED' && hasRoles && can('ROLE_EDIT')) {
       actions.push({
         label: t('projects.overview.editRoles'),
         variant: 'secondary',
         onPress: () => go('/projects/[id]/roles'),
       });
     }
-    if (isClosable(project)) {
+    if (closable) {
       actions.push({
         label: t('projects.close.cta'),
         variant: 'destructive',
@@ -340,27 +352,31 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
               {project.rejectionReason ? (
                 <Text variant="callout">{project.rejectionReason}</Text>
               ) : null}
-              <Button
-                label={t('projects.detail.resubmitCta')}
-                variant="primary"
-                size="md"
-                fullWidth
-                onPress={() => go('/projects/[id]/logistics')}
-              />
+              {mayEdit ? (
+                <Button
+                  label={t('projects.detail.resubmitCta')}
+                  variant="primary"
+                  size="md"
+                  fullWidth
+                  onPress={() => go('/projects/[id]/logistics')}
+                />
+              ) : null}
             </Stack>
           </View>
         ) : null}
 
         {/* ON-SET Phase 7 — only when the deadline sweep closed roles. */}
-        <ReopenApplicationsCard
-          project={project}
-          onReopened={(updated) => {
-            setLoad({ status: 'ready', project: updated });
-            // A new deadline opens adding roles again: reload, so canAddRoles
-            // is the server's fresh answer even if this response lacks it.
-            void refresh();
-          }}
-        />
+        {mayEdit ? (
+          <ReopenApplicationsCard
+            project={project}
+            onReopened={(updated) => {
+              setLoad({ status: 'ready', project: updated });
+              // A new deadline opens adding roles again: reload, so canAddRoles
+              // is the server's fresh answer even if this response lacks it.
+              void refresh();
+            }}
+          />
+        ) : null}
 
         {/* DRAFT — what is done and what is missing, honestly (P2.3). */}
         {isDraft ? (
@@ -369,21 +385,23 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
               title={t('projects.review.sectionIdentity')}
               subtitle={project.title}
               leading={<StepMark done />}
-              onPress={() =>
-                router.push({ pathname: '/projects/new', params: { id: project.id } } as never)
+              onPress={
+                mayEdit
+                  ? () => router.push({ pathname: '/projects/new', params: { id: project.id } } as never)
+                  : undefined
               }
             />
             <ListRow
               title={t('projects.detail.draftReentry.editLogistics')}
               subtitle={logisticsSummary}
               leading={<StepMark done={hasLogistics} />}
-              onPress={() => go('/projects/[id]/logistics')}
+              onPress={mayEdit ? () => go('/projects/[id]/logistics') : undefined}
             />
             <ListRow
               title={t('projects.detail.draftReentry.manageRoles')}
               subtitle={t('projects.detail.rolesLabel', { count: project.roles.length })}
               leading={<StepMark done={hasRoles} />}
-              onPress={() => go('/projects/[id]/roles')}
+              onPress={rolesEditable ? () => go('/projects/[id]/roles') : undefined}
             />
           </ListGroup>
         ) : null}
@@ -457,15 +475,31 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
           />
         </ListGroup>
 
-        {/* R-18: a shortlist only exists once the call has been live. */}
-        {hasFunnel ? (
+        {/* R-18: a shortlist only exists once the call has been live. B6:
+            the team, for everyone who can open the project, once the server
+            has teams (myPermission present). */}
+        {showLinks || hasTeams ? (
           <ListGroup>
-            <ListRow
-              title={t('clientLinks.row.title')}
-              subtitle={projectRowSubtitle(clientLinks, t)}
-              leading={<LinkGlyph color={theme.text.primary} />}
-              onPress={() => go('/projects/[id]/client-links')}
-            />
+            {showLinks ? (
+              <ListRow
+                title={t('clientLinks.row.title')}
+                subtitle={projectRowSubtitle(clientLinks, t)}
+                leading={<LinkGlyph color={theme.text.primary} />}
+                onPress={() => go('/projects/[id]/client-links')}
+              />
+            ) : null}
+            {hasTeams ? (
+              <ListRow
+                title={t('projectTeam.title')}
+                subtitle={
+                  can('TEAM_MANAGE')
+                    ? t('projectTeam.rowSubtitle')
+                    : t('projectTeam.youAre', { permission: t(`projectTeam.permission.${permission}`) })
+                }
+                leading={<PersonGlyph size={20} color={theme.text.primary} />}
+                onPress={() => go('/projects/[id]/team')}
+              />
+            ) : null}
           </ListGroup>
         ) : null}
 
@@ -488,7 +522,7 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
 
       {/* A draft's one committing action sits in the bottom bar: the next
           missing step, or Submit once every step is done. */}
-      {isDraft ? (
+      {isDraft && mayEdit ? (
         <BottomBar>
           <Button
             label={draftComplete ? t('projects.detail.submitCta') : t('projects.overview.continue')}

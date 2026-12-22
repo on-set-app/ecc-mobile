@@ -1,32 +1,20 @@
-import { SIGNED_OUT_HREF, type SessionStatus } from './route-access';
+import type { SessionStatus } from './route-access';
 
 // =============================================================================
-// Intro gate — where a signed-out launch lands (round 4, E1).
+// Welcome — which photo slide a signed-out user opens on (B1; round 4, E1
+// before it, when the photos were their own /intro screen).
 // -----------------------------------------------------------------------------
-// First launch, signed out: the intro photos (/intro), then the entry screen
-// with the Sign up / Sign in choice (/welcome). Skip and Get Started mark the
-// intro seen (src/lib/intro.ts), and from then on a signed-out launch goes
-// straight to the entry. A signed-in session never reaches this decision: the
-// root gate (app/index.tsx) only asks it for a signed-out one.
+// Every signed-out user lands on Welcome (/welcome): three photo slides, each
+// with Get started / Continue and Sign in, and Skip. The first launch that is
+// signed out from the start opens on slide 1, until Skip, Get started or
+// Sign in marks the slides seen (src/lib/intro.ts). From then on, and after
+// any lost or ended session, Welcome opens on the last slide, so Get started
+// and Sign in are the first thing shown.
 //
-// The intro is only for a launch that was signed out from the start. A
-// session lost on the way (a 401 the refresh cannot fix, at launch or later)
-// is a sign-in to redo: the entry screen, never the photos.
-//
-// The gate used to skip the intro on any device that had signed in before
-// (the session's legacy `onboarded` flag, and sign-ins writing the seen
-// flag), so a phone that had ever signed in never showed it. Now only the
-// intro's own flag and this launch decide. Pure: no React, no storage.
+// Signing in does not mark the slides seen: a phone that has signed in still
+// shows them from slide 1 the first time it launches signed out. Pure: no
+// React, no storage.
 // =============================================================================
-
-export const INTRO_ROUTE = '/intro';
-
-/**
- * Where Skip and Get Started go, and where the gate sends a signed-out user
- * who has already seen the intro, or who lost a session: the signed-out entry
- * screen (the Sign up / Sign in choice).
- */
-export const INTRO_NEXT_ROUTE = SIGNED_OUT_HREF;
 
 /**
  * The latch behind `signedOutSinceLaunch`, fed every session status:
@@ -43,17 +31,16 @@ export function nextSignedOutSinceLaunch(
   return status === 'signed-out' ? true : null;
 }
 
-export interface SignedOutEntryInput {
-  /** The intro was dismissed on this device (`isIntroSeen()`). */
+export interface WelcomeOpeningInput {
+  /** The slides were dismissed on this device (`isIntroSeen()`). */
   introSeen: boolean;
   /** The session hydrated signed out and has not been signed in since. */
   signedOutSinceLaunch: boolean;
+  /** How many slides there are. */
+  count: number;
 }
 
-/** Where the gate sends a signed-out user: the intro first, once, on a signed-out launch. */
-export function signedOutEntryRoute({
-  introSeen,
-  signedOutSinceLaunch,
-}: SignedOutEntryInput): string {
-  return signedOutSinceLaunch && !introSeen ? INTRO_ROUTE : INTRO_NEXT_ROUTE;
+/** The slide Welcome opens on: the first, once, on a signed-out launch; else the last. */
+export function welcomeOpeningSlide({ introSeen, signedOutSinceLaunch, count }: WelcomeOpeningInput): number {
+  return signedOutSinceLaunch && !introSeen ? 0 : Math.max(count - 1, 0);
 }

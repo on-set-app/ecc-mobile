@@ -14,44 +14,45 @@
   },
   "pages": [
     {
-      "route": "/intro",
-      "file": "app/intro.tsx",
+      "route": "/welcome",
+      "file": "app/welcome.tsx",
       "flow": "sign-up",
-      "step": "intro photos",
+      "step": "welcome slides (three photos, Skip, Continue / Get started, Sign in)",
       "kind": null,
       "motif": "None: three full-bleed photographs are the page",
       "placement": "None",
       "align": "start",
       "treatment": "optional",
       "status": "skipped",
-      "notes": "Round 4 (E1): each slide is a full-screen photo with a live headline; a drawing on top of a photograph would compete with it.",
+      "notes": "B1: /intro and /welcome merged into one page of three full-screen photos with live headlines; a drawing on top of a photograph would compete with it.",
       "placementNote": "Skipped on review: no illustration on this page."
     },
     {
-      "route": "/auth/join",
-      "file": "app/auth/join.tsx",
+      "route": "/auth/signup",
+      "file": "app/auth/signup.tsx",
       "flow": "sign-up",
-      "step": "join as talent / producer (role param), opened from /welcome",
-      "kind": "stage-door",
-      "motif": "The stage door opening, lamp lit: the way in",
-      "placement": "Above title1 auth.join.titleTalent / auth.join.titleProducer, under the Back row",
+      "step": "Create account: Apple / Google, name, email, password, referral code, Terms and 18+ ticks",
+      "kind": null,
+      "motif": "None",
+      "placement": "None",
       "align": "start",
-      "treatment": "include",
-      "status": "placed",
-      "notes": "2026-12-17 join / sign-in redesign: replaced /auth/email (now a redirect). /welcome stays without an illustration (logo, tagline, three actions)."
+      "treatment": "optional",
+      "status": "skipped",
+      "notes": "B1: the Create account form replaces /auth/join and /auth/email-signup. Apple and Google sit at the top of a long form; art above them would push the form under the fold.",
+      "placementNote": "Skipped on review: no illustration on this page."
     },
     {
-      "route": "/auth/email-signup",
-      "file": "app/auth/email-signup.tsx",
+      "route": "/auth/forgot",
+      "file": "app/auth/forgot.tsx",
       "flow": "sign-up",
-      "step": "email + password, after Continue with email",
+      "step": "Forgot password: email, Send reset code",
       "kind": "envelope",
       "motif": "An opened envelope with a code card and an amber seal",
-      "placement": "Above title1 t('auth.emailSignup.title')",
+      "placement": "Above the lead t('auth.forgot.lead'), under the compact header",
       "align": "start",
       "treatment": "include",
       "status": "placed",
-      "notes": "Takes envelope over from the retired code screen (/auth/verify)."
+      "notes": "B1 (2026-12-21) sign-in and sign-up: the title is in the compact header, so the art sits above the first line of the page (WithPageIllustration around the lead)."
     },
     {
       "route": "/auth/signin",
@@ -60,22 +61,24 @@
       "step": "Apple / Google / email + password",
       "kind": "stage-door",
       "motif": "The stage door opening, lamp lit: the way in",
-      "placement": "Above title1 t('auth.signIn.title')",
+      "placement": "Above the lead t('auth.signIn.lead'), under the compact header",
       "align": "start",
       "treatment": "include",
-      "status": "placed"
+      "status": "placed",
+      "notes": "B1 (2026-12-21) sign-in and sign-up: the title is in the compact header, so the art sits above the first line of the page (WithPageIllustration around the lead)."
     },
     {
-      "route": "/auth/reset-password",
-      "file": "app/auth/reset-password.tsx",
+      "route": "/auth/reset",
+      "file": "app/auth/reset.tsx",
       "flow": "sign-in",
-      "step": "set a new password, from the reset email's link",
+      "step": "Reset password: the 6-digit code from the email and the new password",
       "kind": "envelope",
       "motif": "An opened envelope with a code card and an amber seal",
-      "placement": "Above title1 t('auth.reset.title')",
+      "placement": "Above the lead t('auth.reset.lead'), under the compact header",
       "align": "start",
       "treatment": "include",
-      "status": "placed"
+      "status": "placed",
+      "notes": "B1 (2026-12-21) sign-in and sign-up: the title is in the compact header, so the art sits above the first line of the page (WithPageIllustration around the lead). Replaces the token link screen (/auth/reset-password, now a redirect to Forgot password)."
     },
     {
       "route": "/funnel/cats",
@@ -102,30 +105,43 @@
       "status": "placed"
     },
     {
-      "route": "/auth/signup",
-      "file": "app/auth/signup.tsx",
+      "route": "/auth/name",
+      "file": "app/auth/name.tsx",
       "flow": "sign-up",
-      "step": "name, right after a new account (Apple, Google or email); 1 of 4 (talent), no step bar for producers",
+      "step": "name, after an Apple or Google sign-up that brought none",
       "kind": "stage-door",
       "motif": "The stage door opening, lamp lit: the way in",
       "placement": "Above title1 t('auth.signup.title')",
       "align": "start",
       "treatment": "include",
       "status": "placed",
-      "notes": "Shares stage-door with /auth/join and /auth/signin: the door opens at the join screen and the new user walks through it here."
+      "notes": "B1: moved from /auth/signup (now Create account). A password sign-up types the name on Create account."
     },
     {
       "route": "/role",
       "file": "app/role.tsx",
       "flow": "sign-up",
-      "step": "account type",
+      "step": "Choose your account (Talent, Producer, Parent / guardian coming soon)",
       "kind": "two-passes",
       "motif": "Two passes on one rail, a light cast pass and a dark crew pass: pick yours",
-      "placement": "Above title1 t('role.title') / t('roleSplash.confirm.title') (~line 114)",
+      "placement": "Above the subtitle t('auth.accountType.subtitle'), under the large header title",
       "align": "start",
       "treatment": "include",
       "status": "placed",
-      "placementNote": "RoleSplashArt.tsx (unused) removed."
+      "notes": "B1 (2026-12-21) sign-in and sign-up: the title is in the compact header, so the art sits above the first line of the page (WithPageIllustration around the lead)."
+    },
+    {
+      "route": "/verify-email",
+      "file": "app/verify-email.tsx",
+      "flow": "sign-up",
+      "step": "Verify your email: the 6-digit code after a password sign-up",
+      "kind": "envelope",
+      "motif": "An opened envelope with a code card and an amber seal",
+      "placement": "Above the lead t('auth.verify.lead'), under the compact header",
+      "align": "start",
+      "treatment": "include",
+      "status": "placed",
+      "notes": "B1 (2026-12-21) sign-in and sign-up: the title is in the compact header, so the art sits above the first line of the page (WithPageIllustration around the lead)."
     },
     {
       "route": "/talent-onboarding (basics)",

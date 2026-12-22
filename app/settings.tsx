@@ -75,6 +75,7 @@ function SettingsScreen() {
   const session = useSession();
   const isTalent = session.status === 'signed-in' && session.pair.user.role === Roles.TALENT;
   const plan = useAccountPlan();
+  const isProducer = session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
   // C2: the OS permission as a status row. Off is tappable and does the
   // most direct thing the OS still allows (see notification-tip.ts).
   const pushPermission = usePushPermission();
@@ -149,7 +150,10 @@ function SettingsScreen() {
   const onDeleteAccount = () => {
     confirmSheet.show({
       title: t('settings.deleteConfirmTitle'),
-      message: t('settings.deleteConfirmBody'),
+      // A producer also loses their project teams (UX phase B6).
+      message: isProducer
+        ? `${t('settings.deleteConfirmBody')}\n\n${t('settings.deleteConfirmProducer')}`
+        : t('settings.deleteConfirmBody'),
       cancelLabel: t('common.cancel'),
       actions: [
         {

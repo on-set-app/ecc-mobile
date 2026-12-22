@@ -9,21 +9,24 @@ import {
   type ReferralCheckResult,
   type ReferralInvalidReason,
 } from '../shared/dto/referral';
-import { Roles, type UserRole } from '../shared/enums';
+import { Roles } from '../shared/enums';
 
 import { REFERRAL_ERROR_CODES } from './referral-error-codes';
 
 // =============================================================================
-// The Referral code field on the talent's sign-up form — the pure half
-// (docs/referral/CONTRACT.md §2–§4). No React, no expo modules: the screens
-// (app/auth/join.tsx, app/role.tsx) carry it out.
+// The Referral code field — the pure half (docs/referral/CONTRACT.md §2–§4;
+// B1). No React, no expo modules: the screens (app/auth/signup.tsx,
+// app/role.tsx) carry it out.
 // -----------------------------------------------------------------------------
-//   * The field shows for a talent when the server switch is on, or once
-//     POST /auth/role answered REFERRAL_CODE_REQUIRED (an app that could not
-//     read the switch). Producers never see it.
+//   * Create account always shows it, optional (the type is not chosen
+//     yet); the code travels in the sign-up draft. Choose your account sends
+//     it with Talent and shows the field there when the server switch is on,
+//     or once POST /auth/account-type refused the code. Producers never send
+//     one.
 //   * A debounced GET /referrals/:code says who invited them, or why the code
-//     can't be used, under the field. The server's answer at POST /auth/role
-//     is what counts; a check that could not run blocks nothing.
+//     can't be used, under the field. The server's answer at POST
+//     /auth/account-type is what counts; a check that could not run blocks
+//     nothing.
 // =============================================================================
 
 export type AppLanguage = 'en' | 'ar';
@@ -78,11 +81,11 @@ export function signupConfigFrom(payload: unknown): SignupConfig {
 export function referralFieldVisible(input: {
   isTalent: boolean;
   config: SignupConfig;
-  /** POST /auth/role answered REFERRAL_CODE_REQUIRED. */
+  /** POST /auth/account-type answered with a referral refusal. */
   revealed: boolean;
   /**
-   * The talent join screen (2026-12-17) always shows the field, optional
-   * unless the server switch requires it (referralFieldRequired).
+   * Create account (B1) always shows the field, optional unless the server
+   * switch requires it (referralFieldRequired).
    */
   alwaysForTalent?: boolean;
 }): boolean {
@@ -270,7 +273,7 @@ function invalidDetails(params: Record<string, unknown> | undefined): ReferralIn
   return nested.success ? nested.data : null;
 }
 
-/** A POST /auth/role refusal the referral field answers, or null. */
+/** A POST /auth/account-type (or profile create) refusal the referral field answers, or null. */
 export function referralFailureFromError(value: unknown): ReferralFailure | null {
   const e = asStatusError(value);
   if (!e) return null;
@@ -325,30 +328,15 @@ export function referralFailureFieldNote(
 }
 
 /**
- * The code a sign-up from the join screen carries (email, Apple, Google): the
- * field and nothing else. The field starts with an invite link's code, so a
- * code the talent deleted there is deliberately not sent. Talents only.
+ * The code POST /auth/account-type carries (B1): the referral field, which
+ * starts with the code typed on Create account (the sign-up draft) or kept
+ * from an invite link, and nothing else, so a code the person deleted is
+ * not sent. Talent only: a producer's call is the type alone.
  */
-export function joinSignupReferralCode(input: {
-  role: UserRole;
+export function accountTypeReferralCode(input: {
+  type: string;
   fieldCode: string | null | undefined;
 }): string | undefined {
-  if (input.role !== Roles.TALENT) return undefined;
+  if (input.type !== Roles.TALENT) return undefined;
   return normalizeReferralCode(input.fieldCode ?? '') || undefined;
-}
-
-/**
- * The code POST /auth/role carries: the field, else an invite link's code
- * kept on the device. Talents only; a producer's call is unchanged.
- */
-export function roleCallReferralCode(input: {
-  role: UserRole;
-  fieldCode: string | null | undefined;
-  pendingInvite: string | null | undefined;
-}): string | undefined {
-  if (input.role !== Roles.TALENT) return undefined;
-  const typed = normalizeReferralCode(input.fieldCode ?? '');
-  if (typed) return typed;
-  const linked = normalizeReferralCode(input.pendingInvite ?? '');
-  return linked || undefined;
 }

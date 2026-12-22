@@ -18,8 +18,7 @@ import {
   referralDraftValue,
   referralPrefill,
   referralSubmitIssue,
-  joinSignupReferralCode,
-  roleCallReferralCode,
+  accountTypeReferralCode,
   signupConfigFrom,
   type ReferralCheckState,
 } from './referral-signup';
@@ -204,7 +203,7 @@ describe('Create account with the field', () => {
     expect(referralSubmitIssue({ visible: false, state: { kind: 'empty' } }, 'en')).toBeNull();
   });
 
-  it('lets an optional field go empty (the talent join screen, switch off)', () => {
+  it('lets an optional field go empty (Create account, switch off)', () => {
     expect(referralSubmitIssue({ visible, required: false, state: { kind: 'empty' } }, 'en')).toBeNull();
   });
 
@@ -217,7 +216,7 @@ describe('Create account with the field', () => {
   });
 });
 
-describe('the talent join screen (2026-12-17)', () => {
+describe('Create account (B1)', () => {
   it('always shows the field to a talent, never to a producer', () => {
     const base = { config: DEFAULT_SIGNUP_CONFIG, revealed: false, alwaysForTalent: true };
     expect(referralFieldVisible({ ...base, isTalent: true })).toBe(true);
@@ -265,7 +264,7 @@ describe('referralDraftValue', () => {
   });
 });
 
-describe('POST /auth/role failures', () => {
+describe('POST /auth/account-type failures', () => {
   const apiError = (code: string, params?: Record<string, unknown>) => ({ status: 400, code, params });
 
   it('REFERRAL_CODE_REQUIRED reveals the field as required', () => {
@@ -340,44 +339,20 @@ describe('the line a refusal leaves under the field', () => {
   });
 });
 
-describe('the code a join-screen sign-up sends', () => {
-  it('sends the field, normalised, for a talent', () => {
-    expect(joinSignupReferralCode({ role: Roles.TALENT, fieldCode: 'onset-7kq4 m2xa' })).toBe('7KQ4M2XA');
+describe('the code sent with POST /auth/account-type', () => {
+  it('sends the field, normalised, with Talent', () => {
+    expect(accountTypeReferralCode({ type: Roles.TALENT, fieldCode: 'onset-7kq4 m2xa' })).toBe('7KQ4M2XA');
   });
 
   it('sends nothing when the talent cleared the field, even with an invite link kept', () => {
-    // The invite is not an input here at all: the field is the only source.
-    expect(joinSignupReferralCode({ role: Roles.TALENT, fieldCode: '' })).toBeUndefined();
-    expect(joinSignupReferralCode({ role: Roles.TALENT, fieldCode: '  ' })).toBeUndefined();
-    expect(joinSignupReferralCode({ role: Roles.TALENT, fieldCode: undefined })).toBeUndefined();
+    // The invite only pre-fills the field: the field is the only source.
+    expect(accountTypeReferralCode({ type: Roles.TALENT, fieldCode: '' })).toBeUndefined();
+    expect(accountTypeReferralCode({ type: Roles.TALENT, fieldCode: '  ' })).toBeUndefined();
+    expect(accountTypeReferralCode({ type: Roles.TALENT, fieldCode: undefined })).toBeUndefined();
   });
 
-  it('sends nothing for a producer', () => {
-    expect(joinSignupReferralCode({ role: Roles.PRODUCER, fieldCode: '7KQ4M2XA' })).toBeUndefined();
-  });
-});
-
-describe('the code sent with POST /auth/role', () => {
-  it('sends the field, normalised, for a talent', () => {
-    expect(roleCallReferralCode({ role: Roles.TALENT, fieldCode: 'onset-7kq4 m2xa', pendingInvite: null })).toBe(
-      '7KQ4M2XA',
-    );
-  });
-
-  it('falls back to the invite link code when the field is empty', () => {
-    expect(roleCallReferralCode({ role: Roles.TALENT, fieldCode: '', pendingInvite: 'AUCTHEATRE' })).toBe(
-      'AUCTHEATRE',
-    );
-  });
-
-  it('sends nothing for a producer', () => {
-    expect(
-      roleCallReferralCode({ role: Roles.PRODUCER, fieldCode: '7KQ4M2XA', pendingInvite: '7KQ4M2XA' }),
-    ).toBeUndefined();
-  });
-
-  it('sends nothing when there is no code', () => {
-    expect(roleCallReferralCode({ role: Roles.TALENT, fieldCode: '  ', pendingInvite: null })).toBeUndefined();
+  it('sends nothing with Producer', () => {
+    expect(accountTypeReferralCode({ type: Roles.PRODUCER, fieldCode: '7KQ4M2XA' })).toBeUndefined();
   });
 });
 

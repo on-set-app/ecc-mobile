@@ -16,8 +16,6 @@ import type { SkillPick } from '../shared/dto/talent';
 
 const FUNNEL_KEY = 'ecc.funnel.v1';
 
-export type FunnelAccountChoice = 'adult' | 'agent';
-
 /** Consent versions; written by the retired account-type step, kept for old drafts. */
 export interface SignupConsentDraft {
   termsVersion: string;
@@ -25,8 +23,6 @@ export interface SignupConsentDraft {
 }
 
 export interface FunnelState {
-  /** The account's role, written when a new account reaches the name step. */
-  acct: FunnelAccountChoice;
   /** The address this draft was written for; another address starts clean. */
   email?: string;
   /** Present once the consent box was ticked for `email`. */
@@ -40,15 +36,14 @@ export interface FunnelState {
   /** Optional working name — sent as TalentProfile.stageName at create. */
   stageName?: string;
   /**
-   * The talent's Referral code field on the join screen, as typed (referral
-   * contract §4). Sent normalised with the sign-up (Sign up with email reads
-   * it here).
+   * The Referral code field on Create account, as typed (referral contract
+   * §4). B1: sent normalised with Talent on Choose your account, which
+   * starts its own field with it.
    */
   referralCode?: string;
 }
 
 const EMPTY: FunnelState = {
-  acct: 'adult',
   categories: [],
   skills: [],
   fullName: '',
