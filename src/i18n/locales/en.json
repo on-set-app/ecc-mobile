@@ -601,7 +601,10 @@
       "errors": {
         "governoratePick": "Pick your governorate.",
         "placeLength": "Enter 1 to {{max}} characters."
-      }
+      },
+      "yourAccount": "Your account",
+      "companyProfile": "Company profile",
+      "companyProfileSub": "Logo, name, type and website"
     },
     "errors": {
       "title": "Something went wrong",
@@ -1162,7 +1165,9 @@
         "duration": "That sample is over 60 seconds. Pick a shorter one.",
         "empty": "We couldn't read that file. Pick another one."
       }
-    }
+    },
+    "talentProfileTitle": "Talent profile",
+    "shareTalentA11y": "Share {{name}}'s profile"
   },
   "notifPrimer": {
     "titleTalent": "Know the moment they reply",
@@ -1544,7 +1549,8 @@
         "new": "New",
         "shortlist": "Shortlist",
         "offers": "Offers",
-        "booked": "Booked"
+        "booked": "Booked",
+        "rejected": "Rejected"
       },
       "hint": {
         "new": "Swipe right to shortlist, left for Not this time.",
@@ -1569,7 +1575,10 @@
         "closedBody": "Offers the talent declined and bookings that were cancelled show here."
       },
       "bookingsError": "Couldn't load the offers and bookings.",
-      "capped": "Showing the latest {{max}}."
+      "capped": "Showing the latest {{max}}.",
+      "castingActions": "Casting actions",
+      "compareShortlist": "Compare shortlisted talent",
+      "archivedNote": "Archived. Shortlisting and offers wait until it's live again."
     },
     "types": {
       "FILM": "Film",
@@ -2169,7 +2178,6 @@
       "moreActionsA11y": "More actions",
       "sortNewest": "Show newest first",
       "sortTrust": "Show fair order",
-      "notThisTimeCount": "Not this time · {{count}}",
       "emptyReviewTitle": "All caught up",
       "emptyReviewBody": "New applicants will appear here.",
       "emptyFolderTitle": "No one here yet",
@@ -2180,6 +2188,19 @@
       "payLabel": "Pay",
       "offerFooter": "Pay comes from the role as it stands, and you settle it directly with {{name}}. They can accept or decline.",
       "offerNoteLabel": "Note, optional",
+      "offerReplyByLabel": "Reply by, optional",
+      "offerReplyByHint": "Just for reference. They can still answer after this day.",
+      "offerReplyByClear": "Remove date",
+      "offerReplyByClearA11y": "Remove reply-by date",
+      "offerUsageLabel": "Usage rights, optional",
+      "offerUsagePlaceholder": "Where and for how long the work can be used",
+      "offerErrors": {
+        "replyByPast": "Pick today or a later day.",
+        "replyByAfterShoot": "Pick a day on or before the first shoot day.",
+        "replyByInvalid": "Pick another day.",
+        "usageTooLong": "Keep it to {{max}} characters.",
+        "usageInvalid": "Check this text and try again."
+      },
       "viewFullProfile": "View full profile",
       "headshotA11y": "Headshot of {{name}}",
       "select": {
@@ -2202,7 +2223,7 @@
         "bulkUncertain": "We couldn't confirm the change. The list shows where everyone stands now."
       },
       "compare": {
-        "title": "Compare",
+        "title": "Compare talent",
         "loadError": "Couldn't load these applicants.",
         "tooFew": "Pick at least 2 people to compare.",
         "age": "Age",
@@ -2220,10 +2241,15 @@
         "fitOut": "Outside range",
         "fitMissing": "Not given",
         "hits": "{{hits}} of {{total}}",
-        "openA11y": "Open {{name}}"
+        "openA11y": "Open {{name}}",
+        "note": "Comparison uses only professional profile information."
       },
       "contextFailed": "Couldn't load this project, so its actions are hidden for now.",
-      "messageCta": "Message {{name}}"
+      "detailTitle": "Application",
+      "messageA11y": "Message {{name}}",
+      "profileSection": "Profile",
+      "offerTerms": "Terms",
+      "offerDates": "Shoot dates"
     },
     "segment": {
       "all": "All",
@@ -2235,7 +2261,8 @@
     "showMore": "Show more",
     "segmentOlder": "Nothing here among your recent applications.",
     "segmentOlderHint": "Older applications may have some.",
-    "loadOlder": "Check older applications"
+    "loadOlder": "Check older applications",
+    "archivedProjectHint": "This project is archived, so shortlisting and offers wait until it is live again."
   },
   "applicantNotes": {
     "title": "Notes · {{name}}",
@@ -2633,7 +2660,14 @@
         "gone": "This booking isn't available any more.",
         "failed": "Couldn't save that. Try again."
       }
-    }
+    },
+    "detailTitle": "Booking details",
+    "manageSection": "Manage booking",
+    "viewApplication": "View application",
+    "producerPaysDirectly": "The fee is paid directly to the talent. ON-SET doesn't handle payments or contracts.",
+    "replyByPassedProducer": "The day has passed. They can still answer.",
+    "talentAttendanceConfirmedAtLabel": "Talent confirmed attendance",
+    "talentCompletedAtLabel": "Talent marked the shoot done"
   },
   "rating": {
     "sectionLabel": "Ratings",
@@ -2824,17 +2858,12 @@
       "older": "Inactive"
     },
     "filters": {
-      "cta": "Filter",
-      "openA11y": "Open filters",
+      "openA11y": "Filters",
       "removeA11y": "Remove filter {{label}}",
-      "title": "Filters",
-      "subtitle": "Narrow your talent pool.",
-      "category": "Category",
+      "category": "Talent type",
       "gender": "Gender",
-      "governorate": "Governorate",
-      "age": "Age range",
-      "ageMin": "Min",
-      "ageMax": "Max",
+      "governorate": "Location",
+      "age": "Age",
       "ageRangeInvalid": "Max must be ≥ Min",
       "ageFrom": "Age from",
       "ageTo": "to",
@@ -2844,10 +2873,9 @@
       "openToTravel": "Open to travel",
       "openToTravelHint": "Only talents willing to travel for shoots.",
       "apply": "Apply",
-      "clear": "Clear",
-      "reset": "Reset",
-      "showResults": "Show results",
-      "closeA11y": "Close filters"
+      "closeA11y": "Close filters",
+      "openCountA11y": "Filters, {{count}} applied",
+      "sheetTitle": "Filter talent"
     },
     "search": {
       "placeholder": "Search by name",
@@ -2916,8 +2944,8 @@
     "sectionTitle": "Invitations",
     "inviteCta": "Invite to project",
     "inviteCtaA11y": "Invite this talent to apply to one of your roles",
-    "sheetTitle": "Invite to project",
-    "sheetSubtitle": "Pick the role you want {{name}} to apply for.",
+    "sheetTitle": "Invite to apply",
+    "sheetSubtitle": "Choose an open role for {{name}}.",
     "closeA11y": "Close invitation sheet",
     "noteLabel": "Note (optional)",
     "notePlaceholder": "Why they fit — the talent sees this with the invite.",
@@ -2943,7 +2971,7 @@
     },
     "invitedTag": "Invited",
     "roles": {
-      "footnote": "Roles this talent already applied to or was invited to can't be picked.",
+      "footnote": "The talent decides whether to apply. Roles they already applied to or were invited to can't be picked.",
       "applied": "Applied",
       "view": "View",
       "viewA11y": "View the application for {{role}}",

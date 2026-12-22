@@ -55,7 +55,13 @@ import {
   typography,
 } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { messagePlacement, threadPinAllowed, type MessagePlacement } from '@/src/lib/project-team';
+import {
+  isProjectTeamRefusal,
+  messagePlacement,
+  projectAllows,
+  threadPinAllowed,
+  type MessagePlacement,
+} from '@/src/lib/project-team';
 import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { syncAppBadge } from '@/src/lib/app-badge';
 import { isolate } from '@/src/lib/bidi';
@@ -74,6 +80,7 @@ import { BookingReasonSheet, type BookingReasonMode } from '@/src/screens/bookin
 import { shootSpan } from '@/src/screens/booking/booking-facts';
 import { FormSheet } from '@/src/screens/booking/FormSheet';
 import { OfferPayLine, type OfferPay } from '@/src/screens/booking/OfferPayLine';
+import { UsageTermsField } from '@/src/screens/booking/UsageTermsField';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { CONSENT_TICKS_FOR } from '@/src/lib/consent-ticks';
@@ -88,6 +95,12 @@ import {
 } from '@/src/lib/booking-client';
 import { pinFields } from '@/src/lib/inbox';
 import { quoteOf, replyInput, replyRefusalCopyKey, replyTargetRefusal } from '@/src/lib/message-reply';
+import {
+  issueBookingBody,
+  offerFieldErrors,
+  usageTermsIssue,
+  type UsageTermsIssue,
+} from '@/src/lib/offer-extras';
 import {
   getThread,
   listThreadMessages,
@@ -246,6 +259,8 @@ function ThreadDetailScreen() {
   // Producer "send booking offer" sheet.
   const [offerSheetOpen, setOfferSheetOpen] = useState(false);
   const [sendingOffer, setSendingOffer] = useState(false);
+  // The server's refusal of the usage rights, under the field until edited.
+  const [offerUsageError, setOfferUsageError] = useState<UsageTermsIssue | null>(null);
   // The signed-in user's id — the ONLY reliable "is this bubble mine" test.
   // MessageView.fromId is the sender's user id (null for SYSTEM).
   const session = useSession();
@@ -479,6 +494,8 @@ function ThreadDetailScreen() {
     projectId: string;
     myPermission?: ProjectPermission;
   } | null>(null);
+  // Bumped to read the project (and the permission) again after a refusal.
+  const [projectRead, setProjectRead] = useState(0);
   const roleIdForPay =
     threadLoad.status === 'ready' ? threadLoad.thread.context.roleId : null;
   useEffect(() => {
@@ -495,7 +512,7 @@ function ThreadDetailScreen() {
     return () => {
       cancelled = true;
     };
-  }, [projectIdForPay, roleIdForPay]);
+  }, [projectIdForPay, roleIdForPay, projectRead]);
 
   // ---------------------------------------------------------------------------
   // Render
@@ -679,8 +696,14 @@ function ThreadDetailScreen() {
   // application is shortlisted and there is no live offer — i.e. no
   // booking yet, or the last one was declined/cancelled (the backend
   // reverts the application to SHORTLISTED in exactly those cases).
+  // UX phase B6: a teammate sends one only where their permission allows
+  // it (OFFER_SEND). Without the project read there is nothing to gate on
+  // and the server stays the judge, as for the pin below; a project without
+  // myPermission is the owner's.
+  const threadProject = projectAccess?.projectId === thread.context.projectId ? projectAccess : null;
   const canSendOffer =
     viewerRole === 'PRODUCER' &&
+    (threadProject === null || projectAllows(threadProject, 'OFFER_SEND')) &&
     thread.applicationStatus === 'SHORTLISTED' &&
     (thread.booking == null ||
       thread.booking.status === 'DECLINED' ||
@@ -690,10 +713,7 @@ function ThreadDetailScreen() {
   // (a teammate's pin is the owner's inbox state, so they get none); the
   // talent can also block (or unblock) the producer when the server sent
   // their profile id.
-  const pinAllowed = threadPinAllowed(
-    viewerRole,
-    projectAccess?.projectId === thread.context.projectId ? projectAccess : null,
-  );
+  const pinAllowed = threadPinAllowed(viewerRole, threadProject);
   const openThreadMenu = () => {
     confirmSheet.show({
       presentation: 'menu',
@@ -775,17 +795,34 @@ function ThreadDetailScreen() {
     composerRef.current?.focus();
   };
 
-  const handleSendOffer = async (note: string, consents: ConsentItem[] | undefined) => {
+  const closeOfferSheet = () => {
+    setOfferSheetOpen(false);
+    setOfferUsageError(null);
+  };
+
+  // B8: the thread's offer takes usage rights but no Reply by day; each key
+  // is sent only when set (offer-extras.ts), the B5 offer tick with them.
+  const handleSendOffer = async (offer: { note: string; usageTerms: string; consents: ConsentItem[] | undefined }) => {
     if (sendingOffer) return;
     setSendingOffer(true);
     try {
-      await issueBooking(thread.context.applicationId, {
-        note: note.trim() || undefined,
-        consents,
-      });
-      setOfferSheetOpen(false);
+      await issueBooking(
+        thread.context.applicationId,
+        issueBookingBody({ note: offer.note, replyBy: null, usageTerms: offer.usageTerms, consents: offer.consents }),
+      );
+      closeOfferSheet();
       await loadInitial();
     } catch (err) {
+      const usageIssue = offerFieldErrors(err)?.usageTerms;
+      if (usageIssue) {
+        setOfferUsageError(usageIssue);
+        return;
+      }
+      // B6: the permission changed under the sheet; close it and read again.
+      if (isProjectTeamRefusal(err)) {
+        closeOfferSheet();
+        setProjectRead((n) => n + 1);
+      }
       toast.showServerError(
         apiErrorCopy(err, t, { fallbackKey: 'offerCard.sendOfferFailed', audience: errorAudience }),
       );
@@ -1013,8 +1050,10 @@ function ThreadDetailScreen() {
         roleTitle={thread.context.roleTitle}
         projectTitle={thread.context.projectTitle}
         pay={offerPay}
-        onClose={() => setOfferSheetOpen(false)}
-        onConfirm={(note, consents) => void handleSendOffer(note, consents)}
+        usageServerIssue={offerUsageError}
+        onUsageEdited={() => setOfferUsageError(null)}
+        onClose={closeOfferSheet}
+        onConfirm={(offer) => void handleSendOffer(offer)}
       />
 
       {blockableProducerId !== undefined ? <BlockProducerSheet {...producerBlock.sheetProps} /> : null}
@@ -1668,8 +1707,10 @@ function Composer({
 // Modal grammar: Make an offer keeps one big footer button; Cancel leads the
 // sheet's bar. Pay terms are NOT edited here — they come from the role and
 // freeze at issue time (said once, under the terms). The producer can attach
-// an optional note (e.g. a shoot-date confirmation), matching the "Book
-// talent" sheet on the application screen.
+// an optional note (e.g. a shoot-date confirmation) and optional Usage rights
+// (B8, the same field as the applicant screen's sheet). No Reply by day here.
+// The draft is cleared when the sheet closes, not on Send, so a refused usage
+// text stays in the box under its error.
 // =============================================================================
 
 function SendOfferSheet({
@@ -1678,6 +1719,8 @@ function SendOfferSheet({
   roleTitle,
   projectTitle,
   pay,
+  usageServerIssue,
+  onUsageEdited,
   onClose,
   onConfirm,
 }: {
@@ -1686,30 +1729,38 @@ function SendOfferSheet({
   roleTitle: string;
   projectTitle: string;
   pay: OfferPay | null;
+  /** The server's refusal of the usage rights, until the field is edited. */
+  usageServerIssue: UsageTermsIssue | null;
+  onUsageEdited: () => void;
   onClose: () => void;
-  onConfirm: (note: string, consents: ConsentItem[] | undefined) => void;
+  onConfirm: (offer: { note: string; usageTerms: string; consents: ConsentItem[] | undefined }) => void;
 }) {
   const { t } = useTranslation();
   const [note, setNote] = useState('');
+  const [usageTerms, setUsageTerms] = useState('');
   // Contract B5: "ON-SET does not handle payments or contracts"; Send waits for it.
   const offerTick = useConsentTicks(CONSENT_TICKS_FOR.offer);
-  // Unticked whenever the sheet closes (cancel or a sent offer), never on a
-  // failed send, so a retry keeps it.
+
+  // The draft and the tick clear whenever the sheet closes (cancel or a sent
+  // offer), never on a failed send, so a retry keeps them.
   const [wasVisible, setWasVisible] = useState(visible);
   if (wasVisible !== visible) {
     setWasVisible(visible);
-    if (!visible) offerTick.reset();
+    if (!visible) {
+      setNote('');
+      setUsageTerms('');
+      offerTick.reset();
+    }
   }
+
+  const usageIssue = usageTermsIssue(usageTerms) ?? usageServerIssue;
 
   return (
     <FormSheet
       visible={visible}
       title={t('offerCard.sendOffer')}
       cancelLabel={t('common.cancel')}
-      onCancel={() => {
-        setNote('');
-        onClose();
-      }}
+      onCancel={onClose}
       busy={busy}
       footer={
         <Button
@@ -1717,12 +1768,9 @@ function SendOfferSheet({
           size="lg"
           fullWidth
           loading={busy}
-          disabled={busy || !offerTick.complete}
+          disabled={busy || usageIssue !== null || !offerTick.complete}
           accessibilityHint={offerTick.complete ? undefined : t('consents.tickToContinue')}
-          onPress={() => {
-            onConfirm(note, offerTick.consents());
-            setNote('');
-          }}
+          onPress={() => onConfirm({ note, usageTerms, consents: offerTick.consents() })}
         />
       }
     >
@@ -1748,6 +1796,15 @@ function SendOfferSheet({
         multiline
         numberOfLines={3}
         editable={!busy}
+      />
+      <UsageTermsField
+        value={usageTerms}
+        onChangeText={(text) => {
+          setUsageTerms(text);
+          onUsageEdited();
+        }}
+        issue={usageIssue}
+        disabled={busy}
       />
       <ConsentTicks ticks={offerTick} disabled={busy} />
     </FormSheet>

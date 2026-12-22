@@ -49,12 +49,14 @@ export const PORTFOLIO_LINK_FIELDS = [
 
 export type PortfolioLinkField = (typeof PORTFOLIO_LINK_FIELDS)[number];
 
+/** The form's fields in screen order, so the first error is the topmost. */
 export const PRODUCER_EDIT_FIELDS = [
   'companyName',
+  'accountType',
+  'website',
   'contactName',
   'jobTitle',
   'foundedYear',
-  'website',
   'portfolioLinks',
   ...PORTFOLIO_LINK_FIELDS,
   // EG: the governorate and city picker. Elsewhere (B3b): two text fields.
@@ -63,7 +65,6 @@ export const PRODUCER_EDIT_FIELDS = [
   'city',
   'about',
   'socialLinks',
-  'accountType',
 ] as const;
 
 export type ProducerEditField = (typeof PRODUCER_EDIT_FIELDS)[number];

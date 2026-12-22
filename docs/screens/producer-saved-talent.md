@@ -7,17 +7,18 @@
 The talent a producer bookmarked (talent profile phase, M4; backend B5). Newest save first. The talent never sees who saved them.
 
 ## Entry points
-- The bookmark at the end of the Talent tab's title row (`app/(tabs)/discover.tsx`), the same spot the talent's Roles tab keeps its Saved. It shows in every state of that tab, since a producer can save from any profile they open.
+- The round bookmark in the Talent tab's header (`app/(tabs)/discover.tsx`). It shows in every state of that tab, since a producer can save from any profile they open.
+- Saved talent in the producer account's Your account group.
 - Saving happens on the talent profile (`/profiles/talent/[id]`): the Save button in its floating action bar.
 
 ## UI structure
-- Native header "Saved talent", back to the Talent tab.
+- Page header (`ProjectPage`): round Back (to the Talent tab with no history), "Saved talent".
 - Plain list of rows on solid `surface`, hairline separators inset to the text. Each row (`src/screens/saved/SavedTalentListRow.tsx`): round headshot (52, initials until there is a photo), name with the verified check, "Actor · 25–34" and "Cairo · Active today" from `src/lib/talent-card.ts` (the Talent grid's words), drill-in chevron. One button with the Talent card's spoken label. Lines wrap at large text sizes.
 - No glass: nothing floats here.
 
 ## States
-- Loading: centered spinner.
-- Error (first load only): the API error line ("Couldn't load your saved talent. Try again." as the fallback) + "Try again".
+- Loading: the shared page state's spinner.
+- Error (first load only): the shared page state, the API error line ("Couldn't load your saved talent. Try again." as the fallback) + "Try again".
 - Empty: illustration, "No saved talent yet" / "Tap the bookmark on a profile to keep it here." + "Browse talent" (to the Talent tab). Shown only when nothing is visible and no cursor is left. A 404 on the list (no producer profile yet) is this empty state too.
 - Nothing visible but a cursor left (every loaded row removed): footer spinner and the next page loads by itself, re-checked whenever the cursor moves or a load ends. After 3 pages in a row that add nothing it stops and offers Try again.
 - Footer spinner while a page loads. A failed page shows a footer "Couldn't load your saved talent. Try again." with a "Try again" button (no automatic retry). A failed reload keeps the list on screen.

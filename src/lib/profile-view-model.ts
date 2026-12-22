@@ -174,7 +174,7 @@ export type OwnAgePrivacy = Pick<TalentPublicView, 'hideAge' | 'ageAlwaysHidden'
  * `own` carries the age switches from the owner's own profile: the public
  * read may not send them, and the preview must not show an age they hide.
  * Profile phase: recent brands as a producer gets them, the checklist
- * reduced to ready-per-tab, no "saved". Chest / waist / hips stay: the
+ * reduced to ready-per-tab, no "saved" or "shareable" (viewer state). Chest / waist / hips stay: the
  * producers who can open a profile are verified, and B1 shows them those.
  */
 export function asProducerSees<T extends TalentPublicView>(
@@ -201,6 +201,7 @@ export function asProducerSees<T extends TalentPublicView>(
     sectionsSavedAt: undefined,
     tabReady: profile.tabReady ?? tabReadyOf(profile.readiness),
     saved: undefined,
+    shareable: undefined,
   };
 }
 

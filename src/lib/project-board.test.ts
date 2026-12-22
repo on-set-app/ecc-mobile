@@ -15,6 +15,7 @@ import {
   countsAfterTriage,
   folderForView,
   issuedApplicationIds,
+  hasApplicantsBoard,
   opensOnBoard,
   parseBoardView,
   scopeBookings,
@@ -24,6 +25,10 @@ import {
   SwipeActions,
   withoutOffers,
 } from './project-board';
+
+// isArchivedDraft comes from ./project-lifecycle, whose permission helpers
+// reach ./api (and expo-constants) at import time. Nothing here needs it.
+jest.mock('./api', () => ({ ApiError: class ApiError extends Error {} }));
 
 type B = Pick<BookingView, 'status' | 'roleId' | 'applicationId'>;
 const b = (status: BookingView['status'], roleId = 'r1', applicationId = `a-${status}-${roleId}`): B => ({
@@ -105,13 +110,14 @@ describe('boardCounts', () => {
       shortlist: 5,
       offers: 2,
       booked: 2,
+      rejected: 3,
     });
   });
 
   it('falls back to the funnel for Booked when the bookings read failed, and leaves Shortlist blank', () => {
     // Shortlisted includes the people with an offer out: without the offers
     // there is no right number for the Shortlist segment.
-    expect(boardCounts(funnel, null)).toEqual({ new: 12, shortlist: null, offers: null, booked: 1 });
+    expect(boardCounts(funnel, null)).toEqual({ new: 12, shortlist: null, offers: null, booked: 1, rejected: 3 });
   });
 
   it('leaves capped counts blank, never a wrong number', () => {
@@ -121,19 +127,27 @@ describe('boardCounts', () => {
       shortlist: null,
       offers: null,
       booked: 1,
+      rejected: 3,
     });
     expect(boardCounts(funnel, items, { active: true, completed: false })).toEqual({
       new: 12,
       shortlist: 6,
       offers: 1,
       booked: 1,
+      rejected: 3,
     });
     expect(boardCounts(null, items, { active: true, completed: false }).booked).toBeNull();
   });
 
   it('shows no numbers it does not know', () => {
-    expect(boardCounts(null, null)).toEqual({ new: null, shortlist: null, offers: null, booked: null });
-    expect(boardCounts(null, [b('ISSUED')])).toEqual({ new: null, shortlist: null, offers: 1, booked: 0 });
+    expect(boardCounts(null, null)).toEqual({ new: null, shortlist: null, offers: null, booked: null, rejected: null });
+    expect(boardCounts(null, [b('ISSUED')])).toEqual({
+      new: null,
+      shortlist: null,
+      offers: 1,
+      booked: 0,
+      rejected: null,
+    });
   });
 
   it('never goes below zero when the two reads disagree', () => {
@@ -159,14 +173,26 @@ describe('closedOffers', () => {
 });
 
 describe('countsAfterTriage', () => {
-  const counts = { new: 3, shortlist: 1, offers: 0, booked: 0 };
+  const counts = { new: 3, shortlist: 1, offers: 0, booked: 0, rejected: 4 };
 
   it('moves a shortlisted person from New to Shortlist', () => {
-    expect(countsAfterTriage(counts, SwipeActions.Shortlist)).toEqual({ new: 2, shortlist: 2, offers: 0, booked: 0 });
+    expect(countsAfterTriage(counts, SwipeActions.Shortlist)).toEqual({
+      new: 2,
+      shortlist: 2,
+      offers: 0,
+      booked: 0,
+      rejected: 4,
+    });
   });
 
-  it('takes a Not this time person off New only', () => {
-    expect(countsAfterTriage(counts, SwipeActions.Reject)).toEqual({ new: 2, shortlist: 1, offers: 0, booked: 0 });
+  it('moves a Not this time person from New to Rejected', () => {
+    expect(countsAfterTriage(counts, SwipeActions.Reject)).toEqual({
+      new: 2,
+      shortlist: 1,
+      offers: 0,
+      booked: 0,
+      rejected: 5,
+    });
   });
 
   it('rolls a refused swipe back', () => {
@@ -176,7 +202,7 @@ describe('countsAfterTriage', () => {
   });
 
   it('leaves unknown counts unknown', () => {
-    const unknown = { new: null, shortlist: null, offers: null, booked: null };
+    const unknown = { new: null, shortlist: null, offers: null, booked: null, rejected: null };
     expect(countsAfterTriage(unknown, SwipeActions.Shortlist)).toEqual(unknown);
   });
 });
@@ -246,6 +272,22 @@ describe('opensOnBoard', () => {
     expect(opensOnBoard({ status: 'PENDING_REVIEW', roles: [role] })).toBe(false);
     expect(opensOnBoard({ status: 'REJECTED', roles: [role] })).toBe(false);
     expect(opensOnBoard({ status: 'PUBLISHED', roles: [] })).toBe(false);
+  });
+});
+
+describe('hasApplicantsBoard', () => {
+  const role = { id: 'r1' } as never;
+
+  it('shows the board for live, closed and archived projects with roles', () => {
+    expect(hasApplicantsBoard({ status: 'PUBLISHED', roles: [role] })).toBe(true);
+    expect(hasApplicantsBoard({ status: 'CLOSED', roles: [role] })).toBe(true);
+    expect(hasApplicantsBoard({ status: 'DRAFT', archivedAt: '2026-12-20T10:00:00.000Z', roles: [role] })).toBe(true);
+  });
+
+  it('has none for a draft never archived, or without roles', () => {
+    expect(hasApplicantsBoard({ status: 'DRAFT', archivedAt: null, roles: [role] })).toBe(false);
+    expect(hasApplicantsBoard({ status: 'DRAFT', roles: [role] })).toBe(false);
+    expect(hasApplicantsBoard({ status: 'DRAFT', archivedAt: '2026-12-20T10:00:00.000Z', roles: [] })).toBe(false);
   });
 });
 

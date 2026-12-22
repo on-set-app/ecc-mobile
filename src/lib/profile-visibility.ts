@@ -54,6 +54,16 @@ export function isLegacyHidden(view: { readonly visibility?: unknown }, knowsNew
 }
 
 /**
+ * The producer's Share on a talent profile: the public web page must be
+ * live and the server must say the link opens now (`shareable`, producer
+ * and admin reads only). The producer's read never carries the visibility,
+ * so canShareProfileLink cannot answer this; an absent flag is "no".
+ */
+export function canProducerShareTalent(shareable: boolean | undefined, isPublicWebLive: boolean): boolean {
+  return isPublicWebLive && shareable === true;
+}
+
+/**
  * A share link only helps when the profile opens for whoever taps it: the
  * public web page must be live and the profile PUBLIC (any other value
  * answers 404 TALENT_PROFILE_UNAVAILABLE to anyone without an application

@@ -18,15 +18,15 @@ import { FormSheet } from '@/src/screens/casting/FormSheet';
 // =============================================================================
 // TalentSearchFilterSheet — modal filter UI for the Discover screen.
 // -----------------------------------------------------------------------------
-// ON-SET 2 form sheet (R-21): Cancel leading dismisses without applying,
-// "Apply" trailing in the sheet header (FormSheet), chip groups under plain
-// footnote labels, the travel switch in a list row, "Reset filters" as a
-// ghost button at the end.
+// A form sheet (R-21): Cancel leading dismisses without applying, "Apply"
+// trailing in the sheet header (FormSheet). UI/UX step 4b: titled groups in
+// casting order (talent type, gender, age, location), the travel switch in
+// a list row with its hint, "Reset filters" as a ghost button at the end.
 // Local draft state re-syncs from `initial` every time the sheet opens, so
 // chips removed on the Discover screen are reflected on reopen.
 //
-// Filters in v1: category, gender, governorate, age range, open-to-travel.
-// Skills/dialects + saved searches deferred.
+// Filters today: talent type, gender, age range, governorate and open to
+// travel. Skills, dialects and saved searches are deferred.
 // =============================================================================
 
 export interface TalentSearchFilters {
@@ -112,7 +112,7 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
   return (
     <FormSheet
       visible={visible}
-      title={t('discover.filters.title', { defaultValue: 'Filters' })}
+      title={t('discover.filters.sheetTitle')}
       onCancel={onCancel}
       scrimLabel={t('discover.filters.closeA11y', { defaultValue: 'Close filters' })}
       verb={{
@@ -121,7 +121,7 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
         disabled: ageRangeInvalid,
       }}
     >
-      <FilterSection label={t('discover.filters.category', { defaultValue: 'Category' })}>
+      <FilterSection label={t('discover.filters.category')}>
         {categoryOptions.map((c) => (
           <Chip
             key={c}
@@ -137,7 +137,7 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
         ))}
       </FilterSection>
 
-      <FilterSection label={t('discover.filters.gender', { defaultValue: 'Gender' })}>
+      <FilterSection label={t('discover.filters.gender')}>
         {GenderValues.map((g) => (
           <Chip
             key={g}
@@ -153,35 +153,38 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
         ))}
       </FilterSection>
 
-      <View style={{ flexDirection: 'row', gap: space[3] }}>
-        <View style={{ flex: 1 }}>
-          <Input
-            label={t('discover.filters.ageFrom', { defaultValue: 'Age from' })}
-            value={ageMinStr}
-            onChangeText={(v) => setAgeMinStr(numericInput(v))}
-            keyboardType="number-pad"
-            placeholder="13"
-          />
+      <Stack gap={3}>
+        <FilterLabel label={t('discover.filters.age')} />
+        <View style={{ flexDirection: 'row', gap: space[3] }}>
+          <View style={{ flex: 1 }}>
+            <Input
+              label={t('discover.filters.ageFrom', { defaultValue: 'Age from' })}
+              value={ageMinStr}
+              onChangeText={(v) => setAgeMinStr(numericInput(v))}
+              keyboardType="number-pad"
+              placeholder="13"
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Input
+              label={t('discover.filters.ageTo', { defaultValue: 'to' })}
+              value={ageMaxStr}
+              onChangeText={(v) => setAgeMaxStr(numericInput(v))}
+              keyboardType="number-pad"
+              placeholder="99"
+              error={
+                ageRangeInvalid
+                  ? t('discover.filters.ageRangeInvalid', {
+                      defaultValue: 'Max must be ≥ Min',
+                    })
+                  : undefined
+              }
+            />
+          </View>
         </View>
-        <View style={{ flex: 1 }}>
-          <Input
-            label={t('discover.filters.ageTo', { defaultValue: 'to' })}
-            value={ageMaxStr}
-            onChangeText={(v) => setAgeMaxStr(numericInput(v))}
-            keyboardType="number-pad"
-            placeholder="99"
-            error={
-              ageRangeInvalid
-                ? t('discover.filters.ageRangeInvalid', {
-                    defaultValue: 'Max must be ≥ Min',
-                  })
-                : undefined
-            }
-          />
-        </View>
-      </View>
+      </Stack>
 
-      <FilterSection label={t('discover.filters.governorate', { defaultValue: 'Governorate' })}>
+      <FilterSection label={t('discover.filters.governorate')}>
         {EgyptGovernorates.map((g) => (
           <Chip
             key={g}
@@ -202,6 +205,7 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
         <ListRow
           kind="fact"
           title={t('discover.filters.openToTravel', { defaultValue: 'Open to travel' })}
+          subtitle={t('discover.filters.openToTravelHint')}
           trailing={
             <Switch
               value={filters.openToTravel === true}
@@ -219,6 +223,11 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
         />
       </ListGroup>
 
+      {/* Look and level criteria (eyes, hair, build, sizes, experience
+          level) join here as further groups once talent profiles and the
+          search endpoint carry them; each is one more key on
+          TalentSearchFilters and one more FilterSection. */}
+
       <Button
         label={t('discover.filters.resetAll', { defaultValue: 'Reset filters' })}
         variant="ghost"
@@ -231,8 +240,16 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
 }
 
 // =============================================================================
-// FilterSection — a footnote label (sentence case) over a wrapping chip row.
+// FilterSection — a group label (sentence case) over a wrapping chip row.
 // =============================================================================
+
+function FilterLabel({ label }: { label: string }) {
+  return (
+    <Text variant="headline" accessibilityRole="header">
+      {label}
+    </Text>
+  );
+}
 
 function FilterSection({
   label,
@@ -243,9 +260,7 @@ function FilterSection({
 }) {
   return (
     <Stack gap={3}>
-      <Text variant="subhead" tone="secondary" accessibilityRole="header">
-        {label}
-      </Text>
+      <FilterLabel label={label} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space[2], rowGap: space[3] }}>
         {children}
       </View>

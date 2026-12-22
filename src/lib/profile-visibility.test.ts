@@ -4,6 +4,7 @@ import type { BlockedProducerView, TalentPublicView } from '../shared/dto/talent
 import { ProfileVisibilityValues } from '../shared/enums';
 
 import {
+  canProducerShareTalent,
   canShareProfileLink,
   isAgeLocked,
   isLegacyHidden,
@@ -57,6 +58,15 @@ describe('canShareProfileLink', () => {
     expect(canShareProfileLink('VERIFIED_PRODUCERS', true)).toBe(false);
     expect(canShareProfileLink('HIDDEN', true)).toBe(false);
     expect(canShareProfileLink(null, true)).toBe(false);
+  });
+});
+
+describe('canProducerShareTalent', () => {
+  test('only a profile the server calls shareable, with the web page live', () => {
+    expect(canProducerShareTalent(true, true)).toBe(true);
+    expect(canProducerShareTalent(true, false)).toBe(false);
+    expect(canProducerShareTalent(false, true)).toBe(false);
+    expect(canProducerShareTalent(undefined, true)).toBe(false);
   });
 });
 

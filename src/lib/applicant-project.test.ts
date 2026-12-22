@@ -3,6 +3,10 @@ import { getProject, listOwnProjects } from './project-client';
 
 jest.mock('./project-client', () => ({ getProject: jest.fn(), listOwnProjects: jest.fn() }));
 
+// isArchivedDraft comes from ./project-lifecycle, whose permission helpers
+// reach ./api (and expo-constants) at import time. Nothing here needs it.
+jest.mock('./api', () => ({ ApiError: class ApiError extends Error {} }));
+
 const role = { id: 'r1', title: 'Lead' };
 const project = (id: string, roles: { id: string; title: string }[]) => ({ id, roles }) as never;
 

@@ -900,6 +900,7 @@ describe('profile phase: preview as a producer sees it', () => {
       chestCm: 98,
       readiness: [{ tab: 'ACTING', ready: true, done: 4, total: 4, items: [] }],
       sectionsSavedAt: { notOpenTo: '2026-12-01T00:00:00.000Z' },
+      shareable: true,
     });
     const seen = asProducerSees(own, undefined, NOW);
     expect(seen.recentBrands).toEqual([{ category: 'TELECOM', month: '2026-08', brand: null }]);
@@ -908,5 +909,6 @@ describe('profile phase: preview as a producer sees it', () => {
     expect(seen.tabReady).toEqual({ ACTING: true });
     expect(seen.chestCm).toBe(98);
     expect(seen.saved).toBeUndefined();
+    expect(seen.shareable).toBeUndefined();
   });
 });

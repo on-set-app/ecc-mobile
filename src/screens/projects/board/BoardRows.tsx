@@ -11,12 +11,11 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
 
 import { Avatar, HeaderTextButton, Text } from '@/src/design/components';
 import { CheckGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
-import { MIN_TOUCH_TARGET, motion, space } from '@/src/design/tokens';
+import { motion, space } from '@/src/design/tokens';
 import { useIsRtl } from '@/src/i18n/layout-direction-context';
 import {
   claimsSwipe,
@@ -46,8 +45,6 @@ const CHECK_SIZE = 24;
 const CHECK_GLYPH = 15;
 const VERIFIED_SIZE = 15;
 const CHECK_RING = 1.5;
-const ROLE_CHEVRON = 20;
-const ROLE_CHEVRON_STROKE = 2.2;
 /** How far a committed shortlist swipe travels past the row before it leaves. */
 const SWIPE_OUT_EXTRA = 24;
 const SETTLE_EASING = Easing.bezier(...motion.easing.standard);
@@ -372,51 +369,6 @@ function SwipeRow({
         {children}
       </Animated.View>
     </View>
-  );
-}
-
-// -----------------------------------------------------------------------------
-// The role title: a pull-down to switch role
-// -----------------------------------------------------------------------------
-
-export function RoleTitle({ title, onPress }: { title: string; onPress?: () => void }) {
-  const { t } = useTranslation();
-  const theme = useTheme();
-  if (!onPress) {
-    return (
-      <Text variant="title1" accessibilityRole="header" uiDirection numberOfLines={2}>
-        {title}
-      </Text>
-    );
-  }
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityHint={t('applications.producer.switchRoleHint')}
-      style={{
-        minHeight: MIN_TOUCH_TARGET,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space[2],
-        alignSelf: 'flex-start',
-        maxWidth: '100%',
-      }}
-    >
-      <Text variant="title1" uiDirection numberOfLines={2} style={{ flexShrink: 1 }}>
-        {title}
-      </Text>
-      <Svg width={ROLE_CHEVRON} height={ROLE_CHEVRON} viewBox="0 0 24 24" fill="none">
-        <Path
-          d="M6 9l6 6 6-6"
-          stroke={theme.text.primary}
-          strokeWidth={ROLE_CHEVRON_STROKE}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </Svg>
-    </Pressable>
   );
 }
 

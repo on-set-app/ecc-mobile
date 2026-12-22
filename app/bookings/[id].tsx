@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 
 import {
   Avatar,
@@ -13,6 +13,7 @@ import {
   ListRow,
   RatingInput,
   RatingStars,
+  Section,
   ScreenHeader,
   Stack,
   Surface,
@@ -24,7 +25,6 @@ import {
 } from '@/src/design/components';
 import { bookingAcceptedWhileOpen } from '@/src/design/booking-status';
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
-import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -34,6 +34,7 @@ import {
   bookingHeadlineKey,
   isBookingClosed,
 } from '@/src/lib/booking-closed';
+import { calendarDayToLocalDate } from '@/src/lib/apply-deadline';
 import {
   isBookingClosedError,
   parseCompleteTooEarly,
@@ -71,8 +72,9 @@ import { AcceptOfferSheet } from '@/src/screens/booking/AcceptOfferSheet';
 import { BookingReasonSheet, type BookingReasonMode } from '@/src/screens/booking/BookingReasonSheet';
 import { TalentBookingBody, talentBookingTitleKey } from '@/src/screens/booking/TalentBookingBody';
 import { DetailShell } from '@/src/screens/detail/DetailShell';
-import { DetailMoreButton, DetailTopBar, useDetailTopInset } from '@/src/screens/detail/DetailTopBar';
+import { DetailMoreButton, useDetailHardwareBack } from '@/src/screens/detail/DetailTopBar';
 import { findOwnApplication, recallApplication } from '@/src/screens/my-application/application-cache';
+import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import type { BookingView } from '@/src/shared/dto/booking';
 import {
   RATING_COMMENT_MAX_LENGTH,
@@ -102,6 +104,20 @@ import { useSession } from '@/src/store/session';
 //
 // Reasons (for decline / cancel) are collected via a small modal sheet
 // matching the apply / book confirm sheet pattern.
+//
+// The producer's layout (UI/UX step 4b): the header is drawn in the page:
+// round Back, "Booking details" and the round "…" (Cancel). The ticket is
+// the lead card with the facts (the usage rights among them); Manage
+// booking opens the application; the payment line says the producer pays
+// directly; Mark complete is the amber primary in the floating action bar.
+// For the talent, Accept offer is that primary and Decline offer a
+// destructive button in the page (bookingDetailActions in
+// src/lib/detail-layout.ts).
+//
+// B8, producer side: the offer's Reply by day while it is open (quietly
+// marked once passed: the talent can still answer) and the talent's own
+// marks ("Talent confirmed attendance", "Talent marked the shoot done") as
+// dated steps. Each only when set.
 //
 // The producer's layout: round Back and the round "…" (Cancel) float on
 // top; the ticket is the lead card with the facts; Mark complete is the
@@ -161,14 +177,12 @@ type Load =
 function BookingDetailScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme(lang);
   const router = useRouter();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
   const { id } = useLocalSearchParams<{ id: string }>();
   const session = useSession();
-  // Room for the floating round buttons on top and the action bar below.
-  const topInset = useDetailTopInset();
+  // Room under the content for the floating action bar.
   const barInset = useFloatingActionBarInset();
 
   // Resolve role — used to pick the correct fetch endpoint + action bar.
@@ -484,41 +498,21 @@ function BookingDetailScreen() {
 
   const viewer: 'TALENT' | 'PRODUCER' = role === 'PRODUCER' ? 'PRODUCER' : 'TALENT';
   const goBack = () => safeBack(router, backFallback);
+  // Android hardware back with no history takes the same fallback as Back.
+  useDetailHardwareBack(goBack);
 
-  if (load.status === 'loading') {
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <DetailTopBar onBack={goBack} />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.text.secondary} />
-        </View>
-      </View>
-    );
-  }
+  const pageTitle = t('bookings.detailTitle');
 
-  if (load.status === 'error') {
+  if (load.status !== 'ready') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <DetailTopBar onBack={goBack} />
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: space[6],
-          }}
-        >
-          <Stack gap={3} style={{ alignItems: 'center' }}>
-            <Text variant="headline" align="center">
-              {t('bookings.errors.load')}
-            </Text>
-            <Text variant="callout" tone="secondary" align="center">
-              {load.message}
-            </Text>
-            <Button label={t('common.back')} variant="secondary" onPress={goBack} />
-          </Stack>
-        </View>
-      </View>
+      <ProjectPage title={pageTitle} onBack={goBack}>
+        <ProjectPageState
+          error={load.status === 'error' ? load.message : null}
+          errorTitle={t('bookings.errors.load')}
+          backLabel={t('common.back')}
+          onBack={goBack}
+        />
+      </ProjectPage>
     );
   }
 
@@ -586,6 +580,16 @@ function BookingDetailScreen() {
   const timeline = [
     { key: 'issued', label: t('bookings.issuedAtLabel'), at: booking.issuedAt },
     { key: 'accepted', label: t('bookings.acceptedAtLabel'), at: booking.acceptedAt },
+    ...(viewer === 'PRODUCER'
+      ? [
+          {
+            key: 'attending',
+            label: t('bookings.talentAttendanceConfirmedAtLabel'),
+            at: booking.talentAttendanceConfirmedAt,
+          },
+          { key: 'talentDone', label: t('bookings.talentCompletedAtLabel'), at: booking.talentCompletedAt },
+        ]
+      : []),
     { key: 'declined', label: t('bookings.declinedAtLabel'), at: booking.declinedAt },
     { key: 'cancelled', label: t('bookings.cancelledAtLabel'), at: booking.cancelledAt },
     { key: 'completed', label: t('bookings.completedAtLabel'), at: booking.completedAt },
@@ -643,18 +647,39 @@ function BookingDetailScreen() {
     );
   }
 
+  // From here on the producer's page. B8: the reply-by day belongs to the
+  // open offer. The usage rights are in the ticket.
+  const replyBy =
+    booking.status === 'ISSUED' && booking.replyBy
+      ? {
+          label: t('bookings.replyByLabel'),
+          day: formatDayYear(calendarDayToLocalDate(booking.replyBy), lang),
+          note: booking.replyByPassed ? t('bookings.replyByPassedProducer') : null,
+        }
+      : null;
+
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <DetailTopBar
-        onBack={goBack}
-        trailing={actions.more ? <DetailMoreButton onPress={openMore} disabled={busy} /> : undefined}
-      />
+    <ProjectPage
+      title={pageTitle}
+      onBack={goBack}
+      actions={actions.more ? <DetailMoreButton onPress={openMore} disabled={busy} /> : undefined}
+      bottomBar={primary ? <FloatingActionBar primary={primary} /> : undefined}
+      overlays={
+        <BookingReasonSheet
+          mode={closed ? null : reasonMode}
+          busy={busy}
+          onClose={() => setReasonMode(null)}
+          onConfirm={(reason) => {
+            if (reasonMode === 'cancel') void onCancelConfirm(reason);
+          }}
+        />
+      }
+    >
       <ScrollView
-        contentInsetAdjustmentBehavior="never"
         scrollIndicatorInsets={primary ? barInset.scrollIndicatorInsets : undefined}
         contentContainerStyle={{
           paddingHorizontal: space[4],
-          paddingTop: topInset,
+          paddingTop: space[2],
           paddingBottom: primary ? barInset.contentPadding : space[16],
           gap: space[6],
         }}
@@ -702,6 +727,16 @@ function BookingDetailScreen() {
               leading={<Avatar photoUrl={counterpartyPhoto} name={counterpartyName} size={COUNTERPART_AVATAR} />}
             />
           ) : null}
+          {replyBy ? (
+            // Spoken as the label, the day, then the passed note.
+            <ListRow
+              kind="fact"
+              title={replyBy.label}
+              subtitle={replyBy.note ?? undefined}
+              value={replyBy.day}
+              accessibilityLabel={[replyBy.label, replyBy.day, replyBy.note].filter(Boolean).join(', ')}
+            />
+          ) : null}
           {timeline.map((row) => (
             <ListRow
               key={row.key}
@@ -711,6 +746,21 @@ function BookingDetailScreen() {
             />
           ))}
         </ListGroup>
+
+        {/* The producer's way back to the casting decision behind it. */}
+        <Section title={t('bookings.manageSection')}>
+          <ListGroup>
+            <ListRow
+              title={t('bookings.viewApplication')}
+              onPress={() =>
+                router.push({
+                  pathname: '/applications/[id]',
+                  params: { id: booking.applicationId },
+                } as never)
+              }
+            />
+          </ListGroup>
+        </Section>
 
         {/* Ratings — Sprint 10 marketplace trust. Double-blind per-booking
             ratings on COMPLETED bookings only; see rating-client.ts. */}
@@ -729,6 +779,11 @@ function BookingDetailScreen() {
             {t(closedNoteKey)}
           </Text>
         ) : null}
+        {!closed && (booking.status === 'ISSUED' || booking.status === 'ACCEPTED') ? (
+          <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
+            {t('bookings.producerPaysDirectly')}
+          </Text>
+        ) : null}
 
         {/* Phase 3 of Credits/Productions refactor: the review CTA +
             "2 most-recent reviews" highlight card lived here. Both are
@@ -738,18 +793,7 @@ function BookingDetailScreen() {
             profile instead. The new entry points are the View Profile
             chips on the role / application detail. */}
       </ScrollView>
-
-      {primary ? <FloatingActionBar primary={primary} /> : null}
-
-      <BookingReasonSheet
-        mode={closed ? null : reasonMode}
-        busy={busy}
-        onClose={() => setReasonMode(null)}
-        onConfirm={(reason) => {
-          if (reasonMode === 'cancel') void onCancelConfirm(reason);
-        }}
-      />
-    </View>
+    </ProjectPage>
   );
 }
 

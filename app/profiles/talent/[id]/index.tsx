@@ -1,11 +1,11 @@
 import { Stack as RouterStack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
+import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
   FloatingActionBar,
-  NativeHeader,
   useFloatingActionBarInset,
   useToast,
   type FloatingActionSecondary,
@@ -31,9 +31,16 @@ import {
   type OwnAgePrivacy,
 } from '@/src/lib/profile-view-model';
 import { withAuthRoute } from '@/src/lib/route-guard';
+import { canProducerShareTalent } from '@/src/lib/profile-visibility';
 import { safeBack } from '@/src/lib/safe-back';
+import {
+  buildTalentProfileUrl,
+  IS_PUBLIC_PROFILE_WEB_LIVE,
+  shareTalentProfile,
+} from '@/src/lib/share-profile';
 import { getOwnTalentProfile, saveTalent, unsaveTalent } from '@/src/lib/talent-client';
 import { InviteToApplySheet } from '@/src/screens/InviteToApplySheet';
+import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { ReportSheet } from '@/src/screens/ReportSheet';
 import { ProfileLoadErrorState } from '@/src/screens/talent-profile/ProfileLoadErrorState';
 import { PREVIEW_ON } from '@/src/screens/talent-profile/profile-routes';
@@ -48,7 +55,8 @@ import { useSession } from '@/src/store/session';
 // phase, M2: ProducerHero / ProducerOverview boards); this file owns the
 // load/error/refresh state, the round "more" (→ report) and — for producers —
 // "Invite to project", the one committing action, as the amber primary of
-// the floating action bar.
+// the floating action bar (UI/UX step 4b: the dock is Save, Share and
+// Invite to project).
 // For a producer the producer's open roles (GET /invitations/roles) load
 // beside the profile and never block it: a failure leaves the button up
 // (the sheet retries), a 404 hides it, and only a successful load where
@@ -60,8 +68,11 @@ import { useSession } from '@/src/store/session';
 // profile read while nothing is in flight is the truth, so unsaving from
 // the Saved list and coming back shows it. With no invite action the bar
 // is Save alone (no primary). A server that does not send `saved` gets no
-// Save. No Share: there is no public profile
-// page to share (contract B6).
+// Save. Share opens the system share sheet with the talent's public link
+// (the slug link), and shows only when that link opens for anyone: the
+// no-signup web profile is live (IS_PUBLIC_PROFILE_WEB_LIVE, contract B6)
+// and the server says the profile is `shareable` now
+// (canProducerShareTalent). An absent flag hides Share.
 //
 // `?preview=1` is the owner's "Preview profile": the same layout over what a
 // producer would be sent (asProducerSees), with no actions at all.
@@ -120,11 +131,15 @@ function TalentPublicProfileScreen() {
   const isProducerViewer =
     !isPreview && session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
 
-  // The bar shows for Invite (or "Applied"), or for Save alone when there is
-  // no invite action; the scroll leaves room only while it shows.
+  // The bar shows for Invite (or "Applied"), or for Save (and Share) alone
+  // when there is no invite action; the scroll leaves room only while it shows.
   const inviteBar = isProducerViewer ? inviteBarState(inviteRoles) : 'none';
   const saved = isProducerViewer && load.status === 'ready' ? load.data.saved : undefined;
-  const barShown = inviteBar !== 'none' || saved !== undefined;
+  const shareable =
+    isProducerViewer &&
+    load.status === 'ready' &&
+    canProducerShareTalent(load.data.shareable, IS_PUBLIC_PROFILE_WEB_LIVE);
+  const barShown = inviteBar !== 'none' || saved !== undefined || shareable;
   const barInset = useFloatingActionBarInset({ shown: barShown });
 
   // The invite roles: on every profile refresh, when the sheet opens, and
@@ -240,9 +255,9 @@ function TalentPublicProfileScreen() {
     setRefreshing(false);
   };
 
-  // Loading and error states keep the native back bar; the loaded profile
+  // Loading and error states draw the page header; the loaded profile
   // draws its own round back button over the hero.
-  const header = <NativeHeader />;
+  const onBack = () => safeBack(router, isPreview ? '/(tabs)/me' : '/(tabs)/explore');
 
   // Never render what a producer must not see, even from an older server;
   // the preview also applies the talent's own privacy choices. The preview
@@ -262,19 +277,15 @@ function TalentPublicProfileScreen() {
 
   if (load.status === 'loading') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        {header}
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.text.secondary} />
-        </View>
-      </View>
+      <ProjectPage title={t('profile.talentProfileTitle')} onBack={onBack}>
+        <ProjectPageState error={null} errorTitle={t('profile.errors.load')} />
+      </ProjectPage>
     );
   }
 
   if (load.status === 'error') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        {header}
+      <ProjectPage title={t('profile.talentProfileTitle')} onBack={onBack}>
         <View
           style={{
             flex: 1,
@@ -293,7 +304,7 @@ function TalentPublicProfileScreen() {
             onRetry={onRetry}
           />
         </View>
-      </View>
+      </ProjectPage>
     );
   }
 
@@ -303,8 +314,12 @@ function TalentPublicProfileScreen() {
     if (!id || saved === undefined) return;
     saveSyncFor(id, saved)?.set(!saved);
   };
-  const secondary: FloatingActionSecondary[] =
-    saved === undefined
+  const onShare = () => {
+    const url = buildTalentProfileUrl(load.data.id, load.data.slug);
+    void shareTalentProfile(t('share.talentMessage', { name: load.data.displayName, url }));
+  };
+  const secondary: FloatingActionSecondary[] = [
+    ...(saved === undefined
       ? []
       : [
           {
@@ -312,10 +327,25 @@ function TalentPublicProfileScreen() {
             // One fixed label; the selected state says whether it is saved.
             accessibilityLabel: t('talentSaved.saveA11y', { name: load.data.displayName }),
             selected: saved,
-            icon: ({ color, selected }) => <BookmarkGlyph size={22} color={color} filled={selected} />,
+            icon: ({ color, selected }: { color: string; selected: boolean }) => (
+              <BookmarkGlyph size={22} color={color} filled={selected} />
+            ),
             onPress: toggleSave,
           },
-        ];
+        ]),
+    ...(shareable
+      ? [
+          {
+            key: 'share',
+            accessibilityLabel: t('profile.shareTalentA11y', { name: load.data.displayName }),
+            icon: ({ color }: { color: string }) => (
+              <IconSymbol name="square.and.arrow.up" size={22} color={color} />
+            ),
+            onPress: onShare,
+          },
+        ]
+      : []),
+  ];
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -325,7 +355,7 @@ function TalentPublicProfileScreen() {
         profile={shown}
         mode={isPreview ? ProfileModes.Preview : ProfileModes.Producer}
         credits={{ items: load.data.credits, total: load.data.creditsTotal }}
-        onBack={() => safeBack(router, isPreview ? '/(tabs)/me' : '/(tabs)/explore')}
+        onBack={onBack}
         onMore={isPreview ? undefined : () => setReportOpen(true)}
         bottomInset={barShown ? barInset.contentPadding : 0}
         scrollIndicatorInsets={barShown ? barInset.scrollIndicatorInsets : undefined}

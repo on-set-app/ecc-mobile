@@ -97,9 +97,11 @@ import {
 } from '@/src/screens/producer/ProducerPresenceFields';
 
 // =============================================================================
-// Edit company profile (R-26) — a form sheet: Cancel leading, Save trailing
-// in the native header (modal grammar), every field flat on the canvas in
-// one column. The logo changes here too; it saves on its own as soon as it
+// Company profile (R-26) — a form sheet: Cancel leading, Save trailing in
+// the sheet header (modal grammar), every field flat on the canvas in one
+// column. UI/UX step 4b order: who the company is first, as talent read it
+// (logo, name, type, website), then the contact person, the year founded,
+// the location, and the about and social links. The logo changes here too; it saves on its own as soon as it
 // uploads, like the talent gallery.
 //
 // Round 4 set 3 (contract §5.1/§5.2): the contact person (organisations),
@@ -394,7 +396,7 @@ function ProducerProfileEditScreen() {
   if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <SheetHeader title={t('profile.editTitle')} leftAction={cancelAction} />
+        <SheetHeader title={t('profile.producer.companyProfile')} leftAction={cancelAction} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.text.secondary} />
         </View>
@@ -405,7 +407,7 @@ function ProducerProfileEditScreen() {
   if (loadError || !form) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <SheetHeader title={t('profile.editTitle')} leftAction={cancelAction} />
+        <SheetHeader title={t('profile.producer.companyProfile')} leftAction={cancelAction} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[4] }}>
           <Stack gap={4} style={{ alignItems: 'center' }}>
             <Text variant="headline" align="center">
@@ -433,7 +435,7 @@ function ProducerProfileEditScreen() {
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       {/* Save stays tappable while not saving — onSave marks the reasons under their fields. */}
       <SheetHeader
-        title={t('profile.editTitle')}
+        title={t('profile.producer.companyProfile')}
         leftAction={cancelAction}
         rightAction={{
           label: t('profile.saveShort'),
@@ -471,6 +473,43 @@ function ProducerProfileEditScreen() {
                 maxLength={120}
                 autoCapitalize="words"
               />
+              {/* What kind of company: the type sits under the name, as
+                  talent read it on the company page. */}
+              {mode === 'current' ? (
+                <AccountGroupAndType
+                  taxonomy={taxonomy}
+                  lang={lang}
+                  group={form.group}
+                  originalGroup={original?.group ?? form.group}
+                  accountTypeKey={form.accountTypeKey}
+                  verified={verified}
+                  onGroup={pickGroup}
+                  onType={(accountTypeKey) => update({ accountTypeKey })}
+                  formErrors={formErrors}
+                />
+              ) : (
+                <LegacyGroupPicker
+                  entityType={entityType}
+                  companyType={form.companyType}
+                  onPick={(ct) =>
+                    update({ companyType: ct, group: producerAccountGroupForCompanyType(ct) })
+                  }
+                />
+              )}
+              <Input
+                label={t('producerWizard.presence.website')}
+                value={form.website}
+                onChangeText={(v) => setForm((p) => (p ? { ...p, website: v } : p))}
+                ref={formErrors.inputRef('website')}
+                onBlur={() => formErrors.blur('website')}
+                error={formErrors.errorFor('website')}
+                placeholder={t('producerWizard.presence.websitePlaceholder')}
+                autoCapitalize="none"
+                keyboardType="url"
+              />
+            </Stack>
+
+            <Stack gap={4}>
               {contactPerson ? (
                 <ContactPersonInputs
                   contactName={form.contactName}
@@ -493,17 +532,6 @@ function ProducerProfileEditScreen() {
                 error={formErrors.errorFor('foundedYear')}
                 placeholder={t('profile.producer.foundedYearPlaceholder')}
                 helper={t('profile.producer.foundedYearHelper')}
-              />
-              <Input
-                label={t('producerWizard.presence.website')}
-                value={form.website}
-                onChangeText={(v) => setForm((p) => (p ? { ...p, website: v } : p))}
-                ref={formErrors.inputRef('website')}
-                onBlur={() => formErrors.blur('website')}
-                error={formErrors.errorFor('website')}
-                placeholder={t('producerWizard.presence.websitePlaceholder')}
-                autoCapitalize="none"
-                keyboardType="url"
               />
             </Stack>
 
@@ -572,35 +600,14 @@ function ProducerProfileEditScreen() {
             {phone ? <ProducerPhoneRow phone={phone} /> : null}
 
             {mode === 'current' ? (
-              <>
-                <AboutAndSocialInputs
-                  about={form.about}
-                  socialRaw={form.socialRaw}
-                  onAbout={(about) => update({ about })}
-                  onSocial={(socialRaw) => update({ socialRaw })}
-                  formErrors={formErrors}
-                />
-                <AccountGroupAndType
-                  taxonomy={taxonomy}
-                  lang={lang}
-                  group={form.group}
-                  originalGroup={original?.group ?? form.group}
-                  accountTypeKey={form.accountTypeKey}
-                  verified={verified}
-                  onGroup={pickGroup}
-                  onType={(accountTypeKey) => update({ accountTypeKey })}
-                  formErrors={formErrors}
-                />
-              </>
-            ) : (
-              <LegacyGroupPicker
-                entityType={entityType}
-                companyType={form.companyType}
-                onPick={(ct) =>
-                  update({ companyType: ct, group: producerAccountGroupForCompanyType(ct) })
-                }
+              <AboutAndSocialInputs
+                about={form.about}
+                socialRaw={form.socialRaw}
+                onAbout={(about) => update({ about })}
+                onSocial={(socialRaw) => update({ socialRaw })}
+                formErrors={formErrors}
               />
-            )}
+            ) : null}
           </Stack>
         </ScrollView>
       </KeyboardAvoidingView>

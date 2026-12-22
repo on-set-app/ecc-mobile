@@ -613,7 +613,10 @@
       "errors": {
         "governoratePick": "اختار المحافظة.",
         "placeLength": "اكتب من حرف لحد {{max}} حرف."
-      }
+      },
+      "yourAccount": "حسابك",
+      "companyProfile": "ملف الشركة",
+      "companyProfileSub": "اللوجو والاسم والنوع والموقع الإلكتروني"
     },
     "errors": {
       "title": "حدث خطأ",
@@ -1208,7 +1211,9 @@
         "duration": "العينة دي أطول من 60 ثانية. اختار واحدة أقصر.",
         "empty": "معرفناش نقرا الملف ده. اختار ملف تاني."
       }
-    }
+    },
+    "talentProfileTitle": "بروفايل الموهبة",
+    "shareTalentA11y": "مشاركة بروفايل {{name}}"
   },
   "notifPrimer": {
     "titleTalent": "اعرف أول ما يردوا",
@@ -1599,10 +1604,11 @@
     },
     "board": {
       "segments": {
-        "new": "جداد",
-        "shortlist": "الترشيحات",
+        "new": "جديد",
+        "shortlist": "المرشحون",
         "offers": "العروض",
-        "booked": "محجوزين"
+        "booked": "تم الحجز",
+        "rejected": "مرفوض"
       },
       "hint": {
         "new": "اسحب للشمال عشان ترشّحه، وللّيمين لـ«مش المرة دي».",
@@ -1627,7 +1633,10 @@
         "closedBody": "العروض اللي الموهبة اعتذرت عنها والحجوزات اللي اتلغت بتظهر هنا."
       },
       "bookingsError": "معرفناش نجيب العروض والحجوزات.",
-      "capped": "بنعرض آخر {{max}} بس."
+      "capped": "بنعرض آخر {{max}} بس.",
+      "castingActions": "إدارة الكاستينج",
+      "compareShortlist": "مقارنة المرشحين",
+      "archivedNote": "متأرشف. الترشيح والعروض مستنيين لحد ما يرجع منشور."
     },
     "types": {
       "FILM": "فيلم",
@@ -2270,17 +2279,29 @@
       "moreActionsA11y": "إجراءات تانية",
       "sortNewest": "اعرض الأحدث الأول",
       "sortTrust": "اعرض الترتيب العادل",
-      "notThisTimeCount": "مش المرة دي · {{count}}",
       "emptyReviewTitle": "خلّصت المراجعة",
       "emptyReviewBody": "المتقدمين الجداد هيظهروا هنا.",
       "emptyFolderTitle": "مفيش حد هنا لسه",
       "outsideAgeShort": "خارج السن",
       "makeOfferCta": "قدّم عرض",
       "viewOfferCta": "شوف العرض",
-      "sendOfferCta": "ابعت العرض",
+      "sendOfferCta": "إرسال عرض",
       "payLabel": "الأجر",
       "offerFooter": "الأجر هو المكتوب على الدور دلوقتي، وتسويته بينك وبين {{name}} مباشرة. الرد ممكن يكون قبول أو اعتذار.",
       "offerNoteLabel": "ملاحظة، اختياري",
+      "offerReplyByLabel": "آخر ميعاد للرد، اختياري",
+      "offerReplyByHint": "للعلم بس. الرد لسه ممكن بعد اليوم ده.",
+      "offerReplyByClear": "شيل التاريخ",
+      "offerReplyByClearA11y": "شيل آخر ميعاد للرد",
+      "offerUsageLabel": "حقوق الاستخدام، اختياري",
+      "offerUsagePlaceholder": "الشغل هيتعرض فين ولمدة قد إيه",
+      "offerErrors": {
+        "replyByPast": "اختار النهارده أو يوم بعده.",
+        "replyByAfterShoot": "اختار أول يوم تصوير أو يوم قبله.",
+        "replyByInvalid": "اختار يوم تاني.",
+        "usageTooLong": "متزوّدش عن {{max}} حرف.",
+        "usageInvalid": "راجع الكلام ده وجرّب تاني."
+      },
       "viewFullProfile": "شوف الملف كامل",
       "headshotA11y": "صورة {{name}}",
       "select": {
@@ -2319,7 +2340,7 @@
         "bulkUncertain": "معرفناش نتأكد من التغيير. القائمة بتوضح كل واحد فين دلوقتي."
       },
       "compare": {
-        "title": "مقارنة",
+        "title": "مقارنة المواهب",
         "loadError": "معرفناش نحمّل المتقدمين دول.",
         "tooFew": "اختار شخصين على الأقل عشان تقارن.",
         "age": "السن",
@@ -2337,10 +2358,15 @@
         "fitOut": "برّه الحدود",
         "fitMissing": "مش مكتوب",
         "hits": "{{hits}} من {{total}}",
-        "openA11y": "افتح {{name}}"
+        "openA11y": "افتح {{name}}",
+        "note": "المقارنة بتستخدم بيانات البروفايل المهنية بس."
       },
       "contextFailed": "معرفناش نحمّل المشروع، فإجراءاته مستخبية دلوقتي.",
-      "messageCta": "رسالة لـ{{name}}"
+      "detailTitle": "الطلب",
+      "messageA11y": "رسالة لـ{{name}}",
+      "profileSection": "البروفايل",
+      "offerTerms": "الشروط",
+      "offerDates": "مواعيد التصوير"
     },
     "segment": {
       "all": "الكل",
@@ -2352,7 +2378,8 @@
     "showMore": "اعرض أكتر",
     "segmentOlder": "مفيش حاجة هنا في طلباتك الأخيرة.",
     "segmentOlderHint": "ممكن يكون فيه في طلباتك الأقدم.",
-    "loadOlder": "شوف الطلبات الأقدم"
+    "loadOlder": "شوف الطلبات الأقدم",
+    "archivedProjectHint": "المشروع ده متأرشف، فالترشيح والعروض مستنيين لحد ما يرجع منشور."
   },
   "applicantNotes": {
     "title": "ملاحظات · {{name}}",
@@ -2806,7 +2833,14 @@
         "gone": "الحجز ده مبقاش متاح.",
         "failed": "مقدرناش نحفظ ده. جرّب تاني."
       }
-    }
+    },
+    "detailTitle": "تفاصيل الحجز",
+    "manageSection": "إدارة الحجز",
+    "viewApplication": "عرض الطلب",
+    "producerPaysDirectly": "الأجر بيتدفع للموهبة مباشرةً. ON-SET مالوش دخل بالدفع أو العقود.",
+    "replyByPassedProducer": "اليوم ده عدّى، بس الرد لسه ممكن.",
+    "talentAttendanceConfirmedAtLabel": "الموهبة أكّدت الحضور",
+    "talentCompletedAtLabel": "الموهبة سجّلت إن التصوير خلص"
   },
   "rating": {
     "sectionLabel": "التقييمات",
@@ -2997,17 +3031,12 @@
       "older": "غير نشط"
     },
     "filters": {
-      "cta": "تصفية",
-      "openA11y": "فتح الفلاتر",
+      "openA11y": "الفلاتر",
       "removeA11y": "إزالة الفلتر {{label}}",
-      "title": "الفلاتر",
-      "subtitle": "حدّد مواصفات المواهب اللي بتدوّر عليها.",
-      "category": "التخصص",
+      "category": "نوع الموهبة",
       "gender": "النوع",
-      "governorate": "المحافظة",
+      "governorate": "الموقع",
       "age": "السن",
-      "ageMin": "أقل سن",
-      "ageMax": "أكبر سن",
       "ageRangeInvalid": "أكبر سن ماينفعش يكون أقل من أصغر سن",
       "ageFrom": "السن من",
       "ageTo": "لحد",
@@ -3017,10 +3046,9 @@
       "openToTravel": "مستعد للسفر",
       "openToTravelHint": "المواهب اللي يناسبها السفر للتصوير بس.",
       "apply": "تطبيق",
-      "clear": "مسح",
-      "reset": "إعادة ضبط",
-      "showResults": "عرض النتائج",
-      "closeA11y": "إغلاق الفلاتر"
+      "closeA11y": "إغلاق الفلاتر",
+      "openCountA11y": "الفلاتر، {{count}} متطبّقة",
+      "sheetTitle": "تصفية المواهب"
     },
     "search": {
       "placeholder": "دوّر بالاسم",
@@ -3089,8 +3117,8 @@
     "sectionTitle": "دعوات",
     "inviteCta": "دعوة لمشروع",
     "inviteCtaA11y": "إرسال دعوة للموهبة دي تقدّم على دور من أدوارك",
-    "sheetTitle": "دعوة لمشروع",
-    "sheetSubtitle": "اختار الدور اللي عايز {{name}} يقدّم عليه.",
+    "sheetTitle": "دعوة للتقديم",
+    "sheetSubtitle": "اختار دور مفتوح لـ{{name}}.",
     "closeA11y": "قفل شاشة الدعوة",
     "noteLabel": "ملاحظة (اختياري)",
     "notePlaceholder": "ليه شايفه مناسب؟ الموهبة هتشوف الملاحظة دي مع الدعوة.",
@@ -3116,7 +3144,7 @@
     },
     "invitedTag": "الدعوة اتبعتت",
     "roles": {
-      "footnote": "الأدوار اللي الموهبة دي قدّمت عليها أو اتدعت ليها قبل كده مينفعش تختارها.",
+      "footnote": "القرار للموهبة إنها تقدّم أو لأ. الأدوار اللي اتقدّم عليها أو اتبعتت فيها دعوة قبل كده مينفعش تختارها.",
       "applied": "اتقدّم عليه",
       "view": "شوف",
       "viewA11y": "شوف الطلب على دور {{role}}",

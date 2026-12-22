@@ -36,7 +36,7 @@ flowchart TD
     PDetail --> PSet[project-settings<br/>edit · finish · archive]
     PDetail --> PTeam[project-team]
     Projs --> PInv[project-invites]
-    PDetail --> Board[applicants board<br/>New · Shortlist · Offers · Booked] -->|open| AppDetail[detail-application]
+    PDetail --> Board[applicants board<br/>New · Shortlist · Offers · Booked · Rejected] -->|open| AppDetail[detail-application]
     Board -->|Offers / Booked row| Bkg
 
     AppDetail -->|shortlist| Thread[detail-thread]
