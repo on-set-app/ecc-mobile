@@ -1115,23 +1115,14 @@
   "notifTip": {
     "turnOn": "Turn on notifications",
     "openSettings": "Open Settings",
-    "notNow": "Not now",
-    "notNowHint": "Hides this tip for 30 days",
-    "offBody": "Notifications are off on this device.",
-    "inbox": {
-      "title": "Notifications are off",
-      "body": "Turn them on so replies, offers and messages reach you as they happen."
-    },
-    "applicationSent": {
-      "title": "Get told the moment the producer replies"
-    },
-    "projectSubmitted": {
-      "title": "Know when talent apply"
-    },
-    "messages": {
-      "title": "Know when a new message arrives"
-    },
-    "settingsRow": "Notifications on this device"
+    "settingsRow": "Notifications on this device",
+    "turnOnShort": "Turn on",
+    "notice": {
+      "inbox": "Notifications are off on this device, so replies, offers and messages won't reach you as they happen.",
+      "applicationSent": "Turn on notifications to hear the moment the producer replies.",
+      "projectSubmitted": "Turn on notifications to hear the moment talent apply.",
+      "messages": "Turn on notifications to hear when a new message arrives."
+    }
   },
   "producerWizard": {
     "contact": {
@@ -2536,7 +2527,7 @@
     "title": "Notifications",
     "emptyHint": "Updates on your applications and bookings will show up here.",
     "unreadSubtitle": "{{count}} unread",
-    "markAllRead": "Mark all read",
+    "markAllRead": "Mark all as read",
     "bellA11y": "Notifications",
     "bellA11yUnread": "Notifications, unread",
     "unreadA11y": "Unread",
@@ -2545,12 +2536,11 @@
       "markAllFailed": "Couldn't mark all as read."
     },
     "emptyHintProducer": "Updates on your projects, applicants and bookings will show up here.",
-    "group": {
-      "today": "Today",
-      "week": "This week",
-      "earlier": "Earlier"
-    },
-    "markedRead": "Notifications marked read"
+    "markedRead": "Notifications marked read",
+    "notice": {
+      "shownHere": "New notifications are shown here.",
+      "allRead": "All notifications marked as read."
+    }
   },
   "messaging": {
     "title": "Messages",
@@ -2589,9 +2579,8 @@
       "youBlocked": "You blocked this producer",
       "closed": "This conversation is closed"
     },
-    "emptyThread": "No messages yet. Say hello and get the conversation going.",
     "openThreadA11y": "Open conversation with {{name}}",
-    "composerPlaceholder": "Type a message…",
+    "composerPlaceholder": "Message…",
     "sendCta": "Send",
     "contactRedactionRule": "Contact details are hidden until a booking is confirmed.",
     "contactSharingOpen": "Booking confirmed — you can share contact details here.",
@@ -2633,12 +2622,6 @@
       "sendOffer": "Send an offer"
     },
     "quickReplyHint": "Puts this line in the message box. Nothing is sent.",
-    "actionsMenu": {
-      "title": "Actions",
-      "a11y": "Applicant actions"
-    },
-    "emptyThreadHintProducer": "Introduce the role and check their availability.",
-    "emptyThreadHintTalent": "You've been shortlisted. Say hello or ask about the shoot.",
     "today": "Today",
     "yesterday": "Yesterday",
     "openApplicantA11y": "Open {{name}}'s application",
@@ -2655,6 +2638,13 @@
         "notInThread": "That message can't be replied to any more, so the quote was removed. Your text is still here.",
         "systemMessage": "Updates from ON-SET can't be replied to, so the quote was removed. Your text is still here."
       }
+    },
+    "startConversation": "Start a conversation",
+    "menu": {
+      "title": "Conversation",
+      "projectDetails": "Project details",
+      "report": "Report conversation",
+      "reportLabel": "Report your conversation with {{name}}"
     }
   },
   "discover": {
@@ -2736,11 +2726,9 @@
     }
   },
   "offerCard": {
-    "title": "Offer",
-    "bookingWord": "Booking",
-    "datesLabel": "Shoot days",
+    "datesLabel": "Shoot dates",
     "feeLabel": "Fee",
-    "whereLabel": "Where",
+    "whereLabel": "Location",
     "noteLabel": "Note, optional",
     "shootDates": "Shoot: {{start}} – {{end}}",
     "payAmount": "{{amount}} EGP",
@@ -2759,7 +2747,9 @@
     "sendOffer": "Send offer",
     "sendOfferHint": "Pay terms come from the role and are locked when you send.",
     "sendOfferFailed": "Couldn't send the offer. Try again.",
-    "notePlaceholder": "Optional note (e.g. shoot date)"
+    "notePlaceholder": "Optional note (e.g. shoot date)",
+    "roleLabel": "Role",
+    "projectLabel": "Project"
   },
   "acceptOffer": {
     "title": "Accept this offer?",

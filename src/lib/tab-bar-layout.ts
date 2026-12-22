@@ -176,3 +176,41 @@ export function lensOffset(input: { index: number; itemWidth: number; rtl: boole
   const steps = Math.max(0, input.index) * Math.max(0, finiteOrZero(input.itemWidth));
   return input.rtl ? -steps : steps;
 }
+
+// -----------------------------------------------------------------------------
+// Screens one step in from a tab that keep the bar (DESIGN.md, Navigation)
+// -----------------------------------------------------------------------------
+
+/**
+ * The pushed screens that keep the tab bar, by their route name in the root
+ * stack, with the tab the lens sits on for each role. They stay plain stack
+ * routes (their URLs, deep links and Back are unchanged); the root stack's
+ * screen layout draws the bar over them (NavScreenTabBar).
+ */
+export const NAV_SCREEN_PARENT_TABS = {
+  // My applications and Saved roles: one step in from Roles.
+  'my-applications/index': { talent: 'explore', producer: null },
+  saved: { talent: 'explore', producer: null },
+  // Saved talent: one step in from Talent.
+  'saved-talent': { talent: null, producer: 'discover' },
+  // Notifications: from the bell on Today, or on Projects.
+  'notifications/index': { talent: 'hub', producer: 'projects' },
+} as const satisfies Record<
+  string,
+  {
+    talent: (typeof TALENT_TAB_ROUTES)[number] | null;
+    producer: (typeof PRODUCER_TAB_ROUTES)[number] | null;
+  }
+>;
+
+/**
+ * The tab whose lens a pushed screen shows, or null when the screen keeps
+ * no bar (any other route, or a screen the role does not reach from a tab).
+ */
+export function navScreenParentTab(
+  routeName: string,
+  role: 'talent' | 'producer',
+): (typeof TALENT_TAB_ROUTES)[number] | (typeof PRODUCER_TAB_ROUTES)[number] | null {
+  if (!Object.prototype.hasOwnProperty.call(NAV_SCREEN_PARENT_TABS, routeName)) return null;
+  return NAV_SCREEN_PARENT_TABS[routeName as keyof typeof NAV_SCREEN_PARENT_TABS][role];
+}

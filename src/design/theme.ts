@@ -119,8 +119,15 @@ export interface Theme {
   /** Links inside running text only. Not a status colour. */
   info: string;
   infoSoft: string;
-  /** Tally red: recording and unread badges only. */
+  /** Tally red: the REC dot and an error toast's dot only. */
   tally: string;
+  /** The gold unread mark and the ink on it. */
+  unread: string;
+  unreadInk: string;
+  /** The viewer's own chat bubble and its ink. */
+  bubbleMine: string;
+  bubbleMineInk: string;
+  bubbleQuote: string;
 
   // Casting-domain semantics
   verified: string;
@@ -280,6 +287,11 @@ export function useTheme(localeFontKey: 'ar' | 'en' = 'ar'): Theme {
       info: color.info[scheme],
       infoSoft: color.infoSoft[scheme],
       tally: color.tally,
+      unread: color.unread,
+      unreadInk: color.unreadInk,
+      bubbleMine: color.bubbleMine,
+      bubbleMineInk: color.bubbleMineInk,
+      bubbleQuote: color.bubbleQuote,
 
       verified: color.verified[scheme],
       booking: {
