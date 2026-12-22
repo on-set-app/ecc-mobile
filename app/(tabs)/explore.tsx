@@ -12,11 +12,13 @@ import {
   FlatList,
   type ListRenderItemInfo,
   RefreshControl,
+  ScrollView,
   View,
 } from 'react-native';
 
 import {
   Button,
+  Chip,
   EmptyState,
   KeyboardAvoider,
   RoundButton,
@@ -37,6 +39,7 @@ import { isolate } from '@/src/lib/bidi';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import {
   projectTypeFilterForServer,
+  projectTypeFilterLabel,
   projectTypeFilterSignature,
 } from '@/src/lib/project-types';
 import { inPairs } from '@/src/lib/role-tile';
@@ -46,11 +49,26 @@ import {
   listSavedRoles,
 } from '@/src/lib/discovery-client';
 import { RoleTile, TileGridRow } from '@/src/screens/search/RoleTile';
-import { RoleFilterSheet, type RoleFilters } from '@/src/screens/search/RoleFilterSheet';
+import { RoleFilterSheet } from '@/src/screens/search/RoleFilterSheet';
+import { FilterSuggestions } from '@/src/screens/search/FilterSuggestions';
+import { governorateLabel } from '@/src/lib/location-labels';
+import {
+  EMPTY_ROLE_FILTERS,
+  appliedRoleSuggestionKeys,
+  removeRoleFilterChip,
+  roleFilterChips,
+  toRoleQuery,
+  withRoleSuggestion,
+  type RoleFilterChip,
+  type RoleFilterState,
+} from '@/src/lib/role-search-filters';
+import { roleSearchCaps } from '@/src/lib/search-seams';
+import { categorySources, citySources, suggestFilters } from '@/src/lib/search-suggestions';
+import { displayTalentCategory, offeredCategories, talentCategoryLabel } from '@/src/lib/talent-types';
 import { FadingResult, RefreshingMark, useResultsFade } from '@/src/screens/search/ResultsRefresh';
 import { RolesSegmentList, type RolesSegmentKind } from '@/src/screens/search/RolesSegmentList';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
-import type { DiscoverSort } from '@/src/shared/enums';
+import type { DiscoverSort, TalentCategory } from '@/src/shared/enums';
 import { useProjectTypes } from '@/src/store/project-types';
 
 // =============================================================================
@@ -64,6 +82,9 @@ import { useProjectTypes } from '@/src/store/project-types';
 //   Invited  the producers' invitations to apply (RolesSegmentList).
 //   Applied  the roles applied to (RolesSegmentList).
 // My applications and Invitations, the whole lists, sit one step in.
+// The filters applied to All show under the search field as chips that
+// remove themselves, then Clear filters (src/lib/role-search-filters.ts);
+// typing a city or talent type offers it as a filter (search-suggestions).
 // A new search or filter keeps the header and the tiles on screen: the
 // tiles fade back with a small spinner in the header until the new ones
 // land (ResultsRefresh). Only the first load shows a spinner alone.
@@ -84,6 +105,8 @@ const COUNT_BADGE_SIZE = 18;
 const ROUND_BUTTON_SLOT = roundButtonMetrics(RoundButtonSizes.Regular).hitBox;
 
 const PAGE_SIZE = 20;
+/** What the server takes of the roles search plan, read once (src/lib/search-seams.ts). */
+const ROLE_CAPS = roleSearchCaps();
 const END_REACHED_THRESHOLD = 0.4;
 const INITIAL_NUM_TO_RENDER = 8;
 const WINDOW_SIZE = 7;
@@ -119,7 +142,7 @@ function SearchScreen() {
   const [sort, setSort] = useState<DiscoverSort>('MATCH');
   const [queryText, setQueryText] = useState('');
   const [appliedQuery, setAppliedQuery] = useState('');
-  const [filters, setFilters] = useState<RoleFilters>({});
+  const [filters, setFilters] = useState<RoleFilterState>(EMPTY_ROLE_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [segment, setSegment] = useState<RolesSegment>('all');
 
@@ -156,14 +179,19 @@ function SearchScreen() {
    */
   const requestSeq = useRef(0);
 
-  const filterCount = Object.values(filters).filter((v) => v !== undefined).length;
+  // What the server takes of the search plan (src/lib/search-seams.ts).
+  const caps = ROLE_CAPS;
+  // Applied filters, one chip each under the search field; the Filters
+  // button's count is the same number.
+  const chips = useMemo(() => roleFilterChips(filters, caps), [filters, caps]);
+  const filterCount = chips.length;
 
   // Round 4 set 3 (§3.5): a project-type filter as this server takes it —
   // the list's key or group to a new server, the old enum to an old one.
   const projectTypes = useProjectTypes();
   const serverFilters = useMemo(
-    () => projectTypeFilterForServer(filters, projectTypes.support, projectTypes.index),
-    [filters, projectTypes.support, projectTypes.index],
+    () => projectTypeFilterForServer(toRoleQuery(filters, caps), projectTypes.support, projectTypes.index),
+    [filters, caps, projectTypes.support, projectTypes.index],
   );
 
   const fetchPage = useCallback(
@@ -232,6 +260,8 @@ function SearchScreen() {
 
   const loadMore = useCallback(async () => {
     if (load.status !== 'ready' || !load.nextCursor) return;
+    // The cursor belongs to the search that made it: not while a new one loads.
+    if (reloading) return;
     if (loadingMoreRef.current) return;
     loadingMoreRef.current = true;
     setLoadingMore(true);
@@ -257,7 +287,7 @@ function SearchScreen() {
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [load, fetchPage]);
+  }, [load, fetchPage, reloading]);
 
   /**
    * Re-run the query from scratch. Safe to call when nothing actually
@@ -330,6 +360,61 @@ function SearchScreen() {
       }, SEARCH_DEBOUNCE_MS);
     },
     [restart],
+  );
+
+  // The search box's city and talent type suggestions (the same matcher as
+  // Talent's); a tap adds the filter as a chip and clears the text.
+  const suggestionSources = useMemo(() => {
+    const en = i18n.getFixedT('en');
+    const ar = i18n.getFixedT('ar');
+    return [
+      ...citySources(),
+      ...categorySources(offeredCategories('unknown', []), (c) => ({
+        en: talentCategoryLabel(en, c),
+        ar: talentCategoryLabel(ar, c),
+      })),
+    ];
+  }, [i18n]);
+  const suggestions = useMemo(
+    () =>
+      segment === 'all' ? suggestFilters(queryText, suggestionSources, appliedRoleSuggestionKeys(filters)) : [],
+    [segment, queryText, suggestionSources, filters],
+  );
+  const applyRoleFilters = useCallback(
+    (next: RoleFilterState) => {
+      setFilters(next);
+      restart();
+    },
+    [restart],
+  );
+  const pickSuggestion = useCallback(
+    (suggestion: Parameters<typeof withRoleSuggestion>[1]) => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      setQueryText('');
+      setAppliedQuery('');
+      applyRoleFilters(withRoleSuggestion(filters, suggestion, caps.multiValue));
+    },
+    [applyRoleFilters, filters, caps.multiValue],
+  );
+  const chipLabel = useCallback(
+    (chip: RoleFilterChip): string => {
+      switch (chip.kind) {
+        case 'fitsMe':
+          return t('search.filters.fitsMeChip');
+        case 'governorate':
+          return governorateLabel(chip.value ?? '', lang);
+        case 'category':
+          return talentCategoryLabel(t, displayTalentCategory(chip.value as TalentCategory));
+        case 'payStatus':
+          return t(`projects.role.payStatus.${chip.value}`, { defaultValue: chip.value });
+        case 'projectType':
+          return (
+            projectTypeFilterLabel(filters, projectTypes.taxonomy, projectTypes.index, lang, t) ??
+            t('search.filters.projectType')
+          );
+      }
+    },
+    [t, lang, filters, projectTypes.taxonomy, projectTypes.index],
   );
 
   /**
@@ -450,6 +535,33 @@ function SearchScreen() {
         placeholder={t('search.placeholder')}
         clearLabel={t('search.clearSearch')}
       />
+      <FilterSuggestions suggestions={suggestions} lang={lang} onPick={pickSuggestion} />
+
+      {/* The filters applied to the All feed, each a chip that removes
+          itself, then Clear filters (the way Talent shows its own). */}
+      {segment === 'all' && chips.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          style={{ marginHorizontal: -space[4] }}
+          contentContainerStyle={{ paddingHorizontal: space[4], gap: space[2] }}
+        >
+          {chips.map((chip) => {
+            const label = chipLabel(chip);
+            return (
+              <Chip
+                key={chip.key}
+                label={label}
+                selected
+                onPress={() => applyRoleFilters(removeRoleFilterChip(filters, chip))}
+                accessibilityLabel={t('discover.filters.removeA11y', { label })}
+              />
+            );
+          })}
+          <Chip label={t('search.clearFilters')} onPress={() => applyRoleFilters(EMPTY_ROLE_FILTERS)} />
+        </ScrollView>
+      ) : null}
 
       <Segment<RolesSegment>
         value={segment}
@@ -487,6 +599,7 @@ function SearchScreen() {
       visible={filtersOpen}
       initial={filters}
       initialSort={sort}
+      caps={caps}
       onCancel={() => setFiltersOpen(false)}
       onApply={(next, nextSort) => {
         setFiltersOpen(false);
@@ -573,7 +686,7 @@ function SearchScreen() {
                   ? {
                       label: filterCount === 0 ? t('search.clearSearch') : t('search.clearFilters'),
                       onPress: () => {
-                        setFilters({});
+                        setFilters(EMPTY_ROLE_FILTERS);
                         setQueryText('');
                         setAppliedQuery('');
                         restart();
