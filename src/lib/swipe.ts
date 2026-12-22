@@ -13,6 +13,8 @@ export const BOARD_SWIPE = {
   DIRECTION_RATIO: 1.5,
   /** A release past this distance commits the action. */
   COMMIT_DISTANCE: 96,
+  /** A row that can't take a direction (a reviewer's reject) stretches at most this share of its width. */
+  BLOCKED_MAX_FRACTION: 0.2,
 } as const;
 
 /** Whether a move is a clear sideways drag the row should take over. */

@@ -7,6 +7,7 @@ import type {
   MarkApplicationsSeenResult,
   ProjectStats,
   ProjectView,
+  SubmitProjectBody,
   ReopenApplicationsInput,
   UpdateProjectInput,
 } from '../shared/dto/project';
@@ -79,10 +80,15 @@ export function deleteProject(id: string): Promise<void> {
  *   - 403 PRODUCER_NOT_VERIFIED   → route producer to verification screen
  *   - 409 PROJECT_INVALID_TRANSITION → already submitted / wrong state
  *   - 409 PROJECT_REQUIRES_ROLE   → no roles attached
+ *   - 400 CONSENT_KIND_NOT_ALLOWED / CONSENT_VERSION_UNKNOWN → the tick refused
+ *
+ * The body carries the PROJECT_LEGITIMATE_CASTING tick (contract B5); it is
+ * optional on the server.
  */
-export function submitProject(id: string): Promise<ProjectView> {
+export function submitProject(id: string, body: SubmitProjectBody = {}): Promise<ProjectView> {
   return apiRequest<ProjectView>(`/projects/${encodeURIComponent(id)}/submit`, {
     method: 'POST',
+    body,
   });
 }
 

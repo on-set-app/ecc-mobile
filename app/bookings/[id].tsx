@@ -48,6 +48,8 @@ import {
   withKeptProducerPhone,
   type TalentShootStep,
 } from '@/src/lib/detail-layout';
+import { getProject } from '@/src/lib/project-client';
+import { isProjectTeamRefusal, projectAllows } from '@/src/lib/project-team';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -124,6 +126,10 @@ import { useSession } from '@/src/store/session';
 // between the two sides) has no actions at all: no bar, no "…", no
 // paid-on-time question, no rating form. Any action refused with 403
 // BOOKING_CLOSED says "This booking is closed." and re-reads the booking.
+//
+// UX phase B6: a producer's Mark complete and "…" need BOOKING_MANAGE on
+// the booking's project, read from that project; until it is read (or when
+// the read fails) the producer only views.
 // =============================================================================
 
 /** The statuses where the talent's booking offers the chat. */
@@ -189,6 +195,9 @@ function BookingDetailScreen() {
   // Talent: the chat with the producer, from the application the booking
   // came from (the booking itself does not carry it). Best-effort.
   const [fetchedThreadId, setFetchedThreadId] = useState<string | null>(null);
+  // Producer: whether the caller may manage this booking (B6). False until
+  // the booking's project is read.
+  const [mayManage, setMayManage] = useState(false);
   // The status the page first loaded with: the "booked" art plays its
   // entrance only when the booking is accepted while the page is open. Once
   // the art has been shown the page has seen the acceptance, so the art
@@ -217,6 +226,16 @@ function BookingDetailScreen() {
           : await getMyBooking(id);
       setLoad({ status: 'ready', booking });
       if (booking.status === 'COMPLETED') void refreshRatings(id);
+      if (role === 'PRODUCER') {
+        // No role preview (no project to read): the server decides.
+        if (!booking.role) {
+          setMayManage(true);
+        } else {
+          getProject(booking.role.projectId)
+            .then((project) => setMayManage(projectAllows(project, 'BOOKING_MANAGE')))
+            .catch(() => setMayManage(false));
+        }
+      }
     } catch (err) {
       const message =
         apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.load', audience: errorAudience });
@@ -255,10 +274,11 @@ function BookingDetailScreen() {
     };
   }, [applicationId, needsLookup]);
 
-  // A block closed the booking while it was open here: drop any sheet and
-  // re-read, so the actions go. The toast comes from apiErrorCopy.
+  // A block closed the booking while it was open here (or the caller's role
+  // on the project changed, B6): drop any sheet and re-read, so the actions
+  // go. The toast comes from apiErrorCopy.
   const refreshIfClosed = (err: unknown) => {
-    if (!isBookingClosedError(err)) return;
+    if (!isBookingClosedError(err) && !isProjectTeamRefusal(err)) return;
     setReasonMode(null);
     setAcceptOpen(false);
     void refresh();
@@ -519,7 +539,8 @@ function BookingDetailScreen() {
   const actions = bookingDetailActions({
     status: booking.status,
     viewer: role,
-    closed,
+    // A producer who may not manage it sees the booking with no actions.
+    closed: closed || (viewer === 'PRODUCER' && !mayManage),
     shootStart: booking.role?.shootStart ?? null,
     shootEnd: booking.role?.shootEnd ?? null,
   });

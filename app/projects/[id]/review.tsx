@@ -50,6 +50,9 @@ import { lookSummaryParts } from '@/src/lib/role-look';
 import { firstPublishedAtOf } from '@/src/lib/role-removal';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
+import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { CONSENT_TICKS_FOR, isConsentRefusal } from '@/src/lib/consent-ticks';
+import { ConsentTicks, useConsentTicks } from '@/src/screens/consents/ConsentTicks';
 import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import { formatProjectDate, formatProjectWhen } from '@/src/screens/projects/format-date';
 import { useWizardLeaveGuard } from '@/src/screens/projects/useWizardLeaveGuard';
@@ -108,6 +111,8 @@ function ReviewScreen() {
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [submitting, setSubmitting] = useState(false);
+  // Contract B5: "a legitimate casting call"; Submit waits for the tick.
+  const castingTick = useConsentTicks(CONSENT_TICKS_FOR.projectSubmit);
   // Q2.2 (P-17): the review step is the last stop before Submit — show the
   // verification requirement here too, not only as a post-refusal toast.
   // `null` = unknown yet (still loading / fetch failed) and renders nothing.
@@ -187,7 +192,7 @@ function ReviewScreen() {
   );
 
   const onSubmit = useCallback(async () => {
-    if (!id || submitting) return;
+    if (!id || submitting || !castingTick.complete) return;
     if (load.status !== 'ready') return;
     setFormMessage(null);
     // The server would refuse these; say so without the round trip. Every
@@ -201,7 +206,7 @@ function ReviewScreen() {
     }
     setSubmitting(true);
     try {
-      await submitProject(id);
+      await submitProject(id, { consents: castingTick.consents() });
       // Production round 1 (decision 9): a success screen with a way home,
       // instead of the project detail four wizard screens deep. Submitted
       // is not "leaving the setup".
@@ -252,6 +257,11 @@ function ReviewScreen() {
         } else if (err.code === PROJECT_ERROR_CODES.InvalidTransition) {
           setFormMessage(t('projects.review.errors.alreadySubmitted'));
           AccessibilityInfo.announceForAccessibility(t('projects.review.errors.alreadySubmitted'));
+        } else if (isConsentRefusal(err)) {
+          // Said above Submit, next to the tick it is about.
+          const message = apiErrorCopy(err, t, { fallbackKey: 'projects.review.errors.submit' });
+          setFormMessage(message);
+          AccessibilityInfo.announceForAccessibility(message);
         } else {
           toast.showServerError(err.message);
         }
@@ -263,6 +273,7 @@ function ReviewScreen() {
     }
   }, [
     allowLeave,
+    castingTick,
     confirmSheet,
     id,
     load,
@@ -326,8 +337,9 @@ function ReviewScreen() {
     ? formatProjectDate(project.applyDeadline, lang)
     : t('projects.review.noDeadline');
   // Round 4 (F): Submit stays enabled with something missing — pressing it
-  // brings the missing part into view and says what it is.
-  const canSubmit = !submitting;
+  // brings the missing part into view and says what it is. It waits only
+  // for the casting tick above it (contract B5).
+  const canSubmit = !submitting && castingTick.complete;
   // Back to the step already in the stack (popping Roles and Review), so
   // Save & continue walks forward again instead of stacking a second copy.
   // Opened from the project page, there is none: it replaces this step.
@@ -475,6 +487,7 @@ function ReviewScreen() {
       {/* The step's one committing action, in the bottom bar. */}
       <BottomBar>
         <FormMessage message={formMessage} />
+        <ConsentTicks ticks={castingTick} disabled={submitting} />
         <Button
           label={submitting ? t('projects.review.submitting') : t('projects.review.submitCta')}
           variant="primary"
@@ -482,6 +495,7 @@ function ReviewScreen() {
           fullWidth
           loading={submitting}
           disabled={!canSubmit}
+          accessibilityHint={castingTick.complete ? undefined : t('consents.tickToContinue')}
           onPress={onSubmit}
         />
       </BottomBar>

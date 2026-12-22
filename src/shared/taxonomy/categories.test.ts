@@ -15,8 +15,8 @@ import { CATEGORY_META, categoryLabel } from './categories';
 import { isSkillGroupIcon } from './skill-taxonomy';
 
 // Round 4 set 3 (B1, SET3-CONTRACT §1.1): nine types plus the transitional
-// MODEL. VOICE_OVER is a category again and is kept as sent; AUDIO stays
-// retired.
+// MODEL. VOICE_OVER is a category again and is kept as sent; AUDIO is
+// back only as the one voice sample (UX phase B3b).
 
 describe('talent types → 9', () => {
   it('emits the nine types plus MODEL, each with display metadata', () => {
@@ -73,11 +73,14 @@ describe('talent types → 9', () => {
     expect(categoryLabel('STUNT_DOUBLE', 'en')).toBe('STUNT_DOUBLE');
   });
 
-  it('no longer uploads AUDIO or asks for a voice sample', () => {
-    expect(MediaKindValues).toEqual(['IMAGE', 'VIDEO']);
-    expect(
-      RegisterMediaInput.safeParse({ key: 'talent/t1/audio/x.m4a', kind: 'AUDIO' }).success,
-    ).toBe(false);
+  it('takes AUDIO back only as the voice sample (B3b), never in completeness', () => {
+    expect(MediaKindValues).toEqual(['IMAGE', 'VIDEO', 'AUDIO']);
+    const voice = { key: 'talent/t1/audio/x.m4a', kind: 'AUDIO', durationMs: 24_000 };
+    expect(RegisterMediaInput.safeParse(voice).success).toBe(true);
+    expect(RegisterMediaInput.safeParse({ ...voice, durationMs: 61_000 }).success).toBe(false);
+    expect(RegisterMediaInput.safeParse({ ...voice, isPrimary: true }).success).toBe(false);
+    expect(RegisterMediaInput.safeParse({ ...voice, isIntro: true }).success).toBe(false);
+    expect(RegisterMediaInput.safeParse({ ...voice, thumbKey: 'talent/t1/thumb/x.jpg' }).success).toBe(false);
     expect(MISSING_ITEM_KEYS).not.toContain('voice_sample');
   });
 });

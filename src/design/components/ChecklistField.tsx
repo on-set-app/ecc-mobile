@@ -1,12 +1,11 @@
 import { Fragment } from 'react';
 import { Pressable, StyleSheet, View, type HostInstance } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 
 import { radius, space } from '../tokens';
 import { useTheme } from '../theme';
-import { AnimatedIcon, useSelectIconTrigger } from './AnimatedIcon';
 import { FieldFootnote } from './FormErrors';
 import { Text } from './Text';
+import { TICK_BOX_SIZE, TickMark, useTickMotion } from './TickBox';
 
 // =============================================================================
 // ChecklistField — multi-select list of checkbox rows.
@@ -28,7 +27,8 @@ import { Text } from './Text';
 // open profile-edit section), keeping the rows and hairlines.
 //
 // Round 4 (E3): a box springs once when a press ticks it — not on mount, a
-// re-render or untick (docs/design/motion-guideline.md).
+// re-render or untick (docs/design/motion-guideline.md), and only while
+// motion is allowed. The box is TickBox's TickMark.
 // =============================================================================
 
 export interface ChecklistOption<T extends string> {
@@ -62,7 +62,6 @@ export type ChecklistFieldProps<T extends string> = ChecklistFieldBaseProps<T> &
   );
 
 const ROW_MIN_HEIGHT = 48;
-const BOX_SIZE = 22;
 const SINGLE_SECTION_KEY = 'all';
 
 export function ChecklistField<T extends string>(props: ChecklistFieldProps<T>) {
@@ -109,7 +108,7 @@ export function ChecklistField<T extends string>(props: ChecklistFieldProps<T>) 
                         style={{
                           height: StyleSheet.hairlineWidth,
                           backgroundColor: theme.border,
-                          marginStart: (inset ? space[4] : 0) + BOX_SIZE + space[3],
+                          marginStart: (inset ? space[4] : 0) + TICK_BOX_SIZE + space[3],
                         }}
                       />
                     ) : null}
@@ -146,7 +145,7 @@ function ChecklistRow({
   onPress: () => void;
 }) {
   const theme = useTheme();
-  const selectMotion = useSelectIconTrigger(checked);
+  const selectMotion = useTickMotion(checked);
   return (
     <Pressable
       onPress={() => {
@@ -167,31 +166,7 @@ function ChecklistRow({
         backgroundColor: pressed && !disabled ? theme.pressedFill : 'transparent',
       })}
     >
-      <AnimatedIcon
-        trigger={selectMotion.trigger}
-        style={{
-          width: BOX_SIZE,
-          height: BOX_SIZE,
-          borderRadius: radius.xs,
-          borderWidth: checked ? 0 : 1.5,
-          borderColor: disabled ? theme.border : theme.borderControl,
-          backgroundColor: checked ? theme.text.primary : 'transparent',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        {checked ? (
-          <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
-            <Path
-              d="M5 12.5 10 17.5 19 7"
-              stroke={theme.bg}
-              strokeWidth={3}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </Svg>
-        ) : null}
-      </AnimatedIcon>
+      <TickMark checked={checked} disabled={disabled} trigger={selectMotion.trigger} />
       <Text variant="callout" tone={disabled ? 'tertiary' : 'primary'} style={{ flex: 1 }}>
         {label}
       </Text>

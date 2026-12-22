@@ -1,189 +1,141 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { AccessibilityInfo, Platform } from 'react-native';
 
-import {
-  Button,
-  FormMessage,
-  HeaderTextButton,
-  OptionRow,
-  Stack,
-  Text,
-  useToast,
-} from '@/src/design/components';
+import { Button, FormMessage, HeaderTextButton, OptionRow, Stack, Tag, Text } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
-import { useTheme } from '@/src/design/theme';
-import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
-import { apiErrorCopy } from '@/src/lib/api-error-copy';
-import { setRole as setRoleApi } from '@/src/lib/auth-client';
-import { referralFailureFromError, roleCallReferralCode } from '@/src/lib/referral-signup';
+import { refreshSessionNow } from '@/src/lib/api';
+import { chooseAccountType } from '@/src/lib/auth-client';
+import { ACCOUNT_TYPE_CHOICES, accountTypeOutcome } from '@/src/lib/code-auth';
+import { accountTypeReferralCode } from '@/src/lib/referral-signup';
 import { signOutToWelcome } from '@/src/lib/sign-out';
+import { AuthScreen } from '@/src/screens/auth/AuthScreen';
 import { ReferralCodeField } from '@/src/screens/auth/ReferralCodeField';
+import { AUTH_FINISH_ERROR_KEY } from '@/src/screens/auth/useAuthFinish';
 import { useReferralField } from '@/src/screens/auth/useReferralField';
-import { Roles } from '@/src/shared/enums';
-import { getPrelaunchRole } from '@/src/store/prelaunchRole';
-import { markRoleConfirmed } from '@/src/store/session';
+import type { AccountTypeChoice } from '@/src/shared/dto/auth';
+import { clearFunnel } from '@/src/store/funnel';
 
 // =============================================================================
-// Confirm account type (A-08) — a signed-in user whose account type is not
-// confirmed yet picks talent or producer/agent once.
-// -----------------------------------------------------------------------------
-// ON-SET 2: wizard chrome (Sign out leading, plain text — the only way out,
-// since every route sends an unconfirmed user back here), a title1 heading,
-// the two choices as radio OptionRows (ink selects, never amber), and one
-// Continue at the bottom, disabled until a choice is made.
-// Talent referral program: an account that left sign-up before its role was
-// confirmed lands here. Talent shows the same Referral code field as the
-// sign-up form (required while the server switch is on, or once the server
-// asked for it); its refusals are said under the field, not in a toast.
+// Choose your account (B1) — /role. Every account picks its type once, right
+// after sign-up (the gate sends a signed-in account whose type is not
+// confirmed here, and a 403 ACCOUNT_TYPE_REQUIRED from any call does too).
+//   * Talent, Producer, and Parent / guardian — drawn disabled with "Coming
+//     soon" until the guardian flow opens (never sent).
+//   * Continue: POST /auth/account-type. The answer is a new session, stored
+//     at once; then the gate decides (Verify your email, profile setup).
+//   * A talent's referral code (typed on Create account, or from an invite
+//     link) rides along unseen. When the server refuses it, the Referral code
+//     field appears here, saying why; it also shows when sign-ups need a code.
+//   * 409 ACCOUNT_TYPE_ALREADY_SET (chosen on another device): refresh the
+//     session to read the type and let the gate go on.
+// Sign out trailing is the only way out: there is no Back here.
 // =============================================================================
 
-type SelectableRole = typeof Roles.TALENT | typeof Roles.PRODUCER;
-
-export default function RoleScreen() {
+export default function ChooseAccountTypeScreen() {
   const { t, i18n } = useTranslation();
-  const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const router = useRouter();
-  const [selected, setSelected] = useState<SelectableRole | null>(null);
+  const [selected, setSelected] = useState<AccountTypeChoice | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [preSelectedFromSplash, setPreSelectedFromSplash] = useState(false);
-  const toast = useToast();
-  const [formError, setFormError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const inFlight = useRef(false);
   const referral = useReferralField({
-    isTalent: selected === Roles.TALENT,
+    isTalent: selected === 'TALENT',
     lang: i18n.language === 'en' ? 'en' : 'ar',
-    persistToDraft: false,
+    persistToDraft: true,
   });
 
-  useEffect(() => {
-    void (async () => {
-      const saved = await getPrelaunchRole();
-      if (saved === Roles.TALENT || saved === Roles.PRODUCER) {
-        setSelected(saved);
-        setPreSelectedFromSplash(true);
-      }
-    })();
-  }, []);
+  // VoiceOver does not read a new message by itself (use-form-errors does
+  // the same); Android's live regions do.
+  function say(line: string | null) {
+    setMessage(line);
+    if (line && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(line);
+  }
 
-  const onSignOut = async () => {
-    await signOutToWelcome(router);
-  };
+  async function readTypeAgain() {
+    // The deduped refresh (api.ts): never the same refresh token twice at once.
+    if (await refreshSessionNow()) router.replace('/');
+    else say(t(AUTH_FINISH_ERROR_KEY));
+  }
 
-  const onContinue = async () => {
-    if (!selected || submitting) return;
-    if (!referral.validateForSubmit()) return;
+  async function onContinue() {
+    if (!selected || !referral.ready || inFlight.current) return;
+    if (referral.visible && !referral.validateForSubmit()) return;
+    inFlight.current = true;
     setSubmitting(true);
-    setFormError(null);
+    setMessage(null);
     try {
-      // Phase 3: accountType is derived from the role — this screen (like
-      // the welcome cards) can only produce Adult talent or Agent/Client;
-      // KID_TALENT stays unconfirmable until the Phase 10 guardian flow.
-      // A talent's referral code rides along; a producer's call is unchanged.
-      const referralCode = roleCallReferralCode({
-        role: selected,
-        fieldCode: referral.code,
-        pendingInvite: null,
-      });
-      await setRoleApi({
-        role: selected,
-        accountType: selected === Roles.TALENT ? 'ADULT_TALENT' : 'AGENT_CLIENT',
-        ...(referralCode ? { referralCode } : {}),
-      });
-      // Critical: update local session so subsequent navigation through
-      // app/index.tsx sees roleConfirmed=true. Without this, the user can
-      // be bounced back to /role on the next route change, and probeProfile
-      // returns 'missing' (short-circuit on roleConfirmed) so a returning
-      // user gets pushed through onboarding redundantly.
-      markRoleConfirmed(selected);
-      // Route directly to '/' so app/index.tsx can decide whether to send
-      // the user to onboarding (new user) or (tabs) (returning user with
-      // an existing profile). Hard-coding /talent-onboarding or
-      // /producer-onboarding here forces returning users through the
-      // onboarding form even when their profile already exists.
-      router.replace('/');
-    } catch (err) {
-      const failure = selected === Roles.TALENT ? referralFailureFromError(err) : null;
-      if (failure) {
-        const note = referral.applyFailure(failure);
-        if (note.tone === 'form' && 'key' in note) setFormError(t(note.key));
+      const referralCode = accountTypeReferralCode({ type: selected, fieldCode: referral.code });
+      try {
+        await chooseAccountType({ type: selected, ...(referralCode ? { referralCode } : {}) });
+      } catch (error) {
+        const outcome = accountTypeOutcome(error, selected);
+        if (outcome.kind === 'alreadySet') {
+          await readTypeAgain();
+        } else if (outcome.kind === 'referral') {
+          const note = referral.applyFailure(outcome.failure);
+          const line = 'key' in note ? t(note.key, note.params) : note.text;
+          if (note.tone === 'form') say(line);
+          else if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(line);
+        } else {
+          say(t(outcome.key));
+        }
         return;
       }
-      toast.showServerError(
-        apiErrorCopy(err, t, { fallbackKey: 'role.errors.generic' }),
-      );
+      // A producer's sign-up draft (name, referral code) has done its job; a
+      // talent's carries on into the profile wizard.
+      if (selected === 'PRODUCER') await clearFunnel();
+      router.replace('/');
+    } catch {
+      say(t(AUTH_FINISH_ERROR_KEY));
     } finally {
+      inFlight.current = false;
       setSubmitting(false);
     }
-  };
+  }
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            paddingHorizontal: space[4],
-            minHeight: MIN_TOUCH_TARGET,
-            alignItems: 'center',
-          }}
-        >
-          <HeaderTextButton label={t('common.signOut')} onPress={() => void onSignOut()} />
-        </View>
-
-        <ScrollView
-          contentContainerStyle={{
-            paddingHorizontal: space[4],
-            paddingTop: space[2],
-            paddingBottom: space[6],
-            gap: space[6],
-          }}
-        >
-          <WithPageIllustration kind="two-passes">
-            <Stack gap={2}>
-              <Text variant="title1" accessibilityRole="header">
-                {preSelectedFromSplash ? t('roleSplash.confirm.title') : t('role.title')}
-              </Text>
-              <Text variant="callout" tone="secondary">
-                {preSelectedFromSplash ? t('roleSplash.confirm.subtitle') : t('role.subtitle')}
-              </Text>
-            </Stack>
-          </WithPageIllustration>
-
-          {/* Same words as the account-type cards (/auth/account-type), so
-              the choice reads as the same choice wherever it is offered. */}
-          <Stack gap={3}>
-            <OptionRow
-              title={t('welcome.adult.title')}
-              subtitle={t('welcome.adult.sub')}
-              selected={selected === Roles.TALENT}
-              onPress={() => setSelected(Roles.TALENT)}
-            />
-            <OptionRow
-              title={t('welcome.agent.title')}
-              subtitle={t('welcome.agent.sub')}
-              selected={selected === Roles.PRODUCER}
-              onPress={() => setSelected(Roles.PRODUCER)}
-            />
-          </Stack>
-
-          <ReferralCodeField field={referral} disabled={submitting} />
-          <FormMessage message={formError} />
-        </ScrollView>
-
-        <View style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[4] }}>
-          <Button
-            label={t('common.continue')}
-            variant="primary"
-            size="lg"
-            fullWidth
-            disabled={!selected}
-            loading={submitting}
-            onPress={onContinue}
+    <AuthScreen
+      title={t('auth.accountType.title')}
+      actions={<HeaderTextButton label={t('common.signOut')} onPress={() => void signOutToWelcome(router)} />}
+      footer={
+        <Button
+          label={t('common.continue')}
+          variant="primary"
+          size="lg"
+          fullWidth
+          // Until the referral field has read the sign-up draft, a talent's
+          // code would be missing from the call.
+          disabled={!selected || !referral.ready}
+          loading={submitting}
+          onPress={() => void onContinue()}
+        />
+      }
+    >
+      <WithPageIllustration kind="two-passes">
+        <Text variant="callout" tone="secondary">
+          {t('auth.accountType.subtitle')}
+        </Text>
+      </WithPageIllustration>
+      <Stack gap={3} accessibilityRole="radiogroup">
+        {ACCOUNT_TYPE_CHOICES.map(({ type, available }) => (
+          <OptionRow
+            key={type}
+            title={t(`auth.accountType.${type}.title`)}
+            subtitle={t(`auth.accountType.${type}.sub`)}
+            selected={selected === type}
+            disabled={!available || submitting}
+            trailing={available ? undefined : <Tag label={t('auth.accountType.comingSoon')} />}
+            onPress={() => {
+              setSelected(type);
+              setMessage(null);
+            }}
           />
-        </View>
-      </SafeAreaView>
-    </View>
+        ))}
+      </Stack>
+      <ReferralCodeField field={referral} disabled={submitting} />
+      <FormMessage message={message} />
+    </AuthScreen>
   );
 }

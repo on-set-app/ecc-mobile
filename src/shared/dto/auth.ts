@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { UserRoleValues } from '../enums';
 import { SafeNameField } from './name';
+import { AccountPlanField } from './plan';
 import { REFERRAL_CODE_INPUT_MAX_LENGTH, REFERRAL_DEVICE_ID_MAX_LENGTH } from './referral';
 import { EgyptPhone } from './phone';
 
@@ -16,13 +17,15 @@ export const LoginEmail = z.string().trim().toLowerCase().email().max(LOGIN_EMAI
 export const LoginLocale = z.enum(['en', 'ar']);
 export type LoginLocale = z.infer<typeof LoginLocale>;
 
-// The versioned consent a sign-up carries (ON-SET Phase 3). Taken by
-// continuing on the join screen: "By continuing, you agree to the Terms and
-// Privacy Policy". The versions are LEGAL_DOC_VERSIONS.
+// The versioned consent a sign-up carries (ON-SET Phase 3). Taken by the
+// two ticks on Create account: the Terms and Privacy Policy, and "I am 18 or
+// older" (B1: `ageConfirmationVersion`, optional for old builds; an unknown
+// version is 400 CONSENT_VERSION_UNKNOWN). The versions are LEGAL_DOC_VERSIONS.
 export const SignupConsentInput = z.object({
   termsVersion: z.string().trim().min(1).max(40),
   privacyVersion: z.string().trim().min(1).max(40),
   locale: LoginLocale,
+  ageConfirmationVersion: z.string().trim().min(1).max(40).optional(),
 });
 export type SignupConsentInput = z.infer<typeof SignupConsentInput>;
 
@@ -66,12 +69,16 @@ const ReferralCodeInput = z.string().max(REFERRAL_CODE_INPUT_MAX_LENGTH);
 const DeviceIdInput = z.string().max(REFERRAL_DEVICE_ID_MAX_LENGTH);
 
 // POST /auth/password/signup → TokenPair.
-// 409 EMAIL_IN_USE (email), 400 WEAK_PASSWORD (password), and the referral
-// refusals POST /auth/role answers (talent only, while the switch is on).
+// 409 EMAIL_IN_USE (email), 400 WEAK_PASSWORD (password).
+// B1: this app sends no `role`, so the account is made with no type
+// (`user.roleConfirmed: false`) and the type, the referral code and the
+// device id go with POST /auth/account-type. Old builds still send `role`
+// (and then the referral code and device id here); the server ignores the
+// latter two without it.
 export const PasswordSignupInput = z.object({
   email: LoginEmail,
   password: PasswordField,
-  role: SignupRoleInput,
+  role: SignupRoleInput.optional(),
   referralCode: ReferralCodeInput.optional(),
   deviceId: DeviceIdInput.optional(),
   consent: SignupConsentInput,
@@ -87,8 +94,10 @@ export const PasswordLoginInput = z.object({
 });
 export type PasswordLoginBody = z.infer<typeof PasswordLoginInput>;
 
-// What Apple and Google sign-ins share. `role`, `referralCode` and `consent`
-// travel on a sign-up only; a sign-in with no account answers 404
+// What Apple and Google sign-ins share. `consent` travels on a sign-up only
+// (required there: 400 VALIDATION_FAILED `params.field "consent"` without
+// it); `role`, `referralCode` and `deviceId` are old builds' (B1: this app
+// chooses the type after sign-up). A sign-in with no account answers 404
 // ACCOUNT_NOT_FOUND, and a sign-up for an existing account signs it in.
 // 503 AUTH_PROVIDER_NOT_CONFIGURED while the server's Apple / Google ids are unset.
 const SocialAuthCommon = {
@@ -124,15 +133,33 @@ export const ForgotPasswordInput = z.object({
 });
 export type ForgotPasswordBody = z.infer<typeof ForgotPasswordInput>;
 
-// POST /auth/password/reset →
-// TokenPair (signed in). Every error is a 400: RESET_TOKEN_EXPIRED (unused
-// but over 60 minutes old), RESET_TOKEN_INVALID (unknown or already used),
-// WEAK_PASSWORD.
+/** A 6-digit code (reset, email verification), as sent: Latin digits only. */
+export const ONE_TIME_CODE_LENGTH = 6;
+export const OneTimeCodeInput = z.string().regex(/^\d{6}$/);
+
+// POST /auth/password/reset (B1) → TokenPair (`isNewAccount: false`), signed
+// in. The forgot email carries a 6-digit code (15 minutes, 5 tries, single
+// use). Refusals, in the server's order: 429 limit; 400 WEAK_PASSWORD
+// `params { reason, minLength, maxLength }` (spends no try); 400
+// RESET_CODE_INVALID for every code failure; 403 ACCOUNT_LOCKED; 503
+// AUTH_BUSY. The old `{ token, password }` shape is for links emailed
+// before B1; this app never sends it.
 export const ResetPasswordInput = z.object({
-  token: z.string().min(1),
-  password: PasswordField,
+  email: LoginEmail,
+  code: OneTimeCodeInput,
+  newPassword: PasswordField,
 });
 export type ResetPasswordBody = z.infer<typeof ResetPasswordInput>;
+
+// POST /auth/email/verify (B1) → 200 `{ emailVerified: true, session? }`.
+// `session` comes only when the check unlinked an Apple / Google identity
+// the provider had not vouched for: every session ended, and this is the
+// caller's new one. Refusals: 400 OTP_INVALID, 400 OTP_EXPIRED, 429
+// OTP_TOO_MANY_ATTEMPTS (no retryAfterSeconds: the code is gone; with it:
+// the limit). POST /auth/email/verify/send (no body) → 204; 409
+// EMAIL_ALREADY_VERIFIED, 429 OTP_RESEND_COOLDOWN `params.retryAfterSeconds`.
+export const VerifyEmailInput = z.object({ code: OneTimeCodeInput });
+export type VerifyEmailBody = z.infer<typeof VerifyEmailInput>;
 
 // PATCH /me {fullName}, 2-120 characters: the name step after sign-up.
 export const FULL_NAME_MIN_LENGTH = 2;
@@ -189,6 +216,17 @@ export const TokenPair = z.object({
     // older servers and stored sessions still parse; the reset sign-out
     // prompt shows it when sent and falls back to a line without it.
     email: z.string().nullable().optional(),
+    // The account's plan (contract B4): FREE or PRO, and when it last
+    // changed (null if never). Optional: admin sign-in, older servers and
+    // sessions stored by earlier builds have neither; read as FREE.
+    plan: AccountPlanField.optional(),
+    planChangedAt: z.string().nullable().optional(),
+    // B1: false only for a password sign-up from this release on, until the
+    // emailed code is entered. Optional in the shared schema (stored
+    // sessions, older servers): absent reads as verified. The server
+    // refuses an unverified account nothing; the app offers the check once,
+    // after a password sign-up (src/lib/post-auth.ts).
+    emailVerified: z.boolean().optional(),
   }),
   // True only when THIS call created the account: password/signup,
   // password/login, apple, google and password/reset send it. An Apple or
@@ -197,39 +235,36 @@ export const TokenPair = z.object({
 });
 export type TokenPair = z.infer<typeof TokenPair>;
 
-export const RefreshInput = z.object({
-  refreshToken: z.string().min(1),
+/** GET /v1/me (B1): the same `user` object every token answer carries. */
+export const MeView = TokenPair.shape.user;
+export type MeView = z.infer<typeof MeView>;
+
+export const VerifyEmailResult = z.object({
+  emailVerified: z.literal(true),
+  session: TokenPair.optional(),
 });
-export type RefreshInput = z.infer<typeof RefreshInput>;
+export type VerifyEmailResult = z.infer<typeof VerifyEmailResult>;
 
-type SelectableRole = Exclude<(typeof UserRoleValues)[number], 'ADMIN'>;
-const SelectableRoleValues = UserRoleValues.filter(
-  (r): r is SelectableRole => r !== 'ADMIN',
-) as [SelectableRole, ...SelectableRole[]];
+// =============================================================================
+// Account type after sign-up (B1). POST /auth/account-type → TokenPair (a
+// fresh session): use it at once. Other refresh tokens are revoked only when
+// the call writes something (the type, a referral seat); a repeat that writes
+// nothing just issues the new pair. Set once: the same type again is 200 (no
+// second referral seat; a TALENT with no redemption and no profile who sends
+// a referralCode takes the seat then), another
+// type is 409 ACCOUNT_TYPE_ALREADY_SET `params { type }`. GUARDIAN is 403
+// ACCOUNT_TYPE_UNAVAILABLE until the guardian flow opens. Talent only: the
+// referral refusals (REFERRAL_CODE_REQUIRED, REFERRAL_CODE_INVALID
+// `{ reason, pausedMessage? }`, EMAIL_NOT_ALLOWED) and the 429 limit, as
+// the old POST /auth/role answered them; a producer's code is ignored.
+// This app never calls POST /auth/role.
+// =============================================================================
+export const AccountTypeChoiceValues = ['TALENT', 'PRODUCER', 'GUARDIAN'] as const;
+export type AccountTypeChoice = (typeof AccountTypeChoiceValues)[number];
 
-// Account types confirmable from the Phase 3 welcome screen. KID_TALENT is
-// deliberately absent until the Phase 10 guardian flow ships — the input
-// boundary is the kid-funnel gate.
-const ConfirmableAccountTypeValues = ['ADULT_TALENT', 'AGENT_CLIENT'] as const;
-
-export const SetRoleInput = z
-  .object({
-    role: z.enum(SelectableRoleValues),
-    accountType: z.enum(ConfirmableAccountTypeValues).optional(),
-    // Talent referral program (docs/referral/CONTRACT.md §4). Read for TALENT
-    // only; normalised server-side. Producers never send them.
-    referralCode: z.string().max(REFERRAL_CODE_INPUT_MAX_LENGTH).optional(),
-    deviceId: z.string().max(REFERRAL_DEVICE_ID_MAX_LENGTH).optional(),
-  })
-  .superRefine((data, ctx) => {
-    if (data.accountType === undefined) return;
-    const expected = data.role === 'TALENT' ? 'ADULT_TALENT' : 'AGENT_CLIENT';
-    if (data.accountType !== expected) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['accountType'],
-        message: `accountType ${data.accountType} does not match role ${data.role}`,
-      });
-    }
-  });
-export type SetRoleInput = z.infer<typeof SetRoleInput>;
+export const AccountTypeInput = z.object({
+  type: z.enum(AccountTypeChoiceValues),
+  referralCode: ReferralCodeInput.optional(),
+  deviceId: DeviceIdInput.optional(),
+});
+export type AccountTypeBody = z.infer<typeof AccountTypeInput>;

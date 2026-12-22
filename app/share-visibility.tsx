@@ -7,7 +7,6 @@ import {
   ListGroup,
   ListRow,
   NativeHeader,
-  useConfirmSheet,
   useToast,
 } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
@@ -19,14 +18,13 @@ import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolate } from '@/src/lib/bidi';
 import {
   CONTENT_HIDDEN_BY_MODERATION_CODE,
-  PROFILE_VISIBILITY_OPTIONS,
   canShareProfileLink,
   isAgeLocked,
+  isLegacyHidden,
   privacyPatchOf,
   privacyPrefsOf,
   type PrivacyPrefs,
   visibilityBodyKey,
-  visibilityNeedsConfirm,
   visibilityTitleKey,
 } from '@/src/lib/profile-visibility';
 import { withTalentRoute } from '@/src/lib/route-guard';
@@ -36,19 +34,25 @@ import {
   shareTalentProfile,
 } from '@/src/lib/share-profile';
 import { getOwnTalentProfile, updateTalentPrivacy } from '@/src/lib/talent-client';
+import { knowsValueLists, offeredValues } from '@/src/lib/value-lists';
 import { LoadStateView } from '@/src/screens/privacy/LoadStateView';
 import { PrivacySwitchRow } from '@/src/screens/privacy/PrivacySwitchRow';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import type { ProfileVisibility } from '@/src/shared/enums';
+import { coerceProfileVisibility, legacyProfileVisibility } from '@/src/shared/enums/value-mapping';
 
 // =============================================================================
 // P-10 Share & visibility (talent).
 // -----------------------------------------------------------------------------
 // Who can see the profile, as an inset list with a checkmark on the current
-// choice and one line on what each means. A tap saves at once (optimistic);
-// a failed save puts the check back and says why in a toast. Hidden stops
-// new applications, so it asks first and says what happens to the ones
-// already sent (story AC, C-09 confirm).
+// choice and one line on what each means (UX phase B3a: Public, Verified
+// producers only, Hidden). A tap saves at once (optimistic); a failed save
+// puts the check back and says why in a toast. Hidden no longer stops
+// applying, so it saves like the others. A server before B3a is offered
+// Public and Hidden, and Hidden is sent as its APPLICATIONS_ONLY
+// (value-mapping.ts). Where such a server still stores the old HIDDEN
+// (applying off), the Hidden row says so, and tapping it sends
+// APPLICATIONS_ONLY, which keeps the profile out of search with applying on.
 //
 // What producers see: "Hide my age" and "Show governorate only" switches,
 // saved on toggle the same way (optimistic, put back on failure). A minor's
@@ -72,10 +76,11 @@ function ShareVisibilityScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const toast = useToast();
-  const confirmSheet = useConfirmSheet();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   // What the check shows (optimistic) and what the server last confirmed.
   const [visibility, setVisibility] = useState<ProfileVisibility | null>(null);
+  // The stored value is the old HIDDEN on a server before B3a (isLegacyHidden).
+  const [legacyHidden, setLegacyHidden] = useState(false);
   const confirmedRef = useRef<ProfileVisibility | null>(null);
   // Only the latest tap's answer may move the check; a refetch never
   // overwrites a save still in flight.
@@ -93,6 +98,7 @@ function ShareVisibilityScreen() {
       if (savesInFlightRef.current === 0) {
         confirmedRef.current = visibilityOf(profile);
         setVisibility(visibilityOf(profile));
+        setLegacyHidden(isLegacyHidden(profile, knowsValueLists(profile)));
         confirmedPrefsRef.current = privacyPrefsOf(profile);
         setPrefs(privacyPrefsOf(profile));
       }
@@ -111,17 +117,23 @@ function ShareVisibilityScreen() {
     }, [fetchProfile]),
   );
 
+  const knowsNewLists = load.status === 'ready' && knowsValueLists(load.profile);
   const save = useCallback(
     async (next: ProfileVisibility) => {
+      const sent = knowsNewLists ? next : legacyProfileVisibility(next);
+      if (sent === null) return;
       const seq = requestSeqRef.current + 1;
       requestSeqRef.current = seq;
       savesInFlightRef.current += 1;
       setVisibility(next);
       try {
-        const updated = await updateTalentPrivacy({ visibility: next });
-        const saved = updated.visibility ?? next;
+        const updated = await updateTalentPrivacy({ visibility: sent });
+        const saved = coerceProfileVisibility(updated.visibility) ?? next;
         confirmedRef.current = saved;
-        if (requestSeqRef.current === seq) setVisibility(saved);
+        if (requestSeqRef.current === seq) {
+          setVisibility(saved);
+          setLegacyHidden(isLegacyHidden(updated, knowsNewLists));
+        }
       } catch (err) {
         if (requestSeqRef.current === seq) setVisibility(confirmedRef.current);
         toast.showError(
@@ -133,7 +145,7 @@ function ShareVisibilityScreen() {
         savesInFlightRef.current -= 1;
       }
     },
-    [t, toast],
+    [knowsNewLists, t, toast],
   );
 
   const savePrefs = useCallback(
@@ -162,23 +174,7 @@ function ShareVisibilityScreen() {
   );
 
   const onSelect = (next: ProfileVisibility) => {
-    if (next === visibility) return;
-    if (!visibilityNeedsConfirm(next, visibility)) {
-      void save(next);
-      return;
-    }
-    confirmSheet.show({
-      title: t('visibility.hideConfirm.title'),
-      message: t('visibility.hideConfirm.body'),
-      cancelLabel: t('common.cancel'),
-      actions: [
-        {
-          label: t('visibility.hideConfirm.cta'),
-          variant: 'primary',
-          onPress: () => void save(next),
-        },
-      ],
-    });
+    if (next !== visibility || (next === 'HIDDEN' && legacyHidden)) void save(next);
   };
 
   if (load.status !== 'ready') {
@@ -220,10 +216,10 @@ function ShareVisibilityScreen() {
       >
         <WithPageIllustration kind="dressing-screen">
           <ListGroup header={t('visibility.groupHeader')} footer={t('visibility.footer')}>
-            {PROFILE_VISIBILITY_OPTIONS.map((option) => {
+            {offeredValues('visibility', knowsNewLists).map((option) => {
               const selected = option === visibility;
               const title = t(visibilityTitleKey(option));
-              const body = t(visibilityBodyKey(option));
+              const body = t(visibilityBodyKey(option, legacyHidden));
               return (
                 <ListRow
                   key={option}
@@ -275,9 +271,9 @@ function ShareVisibilityScreen() {
   );
 }
 
-/** Owner view's visibility; null when an older server does not send it. */
+/** Owner view's visibility, old values read as new; null when an older server does not send it. */
 function visibilityOf(profile: TalentPublicView): ProfileVisibility | null {
-  return profile.visibility ?? null;
+  return coerceProfileVisibility(profile.visibility);
 }
 
 export default withTalentRoute(ShareVisibilityScreen);

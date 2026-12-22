@@ -45,17 +45,16 @@ export interface RouteAccessInput {
 }
 
 /**
- * Signed-out landing: the entry screen with the Sign up / Sign in choice
- * (2026-12-16; it was the email screen in round 4 set 2). The intro photos,
- * shown on the first signed-out launch until Skip or Get Started, come
- * before it (intro-gate.ts).
+ * Signed-out landing: Welcome, the three photo slides with Get started and
+ * Sign in (B1). It opens on slide 1 on the first signed-out launch, else on
+ * the last slide (intro-gate.ts).
  */
 export const SIGNED_OUT_HREF = SIGNED_OUT_ENTRY_ROUTE;
 
-/** The root gate (app/index.tsx): it sends a session home, to onboarding or to /role. */
+/** The root gate (app/index.tsx): it sends a session home, to onboarding, to /role or to Verify email. */
 export const SIGNED_IN_GATE_HREF = '/';
 
-/** Account-type picker, for a session whose role was never confirmed. */
+/** Choose your account (B1), for a session whose account has no type yet. */
 export const ROLE_PICKER_HREF = '/role';
 
 /** The talent's home: Today, the first tab of the talent bar. */
@@ -109,7 +108,7 @@ export function resolveRouteAccess(input: RouteAccessInput): RouteAccess {
 }
 
 // -----------------------------------------------------------------------------
-// The signed-out screens (/intro, /welcome, /auth/*) — the mirror-image guard.
+// The signed-out screens (/welcome, /auth/*) — the mirror-image guard.
 // -----------------------------------------------------------------------------
 // A signed-in user reaching them by deep link goes to the root gate. The
 // decision uses the session as it was when the screen was reached, not as it is now: signing in ON these screens is how they

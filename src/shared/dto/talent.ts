@@ -2,14 +2,16 @@ import { z } from 'zod';
 import { TRUST_LADDER_MAX } from '../constants/trust';
 import { CALENDAR_DAY_PATTERN, PLATFORM_TIMEZONE } from '../constants/schedule';
 import {
-  AvailabilityStatusValues,
+  AvailabilityStatusInputValues,
   BloodTypeValues,
+  BodyBuildValues,
   BrandCategoryValues,
   ClothingSizeValues,
   DialectValues,
   EducationLevelValues,
   EyeColorValues,
   EyewearValues,
+  GenderIdentityValues,
   GenderValues,
   HairColorValues,
   HairLengthValues,
@@ -17,14 +19,15 @@ import {
   LocationPrecisionValues,
   MaritalStatusValues,
   ProfileTabValues,
-  ProfileVisibilityValues,
+  ProfileVisibilityInputValues,
   SkinToneValues,
+  StoredGenderValues,
   SocialPlatformValues,
   normalizeTalentCategories,
   TalentCategoryInputValues,
   TalentCategoryValues,
   TalentPromptValues,
-  TravelReadinessValues,
+  TravelReadinessInputValues,
   type SocialPlatform,
 } from '../enums';
 
@@ -34,6 +37,8 @@ import { NOT_OPEN_TO_CHIPS } from '../taxonomy/profile';
 import { TalentCategoryField } from './category';
 import { MediaAssetView } from './media';
 import { SafeNameField } from './name';
+import { shiftCalendarDay } from '../enums/value-mapping';
+import { TalentSearchCriteriaFields } from './role-criteria';
 
 // =============================================================================
 // Structured skills (ON-SET Phase 3) — a skill's permanent stored value from
@@ -195,7 +200,8 @@ export const CompCardAttributeFields = {
   hasBraces: z.boolean().nullish(),
   isUnionMember: z.boolean().nullish(),
   hasPassport: z.boolean().nullish(),
-  travelReadiness: z.enum(TravelReadinessValues).nullish(),
+  // B3a: an old build's INTERNATIONAL is still taken (stored as sent).
+  travelReadiness: z.enum(TravelReadinessInputValues).nullish(),
   fears: z
     .array(z.enum(FEAR_CHIPS))
     .max(FEAR_CHIPS.length)
@@ -275,8 +281,35 @@ export const TalentProfilePhaseFields = {
   chestCm: bodyMeasurementCm,
   waistCm: bodyMeasurementCm,
   hipsCm: bodyMeasurementCm,
-  availabilityStatus: z.enum(AvailabilityStatusValues).optional(),
+  // B3a: OPEN, LIMITED or NOT_AVAILABLE (null stores OPEN); an old build's
+  // BUSY and NOT_LOOKING are still taken.
+  availabilityStatus: z.enum(AvailabilityStatusInputValues).nullish(),
   busyUntil: z.string().regex(CALENDAR_DAY_PATTERN).nullish(),
+} as const;
+
+// =============================================================================
+// UX phase B3a (value lists) and B3b (measurements). Every key is optional:
+// absent leaves the stored value, null erases it. The cross-field rules
+// (availableFrom with its status, travelGovernorates with SELECTED_
+// GOVERNORATES, genderIdentity agreeing with gender) run in
+// checkTalentProfilePhaseFields too.
+// =============================================================================
+
+/** The furthest an `availableFrom` may be, in days after today (B3a). */
+export const AVAILABLE_FROM_MAX_DAYS = 366;
+export const INSEAM_CM_MIN = 30;
+export const INSEAM_CM_MAX = 130;
+export const SHOULDERS_CM_MIN = 20;
+export const SHOULDERS_CM_MAX = 80;
+
+export const TalentValueListFields = {
+  genderIdentity: z.enum(GenderIdentityValues).optional(),
+  availableFrom: z.string().regex(CALENDAR_DAY_PATTERN).nullish(),
+  travelGovernorates: z.array(z.enum(EgyptGovernorates)).transform(dedupe).nullish(),
+  build: z.enum(BodyBuildValues).nullish(),
+  inseamCm: z.number().int().min(INSEAM_CM_MIN).max(INSEAM_CM_MAX).nullish(),
+  shouldersCm: z.number().int().min(SHOULDERS_CM_MIN).max(SHOULDERS_CM_MAX).nullish(),
+  topSize: z.enum(ClothingSizeValues).nullish(),
 } as const;
 
 const PLATFORM_DAY_FORMAT = new Intl.DateTimeFormat('en-US', {
@@ -293,11 +326,7 @@ export function platformToday(now: Date = new Date()): string {
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
-/** `day` + `delta` days, `YYYY-MM-DD` in and out (no timezone involved). */
-function shiftDay(day: string, delta: number): string {
-  const [y, m, d] = day.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
-}
+const shiftDay = shiftCalendarDay;
 
 function isRealDay(day: string): boolean {
   return CALENDAR_DAY_PATTERN.test(day) && shiftDay(day, 0) === day;
@@ -329,6 +358,18 @@ export function isBusyUntilDay(day: string, now: Date = new Date()): boolean {
   return day >= min && day <= max;
 }
 
+/** The days an `availableFrom` may be (B3a): tomorrow through today + 366. */
+export function availableFromWindow(now: Date = new Date()): { readonly min: string; readonly max: string } {
+  const today = platformToday(now);
+  return { min: shiftDay(today, 1), max: shiftDay(today, AVAILABLE_FROM_MAX_DAYS) };
+}
+
+export function isAvailableFromDay(day: string, now: Date = new Date()): boolean {
+  if (!isRealDay(day)) return false;
+  const { min, max } = availableFromWindow(now);
+  return day >= min && day <= max;
+}
+
 /**
  * How far ahead of the device clock the shared schema also accepts a day or
  * month. Mirrors the backend's "the shared schema is lenient by +3h" (delta
@@ -349,8 +390,13 @@ type TalentProfilePhaseValues = {
   playingAgeMin?: number | null;
   playingAgeMax?: number | null;
   recentBrands?: readonly { month: string }[];
-  availabilityStatus?: (typeof AvailabilityStatusValues)[number];
+  availabilityStatus?: (typeof AvailabilityStatusInputValues)[number] | null;
   busyUntil?: string | null;
+  availableFrom?: string | null;
+  travelReadiness?: string | null;
+  travelGovernorates?: readonly string[] | null;
+  gender?: string;
+  genderIdentity?: string;
 };
 
 /** The B1 rules one field alone cannot check. */
@@ -398,6 +444,56 @@ export function checkTalentProfilePhaseFields(
     }
   } else if (typeof busyUntil === 'string') {
     ctx.addIssue({ code: 'custom', path: ['busyUntil'], message: `busyUntil is only allowed with BUSY` });
+  }
+  checkValueListFields(data, ctx);
+}
+
+/** The B3a rules one field alone cannot check. */
+function checkValueListFields(data: TalentProfilePhaseValues, ctx: z.RefinementCtx): void {
+  const { availabilityStatus: status, availableFrom } = data;
+  if (availableFrom !== undefined && availableFrom !== null) {
+    if (status !== 'LIMITED' && status !== 'NOT_AVAILABLE') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['availableFrom'],
+        message: 'availableFrom needs availabilityStatus LIMITED or NOT_AVAILABLE in the same body',
+      });
+    } else if (!withLeniency((now) => isAvailableFromDay(availableFrom, now))) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['availableFrom'],
+        message: `availableFrom must be after today and at most ${AVAILABLE_FROM_MAX_DAYS} days ahead`,
+      });
+    }
+  }
+  const { travelReadiness, travelGovernorates } = data;
+  if (travelGovernorates !== undefined) {
+    if (travelReadiness === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['travelGovernorates'], message: 'travelGovernorates needs travelReadiness' });
+    } else if (travelReadiness === 'SELECTED_GOVERNORATES') {
+      if (travelGovernorates === null || travelGovernorates.length === 0) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['travelGovernorates'],
+          message: 'SELECTED_GOVERNORATES needs at least one governorate',
+        });
+      }
+    } else if (travelGovernorates !== null && travelGovernorates.length > 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['travelGovernorates'],
+        message: 'travelGovernorates only goes with SELECTED_GOVERNORATES',
+      });
+    }
+  }
+  const { gender, genderIdentity } = data;
+  if (gender !== undefined && genderIdentity !== undefined) {
+    const agrees =
+      genderIdentity === gender ||
+      (gender === 'OTHER' && (genderIdentity === 'NON_BINARY' || genderIdentity === 'PREFER_NOT_TO_SAY'));
+    if (!agrees) {
+      ctx.addIssue({ code: 'custom', path: ['genderIdentity'], message: 'genderIdentity must agree with gender' });
+    }
   }
 }
 
@@ -478,7 +574,7 @@ export type ExternalCreditView = z.infer<typeof ExternalCreditView>;
 
 // Q1.9 (QA F-04): the marketplace is adult-only until kid accounts ship —
 // a 12-year-old profile was accepted and then silently invisible. Enforced
-// at the boundary, like KID_TALENT is refused in SetRoleInput.
+// at the boundary, like a child's account type (Parent / guardian is not open).
 export const TALENT_MIN_AGE_YEARS = 18;
 export const TALENT_MAX_AGE_YEARS = 100;
 export function isAdultDob(iso: string, now: Date = new Date()): boolean {
@@ -537,6 +633,8 @@ export const TalentProfileFields = z.object({
   ...CompCardAttributeFields,
   // Talent profile phase (B1).
   ...TalentProfilePhaseFields,
+  // UX phase B3a / B3b.
+  ...TalentValueListFields,
 });
 export const CreateTalentProfileInput = TalentProfileFields.superRefine(
   checkTalentProfilePhaseFields,
@@ -568,7 +666,9 @@ export const UpdateTalentProfileInput = TalentProfileFields.partial()
 export type UpdateTalentProfileInput = z.infer<typeof UpdateTalentProfileInput>;
 
 export const UpdateTalentPrivacyInput = z.object({
-  visibility: z.enum(ProfileVisibilityValues).optional(),
+  // B3a: PUBLIC, VERIFIED_PRODUCERS or HIDDEN; APPLICATIONS_ONLY for a server
+  // before B3a (src/shared/enums/value-mapping.ts).
+  visibility: z.enum(ProfileVisibilityInputValues).optional(),
   hideAge: z.boolean().optional(),
   locationPrecision: z.enum(LocationPrecisionValues).optional(),
 });
@@ -612,7 +712,9 @@ export const TALENT_SEARCH_QUERY_MAX = 60;
 export const TalentSearchQuery = z
   .object({
     category: TalentCategoryField.optional(),
-    gender: z.enum(GenderValues).optional(),
+    // B3a: any stored value. OTHER finds everyone the gender key shows as
+    // OTHER; a new value finds the talents whose genderIdentity reads it.
+    gender: z.enum(StoredGenderValues).optional(),
     governorate: z.enum(EgyptGovernorates).optional(),
     ageMin: z.coerce.number().int().min(13).max(99).optional(),
     ageMax: z.coerce.number().int().min(13).max(99).optional(),
@@ -624,6 +726,9 @@ export const TalentSearchQuery = z
       .max(TALENT_SEARCH_QUERY_MAX)
       .optional()
       .transform((v) => (v ? v : undefined)),
+    // B3a: look and level filters (exact look match; a level matches a pick
+    // on that scale ranked the rung or higher).
+    ...TalentSearchCriteriaFields,
     cursor: z.string().optional(),
     limit: z.coerce.number().int().min(1).max(50).default(20),
   })
@@ -768,7 +873,9 @@ export const TalentPublicView = z.object({
   hasBraces: z.boolean().nullable(),
   isUnionMember: z.boolean().nullable(),
   hasPassport: z.boolean().nullable(),
-  travelReadiness: z.enum(TravelReadinessValues).nullable(),
+  // B3a: the stored value, old values included (read it through
+  // coerceTravelReadiness).
+  travelReadiness: z.enum(TravelReadinessInputValues).nullable(),
   fears: z.array(z.string()),
   lookChanges: z.array(z.string()),
   // B2: owner-only. Every other audience gets the keys left out (older
@@ -785,10 +892,15 @@ export const TalentPublicView = z.object({
   //   blockedProducerIds — producer profile ids this talent blocked, so the
   //                       Block/Unblock action shows the right state.
   gender: z.enum(GenderValues).nullable().optional(),
+  // B3a, every audience: the finer answer (a stored OTHER reads
+  // PREFER_NOT_TO_SAY). Read it through viewGenderIdentity.
+  genderIdentity: z.enum(GenderIdentityValues).optional(),
   blockedProducerIds: z.array(z.string()).optional(),
   // Owner-only (P-10 Share & visibility): who can see the profile. Nullish so
   // a server that does not send it yet reads as "unknown", not a parse error.
-  visibility: z.enum(ProfileVisibilityValues).nullish(),
+  // B3a: the stored value (APPLICATIONS_ONLY included); read it through
+  // coerceProfileVisibility.
+  visibility: z.enum(ProfileVisibilityInputValues).nullish(),
   // Owner-only (P-10): the stored privacy switches. `hideAge` is the talent's
   // choice; `ageAlwaysHidden` = a minor, whose age is hidden whatever it says.
   // Nullish: an older server does not send them and the switches stay out.
@@ -821,9 +933,26 @@ export const TalentPublicView = z.object({
   waistCm: z.number().int().nullable().optional(),
   hipsCm: z.number().int().nullable().optional(),
   // B1: the effective status (a BUSY past busyUntil reads OPEN); busyUntil
-  // (`YYYY-MM-DD`) only while BUSY.
-  availabilityStatus: z.enum(AvailabilityStatusValues).optional(),
+  // (`YYYY-MM-DD`) only while BUSY. B3a servers send the new list with
+  // `availableFrom`; read both through effectiveAvailability.
+  availabilityStatus: z.enum(AvailabilityStatusInputValues).optional(),
   busyUntil: z.string().nullable().optional(),
+  // ---------------------------------------------------------------------------
+  // UX phase B3a / B3b. All optional: a server before them sends none.
+  // ---------------------------------------------------------------------------
+  // B3a, every audience that gets travelReadiness. A B3a server always sends
+  // travelGovernorates ([] by default): that is how the app knows it.
+  availableFrom: z.string().nullable().optional(),
+  travelGovernorates: z.array(z.string()).optional(),
+  build: z.enum(BodyBuildValues).nullable().optional(),
+  // B3b: inseam and shoulders keep the chest / waist / hips rule (owner,
+  // admins, verified producers); topSize follows clothingSize (every
+  // audience that reads the profile gets the stored value).
+  inseamCm: z.number().int().nullable().optional(),
+  shouldersCm: z.number().int().nullable().optional(),
+  topSize: z.enum(ClothingSizeValues).nullable().optional(),
+  // B3b: the one voice sample (AUDIO), withheld with the profile.
+  voiceSample: MediaAssetView.nullable().optional(),
   // B4, owner view: the checklist of each of the talent's tabs, in tab
   // order, and when each "answer none" section was last saved.
   readiness: z.array(TabReadinessView).optional(),

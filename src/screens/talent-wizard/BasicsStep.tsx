@@ -36,6 +36,7 @@ import { EMPTY_BASICS_DRAFT } from '@/src/lib/onboarding-progress';
 import { phoneInputToE164 } from '@/src/lib/phone-input';
 import { skillPicksForSave } from '@/src/lib/skill-picks';
 import { createTalentProfile } from '@/src/lib/talent-client';
+import { valueLabelKey } from '@/src/lib/value-lists';
 import { getTalentOnboarding, saveTalentOnboarding } from '@/src/store/onboarding';
 import { getSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { CreateTalentProfileInput } from '@/src/shared/dto/talent';
@@ -335,8 +336,8 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
         </View>
 
         {/* Gender is one exclusive choice: a segmented control (pilot A-09).
-            Two options only — the Gender enum keeps OTHER server-side, the
-            ON-SET wizard deliberately doesn't render it. */}
+            Two options only; Non-binary and Prefer not to say are in Edit
+            profile (UX phase B3a). Labels from the value lists. */}
         <FieldGroup
           label={t('wizard.basics.gender')}
           error={formErrors.errorFor('gender')}
@@ -345,9 +346,9 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
           <Segment<Gender>
             value={gender}
             onChange={setGender}
-            options={(['MALE', 'FEMALE'] as const).map((g) => ({
+            options={(['FEMALE', 'MALE'] as const).map((g) => ({
               value: g,
-              label: t(`wizard.basics.genderOptions.${g}`),
+              label: t(valueLabelKey('gender', g)),
             }))}
           />
         </FieldGroup>

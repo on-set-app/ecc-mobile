@@ -8,7 +8,7 @@ import { signupConfigFrom } from './referral-signup';
 
 // =============================================================================
 // Talent referral program client (docs/referral/CONTRACT.md §2, §3, §5).
-// POST /auth/role carries the code itself (auth-client.ts setRole).
+// POST /auth/account-type carries the code itself (auth-client.ts chooseAccountType).
 // The referral reads send this install's id as X-Device-Id (§3: the server
 // rate-limits invalid checks per device as well as per IP).
 // =============================================================================
@@ -29,7 +29,7 @@ let inFlightConfig: Promise<SignupConfig> | null = null;
 /**
  * GET /v1/public/signup-config, anonymous. Never throws: offline, an old
  * server (404) or a malformed answer read as "not required" (§2), and the
- * REFERRAL_CODE_REQUIRED error at POST /auth/role reveals the field instead.
+ * REFERRAL_CODE_REQUIRED error at POST /auth/account-type reveals the field instead.
  */
 export function loadSignupConfig(): Promise<SignupConfig> {
   if (cachedConfig && Date.now() - cachedConfig.at < SIGNUP_CONFIG_TTL_MS) {

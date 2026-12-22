@@ -33,11 +33,13 @@ The talent's side is drawn by `TalentBookingBody` (`src/screens/booking/TalentBo
 Detail shape from the UI pass. The navigation bar is hidden; the edge swipe still goes back, and Android hardware back with no history takes the same fallback as the round Back. A solid strip sits behind the status bar (`StatusBarBackdrop`), and the round buttons come first in screen-reader order.
 - **Round Back** (`DetailTopBar`) floats top-leading (`safeBack`; with no history `/(tabs)/projects`). The **round "…"** floats top-trailing while the booking is ISSUED or ACCEPTED: a menu with "Cancel booking", then the reason sheet.
 - The "booked" illustration (ACCEPTED), then the headline sentence saying where the booking stands.
-- **The ticket** (`BookingOfferCard`, static, no status pill): the head word (Offer / Booking) and reference, the role title, project · producer, the facts (shoot dates, fee, where), the producer's note and any decline / cancel / block reason.
-- "You can mark it complete after <date>" while Mark complete waits for the shoot to end.
-- One inset group: the talent (avatar, name), then each step with its date.
+- **The ticket** (`BookingOfferCard`, static, no status pill): the lead card with the head word (Offer / Booking) and reference, the role title, project · producer, the facts (shoot dates, fee, where), the producer's note and any decline / cancel / block reason.
+- "You can mark it complete after <date>" under the ticket while Mark complete waits for the shoot to end.
+- One inset group: the talent (avatar, name), then each step with its date (issued, accepted, declined, cancelled, completed).
 - **RatingSection** (COMPLETED) and the closed footnote.
-- **FloatingActionBar**: "Mark complete" on ACCEPTED (confirm sheet; disabled until the day after the last shoot day). Every other state, a closed booking, and an admin reader: no bar.
+- **FloatingActionBar**: "Mark complete" on ACCEPTED (confirm sheet; disabled until the day after the last shoot day; `bookingDetailActions` in `src/lib/detail-layout.ts`). Every other state, a closed booking, and an admin reader: no bar.
+- Project teams (B6): a producer's Mark complete and round "…" also need `BOOKING_MANAGE` on the booking's project (`getProject(booking.role.projectId)`, `projectAllows`). Until that project is read, or when the read fails, a teammate who may not manage the booking just views it. A booking with no role preview has no project to read: its actions show and the server decides. A `PROJECT_PERMISSION_DENIED` refusal re-reads both.
+- Owns the Accept confirmation sheet (talent) and the reason sheet (decline / cancel).
 
 ## States
 - Loading spinner; error block ("Couldn't load booking." + Back).

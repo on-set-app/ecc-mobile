@@ -4,12 +4,12 @@ import { nextSignedOutSinceLaunch } from './intro-gate';
 import type { SessionStatus } from './route-access';
 
 // =============================================================================
-// Intro photo screens (round 4, E1) — the "seen" flag.
+// Welcome's photo slides (B1; round 4, E1) — the "seen" flag.
 // -----------------------------------------------------------------------------
-// The intro is shown to a signed-out user on the first launch, until Skip or
-// Get Started (app/intro.tsx). Signing in does not set it, and it is never
-// cleared: signing out does not bring the photos back once dismissed. Where
-// the gate sends a signed-out user is decided in intro-gate.ts.
+// Welcome opens on slide 1 for a signed-out user on the first launch, until
+// Skip, Get started or Sign in (app/welcome.tsx). Signing in does not set it,
+// and it is never cleared: signing out does not bring slide 1 back once
+// dismissed. Which slide Welcome opens on is decided in intro-gate.ts.
 //
 // The gate (app/index.tsx) decides during render, so the flag is also held
 // in memory: hydrated behind the splash with the session, flipped at once by

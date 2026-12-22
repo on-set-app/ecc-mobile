@@ -4,7 +4,7 @@
 import { apiRequest } from './api';
 import { clearIntroVideo, getUploadUrl, relabelMedia, setIntroVideo } from './media-client';
 import { listSavedTalent } from './producer-client';
-import { saveTalent, unsaveTalent, updateTalentProfile } from './talent-client';
+import { saveTalent, searchTalent, unsaveTalent, updateTalentProfile } from './talent-client';
 
 jest.mock('./api', () => ({ apiRequest: jest.fn() }));
 jest.mock('../store/talent-types', () => ({ noteOwnTalentProfile: jest.fn() }));
@@ -85,5 +85,35 @@ describe('the new profile keys', () => {
       method: 'PATCH',
       body: { availabilityStatus: 'BUSY', busyUntil: '2027-01-15' },
     });
+  });
+});
+
+describe('UX phase B3a/B3b requests', () => {
+  it('talent search sends the look and level filters it is given', async () => {
+    await searchTalent({ gender: 'NON_BINARY', eyeColor: 'BLACK', build: 'ATHLETIC', languageLevel: 'بطلاقة' });
+    const [path] = mockApiRequest.mock.calls[0] ?? [];
+    const params = new URLSearchParams(String(path).split('?')[1]);
+    expect(params.get('gender')).toBe('NON_BINARY');
+    expect(params.get('eyeColor')).toBe('BLACK');
+    expect(params.get('build')).toBe('ATHLETIC');
+    expect(params.get('languageLevel')).toBe('بطلاقة');
+    expect(params.has('hairColor')).toBe(false);
+  });
+
+  it('the availability write carries the new fields as given', async () => {
+    const body = {
+      availabilityStatus: 'NOT_AVAILABLE' as const,
+      availableFrom: '2027-01-10',
+      travelReadiness: 'SELECTED_GOVERNORATES' as const,
+      travelGovernorates: ['Cairo' as const],
+    };
+    await updateTalentProfile(body);
+    expect(mockApiRequest).toHaveBeenCalledWith('/talents/me', { method: 'PATCH', body });
+  });
+
+  it('a voice sample asks for an AUDIO upload URL', async () => {
+    const input = { kind: 'AUDIO' as const, contentType: 'audio/mp4', sizeBytes: 500_000, purpose: 'ASSET' as const };
+    await getUploadUrl(input);
+    expect(mockApiRequest).toHaveBeenCalledWith('/media/upload-url', { method: 'POST', body: input });
   });
 });

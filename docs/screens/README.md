@@ -7,8 +7,9 @@ Every screen in the app, one doc per screen. Generated from code on 2026-07-25 (
 ```mermaid
 flowchart TD
     Start([App launch]) --> Onb[entry-onboarding]
-    Onb --> Auth[auth-join-signin]
+    Onb --> Auth[auth-signin-signup]
     Auth --> RoleSel[entry-role-select]
+    RoleSel -.->|password sign-up| Auth
     RoleSel -->|TALENT| TW[wizard-talent-onboarding] --> Tabs
     RoleSel -->|PRODUCER| PW[wizard-producer-onboarding] --> Tabs
 
@@ -32,6 +33,8 @@ flowchart TD
     PDetail --> PRoles[project-roles] --> RB[project-role-builder]
     PDetail --> PLog[project-logistics]
     PDetail --> PRev[project-review]
+    PDetail --> PTeam[project-team]
+    Projs --> PInv[project-invites]
     PDetail --> Board[applicants board<br/>New · Shortlist · Offers · Booked] -->|open| AppDetail[detail-application]
     Board -->|Offers / Booked row| Bkg
 
@@ -55,10 +58,9 @@ flowchart TD
 ### Entry & auth
 | Doc | Route | Audience |
 |---|---|---|
-| [entry-onboarding](entry-onboarding.md) | `/onboarding` | signed-out |
-| [auth-join-signin](auth-join-signin.md) | `/welcome`, `/auth/*` | signed-out (name step: new account) |
-| [entry-role-splash](entry-role-splash.md) | `/role-splash` | new user |
-| [entry-role-select](entry-role-select.md) | `/role` | new user |
+| [entry-onboarding](entry-onboarding.md) | `/welcome` | signed-out |
+| [auth-signin-signup](auth-signin-signup.md) | `/auth/*`, `/verify-email` | signed-out (name step, Verify email: new account) |
+| [entry-role-select](entry-role-select.md) | `/role` | new account (type not chosen) |
 | [wizard-talent-onboarding](wizard-talent-onboarding.md) | `/talent-onboarding` | new talent |
 | [wizard-producer-onboarding](wizard-producer-onboarding.md) | `/producer-onboarding` | new producer |
 
@@ -98,6 +100,8 @@ flowchart TD
 | [project-logistics](project-logistics.md) | `/projects/[id]/logistics` |
 | [project-review](project-review.md) | `/projects/[id]/review` |
 | [project-applications](project-applications.md) | `/projects/[id]/applications` (redirect to the board) |
+| [project-team](project-team.md) | `/projects/[id]/team` (owner and members; invitations for the owner) |
+| [project-invites](project-invites.md) | `/project-invites` (the invited producer's project invitations) |
 
 ### Public profiles & editing
 | Doc | Route | Audience |
@@ -107,14 +111,20 @@ flowchart TD
 | [profile-producer-public](profile-producer-public.md) | `/profiles/producer/[id]` | both |
 | [edit-talent-profile](edit-talent-profile.md) | `/profile-edit` | talent |
 | [profile-work-types](profile-work-types.md) | `/profile-work-types` | talent |
-| [profile-field-editors](profile-field-editors.md) | `/profile-playing-age`, `/profile-training`, `/profile-brands`, `/profile-not-open-to`, `/profile-measurements`, `/profile-intro-video` | talent |
+| [profile-field-editors](profile-field-editors.md) | `/profile-playing-age`, `/profile-training`, `/profile-brands`, `/profile-not-open-to`, `/profile-measurements`, `/profile-availability`, `/profile-intro-video` | talent |
 | [edit-producer-profile](edit-producer-profile.md) | `/producer-profile-edit` | producer |
 | [verify-producer](verify-producer.md) | `/verify-producer` | producer |
+
+### Settings: plan and agreements
+| Doc | Route | Audience |
+|---|---|---|
+| [account-plan](account-plan.md) | `/plan`, `/plan/confirm`, `/plan/updated` | both roles |
+| [account-agreements](account-agreements.md) | `/agreements` | both roles |
 
 ## Shared surfaces (not routes, but user-visible)
 
 Bottom sheets and overlays owned by screens above, documented inside them:
-ReportSheet (public profiles), InviteToApplySheet (talent public profile), TalentSearchFilterSheet (discover), BookConfirmSheet (application detail), ReasonSheet (booking detail), RoleFilterSheet (Roles), SendOfferSheet + CancelDeclineSheet (thread), MediaViewerModal (talent profile gallery), DateField sheet (forms), rating input (booking detail).
+ReportSheet (public profiles), ConsentTicks (the stored ticks on apply, project review, both offer sheets, the report sheet and the plan confirmation), InviteToApplySheet (talent public profile), TalentSearchFilterSheet (discover), BookConfirmSheet (application detail), ReasonSheet (booking detail), RoleFilterSheet (Roles), SendOfferSheet + CancelDeclineSheet (thread), MediaViewerModal (talent profile gallery), DateField sheet (forms), rating input (booking detail).
 
 ## Conventions that apply everywhere
 
