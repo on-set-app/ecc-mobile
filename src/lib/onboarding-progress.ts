@@ -1,15 +1,9 @@
 // =============================================================================
-// Talent onboarding progress (T-05).
+// Talent setup progress (T-05).
 // -----------------------------------------------------------------------------
-// The wizard kept its step and the Basics form in component state, so a
-// refresh — or, on a phone, the OS reclaiming the app — cost the user
-// everything they had typed:
-//
-//   (a) refreshing on Basics wiped date of birth, height and weight;
-//   (b) refreshing on Photos or Verify landed on Home, silently skipping the
-//       rest of onboarding with nothing offering to resume;
-//   (c) opening the wizard again asked for Basics a second time and then
-//       threw them away, because the profile already existed (409).
+// The setup's step and the Basics form are stored, so a refresh — or, on a
+// phone, the OS reclaiming the app — costs the user nothing they had typed,
+// and a setup left half-way opens where it was (src/lib/setup-flow.ts).
 //
 // This module is the pure half: the shape that gets stored, and a parser
 // that refuses to trust it. Stored JSON is the one input nobody validates —
@@ -17,32 +11,38 @@
 // =============================================================================
 
 export interface TalentBasicsDraft {
+  /** As typed; starts from the sign-up name. */
+  displayName: string;
   /** YYYY-MM-DD, or '' when unpicked. */
   dob: string;
   gender: string | null;
   governorate: string | null;
-  /** Only used when neither funnel name is available. */
-  typedName: string;
-  heightCm: string;
-  weightKg: string;
+  /** The city picked with the governorate (optional on the server). */
+  city: string | null;
   /** As typed; normalised to E.164 only when sent. */
   phone: string;
+  heightCm: string;
+  /** The playing age range, as typed: both or neither. */
+  playingAgeMin: string;
+  playingAgeMax: string;
 }
 
 export interface TalentOnboardingProgress {
-  /** Index into the wizard's step list. */
+  /** Index into TALENT_SETUP_STEPS (src/lib/setup-flow.ts). */
   step: number;
   basics: TalentBasicsDraft;
 }
 
 export const EMPTY_BASICS_DRAFT: TalentBasicsDraft = {
+  displayName: '',
   dob: '',
   gender: null,
   governorate: null,
-  typedName: '',
-  heightCm: '',
-  weightKg: '',
+  city: null,
   phone: '',
+  heightCm: '',
+  playingAgeMin: '',
+  playingAgeMax: '',
 };
 
 function asText(value: unknown): string {
@@ -56,10 +56,14 @@ function asTextOrNull(value: unknown): string | null {
 /**
  * Read stored progress, or null when there is nothing usable.
  *
- * `stepCount` clamps the step: a build that drops a wizard step must not
- * strand a returning user on an index that no longer exists. A step past the
- * end becomes the last one — the closest thing to where they were — rather
- * than dropping them back at the beginning of a form they already filled in.
+ * `stepCount` clamps the step: a build that drops a step must not strand a
+ * returning user on an index that no longer exists. A step past the end
+ * becomes the last one — the closest thing to where they were — rather than
+ * dropping them back at the beginning of a form they already filled in.
+ *
+ * A draft from the build before (`typedName`, `weightKg`) is read too: its
+ * typed name becomes the display name, and the weight, which sign-up no
+ * longer asks, is left for the profile.
  */
 export function parseProgress(
   raw: string | null | undefined,
@@ -86,25 +90,19 @@ export function parseProgress(
   return {
     step,
     basics: {
+      displayName: asText(basics.displayName) || asText(basics.typedName),
       dob: asText(basics.dob),
       gender: asTextOrNull(basics.gender),
       governorate: asTextOrNull(basics.governorate),
-      typedName: asText(basics.typedName),
-      heightCm: asText(basics.heightCm),
-      weightKg: asText(basics.weightKg),
+      city: asTextOrNull(basics.city),
       phone: asText(basics.phone),
+      heightCm: asText(basics.heightCm),
+      playingAgeMin: asText(basics.playingAgeMin),
+      playingAgeMax: asText(basics.playingAgeMax),
     },
   };
 }
 
 export function serialiseProgress(progress: TalentOnboardingProgress): string {
   return JSON.stringify(progress);
-}
-
-/** Saved UI progress can never stand in for a server-confirmed profile. */
-export function initialTalentOnboardingStep(
-  profileExists: boolean,
-  progress: TalentOnboardingProgress | null,
-): number {
-  return profileExists ? Math.max(progress?.step ?? 0, 1) : 0;
 }

@@ -200,6 +200,15 @@ export function offeredCategories(
   return [...base, ...extra] as TalentCategory[];
 }
 
+/**
+ * The categories the setup's "What do you do?" step lists, in order: the one
+ * place that list comes from. It is the design's five (TALENT_CATEGORY_CHOICES
+ * while SHOW_FIVE_TALENT_CATEGORIES is on): Actor, Model, Commercial Talent,
+ * Content Creator and Voice Talent. The kind of modeling is asked later, on
+ * the profile; Extra is never offered and a stored Extra shows as Actor.
+ */
+export const SETUP_TALENT_CATEGORIES: readonly TalentCategory[] = TALENT_CATEGORY_CHOICES;
+
 /** The "Max N" a picker states: never more than it offers. */
 export function categoryPickCap(offered: readonly string[]): number {
   return Math.min(TALENT_CATEGORIES_MAX, offered.length);

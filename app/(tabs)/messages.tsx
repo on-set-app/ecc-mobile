@@ -14,6 +14,7 @@ import {
   Avatar,
   Button,
   EmptyState,
+  KeyboardAvoider,
   ListGroupCell,
   RoundButton,
   ScreenHeader,
@@ -524,6 +525,8 @@ export default function MessagesTab() {
   return (
     <ScreenShell underTabBar>
       {header}
+      {/* The keyboard rule (DESIGN.md, Keyboard): the list stays scrollable above the keyboard. */}
+      <KeyboardAvoider>
       <FlatList
         data={load.items}
         keyExtractor={(item) => item.id}
@@ -558,6 +561,7 @@ export default function MessagesTab() {
           ) : undefined
         }
       />
+      </KeyboardAvoider>
     </ScreenShell>
   );
 }

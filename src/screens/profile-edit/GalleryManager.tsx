@@ -61,7 +61,7 @@ import { FieldLabel } from './EditSection';
 //   1. One-photo SLOT CELLS in industry order (headshot, full body, side
 //      profile, 3/4). An empty cell picks a photo; a filled one opens the
 //      photo's menu (replace, change shot type, cover, remove). Every slot
-//      upload asks the capture month first (MonthField, as PhotosStep) and
+//      upload asks the capture month first (MonthField, as the setup's portfolio step) and
 //      the server SUPERSEDES the previous same-slot photo, so we refetch.
 //   2. DIGITALS (up to 4) and NATURAL (up to 6) groups (talent profile
 //      phase, SHOT_TYPE_LIMITS): their photos plus a dashed "Add" tile while
@@ -296,7 +296,7 @@ export function GalleryManager({ phase, onCoverChanged }: Props) {
     if (result.canceled || result.assets.length === 0) return;
     const picked = result.assets[0];
 
-    // Month question BEFORE any bytes move — same gate as PhotosStep.
+    // Month question BEFORE any bytes move — same gate as the setup's portfolio step.
     setPendingShot({ shotType, uri: picked.uri, width: picked.width, height: picked.height });
   };
 

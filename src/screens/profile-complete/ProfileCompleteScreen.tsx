@@ -3,9 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   StyleSheet,
   View,
   type ScrollViewInstance,
@@ -16,6 +13,8 @@ import {
   Chip,
   FormMessage,
   Input,
+  KeyboardAvoider,
+  KeyboardScrollView,
   NativeHeader,
   ProgressBar,
   Stack,
@@ -359,12 +358,8 @@ export function ProfileCompleteScreen() {
           onPress: () => void onSave(),
         }}
       />
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
-      >
-        <ScrollView
+      <KeyboardAvoider>
+        <KeyboardScrollView
           ref={scrollRef}
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{
@@ -670,8 +665,8 @@ export function ProfileCompleteScreen() {
                 />
               </HubAccordion>
           </Stack>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardScrollView>
+      </KeyboardAvoider>
     </View>
   );
 }

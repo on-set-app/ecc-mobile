@@ -24,6 +24,7 @@ import {
   Button,
   Chip,
   EmptyState,
+  KeyboardAvoider,
   RoundButton,
   ScreenHeader,
   ScreenShell,
@@ -45,6 +46,7 @@ import { talentNameQuery } from '@/src/lib/talent-name-query';
 import { talentProfileHref } from '@/src/lib/talent-profile-route';
 import { talentCategoryLabel } from '@/src/lib/talent-types';
 import { useDebouncedValue } from '@/src/lib/use-debounced-value';
+import { verificationGateRoute } from '@/src/lib/verification-gate';
 import {
   TalentSearchFilterSheet,
   type TalentSearchFilters,
@@ -99,6 +101,8 @@ type Load =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'locked' }
+  /** A verification gate (src/lib/verification-gate): where it leads. */
+  | { status: 'gated'; route: string }
   | { status: 'error'; message: string }
   | { status: 'ready'; items: TalentSearchRow[]; nextCursor: string | null };
 
@@ -165,6 +169,14 @@ export default function DiscoverScreen() {
       // Locked state — surface explanation, not error toast.
       if (err instanceof ApiError && err.code === ERR_NOT_APPROVED) {
         setLoad({ status: 'locked' });
+        hasLoadedRef.current = true;
+        return;
+      }
+      // Verification is not part of sign-up: a producer can meet the gate
+      // here, and is led to verification instead of an error.
+      const gate = verificationGateRoute(err);
+      if (gate) {
+        setLoad({ status: 'gated', route: gate });
         hasLoadedRef.current = true;
         return;
       }
@@ -330,6 +342,23 @@ export default function DiscoverScreen() {
     );
   }
 
+  if (load.status === 'gated') {
+    const route = load.route;
+    return (
+      <ScreenShell>
+        <TalentHeader />
+        <CenteredMessage title={t('setup.gate.title')} body={t('setup.gate.discoverBody')}>
+          <Button
+            label={t('setup.gate.cta')}
+            variant="primary"
+            size="md"
+            onPress={() => router.push(route as never)}
+          />
+        </CenteredMessage>
+      </ScreenShell>
+    );
+  }
+
   if (load.status === 'error') {
     return (
       <ScreenShell>
@@ -351,6 +380,8 @@ export default function DiscoverScreen() {
 
   return (
     <ScreenShell underTabBar>
+      {/* The keyboard rule (DESIGN.md, Keyboard): the list stays scrollable above the keyboard. */}
+      <KeyboardAvoider>
       <FlatList
         // numColumns cannot change on a mounted list; the key remounts it
         // when the text size moves the grid between one and two columns.
@@ -363,6 +394,7 @@ export default function DiscoverScreen() {
         data={load.items}
         keyExtractor={(item) => item.id}
         renderItem={renderTalentCard}
+        keyboardShouldPersistTaps="handled"
         numColumns={columns}
         columnWrapperStyle={columns > 1 ? { gap: GRID_GAP } : undefined}
         scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
@@ -438,6 +470,7 @@ export default function DiscoverScreen() {
           ) : undefined
         }
       />
+      </KeyboardAvoider>
       <TalentSearchFilterSheet
         visible={filterSheetOpen}
         initial={filters}

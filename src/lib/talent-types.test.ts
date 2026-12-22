@@ -22,6 +22,7 @@ import {
   offeredCategories,
   pickOneCategory,
   PRE_SET3_TALENT_CATEGORIES,
+  SETUP_TALENT_CATEGORIES,
   SHOW_FIVE_TALENT_CATEGORIES,
   TALENT_CATEGORY_CHOICES,
   talentCategoryChoicesFor,
@@ -285,5 +286,17 @@ describe('addVoiceActing', () => {
   it('adds VOICE_OVER once', () => {
     expect(addVoiceActing(['ACTOR'])).toEqual(['ACTOR', 'VOICE_OVER']);
     expect(addVoiceActing(['VOICE_OVER'])).toEqual(['VOICE_OVER']);
+  });
+});
+
+describe('SETUP_TALENT_CATEGORIES (the setup\'s "What do you do?" list)', () => {
+  it('is the design\'s five (the picker list)', () => {
+    expect(SETUP_TALENT_CATEGORIES).toEqual(TALENT_CATEGORY_CHOICES);
+  });
+
+  it('never offers Extra, a modeling type or a legacy value', () => {
+    for (const value of ['EXTRA', 'FASHION_MODEL', 'BEAUTY_MODEL', 'FITNESS_MODEL', 'PARTS_MODEL', 'DANCER', 'SINGER', 'PRESENTER', 'PROMOTER']) {
+      expect(SETUP_TALENT_CATEGORIES).not.toContain(value);
+    }
   });
 });

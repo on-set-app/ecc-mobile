@@ -65,7 +65,7 @@ describe('category pickers offer only the 5', () => {
 
   test('every category picker takes its chips from offeredCategories', () => {
     const pickers = [
-      'app/funnel/cats.tsx',
+      'src/screens/talent-wizard/CategoriesStep.tsx',
       'app/projects/[id]/role-builder.tsx',
       'src/screens/profile-edit/WorkTypesEditor.tsx',
       'src/screens/search/RoleFilterSheet.tsx',
