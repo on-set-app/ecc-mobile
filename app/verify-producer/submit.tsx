@@ -23,7 +23,6 @@ import {
   useToast,
 } from '@/src/design/components';
 import { FIELDS_NEED_ATTENTION_KEY } from '@/src/lib/form-errors';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -183,14 +182,12 @@ function VerifyProducerScreen() {
       ) : gate.status === 'pending' ? (
         // A request in review blocks a second one: say so, nothing to do.
         <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space[4] }}>
-          <WithPageIllustration kind="production-papers">
-            <ListGroup>
-              <ListRow
-                title={t('projects.verifyBanner.pendingTitle')}
-                subtitle={t('projects.verifyBanner.pendingBody')}
-              />
-            </ListGroup>
-          </WithPageIllustration>
+          <ListGroup>
+            <ListRow
+              title={t('projects.verifyBanner.pendingTitle')}
+              subtitle={t('projects.verifyBanner.pendingBody')}
+            />
+          </ListGroup>
         </ScrollView>
       ) : (
         <SubmitFormBody form={gate.form} onPending={() => setGate({ status: 'pending' })} />
@@ -313,22 +310,20 @@ function SubmitFormBody({ form, onPending }: { form: SubmitForm; onPending: () =
         <Stack gap={8}>
           {/* The bar names the screen; the content leads with the one
               document asked for, or the one deciding sentence. */}
-          <WithPageIllustration kind="production-papers">
-            {asked.length === 1 ? (
-              <Stack gap={1}>
-                <Text variant="title3" accessibilityRole="header">
-                  {kindCopy(asked[0], 'title')}
-                </Text>
-                <Text variant="callout" tone="secondary">
-                  {kindCopy(asked[0], 'subtitle')}
-                </Text>
-              </Stack>
-            ) : (
-              <Text variant="callout" tone="secondary">
-                {t('verifyProducer.subtitle')}
+          {asked.length === 1 ? (
+            <Stack gap={1}>
+              <Text variant="title3" accessibilityRole="header">
+                {kindCopy(asked[0], 'title')}
               </Text>
-            )}
-          </WithPageIllustration>
+              <Text variant="callout" tone="secondary">
+                {kindCopy(asked[0], 'subtitle')}
+              </Text>
+            </Stack>
+          ) : (
+            <Text variant="callout" tone="secondary">
+              {t('verifyProducer.subtitle')}
+            </Text>
+          )}
 
           {offered.length > 1 ? (
             <Stack gap={2}>

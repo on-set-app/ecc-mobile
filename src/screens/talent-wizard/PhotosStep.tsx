@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 
 import { BottomBar, Button, Stack, Text, useToast } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { PlusGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { color, radius, space } from '@/src/design/tokens';
@@ -149,16 +148,14 @@ export function PhotosStep({ onContinue, onSkip, slots, onSlotsChange }: PhotosS
           gap: space[5],
         }}
       >
-        <WithPageIllustration kind="stills-camera">
-          <Stack gap={1}>
-            <Text variant="title1" accessibilityRole="header">
-              {t('wizard.photos.title')}
-            </Text>
-            <Text variant="callout" tone="secondary">
-              {t('wizard.photos.sub')}
-            </Text>
-          </Stack>
-        </WithPageIllustration>
+        <Stack gap={1}>
+          <Text variant="title1" accessibilityRole="header">
+            {t('wizard.photos.title')}
+          </Text>
+          <Text variant="callout" tone="secondary">
+            {t('wizard.photos.sub')}
+          </Text>
+        </Stack>
 
         <View style={{ flexDirection: 'row', gap: space[3] }}>
           <PhotoSlot

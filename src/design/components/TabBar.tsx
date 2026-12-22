@@ -18,7 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { MaterialSurface, useMaterialKind } from '@/components/ui/chrome-material';
-import { useMotionAllowed } from '@/hooks/use-motion-effects';
+import { useMotionAllowed } from '@/hooks/use-motion-allowed';
 import { useIsRtl } from '@/src/i18n/layout-direction-context';
 import { isTabSelected } from '@/src/lib/icon-motion';
 import { MaterialKinds } from '@/src/lib/material';
@@ -45,7 +45,7 @@ import { Text } from './Text';
 // The capsule is a MaterialSurface (`bar` tone: glass on iOS 26+, its solid
 // twin elsewhere). The selected tab sits on the lens, a warm highlight one
 // item wide that glides from tab to tab with the glass spring; with motion
-// not allowed (Reduce Motion, or Motion effects off) it jumps. Ink selects
+// not allowed (Reduce Motion on) it jumps. Ink selects
 // too: the selected item's symbol fills and its label and symbol take the
 // lens ink, so the selection never rests on the lens colour alone.
 //

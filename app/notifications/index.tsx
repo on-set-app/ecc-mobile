@@ -4,15 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, RefreshControl, View } from 'react-native';
 
 import {
+  EmptyState,
   IconBox,
   ListGroup,
   RoundButton,
-  Stack,
   Text,
   useToast,
 } from '@/src/design/components';
 import { CheckGlyph } from '@/src/design/icons/glyphs';
-import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { size, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -188,15 +187,7 @@ function NotificationsScreen() {
       {/* C2: while notifications are off, say so above the feed. */}
       <NotificationsOffTip placement={TipPlacements.Inbox} />
       {load.status === 'ready' && load.items.length === 0 ? (
-        <Stack gap={2} style={{ alignItems: 'center', paddingVertical: space[12], paddingHorizontal: space[2] }}>
-          <StateIllustration kind="quiet-on-set" />
-          <Text variant="headline" align="center">
-            {t('notifications.empty')}
-          </Text>
-          <Text variant="callout" tone="secondary" align="center">
-            {t(isProducer ? 'notifications.emptyHintProducer' : 'notifications.emptyHint')}
-          </Text>
-        </Stack>
+        <EmptyState message={t(isProducer ? 'notifications.emptyHintProducer' : 'notifications.emptyHint')} />
       ) : load.status === 'ready' ? (
         groupByAge(load.items).map((group) => (
           <ListGroup key={group.key} header={t(`notifications.group.${group.key}`)}>

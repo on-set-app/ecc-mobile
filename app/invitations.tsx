@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
-import { Button, ScreenHeader, ScreenShell } from '@/src/design/components';
+import { EmptyState, ScreenHeader, ScreenShell } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -12,7 +12,6 @@ import { listMyInvitations } from '@/src/lib/invitation-client';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
-  EmptyMessage,
   InvitationCard,
   useDeclineInvitation,
 } from '@/src/screens/my-application/rows';
@@ -104,23 +103,18 @@ function InvitationsScreen() {
             <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
           </View>
         ) : load.status === 'error' ? (
-          <EmptyMessage title={t('applications.errors.load')} body={load.message}>
-            <Button
-              label={t('common.retry')}
-              variant="secondary"
-              size="md"
-              onPress={() => {
+          <EmptyState
+            message={load.message}
+            action={{
+              label: t('common.retry'),
+              onPress: () => {
                 setLoad({ status: 'loading' });
                 void refresh();
-              }}
-            />
-          </EmptyMessage>
-        ) : load.items.length === 0 ? (
-          <EmptyMessage
-            illustrated
-            title={t('applications.invitationsEmpty')}
-            body={t('applications.invitationsEmptyHint')}
+              },
+            }}
           />
+        ) : load.items.length === 0 ? (
+          <EmptyState message={t('applications.invitationsEmptyHint')} />
         ) : (
           load.items.map((invite) => (
             <InvitationCard

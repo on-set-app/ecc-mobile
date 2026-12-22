@@ -1,28 +1,38 @@
-import { View } from 'react-native';
+import { Text } from 'react-native';
 
-import { Text } from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
+import { WELCOME_MEDIA } from '@/src/design/intro-scrim';
+import { color, latinFontFamily } from '@/src/design/tokens';
 
 // -----------------------------------------------------------------------------
-// Wordmark — "ON-SET", always LTR, the hyphen drawn as an amber bar (a fill,
-// never amber text). Leads the signed-out entry screen (/welcome).
+// Wordmark — "ON-SET." in white with an amber full stop, on a photo (Welcome).
+// Always left to right, in Inter, in both languages: it is a logo, so screen
+// readers hear it once as "ON-SET".
 // -----------------------------------------------------------------------------
+
+const SIZE = 27;
+const LINE = 33;
+const TRACKING = -1.6;
+/** A logo grows a little with Dynamic Type, never enough to crowd Skip. */
+const MAX_SCALE = 1.3;
+
 export function Wordmark() {
-  const theme = useTheme();
   return (
-    <View
-      accessible
-      accessibilityRole="header"
+    <Text
       accessibilityLabel="ON-SET"
-      style={{ direction: 'ltr', flexDirection: 'row', alignItems: 'center', gap: 3 }}
+      maxFontSizeMultiplier={MAX_SCALE}
+      style={{
+        fontFamily: latinFontFamily('700'),
+        fontSize: SIZE,
+        lineHeight: LINE,
+        letterSpacing: TRACKING,
+        color: color.onMedia.primary,
+        writingDirection: 'ltr',
+        textShadowColor: 'rgba(0, 0, 0, 0.33)',
+        textShadowOffset: { width: 0, height: 2 },
+        textShadowRadius: 16,
+      }}
     >
-      <Text variant="title3" weight="700" style={{ letterSpacing: 1.5, writingDirection: 'ltr' }}>
-        ON
-      </Text>
-      <View style={{ width: 9, height: 3, borderRadius: 1, backgroundColor: theme.accent }} />
-      <Text variant="title3" weight="700" style={{ letterSpacing: 1.5, writingDirection: 'ltr' }}>
-        SET
-      </Text>
-    </View>
+      ON-SET<Text style={{ color: WELCOME_MEDIA.wordmarkStop }}>.</Text>
+    </Text>
   );
 }

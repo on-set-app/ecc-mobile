@@ -51,7 +51,6 @@ export const API_ERROR_CODE_COPY: Readonly<Record<string, string>> = {
   // still gets THREAD_BLOCKED). Neutral: the lock bar's own line.
   THREAD_CLOSED: THREAD_LOCK_COPY_KEYS.closed,
   TALENT_BLOCK_LIMIT: 'block.errors.limit',
-  SAVED_SEARCH_LIMIT: 'savedSearches.errors.limit',
   // Round 4 set 3 (§3.2/§3.3). A form places PROJECT_TYPE_INVALID under its
   // type field (project-save-error.ts); this is the line anywhere else.
   PROJECT_TYPE_INVALID: 'projects.typePicker.errors.invalid',

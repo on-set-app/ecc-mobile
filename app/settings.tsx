@@ -6,18 +6,13 @@ import {
   ListGroup,
   ListRow,
   useConfirmSheet,
-  useGlassAllowed,
   useToast,
 } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
-import { useMotionEffectsSwitch } from '@/hooks/use-motion-effects';
-import { useAccessibilitySettings } from '@/hooks/use-accessibility-settings';
 import { useTheme, useThemePreference } from '@/src/design/theme';
 import { setAppLocale, type AppLocale } from '@/src/i18n';
 import { ApiError, apiRequest } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isDarkModeOn, preferenceForDarkMode } from '@/src/lib/dark-mode-switch';
-import { motionEffectsState, MotionEffectsStates } from '@/src/lib/motion';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { signOutToWelcome } from '@/src/lib/sign-out';
@@ -29,7 +24,6 @@ import { SettingsPage } from '@/src/screens/settings/SettingsPage';
 import { usePushSwitch } from '@/src/screens/settings/use-push-switch';
 import { useVerificationLineKey } from '@/src/screens/settings/use-verification-line';
 import { Roles } from '@/src/shared/enums';
-import { setMotionEffects } from '@/src/store/motion-effects';
 import { useSession } from '@/src/store/session';
 
 // =============================================================================
@@ -56,11 +50,6 @@ import { useSession } from '@/src/store/session';
 //                           (src/lib/dark-mode-switch.ts, theme-preference).
 //                           Second line On / Off, shown only: the switch
 //                           already announces its state.
-//   Motion effects        — the switch (src/store/motion-effects.ts): off,
-//                           backgrounds stand still and there is no ripple,
-//                           enter animation or gliding lens. The system
-//                           Reduce Motion setting does the same whatever the
-//                           switch says; the second line says which applies.
 //   Privacy & security    — /privacy (visibility and blocks for talent,
 //                           safety for both).
 //   Identity verification — the account's state, from the same sources as
@@ -101,29 +90,6 @@ function SettingsScreen() {
     t(locale === 'en' ? 'settings.languageEnglish' : 'settings.languageArabic');
 
   const darkMode = isDarkModeOn(theme.scheme);
-
-  // ---------------------------------------------------------------------------
-  // Motion effects
-  // ---------------------------------------------------------------------------
-  const motionEffects = useMotionEffectsSwitch();
-  const { reduceMotion } = useAccessibilitySettings();
-  const motionState = motionEffectsState({ motionEffects, reduceMotion });
-  // Name Liquid Glass only where glass is really drawn (not on Android, older
-  // iOS, or under Reduce Transparency / Increase Contrast).
-  const glass = useGlassAllowed();
-  const motionSubtitle = t(
-    motionState === MotionEffectsStates.On
-      ? glass
-        ? 'settings.motionEffectsOnGlass'
-        : 'settings.motionEffectsOn'
-      : motionState === MotionEffectsStates.SystemReduced
-        ? 'settings.motionEffectsSystem'
-        : 'settings.motionEffectsOff',
-  );
-  const onMotionEffectsChange = (next: boolean) => {
-    void setMotionEffects(next);
-    toast.showInfo(t(next ? 'settings.motionEffectsEnabled' : 'settings.motionEffectsDisabled'));
-  };
 
   // ---------------------------------------------------------------------------
   // Delete account
@@ -180,90 +146,81 @@ function SettingsScreen() {
 
   return (
     <SettingsPage title={t('settings.title')} onBack={() => safeBack(router, '/(tabs)')}>
-      <WithPageIllustration kind="mixer">
-        <ListGroup>
-          <ListRow
-            icon="person.fill"
-            title={t('settings.profileAccount')}
-            subtitle={t('settings.profileAccountHint')}
-            onPress={() => go(isProducer ? '/producer-profile-edit' : '/profile-edit')}
-          />
-          {pushSwitch.state.kind === 'ready' ? (
-            <PrivacySwitchRow
-              icon="bell"
-              title={t('settings.notifications')}
-              hint={t('settings.pushHint')}
-              value={pushSwitch.state.pushEnabled}
-              disabled={pushSwitch.state.saving}
-              onValueChange={pushSwitch.change}
-            />
-          ) : null}
-          <ListRow
-            icon={pushSwitch.state.kind === 'ready' ? 'iphone' : 'bell'}
-            title={t(pushSwitch.state.kind === 'ready' ? 'notifTip.settingsRow' : 'settings.notifications')}
-            subtitle={notificationsLine}
-            onPress={() => go('/notification-tiers')}
-          />
-          <ListRow
-            icon="globe"
-            title={t('settings.language')}
-            subtitle={languageName(lang)}
-            chevron={false}
-            accessibilityHint={t('settings.languageHint', { language: languageName(otherLocale) })}
-            onPress={() => void setAppLocale(otherLocale)}
-          />
+      <ListGroup>
+        <ListRow
+          icon="person.fill"
+          title={t('settings.profileAccount')}
+          subtitle={t('settings.profileAccountHint')}
+          onPress={() => go(isProducer ? '/producer-profile-edit' : '/profile-edit')}
+        />
+        {pushSwitch.state.kind === 'ready' ? (
           <PrivacySwitchRow
-            icon="moon"
-            title={t('settings.darkMode')}
-            subtitle={t(darkMode ? 'settings.on' : 'settings.off')}
-            value={darkMode}
-            onValueChange={(next) => setPreference(preferenceForDarkMode(next))}
+            icon="bell"
+            title={t('settings.notifications')}
+            hint={t('settings.pushHint')}
+            value={pushSwitch.state.pushEnabled}
+            disabled={pushSwitch.state.saving}
+            onValueChange={pushSwitch.change}
           />
-          <PrivacySwitchRow
-            icon="sparkles"
-            title={t('settings.motionEffects')}
-            hint={motionSubtitle}
-            value={motionEffects}
-            onValueChange={onMotionEffectsChange}
-          />
-          <ListRow
-            icon="lock"
-            title={t('settings.privacySecurity')}
-            subtitle={t(isProducer ? 'settings.privacySecurityHintProducer' : 'settings.privacySecurityHint')}
-            onPress={() => go('/privacy')}
-          />
-          <ListRow
-            icon="checkmark.seal.fill"
-            title={t('settings.verification')}
-            subtitle={t(verificationLine ?? 'settings.verificationHint')}
-            onPress={() => go(isProducer ? VERIFY_PRODUCER_ROUTE : VERIFY_IDENTITY_ROUTE)}
-          />
-          <ListRow
-            icon="questionmark.circle"
-            title={t('settings.support')}
-            subtitle={t('settings.supportHint')}
-            onPress={() => go('/support')}
-          />
-          <ListRow
-            icon="doc.text"
-            title={t('settings.termsPrivacy')}
-            subtitle={t('settings.termsPrivacyHint')}
-            onPress={() => go('/legal?tab=terms')}
-          />
-          {/* Every tick and legal acceptance given since sign-up (contract B5, read-only). */}
-          <ListRow
-            icon="checkmark.circle"
-            title={t('consents.list.title')}
-            onPress={() => go('/agreements')}
-          />
-          <ListRow
-            icon="rectangle.portrait.and.arrow.right"
-            title={t('settings.signOut')}
-            subtitle={t('settings.signOutHint')}
-            onPress={() => go('/sign-out')}
-          />
-        </ListGroup>
-      </WithPageIllustration>
+        ) : null}
+        <ListRow
+          icon={pushSwitch.state.kind === 'ready' ? 'iphone' : 'bell'}
+          title={t(pushSwitch.state.kind === 'ready' ? 'notifTip.settingsRow' : 'settings.notifications')}
+          subtitle={notificationsLine}
+          onPress={() => go('/notification-tiers')}
+        />
+        <ListRow
+          icon="globe"
+          title={t('settings.language')}
+          subtitle={languageName(lang)}
+          chevron={false}
+          accessibilityHint={t('settings.languageHint', { language: languageName(otherLocale) })}
+          onPress={() => void setAppLocale(otherLocale)}
+        />
+        <PrivacySwitchRow
+          icon="moon"
+          title={t('settings.darkMode')}
+          subtitle={t(darkMode ? 'settings.on' : 'settings.off')}
+          value={darkMode}
+          onValueChange={(next) => setPreference(preferenceForDarkMode(next))}
+        />
+        <ListRow
+          icon="lock"
+          title={t('settings.privacySecurity')}
+          subtitle={t(isProducer ? 'settings.privacySecurityHintProducer' : 'settings.privacySecurityHint')}
+          onPress={() => go('/privacy')}
+        />
+        <ListRow
+          icon="checkmark.seal.fill"
+          title={t('settings.verification')}
+          subtitle={t(verificationLine ?? 'settings.verificationHint')}
+          onPress={() => go(isProducer ? VERIFY_PRODUCER_ROUTE : VERIFY_IDENTITY_ROUTE)}
+        />
+        <ListRow
+          icon="questionmark.circle"
+          title={t('settings.support')}
+          subtitle={t('settings.supportHint')}
+          onPress={() => go('/support')}
+        />
+        <ListRow
+          icon="doc.text"
+          title={t('settings.termsPrivacy')}
+          subtitle={t('settings.termsPrivacyHint')}
+          onPress={() => go('/legal?tab=terms')}
+        />
+        {/* Every tick and legal acceptance given since sign-up (contract B5, read-only). */}
+        <ListRow
+          icon="checkmark.circle"
+          title={t('consents.list.title')}
+          onPress={() => go('/agreements')}
+        />
+        <ListRow
+          icon="rectangle.portrait.and.arrow.right"
+          title={t('settings.signOut')}
+          subtitle={t('settings.signOutHint')}
+          onPress={() => go('/sign-out')}
+        />
+      </ListGroup>
 
       {/* Alone and red, with no chevron: it opens a confirmation, not a page. */}
       <ListGroup>

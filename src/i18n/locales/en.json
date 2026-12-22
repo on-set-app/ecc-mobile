@@ -16,8 +16,8 @@
     },
     "notFoundScreen": {
       "title": "This page doesn't exist",
-      "body": "The link may be old, or the page was moved. Go back, or start again from home.",
-      "home": "Go home"
+      "home": "Go home",
+      "message": "The link may be old, or the page was moved."
     },
     "continue": "Continue",
     "back": "Back",
@@ -145,9 +145,6 @@
       "notPast": "The application deadline must be today or later."
     }
   },
-  "locale": {
-    "toggle": "العربية"
-  },
   "auth": {
     "signup": {
       "title": "What's your name?",
@@ -168,7 +165,7 @@
         "body": "Get discovered for your talent, wherever you are in Egypt."
       },
       "slide2": {
-        "title": "Some are what's missing",
+        "title": "Some are what’s missing",
         "body": "Explore film, advertising, modeling and creative projects across Egypt."
       },
       "slide3": {
@@ -1321,7 +1318,6 @@
   "explore": {
     "subtitle": "Roles open right now. Tap any to see details and apply.",
     "empty": "No open roles right now. Check back soon.",
-    "emptyHint": "New casting calls land here as producers publish them.",
     "emptyRefresh": "Refresh",
     "errorLoad": "Couldn't load castings.",
     "retry": "Try again",
@@ -1522,8 +1518,8 @@
     "submitted": {
       "title": "Sent for review",
       "body": "Your casting call is in review. It's usually reviewed within a few hours — we'll notify you as soon as it's live.",
-      "home": "Back to projects",
-      "viewProject": "View project"
+      "viewProject": "View project",
+      "heading": "Project submitted"
     },
     "needsYou": {
       "title": "Needs you",
@@ -1606,10 +1602,7 @@
       "roleCount_one": "{{count}} role",
       "roleCount_other": "{{count}} roles"
     },
-    "empty": {
-      "title": "Post your first project",
-      "subtitle": "Talent finds work through the projects you publish here."
-    },
+    "empty": "No projects yet.",
     "verifyBanner": {
       "title": "Verify your account to publish",
       "body": "Casting calls only go live after our team verifies your producer account.",
@@ -1709,10 +1702,7 @@
       "header": "Roles ({{count}})",
       "addCta": "Add role",
       "addFirstCta": "Add the first role",
-      "empty": {
-        "title": "No roles yet",
-        "subtitle": "The first role makes your project ready to publish."
-      },
+      "empty": "No roles yet.",
       "reviewCta": "Review & submit",
       "reviewSoon": "Review and submit lands in the next update.",
       "delete": {
@@ -2086,11 +2076,9 @@
     "myTitle": "My applications",
     "subtitle": "Tap any to revisit the role.",
     "myEmpty": "You haven't applied to any roles yet.",
-    "myEmptyHint": "Browse projects to find your next casting.",
     "segmentApplications": "Applications",
     "sectionInProgress": "In progress",
     "sectionClosed": "Closed",
-    "invitationsEmpty": "No invitations right now.",
     "invitationsEmptyHint": "When a producer invites you to a role, it appears here.",
     "emptyForProducer": "No applications yet for this project.",
     "applyCta": "Apply for this role",
@@ -2268,10 +2256,8 @@
       "offers": "Offers"
     },
     "segmentEmpty": "No applications in this state.",
-    "segmentEmptyHint": "Choose All to see every application.",
     "showMore": "Show more",
     "segmentOlder": "Nothing here among your recent applications.",
-    "segmentOlderHint": "Older applications may have some.",
     "loadOlder": "Check older applications",
     "archivedProjectHint": "This project is archived, so shortlisting and offers wait until it is live again."
   },
@@ -2518,9 +2504,8 @@
       "createdWithPin": "Link copied. Send the PIN separately: {{pin}}",
       "movedTo": "{{name}}, now number {{position}}",
       "entryLimit": "A link can show up to {{count}} people.",
-      "noShortlistTitle": "Shortlist someone first",
-      "noShortlistBody": "A client link shares the people you shortlisted on a role.",
-      "noPeople": "No one has applied to this role yet."
+      "noPeople": "No one has applied to this role yet.",
+      "noShortlist": "A client link shows the people you shortlist on a role, so shortlist someone first."
     },
     "errors": {
       "load": "Couldn't load your client links. Try again.",
@@ -2647,7 +2632,8 @@
     "accepted": {
       "title": "You're booked.",
       "body": "The producer can now share the shoot plan. Agree all the commercial terms directly.",
-      "viewShoot": "View shoot details"
+      "viewShoot": "View shoot details",
+      "heading": "Offer accepted"
     },
     "referenceLabel": "Reference",
     "replyByPassedTalent": "The day has passed. You can still answer.",
@@ -2700,7 +2686,6 @@
   },
   "notifications": {
     "title": "Notifications",
-    "empty": "No notifications yet",
     "emptyHint": "Updates on your applications and bookings will show up here.",
     "unreadSubtitle": "{{count}} unread",
     "markAllRead": "Mark all read",
@@ -2724,19 +2709,9 @@
     "searchPlaceholder": "Search people, projects or messages",
     "searchClear": "Clear search",
     "empty": "No conversations yet",
-    "emptyHint": "When a producer shortlists you, the conversation lands here.",
-    "emptySearch": {
-      "title": "No results for “{{query}}”",
-      "hint": "Try a name, a project or a word from the chat."
-    },
-    "emptyUnread": {
-      "title": "You're all caught up",
-      "hint": "Conversations with new messages show up here."
-    },
-    "emptyPinned": {
-      "title": "No pinned conversations",
-      "hint": "Press and hold a conversation to pin it to the top."
-    },
+    "emptySearch": "No results for “{{query}}”",
+    "emptyUnread": "You're all caught up",
+    "emptyPinned": "No pinned conversations",
     "unreadSubtitle": "{{count}} unread",
     "markAllRead": {
       "cta": "Mark all as read",
@@ -2814,7 +2789,6 @@
       "title": "Actions",
       "a11y": "Applicant actions"
     },
-    "emptyHintProducer": "Shortlist an applicant to start a conversation.",
     "emptyThreadHintProducer": "Introduce the role and check their availability.",
     "emptyThreadHintTalent": "You've been shortlisted. Say hello or ask about the shoot.",
     "today": "Today",
@@ -2845,12 +2819,9 @@
     "subtitle": "Browse talents on ON-SET.",
     "empty": {
       "noResults": "No talents match these filters.",
-      "hint": "Try removing one to widen the pool.",
       "clearFilters": "Clear filters",
       "noTalents": "No talent profiles yet.",
-      "checkBack": "Check back as new talents join ON-SET.",
-      "noNameMatch": "No one by that name.",
-      "noNameMatchHint": "Check the spelling, or clear the search."
+      "noNameMatch": "No one by that name."
     },
     "locked": {
       "title": "Talent search opens after your first project",
@@ -3101,7 +3072,8 @@
     },
     "applied": {
       "body": "Follow it in My applications. The producer's answer shows there too.",
-      "viewApplications": "View applications"
+      "viewApplications": "View applications",
+      "heading": "Application submitted"
     }
   },
   "talent": {
@@ -3136,13 +3108,6 @@
     "language": "Language",
     "languageArabic": "العربية",
     "languageEnglish": "English",
-    "motionEffects": "Motion effects",
-    "motionEffectsOn": "On",
-    "motionEffectsOnGlass": "On · Liquid Glass",
-    "motionEffectsOff": "Reduced · still backgrounds",
-    "motionEffectsSystem": "Reduced by your device's Reduce Motion setting",
-    "motionEffectsEnabled": "Motion effects enabled",
-    "motionEffectsDisabled": "Reduced motion enabled",
     "signOut": "Sign out",
     "deleteAccount": "Delete my account",
     "deleteConfirmTitle": "Delete your account?",
@@ -3420,56 +3385,6 @@
     "undo": "Undo",
     "browse": "Browse roles"
   },
-  "savedSearches": {
-    "segRoles": "Roles",
-    "segSearches": "Searches",
-    "allRoles": "All roles",
-    "saveSearch": "Save search",
-    "saveSearchA11y": "Save this search and get alerts",
-    "frequency": {
-      "instantRow": "Instant alerts",
-      "dailyRow": "Daily summary",
-      "offRow": "Alerts off",
-      "instant": "Instant",
-      "instantHint": "As soon as a role is posted",
-      "daily": "Daily summary",
-      "dailyHint": "One message at 9 AM",
-      "off": "Off"
-    },
-    "newCount_one": "{{count}} new",
-    "newCount_other": "{{count}} new",
-    "optionsA11y": "Search options",
-    "menuEdit": "Edit alert",
-    "menuDelete": "Delete search",
-    "deleted": "Search deleted",
-    "showing": "Showing: {{name}}",
-    "emptyTitle": "No saved searches",
-    "emptyBody": "Save a search to get alerts for new roles.",
-    "emptyAction": "Search roles",
-    "footnote": "Change alert frequency any time. We never alert you about paid placements; there aren't any.",
-    "sheet": {
-      "titleNew": "Save search",
-      "titleEdit": "Edit search",
-      "save": "Save",
-      "name": "Name",
-      "alerts": "Alerts",
-      "pushNotice": "Push alerts need notifications on.",
-      "pushTurnOn": "Turn on",
-      "deleteCta": "Delete search",
-      "deleteTitle": "Delete this search?",
-      "deleteBody": "You'll stop getting alerts for {{name}}.",
-      "saved": "Search saved",
-      "updated": "Alert updated",
-      "open": "Open"
-    },
-    "errors": {
-      "load": "Couldn't load your saved searches.",
-      "save": "Couldn't save the search. Try again.",
-      "delete": "Couldn't delete the search. Try again.",
-      "limit": "You've saved as many searches as you can. Delete one to save another.",
-      "missing": "This search isn't saved any more."
-    }
-  },
   "search": {
     "title": "Roles",
     "allRoles": "All roles",
@@ -3508,10 +3423,8 @@
       "error": "Could not update your saved roles. Try again."
     },
     "truncated": "That's the end of your best matches. Switch to Newest to see older roles.",
-    "emptyDrafts": "No saved roles yet",
-    "emptyDraftsHint": "Tap the bookmark on any role to keep it here. We'll remind you before it closes.",
+    "emptyDrafts": "No saved roles yet.",
     "emptyFiltered": "Nothing matches those filters",
-    "emptyFilteredHint": "Try widening the search or clearing a filter or two.",
     "clearFilters": "Clear filters",
     "filters": {
       "title": "Filters",
@@ -3532,7 +3445,6 @@
       "apply": "Apply filters"
     },
     "emptyQuery": "Nothing matches “{{query}}”",
-    "emptyQueryHint": "Try a shorter or different word.",
     "clearSearch": "Clear search",
     "savedRoles": "Saved roles",
     "segment": {
@@ -3871,8 +3783,7 @@
     "saveA11y": "Save {{name}}",
     "list": {
       "title": "Saved talent",
-      "emptyTitle": "No saved talent yet",
-      "emptyBody": "Tap the bookmark on a profile to keep it here.",
+      "emptyTitle": "No saved talent yet.",
       "browse": "Browse talent",
       "remove": "Remove from saved",
       "removed": "Removed {{name}} from saved"

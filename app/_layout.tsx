@@ -31,6 +31,7 @@ import { ThemePreferenceProvider, useTheme } from '@/src/design/theme';
 import { color, fontFamilyFor } from '@/src/design/tokens';
 import { setAccountTypeRequiredHandler } from '@/src/lib/account-type-required';
 import { hydrateIntroSeen, noteSessionStatus } from '@/src/lib/intro';
+import { clearLegacyMotionEffects } from '@/src/lib/legacy-motion-effects';
 import { clearLegacyTakes } from '@/src/lib/legacy-takes-device';
 import { NOTIFICATION_PRIMER_ROUTE, isPrimerMoment } from '@/src/lib/notification-primer';
 import { useAppBadgeSync } from '@/src/lib/use-app-badge-sync';
@@ -46,7 +47,6 @@ import {
   hydrateProducerAccountTypes,
   refreshProducerAccountTypes,
 } from '@/src/store/producer-account-types';
-import { hydrateMotionEffects } from '@/src/store/motion-effects';
 import { hydrateProjectTypes, refreshProjectTypes } from '@/src/store/project-types';
 import { refreshPublicFeatures } from '@/src/store/public-features';
 import { hydrateSkillTaxonomy, refreshSkillTaxonomy } from '@/src/store/skill-taxonomy';
@@ -119,8 +119,6 @@ function RootLayoutInner() {
       hydrateIntroSeen(),
       // B1: "Verify your email" still offered after a password sign-up here.
       hydrateEmailVerifyOffer(),
-      // The Motion effects switch, so the first screen enters (or not) as set.
-      hydrateMotionEffects(),
     ]).then(() => setSessionReady(true));
     // The network check never holds the splash; it waits for the local read
     // itself and keeps the current copy on any failure.
@@ -155,8 +153,13 @@ function RootLayoutInner() {
 
   // Old builds left recorded self-tape takes on the device. Delete them once
   // per launch, after the first frame so startup never waits on the disk.
+  // Old builds also stored an in-app Motion effects switch; motion follows
+  // only the system Reduce Motion setting now, so its key goes too.
   useEffect(() => {
-    const timer = setTimeout(clearLegacyTakes, 0);
+    const timer = setTimeout(() => {
+      clearLegacyTakes();
+      void clearLegacyMotionEffects();
+    }, 0);
     return () => clearTimeout(timer);
   }, []);
 
@@ -357,7 +360,6 @@ function RootStack() {
       <Stack.Screen name="projects/[id]/applications" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="applications/[id]" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="applications/[id]/notes" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="saved-searches/edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="projects/[id]/client-links/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="projects/[id]/client-links" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/team" options={{ animation: forwardAnimation }} />
@@ -406,6 +408,9 @@ function RootStack() {
       <Stack.Screen name="tapes/[...rest]" options={{ animation: 'none' }} />
       <Stack.Screen name="tape-requests/index" options={{ animation: 'none' }} />
       <Stack.Screen name="tape-requests/[...rest]" options={{ animation: 'none' }} />
+      {/* Retired saved-search links: redirects to Saved roles, no screen of their own. */}
+      <Stack.Screen name="saved-searches/index" options={{ animation: 'none' }} />
+      <Stack.Screen name="saved-searches/[...rest]" options={{ animation: 'none' }} />
       {/* Retired plan links (plans are hidden): redirects to Settings, no screen of their own. */}
       <Stack.Screen name="plan/index" options={{ animation: 'none' }} />
       <Stack.Screen name="plan/[...rest]" options={{ animation: 'none' }} />

@@ -1,20 +1,18 @@
 # Saved roles (talent)
 
-**Route:** `/saved` · **File:** `app/saved.tsx` (Searches: `src/screens/saved/SavedSearchesSegment.tsx`)
+**Route:** `/saved` · **File:** `app/saved.tsx`
 **Who sees it:** signed-in talent. A pushed screen; Back returns to Roles (or lands there on a cold start).
 
 ## Purpose
-The roles the talent bookmarked, and their saved searches.
+The roles the talent bookmarked.
 
 ## Entry points
 - The Saved roles round button in the Roles tab's header.
-- `?seg=searches`: the saved-search match notification and the "Open" action after saving a search.
+- Retired saved-search links and notices (`SAVED_SEARCH_MATCH`, `/saved?seg=searches`, `/saved-searches/*`) land here (`src/lib/notice-route.ts`, `app/saved-searches/*`).
 
 ## UI structure
 - **Header in the page**: round Back and "Saved roles".
-- `Segment`: Roles / Searches.
 - **Roles**: newest save first, as tiles in two columns (`RoleTile`); then a "Closed" header with "Remove all" and the closed roles, labelled, never hidden. Unsaving (the tile's bookmark) turns the tile into an Undo line.
-- **Searches**: the saved searches, each opening the Roles tab with its filters.
 
 ## States
 - Spinner; error with Retry; empty: the "next scene" art, "No saved roles yet", the hint, "Browse roles".

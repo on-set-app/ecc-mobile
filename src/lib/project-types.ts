@@ -20,7 +20,7 @@ import type {
 //   - a project's type as words and a tile (`projectTypeDisplay`),
 //   - the wizard's grouped picker (`projectTypePickerSections`),
 //   - the create/update body for an old or new server (`projectTypeFields`),
-//   - the feed and saved-search filter for an old or new server
+//   - the feed filter for an old or new server
 //     (`projectTypeFilterForServer`, `withProjectTypeFilter`).
 // No React, no native modules.
 // =============================================================================
@@ -199,7 +199,7 @@ export function projectTypeFields(
   return choice.legacyType ? { type: choice.legacyType } : null;
 }
 
-// --- Feed and saved-search filters --------------------------------------------------------
+// --- Feed filters --------------------------------------------------------
 
 export interface ProjectTypeFilter {
   projectType?: ProjectType;
@@ -242,8 +242,9 @@ export function withProjectTypeFilter<F extends ProjectTypeFilter>(
  *     old value is sent as one, another key as its list `legacyType`, else
  *     dropped; a group has no old equivalent and is dropped rather than sent
  *     to be refused. Safe on both servers while the seed is the identity map.
- * A saved search's old `projectType` is sent as it is to both: a new server
- * keeps its meaning (every type whose legacyType it is).
+ * An old `projectType` still applied (picked while the server was old) is
+ * sent as it is to both: a new server keeps its meaning (every type whose
+ * legacyType it is).
  */
 export function projectTypeFilterForServer<F extends ProjectTypeFilter>(
   filters: F,

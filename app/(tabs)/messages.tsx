@@ -13,6 +13,7 @@ import {
 import {
   Avatar,
   Button,
+  EmptyState,
   KeyboardAvoider,
   ListGroupCell,
   RoundButton,
@@ -26,7 +27,6 @@ import {
   useToast,
 } from '@/src/design/components';
 import { PushPinGlyph, ReadAllGlyph } from '@/src/design/icons/glyphs';
-import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { color, radius, size, space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
@@ -38,7 +38,7 @@ import { useBookingDataChanged } from '@/src/lib/booking-data-events';
 import {
   applyPinFields,
   INBOX_TABS,
-  inboxEmptyCopy,
+  inboxEmptyKey,
   inboxPageFailure,
   inboxQuery,
   inboxRowStatusKey,
@@ -130,9 +130,7 @@ export default function MessagesTab() {
   const router = useRouter();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
-  // The inbox is shared by both roles, so the empty state has to know who is
-  // looking — the talent copy ("when a producer shortlists you…") is wrong
-  // advice for a producer.
+  // The inbox is shared by both roles; closed threads read by who is looking.
   const session = useSession();
   const isProducer =
     session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
@@ -520,7 +518,7 @@ export default function MessagesTab() {
     );
   }
 
-  const empty = inboxEmptyCopy(tab, search, isProducer);
+  const emptyKey = inboxEmptyKey(tab, search);
   const query = threadSearchParam(search) ?? '';
   const pageFailed = failedCursor !== null && failedCursor === load.nextCursor;
 
@@ -549,25 +547,7 @@ export default function MessagesTab() {
         initialNumToRender={INITIAL_NUM_TO_RENDER}
         windowSize={WINDOW_SIZE}
         ListEmptyComponent={
-          <View
-            style={{
-              flex: 1,
-              alignItems: 'center',
-              justifyContent: 'center',
-              paddingHorizontal: space[6],
-              paddingVertical: space[12],
-            }}
-          >
-            <Stack gap={2} style={{ alignItems: 'center' }}>
-              <StateIllustration kind="quiet-on-set" />
-              <Text variant="headline" align="center">
-                {t(empty.titleKey, { query: isolate(query) })}
-              </Text>
-              <Text variant="callout" tone="secondary" align="center">
-                {t(empty.hintKey)}
-              </Text>
-            </Stack>
-          </View>
+          <EmptyState variant="inline" message={t(emptyKey, { query: isolate(query) })} />
         }
         ListFooterComponent={
           loadingMore ? (

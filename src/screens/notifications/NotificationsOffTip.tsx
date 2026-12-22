@@ -17,10 +17,9 @@ import { useNotificationsOffTip } from './use-notifications-off-tip';
 // NotificationsOffTip (round 4, C2) — the one shared "notifications are off"
 // tip. Renders nothing unless `decideNotificationTip` says to show.
 // -----------------------------------------------------------------------------
-// The same flat card + small tinted button as the saved-search push notice: a
-// box because the user can act on it (DESIGN.md). The headline says what the
-// user gains; the button names what it does ("Turn on notifications" / "Open
-// Settings"), never "Allow". Moment tips add "Not now", which hides that
+// A flat card with a small tinted button: a box because the user can act on
+// it (DESIGN.md). The headline says what the user gains; the button names
+// what it does ("Turn on notifications" / "Open Settings"), never "Allow". Moment tips add "Not now", which hides that
 // placement for 30 days; the inbox tip has no dismiss and stays while
 // notifications are off. Both controls are design-system Buttons, so their
 // hit areas already reach the minimum touch target.
