@@ -11,7 +11,7 @@ import {
   FormMessage,
   ListGroup,
   ListRow,
-  ProjectTypeTile,
+  Notice,
   Section,
   Stack,
   Surface,
@@ -59,7 +59,7 @@ import { formatProjectDate, formatProjectWhen } from '@/src/screens/projects/for
 import { useWizardLeaveGuard } from '@/src/screens/projects/useWizardLeaveGuard';
 import { GoLiveNote, useProjectGoLiveNote } from '@/src/screens/projects/GoLiveNote';
 import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
-import { VerifyBanner } from '@/src/screens/projects/VerifyBanner';
+import { Fact, FactsCard } from '@/src/screens/casting/FactsCard';
 import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 import { useProjectTypeDisplay } from '@/src/store/project-types';
@@ -97,10 +97,12 @@ import { useProjectTypeDisplay } from '@/src/store/project-types';
 // (decision 3) put on this step is gone; the project-type tile leads the
 // summary instead. A cover saved before stays on the server untouched.
 //
-// UI/UX step 4a: the page header, the project
-// as one card (tile, title, type, brief), Dates and location, Roles, then
-// "Before publishing" (the go-live note), and the bottom bar: the form
-// message, Submit, and "Edit details" under it. UI/UX step 7 adds its
+// The design's Review project: the page header, the project as one facts
+// card (name; type, location, dates, deadline, address; the brief), the
+// roles as icon rows, then "Before publishing" (the go-live note), and the
+// bottom bar: the form message, the tick, Submit, and "Edit details" under
+// it. The design draws a sheet over Create role; this stays a pushed page,
+// so the fix-it rows can open Edit project and come back. UI/UX step 7 adds its
 // consent tick to the bar, at the marked spot above Submit (contract B5).
 //
 // UX phase B6 (project team): Submit only for those whose permission allows
@@ -220,12 +222,16 @@ function ReviewScreen() {
     }
     setSubmitting(true);
     try {
-      await submitProject(id, { consents: castingTick.consents() });
+      const submitted = await submitProject(id, { consents: castingTick.consents() });
       // Production round 1 (decision 9): a success screen with a way home,
       // instead of the project detail four wizard screens deep. Submitted
       // is not "leaving the setup".
       allowLeave();
-      router.replace({ pathname: '/projects/[id]/submitted', params: { id } } as never);
+      // A call the server put live at once gets the design's "live" copy.
+      router.replace({
+        pathname: '/projects/[id]/submitted',
+        params: { id, ...(submitted.status === 'PUBLISHED' ? { live: '1' } : {}) },
+      } as never);
     } catch (err) {
       const blocker = err instanceof ApiError ? submitRefusalBlocker(err) : null;
       if (blocker && deadlineBlockerOf([blocker])) {
@@ -422,85 +428,62 @@ function ReviewScreen() {
           gap: space[6],
         }}
       >
-        {/* The project as one card, as the talent will meet it: the type
-            tile (decorative: the line under the title names the type), the
-            title, and the brief. A lone card: it may own glass. */}
-        <Surface glass>
-          <Stack gap={3}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-              <ProjectTypeTile type={typeDisplay.tileType} size="md" />
-              <Stack gap={1} style={{ flex: 1 }}>
-                <Text variant="title2" uiDirection>
-                  {project.title}
-                </Text>
-                <Text variant="subhead" tone="secondary">
-                  {typeDisplay.label}
-                </Text>
-              </Stack>
-            </View>
-            {project.description ? <Text variant="body">{project.description}</Text> : null}
-          </Stack>
-        </Surface>
-
+        {/* The design's one facts card: the name, then the facts, then the
+            brief. A row that blocks Submit says so in red and opens Edit
+            project. Private: the address is shown to talent only once a
+            booking is accepted (the line under the card says so). */}
         <View
           onLayout={(e) => {
             sectionY.current[REVIEW_SECTIONS.LOGISTICS] = e.nativeEvent.layout.y;
           }}
         >
-          <Section title={t('projects.review.sectionLogistics')}>
-            <ListGroup footer={t('projects.logistics.addressHint')}>
-              <ListRow
-                kind="fact"
-                title={t('projects.detail.shootDatesLabel')}
-                value={dateRange ?? t('projects.detail.tbd')}
-              />
+          <Stack gap={2}>
+            <FactsCard
+              head={
+                <Text variant="title2" accessibilityRole="header" uiDirection>
+                  {project.title}
+                </Text>
+              }
+            >
+              <Fact label={t('projects.review.typeLabel')} value={typeDisplay.label} />
               {hasLocation ? (
-                <ListRow kind="fact" title={t('projects.logistics.locationHeader')} value={locationText} />
+                <Fact label={t('projects.review.locationLabel')} value={locationText} />
               ) : (
-                <ListRow
-                  kind="fact"
-                  title={t('projects.logistics.locationHeader')}
-                  onPress={openEdit}
-                  chevron
-                  trailing={
-                    <Text variant="callout" tone="danger" align="end">
-                      {t('projects.detail.noLocation')}
-                    </Text>
-                  }
-                  accessibilityLabel={`${t('projects.logistics.locationHeader')}, ${t('projects.detail.noLocation')}`}
+                <Fact
+                  label={t('projects.review.locationLabel')}
+                  value={t('projects.detail.noLocation')}
+                  tone="danger"
+                  onPress={mayEdit ? openEdit : undefined}
                   accessibilityHint={t('projects.review.locationFixHint')}
                 />
               )}
-              {deadlineBlocker ? (
-                <ListRow
-                  kind="fact"
-                  title={t('projects.logistics.applyDeadlineLabel')}
-                  onPress={openEdit}
-                  chevron
-                  trailing={
-                    <Text variant="callout" tone="danger" align="end">
-                      {deadlineText}
-                    </Text>
-                  }
-                  accessibilityLabel={`${t('projects.logistics.applyDeadlineLabel')}, ${deadlineText}`}
-                  accessibilityHint={t('projects.review.deadlineFixHint')}
-                />
-              ) : (
-                <ListRow
-                  kind="fact"
-                  title={t('projects.logistics.applyDeadlineLabel')}
-                  value={deadlineText}
-                />
-              )}
-              {/* Private: shown to the producer here, to talent only once a
-                  booking is accepted (the footer says so, once). */}
-              <ListRow
-                kind="fact"
-                title={t('projects.logistics.addressLabel')}
+              <Fact
+                label={t('projects.review.datesLabel')}
+                value={dateRange ?? t('projects.detail.tbd')}
+                tone={hasDates ? undefined : 'danger'}
+                onPress={hasDates || !mayEdit ? undefined : openEdit}
+              />
+              <Fact
+                label={t('projects.logistics.applyDeadlineLabel')}
+                value={deadlineText}
+                tone={deadlineBlocker ? 'danger' : undefined}
+                onPress={deadlineBlocker && mayEdit ? openEdit : undefined}
+                accessibilityHint={deadlineBlocker ? t('projects.review.deadlineFixHint') : undefined}
+              />
+              <Fact
+                label={t('projects.logistics.addressLabel')}
                 value={project.addressLine ?? t('projects.review.noAddress')}
               />
-            </ListGroup>
-          </Section>
+            </FactsCard>
+            {project.description ? (
+              <Surface>
+                <Text variant="body">{project.description}</Text>
+              </Surface>
+            ) : null}
+            <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
+              {t('projects.logistics.addressHint')}
+            </Text>
+          </Stack>
         </View>
         {/* Round 4 (F): each blocker in words with the error mark, under
             the section it belongs to. */}
@@ -545,7 +528,13 @@ function ReviewScreen() {
           <Section title={t('projects.review.beforePublishing')}>
             {goLive.note ? <GoLiveNote note={goLive.note} /> : null}
             {goLive.legacyBanner && verified === false ? (
-              <VerifyBanner onPress={() => router.push(VERIFY_PRODUCER_ROUTE as never)} />
+              <Notice
+                message={t('projects.verifyBanner.body')}
+                action={{
+                  label: t('projects.verifyBanner.cta'),
+                  onPress: () => router.push(VERIFY_PRODUCER_ROUTE as never),
+                }}
+              />
             ) : null}
           </Section>
         ) : null}
@@ -568,7 +557,7 @@ function RoleSummary({ role }: { role: RoleView }) {
   ]
     .filter(Boolean)
     .join(' · ');
-  return <ListRow title={role.title} subtitle={meta} />;
+  return <ListRow icon="person.fill" title={role.title} subtitle={meta} />;
 }
 
 export default withProducerRoute(ReviewScreen);

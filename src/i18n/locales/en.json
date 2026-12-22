@@ -1394,10 +1394,6 @@
       "continue": "Continue",
       "casting": "Casting"
     },
-    "roleModal": {
-      "save": "Save",
-      "add": "Add"
-    },
     "status": {
       "DRAFT": "Draft",
       "PENDING_REVIEW": "In review",
@@ -1407,10 +1403,13 @@
       "ARCHIVED": "Archived"
     },
     "submitted": {
-      "title": "Sent for review",
-      "body": "Your casting call is in review. It's usually reviewed within a few hours — we'll notify you as soon as it's live.",
-      "viewProject": "View project",
-      "heading": "Project submitted"
+      "title": "Your project is in review.",
+      "body": "We usually review a casting call within a few hours, and we'll notify you as soon as it's live.",
+      "viewProject": "Open project",
+      "heading": "Project submitted",
+      "headingLive": "Project published",
+      "titleLive": "Your project is live.",
+      "bodyLive": "Talent can discover your role and apply. Manage your shortlist from Projects."
     },
     "needsYou": {
       "title": "Needs you",
@@ -1606,22 +1605,19 @@
     },
     "role": {
       "section": {
-        "basics": "Basics",
-        "specs": "Specs",
-        "skillsDialects": "Skills & dialects",
-        "pay": "Pay",
-        "description": "Description"
+        "pay": "Indicative compensation (optional)",
+        "appearance": "Appearance & availability"
       },
       "modal": {
-        "createTitle": "New role",
+        "createTitle": "Create role",
         "editTitle": "Edit role",
         "saveCreate": "Save role",
         "saveEdit": "Save changes",
         "deleteCta": "Delete role"
       },
-      "titleLabel": "Role title",
+      "titleLabel": "Role name",
       "titlePlaceholder": "e.g. Lead / Extra / Show host",
-      "headcountLabel": "Headcount",
+      "headcountLabel": "Number of people",
       "headcountHelper": "How many people for this role?",
       "genderLabel": "Gender",
       "genderUnset": "Not specified",
@@ -1630,11 +1626,11 @@
         "FEMALE": "Female",
         "OTHER": "Other"
       },
-      "ageLabel": "Age range",
+      "ageLabel": "Playing age",
       "ageMinPlaceholder": "From",
       "ageMaxPlaceholder": "To",
       "ageHelper": "Every role on ON-SET is 18+. Leave a box empty for no limit.",
-      "categoryLabel": "Category",
+      "categoryLabel": "Talent type",
       "categoryOptions": {
         "ACTOR": "Actor",
         "MODEL": "Modeling (any type)",
@@ -1689,7 +1685,7 @@
       },
       "payAmountLabel": "Amount (EGP)",
       "payAmountHelper": "Optional. Total per person — leave it blank and the role just shows “Paid”.",
-      "descriptionLabel": "Description",
+      "descriptionLabel": "Role description",
       "descriptionPlaceholder": "What you're looking for: appearance, experience, anything that matters.",
       "unpaidPill": "Unpaid",
       "deferredPill": "Deferred",
@@ -1747,7 +1743,8 @@
       "ageGroupKidNote": "Minors can only apply through their legal guardian; no direct messaging with minors.",
       "verifyCta": "Verify your account",
       "ageHelperAdult": "A role for adults is 18+. Leave a box empty for no limit.",
-      "ageHelperKid": "Ages 17 and under. Set the upper age."
+      "ageHelperKid": "Ages 17 and under. Set the upper age.",
+      "reviewCta": "Review project"
     },
     "cover": {
       "uploadFailed": "Couldn't upload that image. Try again."
@@ -1804,7 +1801,6 @@
       "submitCta": "Submit for review",
       "submitting": "Submitting…",
       "teamCannotSubmit": "Your role on this project doesn't include submitting it for review.",
-      "sectionLogistics": "Dates & location",
       "sectionRoles": "Roles ({{count}})",
       "headcountInline_one": "{{count}} person",
       "headcountInline_other": "{{count}} people",
@@ -1826,7 +1822,10 @@
       "noAddress": "Not set yet",
       "locationFixHint": "Opens Dates & location to pick the governorate and city.",
       "editDetails": "Edit details",
-      "beforePublishing": "Before publishing"
+      "beforePublishing": "Before publishing",
+      "typeLabel": "Type",
+      "locationLabel": "Location",
+      "datesLabel": "Dates"
     },
     "reopen": {
       "label": "Applications closed",

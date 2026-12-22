@@ -1423,7 +1423,7 @@
     "addA11y": "مشروع جديد",
     "navTitles": {
       "new": "مشروع جديد",
-      "review": "راجع المشروع"
+      "review": "مراجعة المشروع"
     },
     "overview": {
       "closesOn": "التقديم بيقفل {{date}}",
@@ -1431,10 +1431,6 @@
       "noDeadline": "مفيش",
       "continue": "كمّل",
       "casting": "الكاستينج"
-    },
-    "roleModal": {
-      "save": "احفظ",
-      "add": "ضيف"
     },
     "status": {
       "DRAFT": "مسودة",
@@ -1445,10 +1441,13 @@
       "ARCHIVED": "متأرشف"
     },
     "submitted": {
-      "title": "اتبعت للمراجعة",
-      "body": "إعلانك في المراجعة دلوقتي. غالبًا بنراجعه خلال كام ساعة — وهنبعتلك إشعار أول ما ينزل.",
-      "viewProject": "شوف المشروع",
-      "heading": "تم إرسال المشروع"
+      "title": "مشروعك قيد المراجعة.",
+      "body": "نراجع إعلان الكاستينج عادةً خلال ساعات قليلة، وسنُرسل إليك إشعارًا فور نشره.",
+      "viewProject": "عرض المشروع",
+      "heading": "تم إرسال المشروع",
+      "headingLive": "تم نشر المشروع",
+      "titleLive": "تم نشر مشروعك.",
+      "bodyLive": "يمكن للمواهب الآن العثور على الدور والتقديم عليه. أدِر قائمة المرشحين من المشاريع."
     },
     "needsYou": {
       "title": "يحتاج متابعتك",
@@ -1660,22 +1659,19 @@
     },
     "role": {
       "section": {
-        "basics": "الأساسيات",
-        "specs": "المواصفات",
-        "skillsDialects": "المهارات واللهجات",
-        "pay": "الأجر",
-        "description": "الوصف"
+        "pay": "المقابل المبدئي (اختياري)",
+        "appearance": "المظهر والتوفر"
       },
       "modal": {
-        "createTitle": "دور جديد",
+        "createTitle": "إنشاء دور",
         "editTitle": "تعديل الدور",
-        "saveCreate": "احفظ الدور",
-        "saveEdit": "احفظ التغييرات",
+        "saveCreate": "حفظ الدور",
+        "saveEdit": "حفظ التغييرات",
         "deleteCta": "امسح الدور"
       },
-      "titleLabel": "عنوان الدور",
+      "titleLabel": "اسم الدور",
       "titlePlaceholder": "مثال: بطل / كومبارس / مقدمة برنامج",
-      "headcountLabel": "العدد المطلوب",
+      "headcountLabel": "عدد الأشخاص",
       "headcountHelper": "محتاج كام شخص للدور ده؟",
       "genderLabel": "النوع",
       "genderUnset": "بدون تحديد",
@@ -1684,11 +1680,11 @@
         "FEMALE": "أنثى",
         "OTHER": "غير ذلك"
       },
-      "ageLabel": "السن المطلوب",
+      "ageLabel": "العمر التمثيلي",
       "ageMinPlaceholder": "من",
       "ageMaxPlaceholder": "إلى",
       "ageHelper": "كل الأدوار على ON-SET لسن 18 فأكتر. سيب الخانة فاضية لو مفيش حد.",
-      "categoryLabel": "التخصص",
+      "categoryLabel": "نوع الموهبة",
       "categoryOptions": {
         "ACTOR": "ممثل",
         "MODEL": "موديل (أي نوع)",
@@ -1798,10 +1794,11 @@
         "ADULT": "البالغون فقط",
         "KID": "القُصّر بإدارة ولي الأمر فقط"
       },
-      "ageGroupKidNote": "القُصّر بيقدّموا عن طريق ولي الأمر بس، ومفيش رسايل مباشرة مع أي قاصر.",
+      "ageGroupKidNote": "لا يتقدّم القُصّر إلا عن طريق وليّ الأمر القانوني، ولا تُتاح المراسلة المباشرة معهم.",
       "verifyCta": "وثّق حسابك",
       "ageHelperAdult": "دور البالغين من 18 سنة وطالع. سيب الخانة فاضية لو مفيش حد.",
-      "ageHelperKid": "من 17 سنة ونازل. حدد السن الأقصى."
+      "ageHelperKid": "من 17 سنة ونازل. حدد السن الأقصى.",
+      "reviewCta": "مراجعة المشروع"
     },
     "cover": {
       "uploadFailed": "ماقدرناش نرفع الصورة. جرّب تاني."
@@ -1858,7 +1855,6 @@
       "submitCta": "ارسل للمراجعة",
       "submitting": "جاري الإرسال…",
       "teamCannotSubmit": "دورك في المشروع ده مايشملش إنك تبعته للمراجعة.",
-      "sectionLogistics": "المواعيد واللوكيشن",
       "sectionRoles": "الأدوار ({{count}})",
       "headcountInline_zero": "مفيش حد",
       "headcountInline_one": "{{count}} شخص",
@@ -1883,8 +1879,11 @@
       "deadlineFixHint": "بيفتح «المواعيد واللوكيشن» عشان تحدد آخر ميعاد للتقديم.",
       "noAddress": "لسه متحددش",
       "locationFixHint": "بيفتح «المواعيد واللوكيشن» عشان تختار المحافظة والمدينة.",
-      "editDetails": "عدّل التفاصيل",
-      "beforePublishing": "قبل النشر"
+      "editDetails": "تعديل التفاصيل",
+      "beforePublishing": "قبل النشر",
+      "typeLabel": "النوع",
+      "locationLabel": "الموقع",
+      "datesLabel": "التواريخ"
     },
     "reopen": {
       "label": "التقديم اتقفل",

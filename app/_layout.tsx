@@ -430,10 +430,7 @@ function RootStack() {
       <Stack.Screen name="roles/[id]/applied" options={{ animation: 'fade', gestureEnabled: false }} />
       {/* The talent's project page (round 4, "Project page B"). */}
       <Stack.Screen name="roles/project/[id]" options={{ animation: forwardAnimation }} />
-      <Stack.Screen
-        name="projects/[id]/role-builder"
-        options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-      />
+      <Stack.Screen name="projects/[id]/role-builder" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="(tabs)" />
     </Stack>
   );

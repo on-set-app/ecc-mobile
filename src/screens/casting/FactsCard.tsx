@@ -1,7 +1,7 @@
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Stack, Surface, Text } from '@/src/design/components';
+import { DisclosureChevron, Stack, Surface, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { size, space } from '@/src/design/tokens';
 
@@ -47,27 +47,60 @@ export function FactsCard({ head, children }: { head?: ReactNode; children: Reac
   );
 }
 
-/** One label-value row of a FactsCard. A missing value draws nothing. */
-export function Fact({ label, value }: { label: string; value: string | null | undefined }) {
+/**
+ * One label-value row of a FactsCard. A missing value draws nothing. A row
+ * that needs fixing (a submit blocker) says so in the danger ink and, with
+ * `onPress`, leads to where it is fixed.
+ */
+export function Fact({
+  label,
+  value,
+  tone,
+  onPress,
+  accessibilityHint,
+}: {
+  label: string;
+  value: string | null | undefined;
+  tone?: 'danger';
+  onPress?: () => void;
+  accessibilityHint?: string;
+}) {
+  const theme = useTheme();
   if (!value) return null;
-  return (
-    <View
-      accessible
-      accessibilityLabel={`${label}, ${value}`}
-      style={{
-        minHeight: size.factRow,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space[3],
-        paddingVertical: space[2],
-      }}
-    >
+  const style = {
+    minHeight: size.factRow,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: space[3],
+    paddingVertical: space[2],
+  };
+  const body = (
+    <>
       <Text variant="subhead" tone="secondary" style={{ flexShrink: 0, maxWidth: '45%' }}>
         {label}
       </Text>
-      <Text variant="subhead" weight="600" align="end" style={{ flex: 1 }}>
+      <Text variant="subhead" weight="600" tone={tone} align="end" style={{ flex: 1 }}>
         {value}
       </Text>
-    </View>
+      {onPress ? <DisclosureChevron /> : null}
+    </>
+  );
+  if (!onPress) {
+    return (
+      <View accessible accessibilityLabel={`${label}, ${value}`} style={style}>
+        {body}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${value}`}
+      accessibilityHint={accessibilityHint}
+      style={({ pressed }) => [style, pressed ? { backgroundColor: theme.pressedFill } : null]}
+    >
+      {body}
+    </Pressable>
   );
 }
