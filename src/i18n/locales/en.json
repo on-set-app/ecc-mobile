@@ -2711,7 +2711,7 @@
       "sort": "Sort"
     },
     "search": {
-      "placeholder": "Search by name",
+      "placeholder": "Name, skills, city or talent type",
       "clear": "Clear search"
     },
     "types": {
@@ -3327,7 +3327,18 @@
       "invited": "Invited",
       "applied": "Applied"
     },
-    "myApplicationsLink": "My applications →"
+    "myApplicationsLink": "My applications →",
+    "suggest": {
+      "kinds": {
+        "skill": "Skill",
+        "language": "Language",
+        "dialect": "Dialect",
+        "city": "City",
+        "category": "Talent type"
+      },
+      "via": "{{kind}} · {{place}}",
+      "addA11y": "Add filter: {{kind}}, {{label}}"
+    }
   },
   "home": {
     "prompts": {

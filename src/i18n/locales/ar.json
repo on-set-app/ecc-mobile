@@ -2872,7 +2872,7 @@
       "sort": "الترتيب"
     },
     "search": {
-      "placeholder": "ابحث بالاسم",
+      "placeholder": "الاسم أو المهارات أو المدينة أو نوع الموهبة",
       "clear": "مسح البحث"
     },
     "types": {
@@ -3531,7 +3531,18 @@
       "invited": "مدعو",
       "applied": "تم التقديم"
     },
-    "myApplicationsLink": "طلباتي ←"
+    "myApplicationsLink": "طلباتي ←",
+    "suggest": {
+      "kinds": {
+        "skill": "مهارة",
+        "language": "لغة",
+        "dialect": "لهجة",
+        "city": "مدينة",
+        "category": "نوع الموهبة"
+      },
+      "via": "{{kind}} · {{place}}",
+      "addA11y": "إضافة فلتر: {{kind}}، {{label}}"
+    }
   },
   "home": {
     "prompts": {

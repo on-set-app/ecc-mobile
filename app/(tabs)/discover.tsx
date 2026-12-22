@@ -70,6 +70,19 @@ import { TalentCard } from '@/src/screens/search/TalentCard';
 import { FadingResult, RefreshingMark, useResultsFade } from '@/src/screens/search/ResultsRefresh';
 import { useSession } from '@/src/store/session';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
+import { FilterSuggestions } from '@/src/screens/search/FilterSuggestions';
+import { languageDialectGroups } from '@/src/lib/search-options';
+import {
+  appliedSuggestionKeys,
+  categorySources,
+  citySources,
+  skillLanguageSources,
+  suggestFilters,
+  withTalentSuggestion,
+} from '@/src/lib/search-suggestions';
+import { SKILL_AUDIENCES } from '@/src/lib/skill-search';
+import { offeredCategories, talentCategoryLabel } from '@/src/lib/talent-types';
+import { pickableGroups } from '@/src/shared/taxonomy/skill-taxonomy';
 
 // =============================================================================
 // Talent — producer-side talent browse (Talent Search Sprint, Phase 3; the
@@ -94,6 +107,8 @@ import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 // Typing keeps the current grid on screen until the new results land, and
 // only the newest request may paint, so fast typing never flashes or
 // shows an older query's results.
+// Search plan (b): the field also suggests the filters the words could
+// mean (skills, cities, talent types) and a tap turns one into a chip.
 // A new filter (a type tab, the sheet, a chip removed, filters cleared)
 // keeps the title, search, tabs, chips and the current grid in place: the
 // grid fades back with a small spinner in the header until the new results
@@ -377,6 +392,35 @@ export default function DiscoverScreen() {
 
   // Chip words: the city, type and values in the reader's language.
   const skillSnapshot = useSkillTaxonomy();
+
+  // Search box suggestions (src/lib/search-suggestions.ts): skills,
+  // languages and dialects once the server filters by them, cities and
+  // talent types today; matched on the phone in both languages.
+  const suggestionSources = useMemo(() => {
+    const en = i18n.getFixedT('en');
+    const ar = i18n.getFixedT('ar');
+    const skills = caps.skillsLanguages
+      ? skillLanguageSources(
+          pickableGroups(skillSnapshot.taxonomy, SKILL_AUDIENCES.ADULT),
+          languageDialectGroups((d, l) => (l === 'en' ? en : ar)(`wizard.skills.dialects.${d}`), {
+            languages: { en: en('discover.filters.languages'), ar: ar('discover.filters.languages') },
+            dialects: { en: en('discover.filters.dialects'), ar: ar('discover.filters.dialects') },
+          }),
+        )
+      : [];
+    return [
+      ...skills,
+      ...citySources(),
+      ...categorySources(offeredCategories('unknown', []), (c) => ({
+        en: talentCategoryLabel(en, c),
+        ar: talentCategoryLabel(ar, c),
+      })),
+    ];
+  }, [i18n, caps.skillsLanguages, skillSnapshot.taxonomy]);
+  const suggestions = useMemo(
+    () => suggestFilters(searchText, suggestionSources, appliedSuggestionKeys(filters)),
+    [searchText, suggestionSources, filters],
+  );
   const chipLabel = useCallback(
     (chip: TalentFilterChip) =>
       talentChipLabel(chip, filters, {
@@ -509,6 +553,17 @@ export default function DiscoverScreen() {
               onChangeText={setSearchText}
               placeholder={t('discover.search.placeholder')}
               clearLabel={t('discover.search.clear')}
+            />
+            {/* Filters the typed words could mean; a tap applies one as a
+                chip, clears the text and keeps the keyboard up. People
+                matching the name follow in the grid below. */}
+            <FilterSuggestions
+              suggestions={suggestions}
+              lang={lang}
+              onPick={(suggestion) => {
+                applyFilters(withTalentSuggestion(filters, suggestion, caps.multiValue));
+                setSearchText('');
+              }}
             />
             {/* The design's talent types: All, Actor, Model (any modeling
                 type) and Commercial. The same filter as the sheet's
