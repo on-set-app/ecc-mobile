@@ -4,8 +4,10 @@ import type { ZodIssue } from 'zod';
 
 import { AddRoleInput, UpdateRoleInput, type RoleView } from '../shared/dto/project';
 import {
+  RoleAgeGroups,
   RoleGenderValues,
   type Dialect,
+  type RoleAgeGroup,
   type RoleGender,
   type RolePayStatus,
   type TalentCategory,
@@ -25,9 +27,10 @@ import {
   STATUS_TOO_MANY_REQUESTS,
 } from './profile-load-error';
 import { ROLE_ADD_REFUSED_COPY, isRoleAddDeadlineRefusal } from './role-add-window';
-import { roleAgeBelowFloor } from './role-age-rule';
+import { kidRoleAgeOutOfRange, roleAgeBelowFloor } from './role-age-rule';
 import {
   isRoleAgeBelowAdult,
+  roleKidAgeRangeField,
   roleRangeConflictField,
   roleSaveErrorKind,
   type RoleRangeMaxField,
@@ -71,6 +74,10 @@ export interface RoleFormState {
   gender: RoleGender | null;
   ageMin: string;
   ageMax: string;
+  // B7: who the role is for. Offered only while the guardian switch is on
+  // (Adults 18+ | Guardian-managed minors only); otherwise every save says
+  // ADULT, as before.
+  ageGroup: RoleAgeGroup;
   // Production round 2 (decision 14): optional look ranges, empty = open.
   heightMin: string;
   heightMax: string;
@@ -100,6 +107,7 @@ export const makeInitialRoleForm = (): RoleFormState => ({
   gender: null,
   ageMin: '',
   ageMax: '',
+  ageGroup: RoleAgeGroups.ADULT,
   heightMin: '',
   heightMax: '',
   weightMin: '',
@@ -128,6 +136,7 @@ export function roleViewToForm(role: RoleView): RoleFormState {
     gender: isRoleGender(role.gender) ? role.gender : null,
     ageMin: numberText(role.ageMin),
     ageMax: numberText(role.ageMax),
+    ageGroup: role.ageGroup === RoleAgeGroups.KID ? RoleAgeGroups.KID : RoleAgeGroups.ADULT,
     heightMin: numberText(role.heightMinCm),
     heightMax: numberText(role.heightMaxCm),
     weightMin: numberText(role.weightMinKg),
@@ -180,7 +189,7 @@ export const ROLE_ISSUE_ALIASES: Readonly<Record<string, RoleFormField>> = {
   weightMaxKg: 'weightMax',
   // A set-3 server also reads the role's targets as `categories`.
   categories: 'category',
-  // Every role is 18+; the age group is not asked, the ages are.
+  // The age group is picked, never typed: its refusals are about the ages.
   ageGroup: 'ageMin',
 };
 
@@ -217,7 +226,7 @@ const skillListBad = (skills: readonly string[]): boolean =>
     return length === 0 || length > ROLE_SKILL_MAX_CHARS;
   });
 
-function checkAges(form: RoleFormState, t: TFunction, errors: RoleFieldErrors) {
+function checkAges(form: RoleFormState, t: TFunction, errors: RoleFieldErrors, forMinors: boolean) {
   const ageMin = form.ageMin.trim() ? Number.parseInt(form.ageMin, 10) : undefined;
   const ageMax = form.ageMax.trim() ? Number.parseInt(form.ageMax, 10) : undefined;
   if (
@@ -228,7 +237,15 @@ function checkAges(form: RoleFormState, t: TFunction, errors: RoleFieldErrors) {
     errors.ageMin = t('projects.role.errors.ageRange');
     errors.ageMax = t('projects.role.errors.ageRange');
   }
-  // Every role is 18+: each bound below the floor carries the line itself.
+  if (forMinors) {
+    // B7: a role for guardian-managed minors needs an upper age, and both
+    // bounds at most 17.
+    const kid = kidRoleAgeOutOfRange(ageMin, ageMax);
+    if (!errors.ageMin && kid.ageMin) errors.ageMin = t('projects.role.errors.kidAgeRange');
+    if (!errors.ageMax && kid.ageMax) errors.ageMax = t('projects.role.errors.kidAgeRange');
+    return { ageMin, ageMax };
+  }
+  // Every other role is 18+: each bound below the floor carries the line itself.
   if (!errors.ageMin && roleAgeBelowFloor(ageMin, undefined)) {
     errors.ageMin = t('projects.role.errors.adultAgeFloor');
   }
@@ -274,8 +291,21 @@ function checkLists(form: RoleFormState, t: TFunction, errors: RoleFieldErrors) 
   if (form.dialects.size > ROLE_MAX_DIALECTS) errors.dialects = t('projects.role.errors.dialects');
 }
 
-/** Every client check, recomputed on each render: the errors, or the patch to send. */
-export function checkRoleForm(form: RoleFormState, t: TFunction): RoleFormCheck {
+/**
+ * A role for guardian-managed minors: picked, and the guardian switch on.
+ * With the switch off a role is always for adults.
+ */
+export function roleIsForMinors(form: Pick<RoleFormState, 'ageGroup'>, guardianMinors: boolean): boolean {
+  return guardianMinors && form.ageGroup === RoleAgeGroups.KID;
+}
+
+/**
+ * Every client check, recomputed on each render: the errors, or the patch
+ * to send. `guardianMinors` is the server's switch (B7): off, the form
+ * checks and sends exactly what it did before.
+ */
+export function checkRoleForm(form: RoleFormState, t: TFunction, guardianMinors = false): RoleFormCheck {
+  const forMinors = roleIsForMinors(form, guardianMinors);
   const errors: RoleFieldErrors = {};
   const title = form.title.trim();
   if (title.length < 2 || title.length > 120) errors.title = t('projects.role.errors.title');
@@ -285,7 +315,7 @@ export function checkRoleForm(form: RoleFormState, t: TFunction): RoleFormCheck 
   if (!Number.isFinite(headcount) || headcount < 1 || headcount > 99) {
     errors.headcount = t('projects.role.errors.headcount');
   }
-  const { ageMin, ageMax } = checkAges(form, t, errors);
+  const { ageMin, ageMax } = checkAges(form, t, errors, forMinors);
   const { height, weight } = checkLook(form, t, errors);
   checkLists(form, t, errors);
   const description = form.description.trim();
@@ -321,9 +351,10 @@ export function checkRoleForm(form: RoleFormState, t: TFunction): RoleFormCheck 
       category: form.category as TalentCategory, // safe — checked above
       requiredSkills: form.requiredSkills,
       preferredSkills: form.preferredSkills,
-      // Every role is 18+ (decision 2026-11-02): there is no age group to
-      // pick, so every save says ADULT — a legacy KID row becomes ADULT.
-      ageGroup: 'ADULT',
+      // With the guardian switch off there is no age group to pick, so every
+      // save says ADULT (decision 2026-11-02) and a legacy KID row becomes
+      // ADULT. With it on, the producer's pick (B7).
+      ageGroup: forMinors ? RoleAgeGroups.KID : RoleAgeGroups.ADULT,
       dialects: Array.from(form.dialects),
       payStatus: form.payStatus,
       payAmountEgp: form.payStatus === 'PAID' ? (payAmountEgp ?? undefined) : undefined,
@@ -454,6 +485,10 @@ export function roleSaveFailureToFormErrors(
   }
   if (isRoleAgeBelowAdult(refusal)) {
     return { fields: { ageMin: t('projects.role.errors.adultAgeFloor') }, message: null };
+  }
+  const kidAgeField = roleKidAgeRangeField(refusal);
+  if (kidAgeField) {
+    return { fields: { [kidAgeField]: t('projects.role.errors.kidAgeRange') }, message: null };
   }
   if (refusal.status === 400) {
     // Server-side Zod echo, translated (never the raw English).
