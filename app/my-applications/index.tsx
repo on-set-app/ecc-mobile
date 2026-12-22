@@ -62,11 +62,17 @@ function MyApplicationsScreen() {
   // Synchronous in-flight guard: state read in a press handler can be stale.
   const loadingMoreRef = useRef(false);
 
+  // The segment that already read on by itself on this visit (below).
+  const autoLoadedRef = useRef<MyApplicationsSegment | null>(null);
+
   const refresh = useCallback(async () => {
     try {
       const result = await listOwnApplications({ limit: PAGE_SIZE });
       setLoad({ status: 'ready', items: result.items, nextCursor: result.nextCursor });
       hasLoadedRef.current = true;
+      // The list starts again from its first page: a new visit, so an empty
+      // segment reads on by itself again.
+      autoLoadedRef.current = null;
     } catch (err) {
       if (!hasLoadedRef.current) {
         setLoad({ status: 'error', message: apiErrorCopy(err, t, { fallbackKey: 'applications.errors.load' }) });
@@ -140,7 +146,6 @@ function MyApplicationsScreen() {
 
   // A segment with no rows yet while the server has more pages reads on by
   // itself, once per visit to the segment; then the talent asks.
-  const autoLoadedRef = useRef<MyApplicationsSegment | null>(null);
   const segmentStillEmpty =
     segment !== MY_APPLICATIONS_SEGMENTS.ALL && load.status === 'ready' && groups.length === 0 && !!load.nextCursor;
   useEffect(() => {
