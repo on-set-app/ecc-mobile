@@ -182,7 +182,8 @@
       "google": "Continue with Google",
       "failed": "We couldn't finish that sign-in. Try again, or use your email.",
       "notConfigured": "This sign-in isn't available yet. Use your email for now.",
-      "tokenInvalid": "We couldn't confirm that Apple or Google sign-in. Try again, or use your email."
+      "tokenInvalid": "We couldn't confirm that Apple or Google sign-in. Try again, or use your email.",
+      "emailInUse": "This email already has an ON-SET account."
     },
     "legal": {
       "terms": "Terms",
@@ -226,8 +227,7 @@
     "notices": {
       "socialEmailUnverified": "We couldn't confirm the email on that Apple or Google account. Use your email and a password instead.",
       "noAccount": "We couldn't find an ON-SET account for that sign-in. Create one below, or if you used email before, go back and sign in with it.",
-      "resetLinkRetired": "Reset links don't work any more. Enter your email and we'll send you a code instead.",
-      "socialEmailInUse": "An ON-SET account already uses this email. Sign in the way you made that account."
+      "resetLinkRetired": "Reset links don't work any more. Enter your email and we'll send you a code instead."
     },
     "reset": {
       "title": "Reset password",

@@ -24,16 +24,13 @@ import { AUTH_FINISH_ERROR_KEY, isAuthFinishError, useAuthFinish } from './useAu
 //   * SOCIAL_EMAIL_UNVERIFIED → Sign in (email and password), saying the
 //     provider's email could not be confirmed; from Create account and from
 //     Sign in alike (Sign in opens afresh with the notice);
-//   * EMAIL_IN_USE (sign-up: another account has that email) → Sign in,
-//     saying an account already uses the email, without promising a way in;
+//   * EMAIL_IN_USE (sign-up: another account has that email) → one message
+//     on this screen, no button and no other screen;
 //   * SOCIAL_TOKEN_INVALID → its own message;
 //   * anything else → the caller's form message, with a short reference.
 // =============================================================================
 
-export type SocialFailure = Exclude<
-  SocialAuthOutcome,
-  { kind: 'noAccount' } | { kind: 'emailUnverified' } | { kind: 'emailInUse' }
->;
+export type SocialFailure = Exclude<SocialAuthOutcome, { kind: 'noAccount' } | { kind: 'emailUnverified' }>;
 
 /** The native sheet itself failed (not the user closing it): no request was sent. */
 const SHEET_FAILED_KEY = 'auth.social.failed';
@@ -121,13 +118,6 @@ export function useSocialSignIn(options: { intent: SocialAuthIntentValue }) {
         const outcome = socialAuthOutcome(error);
         if (outcome.kind === 'noAccount') {
           router.replace({ pathname: AUTH_ROUTES.SignUp, params: { notice: AUTH_NOTICES.NoAccount } } as never);
-          return null;
-        }
-        if (outcome.kind === 'emailInUse') {
-          router.replace({
-            pathname: AUTH_ROUTES.SignIn,
-            params: { notice: AUTH_NOTICES.SocialEmailInUse },
-          } as never);
           return null;
         }
         if (outcome.kind === 'emailUnverified') {

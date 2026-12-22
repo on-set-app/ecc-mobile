@@ -147,7 +147,6 @@ export const AUTH_NOTICE_COPY: Record<AuthNotice, { key: string; tone: 'notice' 
   [AUTH_NOTICES.NoAccount]: { key: 'auth.notices.noAccount', tone: 'notice' },
   [AUTH_NOTICES.ResetLinkRetired]: { key: 'auth.notices.resetLinkRetired', tone: 'notice' },
   [AUTH_NOTICES.SocialEmailUnverified]: { key: 'auth.notices.socialEmailUnverified', tone: 'notice' },
-  [AUTH_NOTICES.SocialEmailInUse]: { key: 'auth.notices.socialEmailInUse', tone: 'notice' },
 };
 
 export type SocialAuthOutcome =
@@ -155,8 +154,6 @@ export type SocialAuthOutcome =
   | { kind: 'noAccount' }
   /** The provider has not verified the email: Sign in (email + password), saying so. */
   | { kind: 'emailUnverified' }
-  /** Sign-up with an email another account already uses: Sign in, saying so. */
-  | { kind: 'emailInUse' }
   /**
    * Anything else: the form message. `reference` is a short, non-personal
    * tag for an unexpected failure (HTTP status and error code, or the native
@@ -168,6 +165,13 @@ export type SocialAuthOutcome =
 /** AUTH_PROVIDER_NOT_CONFIGURED: the server cannot check Apple / Google tokens yet. */
 export const PROVIDER_NOT_CONFIGURED_KEY = 'auth.social.notConfigured';
 
+/**
+ * EMAIL_IN_USE on an Apple / Google sign-up: an ON-SET account already has the
+ * provider's email. Said on the screen the person is on; no button, no other
+ * screen, and no promise of a way in (admin accounts cannot sign in to the app).
+ */
+export const SOCIAL_EMAIL_IN_USE_KEY = 'auth.social.emailInUse';
+
 /** SOCIAL_TOKEN_INVALID: the server could not confirm the Apple / Google token. */
 export const SOCIAL_TOKEN_INVALID_KEY = 'auth.social.tokenInvalid';
 
@@ -175,7 +179,7 @@ export const SOCIAL_TOKEN_INVALID_KEY = 'auth.social.tokenInvalid';
 export function socialAuthOutcome(error: unknown): SocialAuthOutcome {
   if (isAuthError(error, AUTH_ERROR_CODES.AccountNotFound)) return { kind: 'noAccount' };
   if (isAuthError(error, AUTH_ERROR_CODES.SocialEmailUnverified)) return { kind: 'emailUnverified' };
-  if (isAuthError(error, AUTH_ERROR_CODES.EmailInUse)) return { kind: 'emailInUse' };
+  if (isAuthError(error, AUTH_ERROR_CODES.EmailInUse)) return { kind: 'message', key: SOCIAL_EMAIL_IN_USE_KEY };
   if (isAuthError(error, AUTH_ERROR_CODES.SocialTokenInvalid)) {
     const reference = failureReference(error);
     return reference

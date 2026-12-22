@@ -69,13 +69,6 @@ export const AUTH_NOTICES = {
    * not verified the email (SOCIAL_EMAIL_UNVERIFIED): use email and password.
    */
   SocialEmailUnverified: 'socialEmailUnverified',
-  /**
-   * Sign in: an Apple / Google sign-up was refused because an ON-SET account
-   * already uses the provider's email (EMAIL_IN_USE): sign in the way that
-   * account was made. Promises no particular way: some accounts (admins)
-   * cannot sign in to the app at all.
-   */
-  SocialEmailInUse: 'socialEmailInUse',
 } as const;
 
 export type AuthNotice = (typeof AUTH_NOTICES)[keyof typeof AUTH_NOTICES];
