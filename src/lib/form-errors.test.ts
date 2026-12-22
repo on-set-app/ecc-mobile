@@ -76,6 +76,14 @@ describe('field error timing', () => {
     expect(firstErrorField(visible, ORDER)).toBe('name');
     expect(errorCount(visible)).toBe(2);
   });
+
+  it('a check of some fields reveals only theirs and keeps what the others show', () => {
+    let state = revealField(emptyFormErrors<F>(), 'height', errors);
+    state = revealAll(state, errors, ['name']);
+    expect(visibleFieldErrors(state, errors, ORDER)).toEqual({ name: 'Too short', height: 'Out of range' });
+    const fresh = revealAll(emptyFormErrors<F>(), errors, ['name']);
+    expect(visibleFieldErrors(fresh, errors, ORDER)).toEqual({ name: 'Too short' });
+  });
 });
 
 describe('reopening a section on each reveal', () => {

@@ -146,15 +146,6 @@
     }
   },
   "auth": {
-    "signup": {
-      "title": "What's your name?",
-      "subTalent": "Two minutes now, and producers can find you today.",
-      "subProducer": "We check every production licence before your first post goes live.",
-      "fullName": "Full name",
-      "stageName": "Stage name (optional)",
-      "stagePh": "The name you work under",
-      "stageHelp": "If different from your legal name"
-    },
     "welcome": {
       "skip": "Skip",
       "skipA11y": "Skip to Create account",
@@ -175,19 +166,17 @@
       "pager": "Welcome slides"
     },
     "social": {
+      "apple": "Continue with Apple",
       "appleBusy": "Continuing with Apple…",
       "google": "Continue with Google",
+      "googleBusy": "Continuing with Google…",
       "failed": "We couldn't finish that sign-in. Try again, or use your email.",
       "notConfigured": "This sign-in isn't available yet. Use your email for now."
-    },
-    "legal": {
-      "terms": "Terms",
-      "privacy": "Privacy Policy",
-      "end": "."
     },
     "form": {
       "password": "Password",
       "passwordHint": "At least 8 characters",
+      "passwordPh": "Your password",
       "show": "Show",
       "hide": "Hide",
       "showA11y": "Show password",
@@ -198,25 +187,25 @@
         "emailInvalid": "Enter a valid email, like name@example.com.",
         "passwordRequired": "Enter your password.",
         "passwordShort": "Use at least 8 characters.",
-        "emailInUse": "This email already has an account. Sign in instead.",
+        "emailInUse": "An account with this email already exists.",
         "weakPassword": "Choose a password of at least 8 characters.",
         "passwordLong": "Use 128 characters or fewer."
       }
     },
     "signIn": {
       "title": "Sign in",
-      "or": "or",
+      "orContinue": "or continue with",
       "forgot": "Forgot password?",
       "cta": "Sign in",
       "errors": {
         "invalidCredentials": "That email and password don't match. Check them and try again. If you joined with Apple or Google, continue with it, or tap Forgot password? to set a password."
       },
       "lead": "Welcome back to ON-SET.",
-      "newHere": "New to ON-SET?"
+      "noAccount": "Don't have an account?"
     },
     "forgot": {
       "title": "Forgot password",
-      "lead": "Enter your email and we'll send you a 6-digit code to set a new password.",
+      "lead": "We'll email you a 6-digit code to set a new one.",
       "send": "Send reset code"
     },
     "notices": {
@@ -234,6 +223,8 @@
       "lead": "If an account exists for {{email}}, we've sent it a 6-digit code. Enter it with your new password."
     },
     "name": {
+      "title": "Your name",
+      "lead": "Add the name people will see on ON-SET.",
       "saveFailed": "We couldn't save your name. Try again.",
       "refused": "We can't use this name. Use letters, 2 to 120 characters."
     },
@@ -253,17 +244,13 @@
     "phoneSaveFailed": "We couldn't save the number. Try again.",
     "signUp": {
       "title": "Create account",
+      "lead": "Join ON-SET. It takes a minute.",
       "fullName": "Full name",
-      "signInInstead": "Sign in with this email",
+      "fullNamePh": "e.g. Nour Fathy",
       "haveAccount": "Already have an account?",
-      "terms": {
-        "lead": "I agree to the",
-        "joiner": "and"
-      },
-      "adult": "I am 18 or older",
-      "childNote": "For children, a parent or legal guardian creates and manages the account.",
+      "consent": "I'm 18 or older and I agree to the <terms>Terms</terms> and the <privacy>Privacy Policy</privacy>.",
       "errors": {
-        "ticks": "Tick both boxes to create your account."
+        "consent": "Tick the box to continue."
       }
     },
     "code": {
@@ -294,6 +281,7 @@
     "accountType": {
       "title": "Choose your account",
       "subtitle": "Pick the one that fits you. You choose once.",
+      "childNote": "For children, a parent or legal guardian creates and manages the account.",
       "TALENT": {
         "title": "Talent",
         "sub": "Actor, model, creator or voice talent"
