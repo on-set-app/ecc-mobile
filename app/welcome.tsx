@@ -4,10 +4,10 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
-  FlatList,
   Platform,
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   View,
   useWindowDimensions,
@@ -32,7 +32,6 @@ import { welcomeOpeningSlide } from '@/src/lib/intro-gate';
 import {
   INTRO_SLIDES,
   introPageOffset,
-  introPagePosition,
   introSlideIndexAt,
   introVisualOrder,
   isCompactWelcome,
@@ -107,7 +106,7 @@ function WelcomeScreen() {
   const [index, setIndex] = useState(() =>
     welcomeOpeningSlide({ introSeen: isIntroSeen(), signedOutSinceLaunch: isSignedOutSinceLaunch(), count: COUNT }),
   );
-  const listRef = useRef<FlatList<number>>(null);
+  const pagerRef = useRef<ScrollViewInstance>(null);
   // A push takes a frame to cover this screen: a fast double tap must not
   // open two screens. Released when the screen has focus again.
   const leaving = useRef(false);
@@ -148,8 +147,14 @@ function WelcomeScreen() {
 
   const goTo = (next: number) => {
     if (next < 0 || next >= COUNT || next === index) return;
-    listRef.current?.scrollToOffset({
-      offset: introPageOffset(next, COUNT, direction, width),
+    // A plain ScrollView scrolls to exactly this offset. FlatList's
+    // scrollToOffset mirrors a horizontal offset whenever native
+    // I18nManager.isRTL is on (the first launch of a fresh install on an
+    // Arabic phone), ignoring the LTR wrapper: in Arabic, Continue on
+    // slide 2 then went back to slide 1.
+    pagerRef.current?.scrollTo({
+      x: introPageOffset(next, COUNT, direction, width),
+      y: 0,
       animated: motionAllowed,
     });
     // An animated scroll reports its own progress (onScroll); a jump is final.
@@ -177,30 +182,26 @@ function WelcomeScreen() {
 
       {/* The pager is left-to-right in both languages; see intro-slides.ts. */}
       <View style={{ flex: 1, direction: LAYOUT_DIRECTIONS.LTR }}>
-        <FlatList
+        <ScrollView
           // Re-mounted on a language or size change, reopening on the same slide.
           key={listKey}
-          ref={listRef}
-          data={introVisualOrder(COUNT, direction)}
+          ref={pagerRef}
           horizontal
           pagingEnabled
           bounces={false}
           showsHorizontalScrollIndicator={false}
-          keyExtractor={(slideIndex) => INTRO_SLIDES[slideIndex].key}
           // Starts on the right page in the first frame: in Arabic slide 1
-          // is the last page, and initialScrollIndex alone scrolls there
-          // only after layout. Both name the same page.
+          // is the last page. A ScrollView takes the offset as given, with
+          // no RTL mirroring (see goTo).
           contentOffset={openingOffset}
-          initialScrollIndex={introPagePosition(openingIndex, COUNT, direction)}
-          initialNumToRender={COUNT}
-          getItemLayout={(_, page) => ({ length: width, offset: width * page, index: page })}
           onScroll={onScroll}
           scrollEventThrottle={16}
-          renderItem={({ item: slideIndex }) => {
+        >
+          {introVisualOrder(COUNT, direction).map((slideIndex) => {
             const slide = INTRO_SLIDES[slideIndex].key;
-            return <WelcomePhoto id={slide} photo={PHOTOS[slide]} width={width} height={height} />;
-          }}
-        />
+            return <WelcomePhoto key={slide} id={slide} photo={PHOTOS[slide]} width={width} height={height} />;
+          })}
+        </ScrollView>
       </View>
 
       <WelcomeGlow over />
