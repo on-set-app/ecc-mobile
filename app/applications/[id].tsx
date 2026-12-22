@@ -792,7 +792,9 @@ function ProducerApplicationDetailScreen() {
           <Stack gap={1}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
               <Text variant="title1" accessibilityRole="header" uiDirection style={{ flexShrink: 1 }}>
-                {talent.ageYears !== null ? `${isolate(talent.displayName)}, ${talent.ageYears}` : talent.displayName}
+                {talent.ageYears !== null
+                  ? t('applications.producer.nameAge', { name: isolate(talent.displayName), age: talent.ageYears })
+                  : talent.displayName}
               </Text>
               {talent.verifiedAt ? <VerifiedCheck size={20} /> : null}
             </View>

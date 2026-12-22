@@ -2069,7 +2069,8 @@
       "decisionSection": "Application decision",
       "factRole": "Applied for",
       "factRoleAge": "Role playing age",
-      "factFit": "Fit"
+      "factFit": "Fit",
+      "nameAge": "{{name}}, {{age}}"
     },
     "segment": {
       "all": "All",

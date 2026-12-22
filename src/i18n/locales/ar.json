@@ -1052,7 +1052,7 @@
       "summarySet": "مُضافة",
       "summaryNone": "غير مُضافة"
     },
-    "talentProfileTitle": "بروفايل الموهبة",
+    "talentProfileTitle": "ملف الموهبة",
     "shareTalentA11y": "مشاركة بروفايل {{name}}",
     "modelingKind": {
       "MODEL": "أي نوع",
@@ -1061,8 +1061,6 @@
       "FITNESS_MODEL": "لياقة / رياضة",
       "PARTS_MODEL": "أجزاء الجسم"
     },
-    "talentProfileTitle": "ملف الموهبة",
-    "shareTalentA11y": "مشاركة بروفايل {{name}}",
     "book": {
       "meet": "تعرّف على {{name}}.",
       "introVideo": "فيديو تعريفي",
@@ -2172,7 +2170,8 @@
       "decisionSection": "قرار الطلب",
       "factRole": "الدور المتقدَّم له",
       "factRoleAge": "العمر التمثيلي للدور",
-      "factFit": "المطابقة"
+      "factFit": "المطابقة",
+      "nameAge": "{{name}}، {{age}}"
     },
     "segment": {
       "all": "الكل",
