@@ -17,7 +17,6 @@ import {
   withScreenConfirmSheet,
   useToast,
 } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -236,17 +235,15 @@ function SaveSearchSheet() {
             gap: space[6],
           }}
         >
-          <WithPageIllustration kind="viewfinder">
-            <Input
-              label={t('savedSearches.sheet.name')}
-              value={name}
-              onChangeText={setName}
-              maxLength={SAVED_SEARCH_NAME_MAX}
-              autoCorrect={false}
-              returnKeyType="done"
-              editable={!busy}
-            />
-          </WithPageIllustration>
+          <Input
+            label={t('savedSearches.sheet.name')}
+            value={name}
+            onChangeText={setName}
+            maxLength={SAVED_SEARCH_NAME_MAX}
+            autoCorrect={false}
+            returnKeyType="done"
+            editable={!busy}
+          />
 
           <Stack gap={2}>
             <Text variant="headline" accessibilityRole="header">

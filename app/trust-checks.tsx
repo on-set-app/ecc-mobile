@@ -9,7 +9,6 @@ import {
   SheetHeader,
   Text,
 } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -142,11 +141,9 @@ function TrustChecksBody({
       }}
     >
       {/* The answer first, as a sentence. */}
-      <WithPageIllustration kind="production-papers">
-        <Text variant="title3" accessibilityRole="header">
-          {t('profile.checksDone', { n: trustChecksDone(checks), max: TRUST_LADDER_MAX })}
-        </Text>
-      </WithPageIllustration>
+      <Text variant="title3" accessibilityRole="header">
+        {t('profile.checksDone', { n: trustChecksDone(checks), max: TRUST_LADDER_MAX })}
+      </Text>
 
       <ListGroup footer={t('profile.trustChecks.footer', { min: TRUST_COMPLETENESS_MIN })}>
         {checks.map((check) => {

@@ -15,7 +15,6 @@ import {
   Text,
   useToast,
 } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { space } from '@/src/design/tokens';
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { PhoneField } from '@/src/components/PhoneField';
@@ -293,16 +292,14 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
           gap: space[5],
         }}
       >
-        <WithPageIllustration kind="comp-card">
-          <Stack gap={1}>
-            <Text variant="title1" accessibilityRole="header">
-              {t('wizard.basics2.title')}
-            </Text>
-            <Text variant="callout" tone="secondary">
-              {t('wizard.basics2.sub')}
-            </Text>
-          </Stack>
-        </WithPageIllustration>
+        <Stack gap={1}>
+          <Text variant="title1" accessibilityRole="header">
+            {t('wizard.basics2.title')}
+          </Text>
+          <Text variant="callout" tone="secondary">
+            {t('wizard.basics2.sub')}
+          </Text>
+        </Stack>
 
         {/* Required fields sit straight on the canvas — no "Required" card
             or dot: the optional ones below say ", optional" instead. */}
