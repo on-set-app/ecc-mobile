@@ -13,7 +13,7 @@ import {
 
 /**
  * One tick, as the four actions (apply, submit a project, send an offer,
- * file a report) and PUT /v1/me/plan take it in their optional `consents`.
+ * file a report) take it in their optional `consents`.
  * The app only ever sends tick kinds; the server checks which kinds each
  * endpoint allows (400 CONSENT_KIND_NOT_ALLOWED) and that the version is
  * one the kind has had (400 CONSENT_VERSION_UNKNOWN).

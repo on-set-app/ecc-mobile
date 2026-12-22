@@ -390,10 +390,6 @@ function RootStack() {
       <Stack.Screen name="support" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="report" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="sign-out" options={{ animation: forwardAnimation }} />
-      {/* Plans (FREE / PRO, no charge): the list, the confirmation, and the end. */}
-      <Stack.Screen name="plan/index" options={{ animation: forwardAnimation }} />
-      <Stack.Screen name="plan/confirm" options={{ animation: forwardAnimation }} />
-      <Stack.Screen name="plan/updated" options={{ animation: 'fade', gestureEnabled: false }} />
       {/* Your agreements: the stored ticks, read-only. */}
       <Stack.Screen name="agreements" options={{ animation: forwardAnimation }} />
       {/* Talent referral program: Invite friends, and the invite link (no screen of its own). */}
@@ -411,6 +407,9 @@ function RootStack() {
       {/* Retired saved-search links: redirects to Saved roles, no screen of their own. */}
       <Stack.Screen name="saved-searches/index" options={{ animation: 'none' }} />
       <Stack.Screen name="saved-searches/[...rest]" options={{ animation: 'none' }} />
+      {/* Retired plan links (plans are hidden): redirects to Settings, no screen of their own. */}
+      <Stack.Screen name="plan/index" options={{ animation: 'none' }} />
+      <Stack.Screen name="plan/[...rest]" options={{ animation: 'none' }} />
       {/* Read-only trust sheet (P-12) and the notifications primer (A-16). */}
       <Stack.Screen name="trust-checks" options={{ presentation: 'modal' }} />
       <Stack.Screen

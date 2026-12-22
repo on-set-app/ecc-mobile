@@ -24,6 +24,9 @@ import { VERIFICATION_STATUS_ROUTES } from './verification-routes';
 // bell, so an `actionRoute` can still name a screen this build no longer has.
 // Those are folded to a screen that exists instead of landing on +not-found.
 //
+// Plans are hidden (Pro will be sold through the app stores later): a notice
+// naming /plan or anything under it opens Settings.
+//
 // Self-tapes were removed (retired-tape-routes.ts). A tape notice — any TAPE_*
 // type, or any route under /tapes, /tape-requests or /(tabs)/tapes — opens
 // the /tapes redirect, which lands on Applications for the viewer's role.
@@ -65,12 +68,21 @@ export const RETIRED_SAVED_SEARCHES_SEGMENT_ROUTE = `${SAVED_ROLES_ROUTE}?seg=se
  * the bell. The app no longer knows it as a type (NotificationTypes).
  */
 export const RETIRED_SAVED_SEARCH_NOTICE_TYPE = 'SAVED_SEARCH_MATCH';
+/**
+ * The plan screens (/plan, /plan/confirm, /plan/updated), retired when plans
+ * were hidden. Settings, where the Plan row was, is where they land; the
+ * routes themselves still redirect there (app/plan/*), for links that skip
+ * this.
+ */
+export const RETIRED_PLAN_ROUTE = '/plan';
+export const RETIRED_PLAN_LANDING = '/settings';
 
 const RETIRED_ROUTES: readonly { route: string; landing: string; keepQuery?: boolean }[] = [
   { route: RETIRED_CALENDAR_ROUTE, landing: homeHrefForRole(Roles.TALENT) },
   { route: RETIRED_APPLICATIONS_TAB_ROUTE, landing: TALENT_APPLICATIONS_ROUTE, keepQuery: true },
   { route: RETIRED_SAVED_SEARCHES_ROUTE, landing: SAVED_ROLES_ROUTE },
   { route: RETIRED_SAVED_SEARCHES_SEGMENT_ROUTE, landing: SAVED_ROLES_ROUTE },
+  { route: RETIRED_PLAN_ROUTE, landing: RETIRED_PLAN_LANDING },
 ];
 
 function isRouteOrUnder(route: string, base: string): boolean {

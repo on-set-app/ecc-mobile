@@ -4,6 +4,8 @@ import {
   pushTapRoute,
   RETIRED_APPLICATIONS_TAB_ROUTE,
   RETIRED_CALENDAR_ROUTE,
+  RETIRED_PLAN_LANDING,
+  RETIRED_PLAN_ROUTE,
   RETIRED_SAVED_SEARCH_NOTICE_TYPE,
   RETIRED_SAVED_SEARCHES_ROUTE,
   RETIRED_SAVED_SEARCHES_SEGMENT_ROUTE,
@@ -126,6 +128,32 @@ describe('noticeRoute', () => {
 
     it('leaves the old route itself answering, for links that skip this fold', () => {
       expect(existsSync(join(APP, '(tabs)', 'applications.tsx'))).toBe(true);
+    });
+  });
+
+  // Plans are hidden (Pro will be sold through the app stores later): the
+  // plan screens are gone and their routes only redirect to Settings.
+  describe('the retired plan routes', () => {
+    it('open Settings, a screen that exists', () => {
+      expect(RETIRED_PLAN_ROUTE).toBe('/plan');
+      expect(RETIRED_PLAN_LANDING).toBe('/settings');
+      expect(existsSync(join(APP, 'settings.tsx'))).toBe(true);
+      for (const route of ['/plan', '/plan?from=notice', '/plan/confirm?plan=PRO', '/plan/updated']) {
+        expect(noticeRoute(route)).toBe('/settings');
+        expect(pushTapRoute({ actionRoute: route })).toBe('/settings');
+        expect(bellRowRoute({ actionRoute: route })).toBe('/settings');
+      }
+    });
+
+    it('leaves other routes that start the same way alone', () => {
+      expect(noticeRoute('/planner')).toBe('/planner');
+    });
+
+    it('leaves the old routes answering, as redirects, for links that skip this fold', () => {
+      expect(existsSync(join(APP, 'plan', 'index.tsx'))).toBe(true);
+      expect(existsSync(join(APP, 'plan', '[...rest].tsx'))).toBe(true);
+      expect(existsSync(join(APP, 'plan', 'confirm.tsx'))).toBe(false);
+      expect(existsSync(join(APP, 'plan', 'updated.tsx'))).toBe(false);
     });
   });
 
