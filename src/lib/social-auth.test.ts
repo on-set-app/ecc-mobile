@@ -1,4 +1,4 @@
-import { appleFullName, bytesToHex, googleIosUrlScheme, googleSignInSetup } from './social-auth';
+import { appleFullName, appleNameParts, bytesToHex, googleIosUrlScheme, googleSignInSetup } from './social-auth';
 
 const IDS = {
   ios: '123-ios.apps.googleusercontent.com',
@@ -44,6 +44,18 @@ describe('appleFullName', () => {
   it('is undefined when Apple sent nothing (every sign-in after the first)', () => {
     expect(appleFullName(null)).toBeUndefined();
     expect(appleFullName({ givenName: null, familyName: ' ' })).toBeUndefined();
+  });
+});
+
+describe('appleNameParts', () => {
+  it('sends the given and family parts, trimmed', () => {
+    expect(appleNameParts({ givenName: ' Mona ', familyName: 'Zaki' })).toEqual({ givenName: 'Mona', familyName: 'Zaki' });
+    expect(appleNameParts({ givenName: 'Mona', familyName: null })).toEqual({ givenName: 'Mona' });
+  });
+
+  it('is undefined when Apple sent no name', () => {
+    expect(appleNameParts(null)).toBeUndefined();
+    expect(appleNameParts({ givenName: ' ', familyName: null })).toBeUndefined();
   });
 });
 
