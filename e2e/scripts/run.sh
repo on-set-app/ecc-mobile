@@ -28,12 +28,24 @@ for lang in $E2E_LANGUAGES; do
 
   # Device language: the app follows it on a fresh install.
   locale=$([ "$lang" = ar ] && echo ar_EG || echo en_US)
+  # The keyboard stays English in both languages: Maestro types through it, and an Arabic
+  # keyboard drops Latin letters (a password came out as "2---1"). Written to the shut-down
+  # device's preferences so the keyboard comes up with them, then again once it runs.
+  keyboards='["en_US@sw=QWERTY;hw=Automatic"]'
   xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true
-  xcrun simctl spawn "$UDID" defaults write -g AppleLanguages -array "$lang" 2>/dev/null || true
+  prefs="$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Library/Preferences/.GlobalPreferences.plist"
+  if [ -f "$prefs" ]; then
+    plutil -replace AppleLanguages -json "[\"$lang\"]" "$prefs" || true
+    plutil -replace AppleLocale -string "$locale" "$prefs" || true
+    plutil -replace AppleKeyboards -json "$keyboards" "$prefs" || true
+    plutil -replace AppleKeyboardsExpanded -integer 1 "$prefs" || true
+  fi
   xcrun simctl boot "$UDID" >/dev/null 2>&1 || true
   xcrun simctl bootstatus "$UDID" -b >/dev/null
   xcrun simctl spawn "$UDID" defaults write -g AppleLanguages -array "$lang"
   xcrun simctl spawn "$UDID" defaults write -g AppleLocale "$locale"
+  xcrun simctl spawn "$UDID" defaults write -g AppleKeyboards -array "en_US@sw=QWERTY;hw=Automatic"
+  xcrun simctl spawn "$UDID" defaults write -g AppleKeyboardsExpanded -int 1
   xcrun simctl uninstall "$UDID" "$APP_ID" >/dev/null 2>&1 || true
   xcrun simctl install "$UDID" "$APP"
   if ! warm_driver; then
@@ -72,6 +84,8 @@ for lang in $E2E_LANGUAGES; do
   if [ "$result" -ne 0 ]; then
     status=1
     echo "::error::Flows failed in $lang"
+    # Each failed step, with what was on screen when it failed (from Maestro's debug output).
+    python3 "$here/failure-screens.py" "$dir/debug" "$dir/maestro" || true
     maestro --device "$UDID" hierarchy 2>/dev/null | python3 "$here/visible-text.py" || true
   fi
   echo "::endgroup::"

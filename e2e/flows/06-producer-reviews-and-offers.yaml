@@ -10,6 +10,13 @@ name: 06-producer-reviews-and-offers
       EMAIL: ${PRODUCER_EMAIL}
       SHOT: "06"
 - extendedWaitUntil:
+    notVisible: "${RESET_TITLE}"
+    timeout: 30000
+- runFlow:
+    file: common/name-if-asked.yaml
+    env:
+      SHOT: "06"
+- extendedWaitUntil:
     visible: "${TAB_PROJECTS}"
     timeout: 30000
 - runFlow:

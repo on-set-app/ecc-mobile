@@ -19,7 +19,8 @@ name: 02-sign-up
 - inputText: new-${RUN}@demo.on-set.app
 - tapOn: "${PASSWORD_PH}"
 - inputText: ${PASSWORD_VALUE}
-- hideKeyboard
+# Return closes the field (Maestro's hideKeyboard can't dismiss this keyboard).
+- pressKey: Enter
 # The one consent tick: the box by its id (its sentence's Terms and Privacy words are links).
 - scrollUntilVisible:
     element:

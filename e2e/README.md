@@ -66,6 +66,13 @@ Three controls have no text of their own to select by, so they carry a `testID`:
 
 Keep these IDs when redesigning those screens.
 
+Two app behaviours the flows follow:
+
+- **Your name:** an account with no name is asked for one right after it signs in (`app/auth/name.tsx`). The seeded demo accounts have none, so the first sign-in of each in a run meets this step and fills it (`flows/common/name-if-asked.yaml`).
+- **Keyboard:** the simulator keeps an English keyboard in both languages. Maestro types through the keyboard, and an Arabic keyboard drops Latin letters from passwords.
+
+When a run fails, the job log lists each failed step with the elements that were on screen at that moment (`scripts/failure-screens.py`), so a failure can be read without opening the uploaded screenshots.
+
 ## Running it on a Mac
 
 You need Xcode, Maestro 2.13.0, and the backend running locally with `OTP_DEV_FIXED_CODE=000000`

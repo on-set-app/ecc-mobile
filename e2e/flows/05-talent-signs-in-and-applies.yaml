@@ -20,6 +20,13 @@ name: 05-talent-signs-in-and-applies
     text: "${SIGN_IN}"
     below: "${FORGOT}"
 - extendedWaitUntil:
+    notVisible: "${SIGN_IN_LEAD}"
+    timeout: 30000
+- runFlow:
+    file: common/name-if-asked.yaml
+    env:
+      SHOT: "05"
+- extendedWaitUntil:
     visible: "${TAB_TODAY}"
     timeout: 30000
 - runFlow:
