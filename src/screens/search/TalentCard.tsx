@@ -68,7 +68,8 @@ export function TalentCard({ row, reel, filterCategory, width, singleColumn, onP
   const theme = useTheme(lang);
   const input = { row, reel, filterCategory };
   const { category } = typeParts(input, t);
-  const age = ageBucketText(row.ageBucket);
+  // Word joiners keep an age range (20–24) on one line when the name wraps.
+  const age = ageBucketText(row.ageBucket)?.replace('–', '\u2060–\u2060') ?? null;
   const gov = row.governorate.trim();
   const meta = [category, gov ? isolate(governorateLabel(gov, lang)) : null].filter(Boolean).join(LINE_SEPARATOR);
   // A photo URL that fails (404, expired) falls back to the initials, the
@@ -129,7 +130,7 @@ export function TalentCard({ row, reel, filterCategory, width, singleColumn, onP
               numberOfLines={singleColumn ? undefined : GRID_NAME_LINES}
               style={{ flexShrink: 1 }}
             >
-              {age ? `${isolate(row.displayName)}, ${age}` : row.displayName}
+              {age ? t('profile.nameAge', { name: isolate(row.displayName), age }) : row.displayName}
             </Text>
             {row.verified ? <VerifiedCheck size={VERIFIED_SIZE} /> : null}
           </View>
