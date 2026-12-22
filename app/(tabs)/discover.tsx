@@ -23,6 +23,7 @@ import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
   Button,
   Chip,
+  KeyboardAvoider,
   RoundButton,
   ScreenHeader,
   ScreenShell,
@@ -353,6 +354,8 @@ export default function DiscoverScreen() {
 
   return (
     <ScreenShell underTabBar>
+      {/* The keyboard rule (DESIGN.md, Keyboard): the list stays scrollable above the keyboard. */}
+      <KeyboardAvoider>
       <FlatList
         // numColumns cannot change on a mounted list; the key remounts it
         // when the text size moves the grid between one and two columns.
@@ -365,6 +368,7 @@ export default function DiscoverScreen() {
         data={load.items}
         keyExtractor={(item) => item.id}
         renderItem={renderTalentCard}
+        keyboardShouldPersistTaps="handled"
         numColumns={columns}
         columnWrapperStyle={columns > 1 ? { gap: GRID_GAP } : undefined}
         scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
@@ -470,6 +474,7 @@ export default function DiscoverScreen() {
           ) : undefined
         }
       />
+      </KeyboardAvoider>
       <TalentSearchFilterSheet
         visible={filterSheetOpen}
         initial={filters}

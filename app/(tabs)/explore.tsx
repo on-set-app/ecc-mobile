@@ -19,6 +19,7 @@ import {
 import {
   Button,
   Chip,
+  KeyboardAvoider,
   RoundButton,
   ScreenHeader,
   ScreenShell,
@@ -647,6 +648,8 @@ function SearchScreen() {
 
   return (
     <ScreenShell underTabBar>
+      {/* The keyboard rule (DESIGN.md, Keyboard): the list stays scrollable above the keyboard. */}
+      <KeyboardAvoider>
       <FlatList
         data={pairs}
         keyExtractor={(pair) => pair[0].id}
@@ -747,6 +750,7 @@ function SearchScreen() {
           ) : undefined
         }
       />
+      </KeyboardAvoider>
       {filterSheet}
     </ScreenShell>
   );

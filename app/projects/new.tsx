@@ -1,14 +1,14 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, View, type ScrollViewInstance } from 'react-native';
 
 import {
   BottomBar,
   Button,
   FormMessage,
   Input,
-  KeyboardAvoider,
+  KeyboardScrollView,
   Stack,
   Text,
   useConfirmSheet,
@@ -363,18 +363,16 @@ function NewProjectScreen() {
           <ActivityIndicator color={theme.text.secondary} />
         </View>
       ) : (
-        <KeyboardAvoider>
-          <ScrollView
-            ref={scrollRef}
-            contentContainerStyle={{
-              flexGrow: 1,
-              paddingHorizontal: space[4],
-              paddingTop: space[2],
-              paddingBottom: space[8],
-              gap: space[6],
-            }}
-            keyboardShouldPersistTaps="handled"
-          >
+        <KeyboardScrollView
+          ref={scrollRef}
+          contentContainerStyle={{
+            flexGrow: 1,
+            paddingHorizontal: space[4],
+            paddingTop: space[2],
+            paddingBottom: space[8],
+            gap: space[6],
+          }}
+        >
             {/* Editing a saved project's identity is not "step 1 of 4" —
                 the producer came sideways, not forward through the
                 composer — so it gets a line of context and no step bar.
@@ -431,8 +429,7 @@ function NewProjectScreen() {
               multiline
               maxLength={5000}
             />
-          </ScrollView>
-        </KeyboardAvoider>
+        </KeyboardScrollView>
       )}
     </ProjectPage>
   );

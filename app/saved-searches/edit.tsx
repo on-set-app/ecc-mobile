@@ -1,11 +1,13 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Linking, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Linking, View } from 'react-native';
 
 import {
   Button,
   Input,
+  KeyboardAvoider,
+  KeyboardScrollView,
   ListGroup,
   ListRow,
   OptionRow,
@@ -227,67 +229,69 @@ function SaveSearchSheet() {
           </Text>
         </View>
       ) : (
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            paddingHorizontal: space[4],
-            paddingTop: space[4],
-            paddingBottom: space[12],
-            gap: space[6],
-          }}
-        >
-          <WithPageIllustration kind="viewfinder">
-            <Input
-              label={t('savedSearches.sheet.name')}
-              value={name}
-              onChangeText={setName}
-              maxLength={SAVED_SEARCH_NAME_MAX}
-              autoCorrect={false}
-              returnKeyType="done"
-              editable={!busy}
-            />
-          </WithPageIllustration>
-
-          <Stack gap={2}>
-            <Text variant="headline" accessibilityRole="header">
-              {t('savedSearches.sheet.alerts')}
-            </Text>
-            <View accessibilityRole="radiogroup" style={{ gap: space[2] }}>
-              {options.map((option) => (
-                <OptionRow
-                  key={option.value}
-                  title={option.title}
-                  subtitle={option.subtitle}
-                  selected={frequency === option.value}
-                  onPress={() => setFrequency(option.value)}
-                />
-              ))}
-            </View>
-          </Stack>
-
-          {showPushNotice ? (
-            <Surface padding={4}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-                <Text variant="callout" tone="secondary" style={{ flex: 1 }}>
-                  {t('savedSearches.sheet.pushNotice')}
-                </Text>
-                <Button label={t('savedSearches.sheet.pushTurnOn')} variant="tinted" size="sm" onPress={turnOnPush} />
-              </View>
-            </Surface>
-          ) : null}
-
-          {load.existing ? (
-            <ListGroup>
-              <ListRow
-                title={t('savedSearches.sheet.deleteCta')}
-                tone="danger"
-                chevron={false}
-                disabled={busy}
-                onPress={() => load.existing && confirmDelete(load.existing)}
+        <KeyboardAvoider>
+          <KeyboardScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              paddingHorizontal: space[4],
+              paddingTop: space[4],
+              paddingBottom: space[12],
+              gap: space[6],
+            }}
+          >
+            <WithPageIllustration kind="viewfinder">
+              <Input
+                label={t('savedSearches.sheet.name')}
+                value={name}
+                onChangeText={setName}
+                maxLength={SAVED_SEARCH_NAME_MAX}
+                autoCorrect={false}
+                returnKeyType="done"
+                editable={!busy}
               />
-            </ListGroup>
-          ) : null}
-        </ScrollView>
+            </WithPageIllustration>
+
+            <Stack gap={2}>
+              <Text variant="headline" accessibilityRole="header">
+                {t('savedSearches.sheet.alerts')}
+              </Text>
+              <View accessibilityRole="radiogroup" style={{ gap: space[2] }}>
+                {options.map((option) => (
+                  <OptionRow
+                    key={option.value}
+                    title={option.title}
+                    subtitle={option.subtitle}
+                    selected={frequency === option.value}
+                    onPress={() => setFrequency(option.value)}
+                  />
+                ))}
+              </View>
+            </Stack>
+
+            {showPushNotice ? (
+              <Surface padding={4}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+                  <Text variant="callout" tone="secondary" style={{ flex: 1 }}>
+                    {t('savedSearches.sheet.pushNotice')}
+                  </Text>
+                  <Button label={t('savedSearches.sheet.pushTurnOn')} variant="tinted" size="sm" onPress={turnOnPush} />
+                </View>
+              </Surface>
+            ) : null}
+
+            {load.existing ? (
+              <ListGroup>
+                <ListRow
+                  title={t('savedSearches.sheet.deleteCta')}
+                  tone="danger"
+                  chevron={false}
+                  disabled={busy}
+                  onPress={() => load.existing && confirmDelete(load.existing)}
+                />
+              </ListGroup>
+            ) : null}
+          </KeyboardScrollView>
+        </KeyboardAvoider>
       )}
     </View>
   );

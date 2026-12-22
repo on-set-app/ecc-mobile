@@ -1,11 +1,11 @@
 import { Redirect, Stack as RouterStack, useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { BackHandler, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FunnelHeader, { useSignupSteps } from '@/src/components/FunnelHeader';
-import { Button, FormMessage, Input, Stack, Text } from '@/src/design/components';
+import { Button, FormMessage, Input, KeyboardAvoider, KeyboardScrollView, Stack, Text } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -149,11 +149,8 @@ export default function NameStepScreen() {
           onSignOut={() => void signOutToWelcome(router)}
           steps={isTalent ? steps : undefined}
         />
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={{ flex: 1 }}
-        >
-          <ScrollView
+        <KeyboardAvoider>
+          <KeyboardScrollView
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{
               paddingHorizontal: space[4],
@@ -212,7 +209,7 @@ export default function NameStepScreen() {
 
               <FormMessage message={submitError} />
             </Stack>
-          </ScrollView>
+          </KeyboardScrollView>
 
           <View style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[4] }}>
             <Button
@@ -225,7 +222,7 @@ export default function NameStepScreen() {
               onPress={() => void onContinue()}
             />
           </View>
-        </KeyboardAvoidingView>
+        </KeyboardAvoider>
       </SafeAreaView>
     </View>
   );

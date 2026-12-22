@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FunnelHeader, { useSignupSteps } from '@/src/components/FunnelHeader';
-import { Button, Stack, Text } from '@/src/design/components';
+import { Button, KeyboardAvoider, Stack, Text } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -85,6 +85,9 @@ export default function FunnelSkillsScreen() {
           steps={steps}
         />
 
+        {/* The keyboard rule: the list shrinks above the keyboard and the
+            footer rides on it (DESIGN.md, Keyboard). */}
+        <KeyboardAvoider>
         <SkillsAccordion
           mode="adult"
           value={skills}
@@ -139,6 +142,7 @@ export default function FunnelSkillsScreen() {
             onPress={() => void persistAndContinue()}
           />
         </View>
+        </KeyboardAvoider>
       </SafeAreaView>
     </View>
   );

@@ -1,14 +1,14 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { View, type ScrollViewInstance } from 'react-native';
 
 import {
   BottomBar,
   Button,
   DateRangeField,
   FormMessage,
-  KeyboardAvoider,
+  KeyboardScrollView,
   Segment,
   Stack,
   Text,
@@ -448,18 +448,16 @@ function LogisticsScreen() {
         />
       }
     >
-      <KeyboardAvoider>
-        <ScrollView
-          ref={scrollRef}
-          contentContainerStyle={{
-            flexGrow: 1,
-            paddingHorizontal: space[4],
-            paddingTop: space[2],
-            paddingBottom: space[8],
-            gap: space[8],
-          }}
-          keyboardShouldPersistTaps="handled"
-        >
+      <KeyboardScrollView
+        ref={scrollRef}
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingHorizontal: space[4],
+          paddingTop: space[2],
+          paddingBottom: space[8],
+          gap: space[8],
+        }}
+      >
           {isEditMode ? null : <WizardSteps current={PROJECT_WIZARD_STEPS.LOGISTICS} />}
 
           {/* Shoot days — Continuous (every day start..end) or Separate days
@@ -556,8 +554,7 @@ function LogisticsScreen() {
               />
             )}
           </Stack>
-        </ScrollView>
-      </KeyboardAvoider>
+      </KeyboardScrollView>
     </ProjectPage>
   );
 }

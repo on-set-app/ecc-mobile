@@ -1,11 +1,13 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import {
   Button,
   Input,
+  KeyboardAvoider,
+  KeyboardScrollView,
   ListGroup,
   SheetHeader,
   Stack,
@@ -274,12 +276,8 @@ function ApplicantNotesSheet() {
             : undefined
         }
       />
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
-      >
-        <ScrollView
+      <KeyboardAvoider>
+        <KeyboardScrollView
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{
             paddingHorizontal: space[4],
@@ -348,8 +346,8 @@ function ApplicantNotesSheet() {
               </ListGroup>
             ) : null}
           </Stack>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardScrollView>
+      </KeyboardAvoider>
     </View>
   );
 }
