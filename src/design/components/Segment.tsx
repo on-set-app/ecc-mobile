@@ -1,8 +1,10 @@
-import { Pressable, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Pressable, View, type LayoutChangeEvent } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { MaterialSurface } from '@/components/ui/chrome-material';
 
+import { segmentLayout, SegmentWidthModes } from '../segment-layout';
 import { MIN_TOUCH_TARGET, radius, space } from '../tokens';
 import { useTheme } from '../theme';
 import { usePressFeedback } from './Ripple';
@@ -16,9 +18,18 @@ import { Text } from './Text';
 // glass thumb (its veil alone on the track's glass) with an ink label; the
 // others muted. Each option's hit box is 48 pt; the extra height hangs over
 // the track through a negative margin, so the control keeps its drawn size.
+//
+// No label is ever cut: by default the options share the track evenly while
+// every label fits its share, and size to their labels when one would not
+// (src/design/segment-layout.ts). The labels are measured, at the selected
+// weight, in a hidden copy laid out beside the track, so the choice follows
+// the language, the screen width and Dynamic Type.
 // =============================================================================
 
 const TRACK_PADDING = 3;
+const OPTION_GAP = 2;
+const OPTION_INSET = space[3];
+const OPTION_TIGHT_INSET = space[2];
 const THUMB_HEIGHT = 36;
 const HIT_OVERHANG = Math.max(0, (MIN_TOUCH_TARGET - THUMB_HEIGHT) / 2);
 const THUMB_RADIUS = radius.segment - TRACK_PADDING - 1;
@@ -34,11 +45,12 @@ interface Props<T extends string> {
   options: readonly Option<T>[];
   fullWidth?: boolean;
   /**
-   * `equal` (default) splits the track evenly. `content` sizes each option
-   * to its label, so one long label («في الانتظار») borrows room from short
-   * ones instead of wrapping on a 320 pt screen.
+   * `auto` (default) splits the track evenly while every label fits its
+   * share, and sizes each option to its label when one would be cut.
+   * `content` always sizes to the labels, so one long label («في الانتظار»)
+   * borrows room from short ones. `equal` always splits evenly.
    */
-  widths?: 'equal' | 'content';
+  widths?: 'auto' | 'equal' | 'content';
 }
 
 export function Segment<T extends string>({
@@ -46,16 +58,43 @@ export function Segment<T extends string>({
   onChange,
   options,
   fullWidth = true,
-  widths = 'equal',
+  widths = 'auto',
 }: Props<T>) {
+  const measures = fullWidth && widths !== 'equal';
+  const [trackWidth, setTrackWidth] = useState(0);
+  const [labelWidths, setLabelWidths] = useState<Record<string, number>>({});
+  const onTrackLayout = useCallback((e: LayoutChangeEvent) => {
+    const next = e.nativeEvent.layout.width;
+    setTrackWidth((prev) => (Math.abs(prev - next) < 0.5 ? prev : next));
+  }, []);
+  const onLabelLayout = useCallback((label: string, width: number) => {
+    setLabelWidths((prev) => (Math.abs((prev[label] ?? 0) - width) < 0.5 ? prev : { ...prev, [label]: width }));
+  }, []);
+
+  const fit = segmentLayout({
+    trackWidth,
+    labelWidths: options.map((opt) => labelWidths[opt.label] ?? 0),
+    padding: TRACK_PADDING,
+    gap: OPTION_GAP,
+    inset: OPTION_INSET,
+    tightInset: OPTION_TIGHT_INSET,
+    minOption: MIN_TOUCH_TARGET,
+  });
+  const layout: OptionLayout = !fullWidth
+    ? 'none'
+    : widths === 'auto'
+      ? fit.widths
+      : widths;
+
   return (
     <MaterialSurface
       tone="chip"
       cornerRadius={radius.segment}
+      onLayout={measures ? onTrackLayout : undefined}
       style={{
         flexDirection: 'row',
         padding: TRACK_PADDING,
-        gap: 2,
+        gap: OPTION_GAP,
         alignSelf: fullWidth ? 'stretch' : 'flex-start',
       }}
     >
@@ -65,10 +104,45 @@ export function Segment<T extends string>({
           label={opt.label}
           active={opt.value === value}
           onPress={() => onChange(opt.value)}
-          layout={fullWidth ? widths : 'none'}
+          layout={layout}
+          inset={measures ? fit.inset : OPTION_INSET}
         />
       ))}
+      {measures ? <LabelMeasures labels={options.map((opt) => opt.label)} onMeasure={onLabelLayout} /> : null}
     </MaterialSurface>
+  );
+}
+
+type OptionLayout = 'equal' | 'content' | 'none';
+
+function SegmentLabel({ label, active }: { label: string; active: boolean }) {
+  return (
+    <Text variant="caption" tone={active ? 'primary' : 'secondary'} weight={active ? '700' : '500'} compact numberOfLines={1}>
+      {label}
+    </Text>
+  );
+}
+
+/**
+ * The labels laid out unseen, each at its natural width and at the selected
+ * (widest) weight, so the track knows whether an even share would cut one.
+ */
+function LabelMeasures({ labels, onMeasure }: { labels: string[]; onMeasure: (label: string, width: number) => void }) {
+  return (
+    <View
+      pointerEvents="none"
+      accessible={false}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      aria-hidden
+      style={{ position: 'absolute', top: 0, start: 0, opacity: 0, alignItems: 'flex-start' }}
+    >
+      {labels.map((label) => (
+        <View key={label} onLayout={(e) => onMeasure(label, e.nativeEvent.layout.width)}>
+          <SegmentLabel label={label} active />
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -77,23 +151,21 @@ function SegmentOption({
   active,
   onPress,
   layout,
+  inset,
 }: {
   label: string;
   active: boolean;
   onPress: () => void;
-  layout: 'equal' | 'content' | 'none';
+  layout: OptionLayout;
+  inset: number;
 }) {
   const theme = useTheme();
   const press = usePressFeedback(THUMB_RADIUS);
-  const text = (
-    <Text variant="caption" tone={active ? 'primary' : 'secondary'} weight={active ? '700' : '500'} compact numberOfLines={1}>
-      {label}
-    </Text>
-  );
+  const text = <SegmentLabel label={label} active={active} />;
   const thumb = {
     minHeight: THUMB_HEIGHT,
     paddingVertical: space[1],
-    paddingHorizontal: space[3],
+    paddingHorizontal: inset,
     alignItems: 'center',
     justifyContent: 'center',
   } as const;
@@ -105,9 +177,9 @@ function SegmentOption({
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
       style={{
-        ...(layout === 'content'
+        ...(layout === SegmentWidthModes.Content
           ? { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' as const }
-          : layout === 'equal'
+          : layout === SegmentWidthModes.Equal
             ? { flex: 1 }
             : null),
         minHeight: MIN_TOUCH_TARGET,
