@@ -14,7 +14,7 @@ Where one application stands, what happens next, and the way to the offer or boo
 - **Header in the page**: round Back (`safeBack` to `/my-applications`) and "Application details".
 - **Lead card**: the status `Tag` (`applicationStatusTone`), "role · project" (title2), and one sentence on what the status means.
 - Shoot dates as a fact row when the role has them.
-- **Timeline** (`StatusTimeline`): one card of icon rows built by `src/lib/application-timeline.ts`: a check for a done step (with its date), a clock for the current one, a calendar for a step still to come ("Not yet", muted). "Seen" appears only once the producer has looked. No self-tape step.
+- **Timeline** (`StatusTimeline`): one card of icon rows built by `src/lib/application-timeline.ts`: a check for a done step (with its date), a clock for the current one, a calendar for a step still to come ("Not yet", muted). "Seen" appears only once the producer has looked.
 - **What you sent**: the note, when there is one.
 - Message producer (secondary; the chat exists from the shortlist on), View role (secondary), Withdraw application (destructive; SUBMITTED / SHORTLISTED only).
 - **FloatingActionBar**: the next step when there is one: View offer or View booking (both open `/bookings/[id]`).
