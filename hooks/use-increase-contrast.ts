@@ -1,9 +1,12 @@
 import { AccessibilityInfo } from 'react-native';
 
+import { readAccessibilitySetting } from '@/src/lib/accessibility-query';
+
 import { createAccessibilitySettingStore, useAccessibilitySetting } from './accessibility-setting';
 
 const store = createAccessibilitySettingStore(
-  () => AccessibilityInfo.isDarkerSystemColorsEnabled(),
+  // Missing on the web: read as off there (src/lib/accessibility-query.ts).
+  () => readAccessibilitySetting(AccessibilityInfo, 'isDarkerSystemColorsEnabled'),
   'darkerSystemColorsChanged',
 );
 
