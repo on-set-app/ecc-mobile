@@ -4,7 +4,8 @@ import { NotificationTypes } from '../shared/enums';
 // Notice icon — the symbol in a notification row's icon box, by what the
 // notice is about: offers, bookings and shoots a calendar; applicants and
 // invitations people; messages a bubble; checks and decisions a seal;
-// reviews a star. A type this build does not know gets the bell, so a
+// moderation a warning, hidden content a struck eye and restored content an
+// eye; reviews a star. A type this build does not know gets the bell, so a
 // notice added on the server later still has an icon.
 // =============================================================================
 
@@ -15,6 +16,9 @@ export type NoticeIcon =
   | 'film'
   | 'bubble.left'
   | 'checkmark.seal.fill'
+  | 'exclamationmark.triangle'
+  | 'eye.slash'
+  | 'eye'
   | 'star'
   | 'sparkles'
   | 'bell';
@@ -44,9 +48,9 @@ const ICONS: Record<string, NoticeIcon> = {
   [NotificationTypes.ProducerVerificationExpired]: 'checkmark.seal.fill',
   [NotificationTypes.ProjectApproved]: 'checkmark.seal.fill',
   [NotificationTypes.ProjectRejected]: 'checkmark.seal.fill',
-  [NotificationTypes.ModerationWarning]: 'checkmark.seal.fill',
-  [NotificationTypes.ContentHidden]: 'checkmark.seal.fill',
-  [NotificationTypes.ContentRestored]: 'checkmark.seal.fill',
+  [NotificationTypes.ModerationWarning]: 'exclamationmark.triangle',
+  [NotificationTypes.ContentHidden]: 'eye.slash',
+  [NotificationTypes.ContentRestored]: 'eye',
   [NotificationTypes.ReportResolved]: 'checkmark.seal.fill',
   [NotificationTypes.ReviewReceived]: 'star',
   [NotificationTypes.RatingReminder]: 'star',

@@ -15,6 +15,8 @@ describe('noticeIcon', () => {
     expect(noticeIcon('MESSAGE_RECEIVED')).toBe('bubble.left');
     expect(noticeIcon('VERIFICATION_APPROVED')).toBe('checkmark.seal.fill');
     expect(noticeIcon('REVIEW_RECEIVED')).toBe('star');
+    expect(noticeIcon('MODERATION_WARNING')).toBe('exclamationmark.triangle');
+    expect(noticeIcon('CONTENT_HIDDEN')).toBe('eye.slash');
   });
 
   it('falls back to the bell for a type added on the server later', () => {

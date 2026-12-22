@@ -169,6 +169,7 @@ function NotificationsScreen() {
           <SettingsPageState message={null} />
         ) : load.status === 'error' ? (
           <SettingsPageState
+            title={t('notifications.errors.load')}
             message={load.message}
             retryLabel={t('common.retry')}
             onRetry={() => {

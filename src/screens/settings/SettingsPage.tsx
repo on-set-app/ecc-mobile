@@ -61,10 +61,13 @@ export function SettingsPage({ title, onBack, actions, scrollProps, state, child
 
 /** The body while a page loads (no message) or when its read failed. */
 export function SettingsPageState({
+  title,
   message,
   retryLabel,
   onRetry,
 }: {
+  /** A headline saying what failed, above the message. */
+  title?: string;
   /** Null while loading. */
   message: string | null;
   retryLabel?: string;
@@ -77,9 +80,17 @@ export function SettingsPageState({
         <ActivityIndicator color={theme.text.secondary} />
       ) : (
         <Stack gap={3} style={{ alignItems: 'center' }}>
-          <Text variant="callout" tone="secondary" align="center">
-            {message}
-          </Text>
+          {title ? (
+            <Text variant="headline" align="center" accessibilityRole="header">
+              {title}
+            </Text>
+          ) : null}
+          {/* The fallback copy can be the headline itself: say it once. */}
+          {message !== title ? (
+            <Text variant="callout" tone="secondary" align="center">
+              {message}
+            </Text>
+          ) : null}
           {onRetry && retryLabel ? (
             <Button label={retryLabel} variant="secondary" size="md" onPress={onRetry} />
           ) : null}

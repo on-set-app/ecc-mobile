@@ -76,12 +76,14 @@ const MAPPING = {
   'sparkles': 'auto-awesome',
   'heart': 'favorite',
   'person.2': 'people',
-  // Settings, privacy, support and notification rows (UI/UX step 6b).
+  // Settings, privacy, support and notification rows.
   'bell': 'notifications-none',
   'moon': 'dark-mode',
   'circle.lefthalf.filled': 'contrast',
   'lock': 'lock-outline',
   'eye': 'visibility',
+  'eye.slash': 'visibility-off',
+  'exclamationmark.triangle': 'warning-amber',
   'hand.raised': 'block',
   'flag': 'outlined-flag',
   'doc.text': 'description',
