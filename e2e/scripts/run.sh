@@ -7,6 +7,20 @@ here="$(cd "$(dirname "$0")" && pwd)"
 flows="$here/../flows"
 status=0
 
+# Start Maestro's XCTest driver once before the flows: the first start after a boot is the slow
+# one (dyld caches, the runner's first launch). A few tries, each with the long startup timeout.
+warm_driver() {
+  for attempt in 1 2 3; do
+    if maestro --device "$UDID" hierarchy >/dev/null 2>&1; then
+      echo "Maestro driver ready (try $attempt)"
+      return 0
+    fi
+    echo "Maestro driver not ready (try $attempt)"
+    sleep 10
+  done
+  return 1
+}
+
 for lang in $E2E_LANGUAGES; do
   dir="$OUT/$lang"
   mkdir -p "$dir/screens"
@@ -22,6 +36,12 @@ for lang in $E2E_LANGUAGES; do
   xcrun simctl spawn "$UDID" defaults write -g AppleLocale "$locale"
   xcrun simctl uninstall "$UDID" "$APP_ID" >/dev/null 2>&1 || true
   xcrun simctl install "$UDID" "$APP"
+  if ! warm_driver; then
+    echo "::error::Maestro's iOS driver did not start in $lang"
+    status=1
+    echo "::endgroup::"
+    continue
+  fi
 
   # Demo accounts from ecc-backend's seed (prisma/seed/fixtures.dev.ts). Each language applies as
   # a different talent, so the Arabic run has its own fresh application to review.

@@ -60,6 +60,10 @@ jobs:
       MAESTRO_VERSION: 2.13.0
       MAESTRO_CLI_NO_ANALYTICS: "1"
       MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: "true"
+      MAESTRO_DISABLE_UPDATE_CHECK: "true"
+      # A freshly booted simulator on a hosted runner takes longer than Maestro's 2-minute default
+      # to start its XCTest driver (run 51068151080 timed out at 2m20s; the driver came up later).
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: "300000"
       # The app talks to the local backend only. Release builds fall back to production when this
       # is empty (src/lib/api-base-url.ts), so it is set here and checked in the bundle below.
       EXPO_PUBLIC_API_URL: http://localhost:3000/v1
