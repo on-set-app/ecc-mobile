@@ -1,4 +1,5 @@
 import { MaterialSurface, useRimWidth } from '@/components/ui/chrome-material';
+import type { IconSymbolName } from '@/components/ui/icon-symbol';
 import {
   createContext,
   useCallback,
@@ -62,6 +63,10 @@ export interface ConfirmSheetAction {
   onPress?: () => void;
   /** Menu presentation only: marks the current choice with a checkmark. */
   selected?: boolean;
+  /** Menu presentation only: a leading icon box, as on the design's sheet rows. */
+  icon?: IconSymbolName;
+  /** Menu presentation only: a second line under the label. */
+  detail?: string;
 }
 
 export interface ConfirmSheetOptions {
@@ -255,11 +260,13 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
                       ) : null}
                       <ListRow
                         title={action.label}
+                        subtitle={action.detail}
+                        icon={action.icon}
                         tone={action.variant === 'destructive' ? 'danger' : 'primary'}
                         chevron={false}
                         onPress={() => runAction(action)}
                         trailing={action.selected ? <CheckGlyph color={theme.text.primary} /> : undefined}
-                        accessibilityLabel={action.label}
+                        accessibilityLabel={[action.label, action.detail].filter(Boolean).join(', ')}
                       />
                     </View>
                   ))}

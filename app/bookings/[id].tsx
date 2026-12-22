@@ -5,7 +5,6 @@ import { ScrollView } from 'react-native';
 
 import {
   Button,
-  FloatingActionBar,
   Input,
   KeyboardScrollView,
   ListGroup,
@@ -20,9 +19,7 @@ import {
   Tag,
   Text,
   useConfirmSheet,
-  useFloatingActionBarInset,
   useToast,
-  type FloatingActionPrimary,
 } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -185,7 +182,6 @@ function BookingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const session = useSession();
   // Room under the content for the floating action bar.
-  const barInset = useFloatingActionBarInset();
 
   // Resolve role — used to pick the correct fetch endpoint + action bar.
   // Defaults to TALENT for unauthenticated edges (shouldn't reach here).
@@ -560,7 +556,9 @@ function BookingDetailScreen() {
   // The one committing action, in the floating bar. QA 2026-11-02: Mark
   // complete waits for the shoot to end (the server refuses it before then);
   // the date it waits for reads in the page.
-  const primary: FloatingActionPrimary | null =
+  // The committing action, a button in the page (the dock is only on the
+  // talent profile and the applicant screen).
+  const primary: { label: string; loading: boolean; disabled?: boolean; onPress: () => void } | null =
     actions.primary?.action === 'accept'
       ? {
           label: t('offerCard.accept'),
@@ -602,13 +600,12 @@ function BookingDetailScreen() {
 
   if (viewer === 'TALENT') {
     return (
-      <DetailShell dock={primary ? <FloatingActionBar primary={primary} /> : null}>
+      <DetailShell>
         <ScrollView
-          scrollIndicatorInsets={primary ? barInset.scrollIndicatorInsets : undefined}
           contentContainerStyle={{
             paddingHorizontal: space[4],
             paddingTop: space[2],
-            paddingBottom: primary ? barInset.contentPadding : space[16],
+            paddingBottom: space[16],
             gap: space[4],
           }}
         >
@@ -630,6 +627,17 @@ function BookingDetailScreen() {
             onReview={() => router.push({ pathname: '/bookings/[id]/review', params: { id: booking.id } } as never)}
             onMessage={(thread) => router.push({ pathname: '/threads/[id]', params: { id: thread } } as never)}
           />
+          {primary ? (
+            <Button
+              label={primary.label}
+              variant="primary"
+              size="lg"
+              fullWidth
+              loading={primary.loading}
+              disabled={primary.disabled}
+              onPress={primary.onPress}
+            />
+          ) : null}
         </ScrollView>
         {!closed && booking.status === 'ISSUED' ? (
           <AcceptOfferSheet
@@ -668,7 +676,6 @@ function BookingDetailScreen() {
       title={pageTitle}
       onBack={goBack}
       actions={actions.more ? <DetailMoreButton onPress={openMore} disabled={busy} /> : undefined}
-      bottomBar={primary ? <FloatingActionBar primary={primary} /> : undefined}
       overlays={
         <BookingReasonSheet
           mode={closed ? null : reasonMode}
@@ -681,11 +688,10 @@ function BookingDetailScreen() {
       }
     >
       <KeyboardScrollView
-        scrollIndicatorInsets={primary ? barInset.scrollIndicatorInsets : undefined}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],
-          paddingBottom: primary ? barInset.contentPadding : space[16],
+          paddingBottom: space[16],
           gap: space[6],
         }}
       >
@@ -717,6 +723,17 @@ function BookingDetailScreen() {
               <Fact key={row.key} label={row.label} value={formatDayYear(row.at, lang)} />
             ))}
           </FactsCard>
+          {primary ? (
+            <Button
+              label={primary.label}
+              variant="primary"
+              size="lg"
+              fullWidth
+              loading={primary.loading}
+              disabled={primary.disabled}
+              onPress={primary.onPress}
+            />
+          ) : null}
           {completeAfter ? (
             <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
               {t('bookings.completeAfterShoot', { date: formatDayYear(completeAfter, lang) })}

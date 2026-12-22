@@ -257,6 +257,9 @@ const pairs: Pair[] = schemes.flatMap((sc) => [
   { label: `text.primary on pressedFill (${sc})`, fg: color.text.primary[sc], bg: color.pressedFill[sc], level: 'normal' as const },
   { label: `accentText on pressedFill (${sc})`, fg: color.accentText[sc], bg: color.pressedFill[sc], level: 'normal' as const },
   { label: `successInk on pressedFill (${sc})`, fg: color.successInk[sc], bg: color.pressedFill[sc], level: 'normal' as const },
+  // The gold unread pill and the viewer's amber chat bubble (the same in both themes).
+  { label: `unreadInk on unread (${sc})`, fg: color.unreadInk, bg: color.unread, level: 'normal' as const },
+  { label: `bubbleMineInk on bubbleMine (${sc})`, fg: color.bubbleMineInk, bg: color.bubbleMine, level: 'normal' as const },
   { label: `slatePaper on slateInk (${sc})`, fg: color.slatePaper, bg: color.slateInk, level: 'normal' as const },
   // The success moment: its header, title and body straight on the texture,
   // at its lightest and darkest point; the check on each stop of the circle

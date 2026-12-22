@@ -72,7 +72,12 @@ import {
   type TalentCategory,
 } from '@/src/shared/enums';
 import { skillLabels } from '@/src/lib/skill-labels';
-import { offeredCategories } from '@/src/lib/talent-types';
+import {
+  displayTalentCategory,
+  offeredCategories,
+  pickOneCategory,
+  talentCategoryLabel,
+} from '@/src/lib/talent-types';
 import { useGuardianMinors } from '@/src/store/public-features';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 
@@ -177,11 +182,11 @@ function RoleBuilderScreen() {
   const [projectStatus, setProjectStatus] = useState<ProjectStatus | null>(null);
   // The reviewed fields as the admin approved them; null for a new role.
   const [reviewedRole, setReviewedRole] = useState<RoleReviewedFields | null>(null);
-  // Round 4 set 3 (B1, §1.2): new picks come from the nine types. A role
-  // saved with MODEL keeps it, shown as "Modeling (any type)", but MODEL is
-  // never offered otherwise. No old-server fallback here: only a talent's
-  // own profile says which server this is, so producers always get the
-  // nine and rely on the backend deploying set 3 first.
+  // New picks come from the design's 5 (TALENT_CATEGORY_CHOICES). A role
+  // saved with a value they fold away (EXTRA, a modeling type) shows as its
+  // chip (Actor, Model) and keeps its stored value unless another chip is
+  // picked (pickOneCategory). No old-server fallback here: only a talent's
+  // own profile says which server this is.
   const [heldCategory, setHeldCategory] = useState<TalentCategory | null>(null);
   const isLive = projectStatus === 'PUBLISHED';
 
@@ -540,9 +545,9 @@ function RoleBuilderScreen() {
             {offeredCategories('unknown', heldCategory ? [heldCategory] : []).map((c) => (
               <Chip
                 key={c}
-                label={t(`projects.role.categoryOptions.${c}`, { defaultValue: c })}
-                selected={form.category === c}
-                onPress={() => setField('category', c)}
+                label={talentCategoryLabel(t, c)}
+                selected={form.category !== null && displayTalentCategory(form.category) === c}
+                onPress={() => setField('category', pickOneCategory(form.category, c))}
               />
             ))}
           </View>

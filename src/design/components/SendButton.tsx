@@ -3,21 +3,20 @@ import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
 
-import { mirrorForDirection } from '../../i18n/direction';
-import { useLayoutDirection } from '../../i18n/layout-direction-context';
-import { SHEET_PILL_HEIGHT, sendButtonLook, sheetFillColor, sheetInkColor } from '../sheet-action';
+import { SEND_DIMMED_OPACITY, SHEET_PILL_HEIGHT, sendButtonLook, sheetFillColor, sheetInkColor } from '../sheet-action';
 import { useTheme } from '../theme';
 import { MIN_TOUCH_TARGET, size } from '../tokens';
 
 // =============================================================================
-// SendButton — the composer's send disc (chat; round 4, E4 — decision 10).
+// SendButton — the composer's send disc (chat).
 // -----------------------------------------------------------------------------
-// The same filled primary as a sheet's verb (src/design/sheet-action.ts):
-// accent with an ink paper-plane when there is something to send, a muted
-// chip disc with a tertiary glyph when there is not — never hidden, never an
-// opacity fade. While sending it keeps the fill and shows a spinner, so the
-// disc does not change size. The 48 pt target is the Pressable; the 44 pt
-// disc sits inside it.
+// The design's gold disc with an up arrow, inside the composer pill: the
+// accent fill with an ink arrow when there is something to send, the same
+// disc dimmed when there is not (never hidden), and a spinner in the arrow's
+// place while sending, so the disc does not change size. The look is
+// src/design/sheet-action.ts (sendButtonLook). The arrow points up in both
+// directions, so it is never mirrored. The 48 pt target is the Pressable;
+// the 44 pt disc sits inside it.
 // =============================================================================
 
 interface Props {
@@ -29,15 +28,12 @@ interface Props {
   label?: string;
 }
 
-const PLANE_STROKE = 1.8;
+const ARROW_STROKE = 2;
 
 export function SendButton({ onPress, canSend, sending, label }: Props) {
   const theme = useTheme();
   const reduceMotion = useReducedMotion();
   const { t } = useTranslation();
-  // Mirror the paper-plane in RTL so it points in the sending direction —
-  // same scaleX-flip pattern as DrillInIcon, keyed off the layout direction.
-  const mirror = mirrorForDirection(useLayoutDirection());
   const look = sendButtonLook({ canSend, sending });
   const ink = sheetInkColor(look.ink, theme.scheme);
   return (
@@ -64,6 +60,7 @@ export function SendButton({ onPress, canSend, sending, label }: Props) {
               look.fill && look.pressedFill
                 ? sheetFillColor(pressed ? look.pressedFill : look.fill, theme.scheme)
                 : undefined,
+            opacity: look.dimmed ? SEND_DIMMED_OPACITY : 1,
             alignItems: 'center',
             justifyContent: 'center',
             transform: [{ scale: pressed && !reduceMotion ? look.pressedScale : 1 }],
@@ -72,11 +69,11 @@ export function SendButton({ onPress, canSend, sending, label }: Props) {
           {look.spinner ? (
             <ActivityIndicator color={ink} size="small" />
           ) : (
-            <Svg width={size.icon} height={size.icon} viewBox="0 0 24 24" fill="none" style={mirror}>
+            <Svg width={size.icon} height={size.icon} viewBox="0 0 24 24" fill="none">
               <Path
-                d="M3 11.5 L21 3 L14 21 L11 13 L3 11.5 Z"
+                d="M12 19.5V4.5M5.5 11 12 4.5l6.5 6.5"
                 stroke={ink}
-                strokeWidth={PLANE_STROKE}
+                strokeWidth={ARROW_STROKE}
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />

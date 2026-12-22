@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
+  Keyboard,
   Platform,
   Pressable,
   StyleSheet,
@@ -25,24 +26,24 @@ import {
   Avatar,
   BackGlyph,
   BookingOfferCard,
-  BookingStatusBadge,
   Button,
   DisclosureChevron,
+  EmptyState,
   Input,
   KeyboardAvoider,
+  Notice,
   RoundButton,
   SendButton,
   Stack,
-  Tag,
+  Surface,
   Text,
   useConfirmSheet,
-  useKeyboardVisible,
   useToast,
   VerifiedMark,
+  type ConfirmSheetAction,
 } from '@/src/design/components';
 import { ReplyGlyph } from '@/src/design/icons/glyphs';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
-import { applicationStatusTone } from '@/src/design/status-tones';
 import { useMotionAllowed } from '@/hooks/use-motion-allowed';
 import { useTheme } from '@/src/design/theme';
 import {
@@ -70,15 +71,18 @@ import {
   withDaySeparators,
   type ChatListEntry,
 } from '@/src/lib/chat-time';
-import { caretAtEnd } from '@/src/lib/chat-quick-actions';
+import { caretAtEnd, quickActionKeys } from '@/src/lib/chat-quick-actions';
 import { formatDayYear, formatTime } from '@/src/lib/date-format';
 import { counterpartyGuardianName } from '@/src/lib/guardian-minors';
-import { ChatActionsButton } from '@/src/screens/messaging/ChatActionsButton';
 import { ChatQuickBar } from '@/src/screens/messaging/ChatQuickBar';
-import { COMPOSER_FIELD_LIFT, COMPOSER_MIN_HEIGHT } from '@/src/screens/messaging/composer-metrics';
+import {
+  COMPOSER_MIN_HEIGHT,
+  COMPOSER_PADDING,
+  COMPOSER_RADIUS,
+  COMPOSER_SIDE_INSET,
+} from '@/src/screens/messaging/composer-metrics';
 import { AcceptOfferSheet } from '@/src/screens/booking/AcceptOfferSheet';
 import { BookingReasonSheet, type BookingReasonMode } from '@/src/screens/booking/BookingReasonSheet';
-import { shootSpan } from '@/src/screens/booking/booking-facts';
 import { FormSheet } from '@/src/screens/booking/FormSheet';
 import { OfferPayLine, type OfferPay } from '@/src/screens/booking/OfferPayLine';
 import { UsageTermsField } from '@/src/screens/booking/UsageTermsField';
@@ -112,7 +116,6 @@ import {
 } from '@/src/lib/messaging-client';
 import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { getProject } from '@/src/lib/project-client';
-import { cityLabel } from '@/src/lib/location-labels';
 import { BookingStatuses, type ProjectPermission } from '@/src/shared/enums';
 import { useGuardianMinors } from '@/src/store/public-features';
 import { useSession } from '@/src/store/session';
@@ -124,6 +127,8 @@ import type {
 } from '@/src/shared/dto/messaging';
 import { inputTextAlign, mirrorForDirection } from '@/src/i18n/direction';
 import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
+import { ReportSheet } from '@/src/screens/ReportSheet';
+import type { ReportSubjectType } from '@/src/shared/dto/report';
 import { BlockProducerSheet } from '@/src/screens/block/BlockProducerSheet';
 import { useProducerBlock } from '@/src/screens/block/useProducerBlock';
 import {
@@ -148,24 +153,30 @@ type BookingBusyAction = 'accept' | 'decline' | 'cancel' | 'complete' | null;
 // messages. Mark-as-read fires on focus + when new messages land while
 // the user is looking at them.
 //
-// UX B2: the header is drawn in the page (round Back, the other side's
-// avatar and name, the round options button: Pin / Unpin, Block), then the
-// project bar (project and role, shoot days, the one status; it opens the
-// role for the talent, the project for the producer), then the chat. A long
-// press on a USER message (or the screen reader's Reply action) quotes it
-// above the composer; the reply carries the quote, drawn above its text.
-// Mine: ink bubbles, end-aligned. Theirs: surface bubbles, start-aligned.
+// The design's chat: the header is drawn in the page (round Back, the other
+// side's avatar and name, the round "…" that opens the Conversation sheet:
+// Pin / Unpin, Project details, Send an offer for the producer, Report
+// conversation, then Block / Unblock last for the talent), then the project
+// bar (a card with "Project · Role" in gold; it opens the role for the
+// talent, the project for the producer), then the chat, then one composer
+// pill holding the reply being quoted, the text and the gold send disc. A
+// long press on a USER message (or the screen reader's Reply action) quotes
+// it in the composer; the reply carries the quote, drawn above its text.
+// Mine: amber bubbles with dark ink, end-aligned. Theirs: surface bubbles,
+// start-aligned. Each bubble carries its time (and a tick on mine).
 // SYSTEM messages: centred footnote text. "Mine" is decided by
 // message.fromId === the session user's id — never by comparing display
 // names. A teammate's message (UX phase B6: fromSide is the viewer's side,
 // fromId someone else's) sits on the viewer's side too, with their company
 // name over it (src/lib/project-team.ts messagePlacement). Every bubble
 // carries its clock time; a separator marks each local calendar day. The
-// send button is the screen's one amber fill.
+// live offer or booking is the design's booking card inside the log. Reply
+// chips show only above an empty composer.
 //
 // Sanitization footnote: when a sent message returns a sanitization
 // report, render a one-line caption below that bubble explaining what
-// was redacted. Only the sender sees the footnote.
+// was redacted. Only the sender sees the footnote. The contact rule itself
+// is one Notice at the start of the conversation.
 // =============================================================================
 
 const POLL_INTERVAL_MS = 8_000;
@@ -271,10 +282,8 @@ function ThreadDetailScreen() {
   const errorAudience = apiErrorAudienceFor(
     session.status === 'signed-in' ? session.pair.user.role : undefined,
   );
-  // While typing, the policy caption folds away so the message list keeps
-  // its height on small phones. The reply chips stay (round 4, E5): the
-  // keyboard is exactly when a suggestion helps.
-  const keyboardVisible = useKeyboardVisible();
+  // The Conversation sheet's Report conversation.
+  const [reportOpen, setReportOpen] = useState(false);
   const entries = useMemo(() => withDaySeparators(messages), [messages]);
   const composerRef = useRef<TextInputInstance>(null);
   const knownIds = useRef<Set<string>>(new Set());
@@ -711,38 +720,6 @@ function ThreadDetailScreen() {
       thread.booking.status === 'DECLINED' ||
       thread.booking.status === 'CANCELLED');
 
-  // The options sheet: Pin / Unpin for the talent and the project's owner
-  // (a teammate's pin is the owner's inbox state, so they get none); the
-  // talent can also block (or unblock) the producer when the server sent
-  // their profile id.
-  const pinAllowed = threadPinAllowed(viewerRole, threadProject);
-  const openThreadMenu = () => {
-    confirmSheet.show({
-      presentation: 'menu',
-      title: t('block.menuTitle'),
-      cancelLabel: t('common.cancel'),
-      actions: [
-        ...(pinAllowed
-          ? [
-              {
-                label: thread.pinned ? t('messaging.pin.unpin') : t('messaging.pin.pin'),
-                onPress: () => void togglePin(),
-              },
-            ]
-          : []),
-        ...(blockableProducerId
-          ? [
-              {
-                label: producerBlock.blocked ? t('block.unblockCta') : t('block.blockCta'),
-                variant: 'destructive' as const,
-                onPress: () => producerBlock.requestToggle(thread.counterparty.displayName),
-              },
-            ]
-          : []),
-      ],
-    });
-  };
-
   // A closed thread offers no way to the other side (Simplification step 2).
   const canOpenOtherSide = bookingActionsAllowed(thread.booking, threadClosed);
 
@@ -782,6 +759,75 @@ function ThreadDetailScreen() {
             params: { id: thread.context.roleId },
           } as never)
       : undefined;
+
+  // What Report conversation names: the other side's profile when the
+  // server sent its id, else their newest message. Without either there is
+  // nothing to report and the row is left out.
+  const newestTheirs = messages.find(
+    (m) => m.kind === 'USER' && !messagePlacement(m, viewerRole, myUserId).onViewerSide,
+  );
+  const reportSubject: { type: ReportSubjectType; id: string } | null = thread.counterparty.profileId
+    ? {
+        type: thread.counterparty.role === 'PRODUCER' ? 'PRODUCER_PROFILE' : 'TALENT_PROFILE',
+        id: thread.counterparty.profileId,
+      }
+    : newestTheirs
+    ? { type: 'MESSAGE', id: newestTheirs.id }
+    : null;
+
+  // The Conversation sheet (the design's "…" menu): Pin / Unpin for the
+  // talent and the project's owner (a teammate's pin is the owner's inbox
+  // state, so they get none); Project details; the producer's Send an offer
+  // (it used to sit behind a + in the composer); Report conversation; and,
+  // last, Block / Unblock for the talent when the server sent the
+  // producer's profile id.
+  const pinAllowed = threadPinAllowed(viewerRole, threadProject);
+  const contextLine = [isolate(thread.context.projectTitle), isolate(thread.context.roleTitle)].join(' · ');
+  const offerActions = isArchived
+    ? []
+    : quickActionKeys({ viewerRole, conversationStatus: thread.conversationStatus, canSendOffer });
+  const menuActions: ConfirmSheetAction[] = [
+    ...(pinAllowed
+      ? [
+          {
+            label: thread.pinned ? t('messaging.pin.unpin') : t('messaging.pin.pin'),
+            icon: 'pin' as const,
+            onPress: () => void togglePin(),
+          },
+        ]
+      : []),
+    ...(openContext
+      ? [{ label: t('messaging.menu.projectDetails'), detail: contextLine, icon: 'folder' as const, onPress: openContext }]
+      : []),
+    ...offerActions.map((key) => ({
+      label: t(`messaging.quickAction.${key}`),
+      icon: 'paperplane' as const,
+      onPress: () => setOfferSheetOpen(true),
+    })),
+    ...(reportSubject
+      ? [{ label: t('messaging.menu.report'), icon: 'flag' as const, onPress: () => setReportOpen(true) }]
+      : []),
+    ...(blockableProducerId
+      ? [
+          {
+            label: producerBlock.blocked ? t('block.unblockCta') : t('block.blockCta'),
+            icon: 'hand.raised' as const,
+            variant: 'destructive' as const,
+            onPress: () => producerBlock.requestToggle(thread.counterparty.displayName),
+          },
+        ]
+      : []),
+  ];
+  const openThreadMenu = () => {
+    // The keyboard would otherwise sit over the sheet and the one after it.
+    Keyboard.dismiss();
+    confirmSheet.show({
+      presentation: 'menu',
+      title: t('messaging.menu.title'),
+      cancelLabel: t('common.cancel'),
+      actions: menuActions,
+    });
+  };
 
   // Long press (or the screen reader's Reply) on a USER message quotes it
   // above the composer. SYSTEM lines and a locked thread offer no reply.
@@ -842,10 +888,10 @@ function ThreadDetailScreen() {
         thread={thread}
         viewerRole={viewerRole}
         onOpenCounterparty={openCounterparty}
-        // A teammate has nothing in the sheet (no pin, no block): no button.
-        onOptions={pinAllowed || blockableProducerId ? openThreadMenu : undefined}
+        // No button when the sheet would be empty.
+        onOptions={menuActions.length > 0 ? openThreadMenu : undefined}
       />
-      <ThreadContextBar thread={thread} lang={lang} viewerRole={viewerRole} onPress={openContext} />
+      <ThreadContextBar thread={thread} viewerRole={viewerRole} onPress={openContext} />
 
       {/* The keyboard rule (DESIGN.md, Keyboard): the list shrinks above
           the keyboard and the composer, pinned under it, rides on it. The
@@ -880,12 +926,11 @@ function ThreadDetailScreen() {
             if (isLiveOffer && thread.booking) {
               return (
                 <View style={{ marginVertical: space[3] }}>
-                  {/* The context bar above already states the status, so
-                      the ticket drops its pill (say each thing once). */}
+                  {/* The design's booking card: the one place the chat
+                      states the offer's or booking's status. */}
                   <BookingOfferCard
                     booking={thread.booking}
                     viewerRole={viewerRole}
-                    showStatus={false}
                     actionable={!threadClosed}
                     busyAction={busyAction}
                     onAccept={() => setAcceptOpen(true)}
@@ -921,44 +966,34 @@ function ThreadDetailScreen() {
           ListEmptyComponent={
             // Inverted lists render their empty component upside down —
             // the scaleY flip un-mirrors it.
-            <View
-              style={{
-                flex: 1,
-                alignItems: 'center',
-                justifyContent: 'center',
-                paddingHorizontal: space[6],
-                paddingVertical: space[8],
-                transform: [{ scaleY: -1 }],
-              }}
-            >
-              <Stack gap={2} style={{ alignItems: 'center' }}>
-                <Text variant="callout" tone="secondary" align="center">
-                  {t('messaging.emptyThread', {
-                    defaultValue:
-                      'No messages yet. Say hello and get the conversation going.',
-                  })}
-                </Text>
-                <Text variant="footnote" tone="secondary" align="center">
-                  {viewerRole === 'PRODUCER'
-                    ? t('messaging.emptyThreadHintProducer')
-                    : t('messaging.emptyThreadHintTalent')}
-                </Text>
-              </Stack>
+            <View style={{ flex: 1, justifyContent: 'center', transform: [{ scaleY: -1 }] }}>
+              <EmptyState variant="inline" message={t('messaging.startConversation')} />
             </View>
           }
+          // The start of the conversation (the top of the inverted log):
+          // older pages loading, or, once all is loaded, the contact rule
+          // as the screen's one Notice. Q1 (P-37): once the booking is
+          // accepted it says the masking has lifted instead.
           ListFooterComponent={
             loadingOlder ? (
               <View style={{ paddingVertical: space[3] }}>
                 <ActivityIndicator color={theme.text.secondary} />
               </View>
+            ) : olderCursor === null && !isArchived ? (
+              <Notice
+                style={{ marginBottom: space[3] }}
+                message={
+                  contactSharingOpen ? t('messaging.contactSharingOpen') : t('messaging.contactRedactionRule')
+                }
+              />
             ) : undefined
           }
         />
 
-        {/* ON-SET Phase 9 / round 4 E5 — one row of openers attached to
-            the input bar. A quick reply FILLS the composer (caret at the
-            end); it never sends, so the sender reads their own words
-            first. Producer shortcuts live behind the + in the composer. */}
+        {/* ON-SET Phase 9: the reply chips, only above an empty composer
+            (the design). A quick reply FILLS the composer (caret at the
+            end) and the chips go; it never sends, so the sender reads their
+            own words first. */}
         {!isArchived ? (
           <ChatQuickBar
             replyContext={{
@@ -968,14 +1003,6 @@ function ThreadDetailScreen() {
             }}
             draft={body}
             onPickReply={fillComposer}
-          />
-        ) : null}
-
-        {!isArchived && quote ? (
-          <ReplyStrip
-            quote={quote}
-            name={quote.fromId !== null && quote.fromId === myUserId ? null : thread.counterparty.displayName}
-            onCancel={() => clearQuote()}
           />
         ) : null}
 
@@ -989,40 +1016,18 @@ function ThreadDetailScreen() {
             sending={sending}
             disabled={false}
             inputRef={composerRef}
-            leading={
-              <ChatActionsButton
-                actionContext={{
-                  viewerRole,
-                  conversationStatus: thread.conversationStatus,
-                  canSendOffer,
-                }}
-                onPickAction={() => setOfferSheetOpen(true)}
-              />
+            quoting={
+              quote ? (
+                <ReplyStrip
+                  quote={quote}
+                  name={quote.fromId !== null && quote.fromId === myUserId ? null : thread.counterparty.displayName}
+                  onCancel={() => clearQuote()}
+                />
+              ) : null
             }
-            placeholder={t('messaging.composerPlaceholder', {
-              defaultValue: 'Type a message…',
-            })}
+            placeholder={t('messaging.composerPlaceholder')}
           />
         )}
-
-        {/* Persistent, upfront framing of the contact-masking policy — the
-            same sentence the toast and the inline note use, so the thread
-            states the rule once.
-
-            Q1 (P-37): it used to promise that "contact details are shared
-            automatically once a booking is confirmed", and still said so
-            after the booking WAS confirmed. Nothing is shared automatically;
-            the two of them have to type. Once the booking is accepted the
-            footer says the masking has lifted instead. */}
-        {!isArchived && !keyboardVisible && (contactSharingOpen || !newestRedactedMineId) ? (
-          <View style={{ paddingHorizontal: space[6], paddingBottom: space[2] }}>
-            <Text variant="footnote" tone="secondary" align="center">
-              {contactSharingOpen
-                ? t('messaging.contactSharingOpen')
-                : t('messaging.contactRedactionRule')}
-            </Text>
-          </View>
-        ) : null}
       </KeyboardAvoider>
 
       {viewerRole === 'TALENT' && thread.booking?.status === 'ISSUED' ? (
@@ -1058,6 +1063,16 @@ function ThreadDetailScreen() {
         onClose={closeOfferSheet}
         onConfirm={(offer) => void handleSendOffer(offer)}
       />
+
+      {reportSubject ? (
+        <ReportSheet
+          visible={reportOpen}
+          subjectType={reportSubject.type}
+          subjectId={reportSubject.id}
+          subjectLabel={t('messaging.menu.reportLabel', { name: isolate(thread.counterparty.displayName) })}
+          onClose={() => setReportOpen(false)}
+        />
+      ) : null}
 
       {blockableProducerId !== undefined ? <BlockProducerSheet {...producerBlock.sheetProps} /> : null}
     </SafeAreaView>
@@ -1152,7 +1167,7 @@ function ChatHeader({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
           {thread ? (
             <>
-              <Text variant="title3" numberOfLines={1} accessibilityRole="header" style={{ flexShrink: 1 }}>
+              <Text variant="headline" numberOfLines={1} accessibilityRole="header" style={{ flexShrink: 1 }}>
                 {name}
               </Text>
               {thread.counterparty.verified ? <VerifiedMark label={t('explore.verified')} /> : null}
@@ -1177,124 +1192,94 @@ function ChatHeader({
 // =============================================================================
 // ThreadContextBar — the project bar: what this conversation is about.
 // -----------------------------------------------------------------------------
-// A folder mark, "Role · Project" with the shoot days and city under it, and
-// the one status of the conversation trailing (the booking's when there is a
-// live one, otherwise the application's). When it leads somewhere it ends
-// with the drill-in chevron (mirrored in Arabic): the role for the talent,
-// the project for the producer.
+// The design's bar: a card under the header with a gold folder mark and
+// "Project · Role" in bold gold ink on one line, ending with the drill-in
+// chevron (mirrored in Arabic) when it leads somewhere: the role for the
+// talent, the project for the producer. The status lives on the booking card
+// in the log, said once.
 // =============================================================================
 
-const LIVE_BOOKING_STATUSES = new Set(['ISSUED', 'ACCEPTED', 'COMPLETED']);
+const CONTEXT_BAR_RADIUS = 17;
+const CONTEXT_BAR_INSET = 14;
+const CONTEXT_ICON_SIZE = 18;
 
 function ThreadContextBar({
   thread,
-  lang,
   viewerRole,
   onPress,
 }: {
   thread: ThreadDetailView;
-  lang: 'en' | 'ar';
   viewerRole: 'TALENT' | 'PRODUCER';
   /** Opens the role (talent) or the project (producer); left out when there is nowhere to go. */
   onPress?: () => void;
 }) {
   const { t } = useTranslation();
-  const theme = useTheme(lang);
+  const theme = useTheme();
   const { context } = thread;
-  // `?? null` tolerates cached payloads that predate the Phase-2 fields.
-  // shootSpan writes them the app's one way (date-format.ts).
-  const dates = shootSpan(
-    {
-      shootMode: context.shootMode ?? null,
-      shootDays: context.shootDays ?? null,
-      shootStart: context.shootStart ?? null,
-      shootEnd: context.shootEnd ?? null,
-    },
-    lang,
-    t,
-  );
-  // N-10: the stored city is the English taxonomy key; show it in the
-  // reader's language (cityLabel falls back to the governorate name).
-  const rawCity = context.projectCity?.trim() || null;
-  const city = rawCity ? cityLabel(rawCity, lang) : null;
-  const logistics = [dates, city].filter((part): part is string => part != null).join(' · ');
-  const liveBooking =
-    thread.booking && LIVE_BOOKING_STATUSES.has(thread.booking.status) ? thread.booking : null;
-
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={
-        !onPress
-          ? undefined
-          : viewerRole === 'PRODUCER'
-          ? t('messaging.openProjectA11y', { project: isolate(context.projectTitle) })
-          : t('messaging.openRoleA11y', { role: isolate(context.roleTitle) })
-      }
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space[3],
-        minHeight: MIN_TOUCH_TARGET,
-        paddingHorizontal: space[4],
-        paddingVertical: space[2],
-        backgroundColor: pressed ? theme.pressedFill : theme.bg,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: theme.border,
-      })}
+    <Surface
+      padding={0}
+      style={{ marginHorizontal: CONTEXT_BAR_INSET, borderRadius: CONTEXT_BAR_RADIUS }}
     >
-      <IconSymbol name="folder" size={size.icon} color={theme.accentText} />
-      <View style={{ flex: 1, gap: space[1] }}>
-        <Text variant="subhead" numberOfLines={1} uiDirection>
-          <Text variant="subhead" weight="600">
-            {isolate(context.roleTitle)}
-          </Text>
-          {` · ${isolate(context.projectTitle)}`}
+      <Pressable
+        onPress={onPress}
+        disabled={!onPress}
+        accessibilityRole={onPress ? 'button' : undefined}
+        accessibilityLabel={
+          !onPress
+            ? undefined
+            : viewerRole === 'PRODUCER'
+            ? t('messaging.openProjectA11y', { project: isolate(context.projectTitle) })
+            : t('messaging.openRoleA11y', { role: isolate(context.roleTitle) })
+        }
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space[3],
+          minHeight: MIN_TOUCH_TARGET,
+          paddingHorizontal: CONTEXT_BAR_INSET,
+          paddingVertical: space[2],
+          borderRadius: CONTEXT_BAR_RADIUS,
+          backgroundColor: pressed ? theme.pressedFill : undefined,
+        })}
+      >
+        <IconSymbol name="folder" size={CONTEXT_ICON_SIZE} color={theme.accentText} />
+        <Text variant="subhead" weight="700" tone="accent" numberOfLines={1} uiDirection style={{ flex: 1 }}>
+          {`${isolate(context.projectTitle)} · ${isolate(context.roleTitle)}`}
         </Text>
-        {logistics ? (
-          <Text variant="footnote" tone="secondary" numberOfLines={1}>
-            {logistics}
-          </Text>
-        ) : null}
-      </View>
-      {liveBooking ? (
-        <BookingStatusBadge status={liveBooking.status} viewer={viewerRole} />
-      ) : (
-        <Tag
-          label={t(`applications.status.${thread.applicationStatus}`)}
-          tone={applicationStatusTone(thread.applicationStatus)}
-        />
-      )}
-      {onPress ? <DisclosureChevron /> : null}
-    </Pressable>
+        {onPress ? <DisclosureChevron /> : null}
+      </Pressable>
+    </Surface>
   );
 }
 
 // =============================================================================
 // MessageBubble — one message.
 // -----------------------------------------------------------------------------
-// Mine: ink fill with paper text, end-aligned. Theirs: the white surface,
-// start-aligned. The corner on the talker's side tightens to mark direction
-// (logical corners, so it follows RTL without a language check). Amber stays
-// out of the bubbles: it is the send button's fill, the one amber on screen.
-// SYSTEM events (applied, shortlisted, booked) read as centred footnote text,
-// not pills; the day separator above carries their date.
+// The design's bubbles. Mine: amber with dark ink (the same in both themes),
+// end-aligned. Theirs: the surface, start-aligned. The corner at the
+// talker's end of the bottom edge tightens to mark direction (logical
+// corners, so it follows RTL without a language check). The time sits inside
+// the bubble at its end, with a tick on mine. SYSTEM events (applied,
+// shortlisted, booked) read as centred footnote text, not pills; the day
+// separator above carries their date.
 //
 // New bubbles fade and rise in (with Reduce Motion on they simply appear).
 // Initial-render bubbles skip the animation (tracked by `animateOnMount`).
 //
-// UX B2: a reply draws its quote above its text (the excerpt on the chip
-// fill with a gold rule on the start side). A long press on a USER bubble,
+// UX B2: a reply draws its quote above its text (the excerpt on a faint
+// wash with a gold rule on the start side). A long press on a USER bubble,
 // or the screen reader's Reply action, quotes it in the composer.
 // =============================================================================
 
-const BUBBLE_RADIUS = 18;
-const BUBBLE_TAIL_RADIUS = 6;
+const BUBBLE_RADIUS = 19;
+const BUBBLE_TAIL_RADIUS = 5;
+const BUBBLE_MAX_WIDTH = '84%';
 const BUBBLE_ARRIVAL_DURATION = 220;
 const BUBBLE_ARRIVAL_RISE = 8;
 const QUOTE_RULE_WIDTH = 3;
+const QUOTE_RADIUS = 5;
+const SENT_TICK_SIZE = 11;
 // The bubble's pressed fill waits this long after touch down, so scrolling
 // the chat past a bubble never flashes it; a long press still shows it.
 const BUBBLE_PRESS_DELAY_MS = 130;
@@ -1367,13 +1352,15 @@ function MessageBubble({
   const tailCorner = isMine
     ? { borderBottomEndRadius: BUBBLE_TAIL_RADIUS }
     : { borderBottomStartRadius: BUBBLE_TAIL_RADIUS };
+  const ink = isMine ? theme.bubbleMineInk : theme.text.primary;
+  const timeInk = isMine ? theme.bubbleMineInk : theme.text.secondary;
 
   return (
     <Animated.View
       style={[
         {
           alignItems: isMine ? 'flex-end' : 'flex-start',
-          marginVertical: space[1],
+          marginVertical: space[1] + 2,
           gap: space[1],
         },
         animatedStyle,
@@ -1384,7 +1371,7 @@ function MessageBubble({
           variant="footnote"
           tone="secondary"
           numberOfLines={1}
-          style={{ maxWidth: '78%', paddingHorizontal: space[1] }}
+          style={{ maxWidth: BUBBLE_MAX_WIDTH, paddingHorizontal: space[1] }}
         >
           {isolate(placement.teammateName)}
         </Text>
@@ -1408,57 +1395,64 @@ function MessageBubble({
         // either side's bubble so the words stay readable.
         style={({ pressed }) => [
           {
-            maxWidth: '78%',
-            backgroundColor: pressed && onReply ? theme.pressedFill : isMine ? theme.text.primary : theme.surface,
+            maxWidth: BUBBLE_MAX_WIDTH,
+            backgroundColor: pressed && onReply ? theme.pressedFill : isMine ? theme.bubbleMine : theme.surface,
             borderRadius: BUBBLE_RADIUS,
-            paddingHorizontal: space[3],
-            paddingVertical: space[2],
+            paddingHorizontal: space[3] + 2,
+            paddingTop: space[3] - 1,
+            paddingBottom: space[2] - 1,
           },
           tailCorner,
         ]}
       >
-        {({ pressed }) => (
-          <>
-            {message.replyTo ? (
-              <View
-                style={{
-                  marginBottom: space[2],
-                  paddingVertical: space[1],
-                  paddingHorizontal: space[2],
-                  borderRadius: radius.sm,
-                  backgroundColor: theme.chip,
-                  borderStartWidth: QUOTE_RULE_WIDTH,
-                  borderStartColor: theme.accent,
-                }}
-              >
-                <Text variant="footnote" tone="secondary" numberOfLines={QUOTE_MAX_LINES}>
-                  {isolate(message.replyTo.excerpt)}
-                </Text>
-              </View>
-            ) : null}
-            <Text
-              variant="body"
-              style={[{ flexShrink: 1 }, isMine && !(pressed && onReply) ? { color: theme.bg } : null]}
-            >
-              {/* Typed text keeps its own direction (first-strong isolate). */}
-              {isolate(message.body)}
-            </Text>
-          </>
-        )}
+        {({ pressed }) => {
+          const textInk = pressed && onReply ? theme.text.primary : ink;
+          return (
+            <>
+              {message.replyTo ? (
+                <View
+                  style={{
+                    marginBottom: space[2] - 1,
+                    paddingVertical: space[1] + 2,
+                    paddingHorizontal: space[2] + 1,
+                    borderRadius: QUOTE_RADIUS,
+                    backgroundColor: theme.bubbleQuote,
+                    borderStartWidth: QUOTE_RULE_WIDTH,
+                    borderStartColor: theme.accent,
+                  }}
+                >
+                  <Text variant="footnote" numberOfLines={QUOTE_MAX_LINES} style={{ color: textInk }}>
+                    {isolate(message.replyTo.excerpt)}
+                  </Text>
+                </View>
+              ) : null}
+              <Text variant="body" style={{ flexShrink: 1, color: textInk }}>
+                {/* Typed text keeps its own direction (first-strong isolate). */}
+                {isolate(message.body)}
+              </Text>
+              {time ? (
+                <View
+                  // Read with the bubble above.
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    alignSelf: 'flex-end',
+                    gap: 3,
+                    marginTop: space[1],
+                  }}
+                >
+                  <Text variant="footnote" tabular style={{ color: pressed && onReply ? theme.text.secondary : timeInk }}>
+                    {time}
+                  </Text>
+                  {isMine ? <SentTick color={pressed && onReply ? theme.text.secondary : timeInk} /> : null}
+                </View>
+              ) : null}
+            </>
+          );
+        }}
       </Pressable>
-      {time ? (
-        <Text
-          variant="footnote"
-          tone="tertiary"
-          tabular
-          // Read with the bubble above.
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          style={{ paddingHorizontal: space[1] }}
-        >
-          {time}
-        </Text>
-      ) : null}
       {/* Sanitization feedback. Only ever shown to the SENDER: pointing the
           recipient at the gap just draws attention to it. A fresh send knows
           which kinds were removed and a reloaded one does not — Q1 (P-31,
@@ -1471,12 +1465,21 @@ function MessageBubble({
           variant="footnote"
           tone="secondary"
           align="end"
-          style={{ maxWidth: '78%', paddingHorizontal: space[1] }}
+          style={{ maxWidth: BUBBLE_MAX_WIDTH, paddingHorizontal: space[1] }}
         >
           {t('messaging.contactRedactionRule')}
         </Text>
       ) : null}
     </Animated.View>
+  );
+}
+
+/** The sent tick after the time on the viewer's own bubble. */
+function SentTick({ color: stroke }: { color: string }) {
+  return (
+    <Svg width={SENT_TICK_SIZE} height={SENT_TICK_SIZE} viewBox="0 0 24 24" fill="none">
+      <Path d="M5 12.5l4.5 4.5L19 7.5" stroke={stroke} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
   );
 }
 
@@ -1551,10 +1554,11 @@ function LockGlyph({ color: stroke, size: px }: { color: string; size: number })
 }
 
 // =============================================================================
-// ReplyStrip — the message being replied to, above the composer.
+// ReplyStrip — the message being replied to, at the top of the composer pill.
 // -----------------------------------------------------------------------------
-// A reply arrow (mirrored in Arabic), who is quoted and the one-line excerpt
-// behind a gold rule on the start side, and "Cancel reply" (a 44 pt target).
+// A reply arrow (mirrored in Arabic), who is quoted and the one-line excerpt,
+// and "Cancel reply" (a 44 pt target), over a hairline that parts it from the
+// text line below, inside the same pill (the design's quoting strip).
 // =============================================================================
 
 const REPLY_GLYPH_SIZE = 18;
@@ -1582,11 +1586,9 @@ function ReplyStrip({
         flexDirection: 'row',
         alignItems: 'center',
         gap: space[2],
-        marginHorizontal: space[4],
-        marginTop: space[2],
         paddingStart: space[3],
-        borderStartWidth: QUOTE_RULE_WIDTH,
-        borderStartColor: theme.accent,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: theme.border,
       }}
     >
       <View
@@ -1594,12 +1596,12 @@ function ReplyStrip({
         importantForAccessibility="no-hide-descendants"
         style={mirrorForDirection(direction)}
       >
-        <ReplyGlyph size={REPLY_GLYPH_SIZE} color={theme.text.secondary} />
+        <ReplyGlyph size={REPLY_GLYPH_SIZE} color={theme.accentText} />
       </View>
       <View
         accessible
         accessibilityLabel={`${who}: ${isolate(quote.excerpt)}`}
-        style={{ flex: 1, gap: space[1] }}
+        style={{ flex: 1 }}
       >
         <Text variant="footnote" weight="600" tone="secondary" numberOfLines={1}>
           {who}
@@ -1628,12 +1630,13 @@ function ReplyStrip({
 }
 
 // =============================================================================
-// Composer — a pill field (surface, control outline) and the send button.
-// The send button is the one amber fill on this screen: amber with an ink
-// glyph when there is something to send, the chip neutral when there is not.
+// Composer — the design's one pill: the reply being quoted (if any) on top,
+// then the text line and the gold send disc with its up arrow, inside the
+// same card. The pinned bottom action of the keyboard rule: it rides on the
+// keyboard as the KeyboardAvoider's last child.
 // =============================================================================
 
-const COMPOSER_MAX_HEIGHT = 120;
+const COMPOSER_MAX_HEIGHT = 110;
 
 function Composer({
   value,
@@ -1643,7 +1646,7 @@ function Composer({
   disabled,
   placeholder,
   inputRef,
-  leading,
+  quoting,
 }: {
   value: string;
   onChange: (s: string) => void;
@@ -1652,72 +1655,59 @@ function Composer({
   disabled: boolean;
   placeholder: string;
   inputRef?: React.RefObject<TextInputInstance | null>;
-  /** Sits at the row's start, before the field (the producer + menu). */
-  leading?: React.ReactNode;
+  /** The reply being quoted, drawn at the top of the pill. */
+  quoting?: React.ReactNode;
 }) {
   const { i18n } = useTranslation();
   const locale = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(locale);
   const direction = useLayoutDirection();
   const canSend = !disabled && !sending && value.trim().length > 0;
-  const type = typography.scale.callout;
+  const type = typography.scale.body;
   return (
     <View
       style={{
-        flexDirection: 'row',
-        alignItems: 'flex-end',
-        gap: space[1],
-        // Symmetric so the field and the button sit 16 from the edges in
-        // both directions (logical start/end did not flip on web).
-        paddingHorizontal: space[4],
-        paddingTop: space[2],
+        paddingHorizontal: COMPOSER_SIDE_INSET,
+        paddingTop: space[1],
         paddingBottom: space[2],
         // The reply chips above tuck their lower hit area into this row's
-        // top padding; let those taps through to them (E5).
+        // top padding; let those taps through to them.
         pointerEvents: 'box-none',
       }}
     >
-      {leading}
-      <View
-        style={{
-          flex: 1,
-          justifyContent: 'center',
-          minHeight: COMPOSER_MIN_HEIGHT,
-          backgroundColor: theme.surface,
-          borderRadius: COMPOSER_MIN_HEIGHT / 2,
-          borderWidth: StyleSheet.hairlineWidth,
-          borderColor: theme.borderControl,
-          paddingHorizontal: space[4],
-          marginBottom: COMPOSER_FIELD_LIFT,
-        }}
-      >
-        <TextInput
-          ref={inputRef}
-          value={value}
-          onChangeText={onChange}
-          placeholder={placeholder}
-          placeholderTextColor={theme.text.tertiary}
-          accessibilityLabel={placeholder}
-          multiline
-          // react-native-web renders a multiline field as a 2-row textarea;
-          // start it at one row like the native field.
-          {...(Platform.OS === 'web' ? ({ rows: 1 } as object) : null)}
-          editable={!disabled}
-          style={{
-            maxHeight: COMPOSER_MAX_HEIGHT,
-            paddingVertical: space[2],
-            color: theme.text.primary,
-            fontFamily: fontFamilyFor(locale, type.weight),
-            fontSize: type.size,
-            lineHeight: locale === 'en' ? type.lineHeight : type.arLineHeight,
-            textAlign: inputTextAlign(direction),
-            // Multiline: text from the top (Android); the pill centres the
-            // field itself while it is one line tall.
-            textAlignVertical: 'top',
-          }}
-        />
-      </View>
-      <SendButton onPress={onSend} canSend={canSend} sending={sending} />
+      <Surface padding={0} style={{ borderRadius: COMPOSER_RADIUS, padding: COMPOSER_PADDING }}>
+        {quoting}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+          <TextInput
+            ref={inputRef}
+            value={value}
+            onChangeText={onChange}
+            placeholder={placeholder}
+            placeholderTextColor={theme.text.tertiary}
+            accessibilityLabel={placeholder}
+            multiline
+            // react-native-web renders a multiline field as a 2-row textarea;
+            // start it at one row like the native field.
+            {...(Platform.OS === 'web' ? ({ rows: 1 } as object) : null)}
+            editable={!disabled}
+            style={{
+              flex: 1,
+              minHeight: COMPOSER_MIN_HEIGHT,
+              maxHeight: COMPOSER_MAX_HEIGHT,
+              paddingVertical: space[2] + 2,
+              paddingHorizontal: space[3],
+              color: theme.text.primary,
+              fontFamily: fontFamilyFor(locale, type.weight),
+              fontSize: type.size,
+              lineHeight: locale === 'en' ? type.lineHeight : type.arLineHeight,
+              textAlign: inputTextAlign(direction),
+              // Multiline: text from the top (Android).
+              textAlignVertical: 'top',
+            }}
+          />
+          <SendButton onPress={onSend} canSend={canSend} sending={sending} />
+        </View>
+      </Surface>
     </View>
   );
 }

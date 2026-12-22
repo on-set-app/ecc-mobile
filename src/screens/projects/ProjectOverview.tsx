@@ -5,7 +5,6 @@ import { ScrollView } from 'react-native';
 
 import {
   Button,
-  FloatingActionBar,
   Hero,
   ListGroup,
   ListRow,
@@ -16,7 +15,6 @@ import {
   Surface,
   Text,
   useConfirmSheet,
-  useFloatingActionBarInset,
   type ConfirmSheetAction,
 } from '@/src/design/components';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
@@ -41,6 +39,7 @@ import { hasProjectLocation, projectSubmitBlockers, scheduleBlockerOf } from '@/
 import { projectEditHref } from '@/src/lib/retired-project-routes';
 import { roleAddBlock, ROLE_ADD_BLOCK_COPY } from '@/src/lib/role-add-window';
 import { safeBack } from '@/src/lib/safe-back';
+import { talentCategoryLabel } from '@/src/lib/talent-types';
 import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
 import { formatProjectDate, formatProjectWhen } from '@/src/screens/projects/format-date';
 import { funnelSentence } from '@/src/screens/projects/funnel';
@@ -77,7 +76,8 @@ import { useProjectTypeDisplay } from '@/src/store/project-types';
 //   7. Manage project — Applicants and Bookings (the applicants board, once
 //                       talent could apply), Team & collaborators (a server
 //                       with teams), Client links (live or finished)
-// A draft's one committing action (its next step, or Submit) is the dock.
+// A draft's one committing action (its next step, or Submit) is a button
+// in the page, under the status.
 //
 // UX phase B6 (project team): edits need PROJECT_EDIT / ROLE_EDIT, Submit
 // PROJECT_SUBMIT (and, on an archived draft, the owner), client links
@@ -157,7 +157,6 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
 
   const actions = useProjectActions({ onChanged: refresh });
   const roleRemoval = useRoleRemoval({ onChanged: refresh });
-  const barInset = useFloatingActionBarInset();
   const onBack = () => safeBack(router, '/(tabs)/projects');
   const title = t('projects.detail.title');
 
@@ -248,7 +247,7 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
   const hasDeadline = scheduleBlockerOf(projectSubmitBlockers(project)) === null;
   const hasLogistics = hasDates && hasProjectLocation(project) && hasDeadline;
   const draftComplete = hasLogistics && hasRoles;
-  const hasDock = isDraft && mayEdit && (!draftComplete || maySubmit);
+  const hasDraftAction = isDraft && mayEdit && (!draftComplete || maySubmit);
   const onDraftContinue = () => {
     if (draftComplete) go('/projects/[id]/review');
     else if (!hasLogistics || !canAddRole) openEdit();
@@ -270,23 +269,12 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
           </RoundButton>
         ) : undefined
       }
-      bottomBar={
-        hasDock ? (
-          <FloatingActionBar
-            primary={{
-              label: draftComplete ? t('projects.detail.submitCta') : t('projects.overview.continue'),
-              onPress: onDraftContinue,
-            }}
-          />
-        ) : undefined
-      }
     >
       <ScrollView
-        scrollIndicatorInsets={hasDock ? barInset.scrollIndicatorInsets : undefined}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],
-          paddingBottom: hasDock ? barInset.contentPadding : space[12],
+          paddingBottom: space[12],
           gap: space[6],
         }}
       >
@@ -307,6 +295,17 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
             <Text variant="subhead" tone="secondary">
               {statusLine}
             </Text>
+          ) : null}
+          {/* A draft's one committing action (its next step, or Submit), in
+              the page under its status. */}
+          {hasDraftAction ? (
+            <Button
+              label={draftComplete ? t('projects.detail.submitCta') : t('projects.overview.continue')}
+              variant="primary"
+              size="lg"
+              fullWidth
+              onPress={onDraftContinue}
+            />
           ) : null}
         </Stack>
 
@@ -488,7 +487,8 @@ function RoleRow({
 }) {
   const { t } = useTranslation();
   const subtitle = [
-    t(`projects.role.categoryOptions.${role.category}`, { defaultValue: role.category }),
+    // The 5: a stored Extra reads as Actor (src/lib/talent-types.ts).
+    talentCategoryLabel(t, role.category),
     playingAge(role.ageMin, role.ageMax),
     role.closedAt ? t('projects.roles.close.closedLabel') : null,
   ]

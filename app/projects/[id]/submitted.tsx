@@ -65,13 +65,15 @@ function SubmittedScreen() {
       body={t(isLive ? 'projects.submitted.bodyLive' : 'projects.submitted.body')}
       action={{ label: t('projects.submitted.viewProject'), onPress: viewProject }}
       notes={
-        <>
-          {/* Round 4 set 2: it won't go live until the producer's own
-              verification is approved; say so, with the way there. */}
-          {goLive.note ? <GoLiveNote note={goLive.note} /> : null}
-          {/* C2: applicants arrive as notifications; say so if they're off. */}
+        // One Notice at most. Round 4 set 2: it won't go live until the
+        // producer's own verification is approved; that comes first, with
+        // the way there. Else C2: applicants arrive as notifications; say
+        // so if they're off.
+        goLive.note ? (
+          <GoLiveNote note={goLive.note} />
+        ) : (
           <NotificationsOffTip placement={TipPlacements.ProjectSubmitted} />
-        </>
+        )
       }
     />
   );

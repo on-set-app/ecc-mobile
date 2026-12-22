@@ -83,12 +83,9 @@ import { formatSentDay, formatShootDay } from '@/src/screens/projects/sent-day';
 import type { ApplicantSort, ApplicationView } from '@/src/shared/dto/application';
 import type { BookingView } from '@/src/shared/dto/booking';
 import type { ProjectStats, ProjectView } from '@/src/shared/dto/project';
-import {
-  ANY_MODELING_CATEGORY,
-  ApplicationStatuses,
-  BookingStatuses,
-  MODELING_TALENT_CATEGORIES,
-} from '@/src/shared/enums';
+import { ApplicationStatuses, BookingStatuses } from '@/src/shared/enums';
+import { talentCategoryLabel } from '@/src/lib/talent-types';
+import type { TFunction } from 'i18next';
 import { useGuardianMinors } from '@/src/store/public-features';
 
 import { metaLine, PersonRow, SelectToolbar, type RowStatus } from './BoardRows';
@@ -1093,18 +1090,10 @@ function Spinner() {
   );
 }
 
-function talentTypeLabel(
-  categories: readonly string[],
-  roleCategory: string | undefined,
-  t: (key: string, options?: Record<string, unknown>) => string,
-): string | null {
+function talentTypeLabel(categories: readonly string[], roleCategory: string | undefined, t: TFunction): string | null {
   const category = roleCategory && categories.includes(roleCategory) ? roleCategory : categories[0];
-  if (!category) return null;
-  // Any modeling type reads "Model", as on Talent search.
-  if (category === ANY_MODELING_CATEGORY || (MODELING_TALENT_CATEGORIES as readonly string[]).includes(category)) {
-    return t('discover.types.MODEL');
-  }
-  return t(`projects.role.categoryOptions.${category}`, { defaultValue: category });
+  // Worded through the fold: any modeling type reads "Model".
+  return category ? talentCategoryLabel(t, category) : null;
 }
 
 function completedLast(booking: BookingView): number {

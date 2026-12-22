@@ -42,6 +42,7 @@ import { isStaleSearchCursor } from '@/src/lib/talent-search-cursor';
 import { PROFILE_LOAD_ERROR_CODES } from '@/src/lib/profile-load-error';
 import { talentNameQuery } from '@/src/lib/talent-name-query';
 import { talentProfileHref } from '@/src/lib/talent-profile-route';
+import { talentCategoryLabel } from '@/src/lib/talent-types';
 import { useDebouncedValue } from '@/src/lib/use-debounced-value';
 import { verificationGateRoute } from '@/src/lib/verification-gate';
 import {
@@ -532,9 +533,7 @@ function FilterChips({
     chips.push(
       chip(
         'cat',
-        t(`projects.role.categoryOptions.${filters.category}`, {
-          defaultValue: filters.category,
-        }),
+        talentCategoryLabel(t, filters.category),
         'category',
       ),
     );

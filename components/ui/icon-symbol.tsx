@@ -94,6 +94,9 @@ const MAPPING = {
   'eye.slash': 'visibility-off',
   'exclamationmark.triangle': 'warning-amber',
   'hand.raised': 'block',
+  // The chat's Conversation sheet (pin, send an offer).
+  'pin': 'push-pin',
+  'paperplane': 'send',
   'flag': 'outlined-flag',
   'doc.text': 'description',
   'questionmark.circle': 'help-outline',
@@ -107,7 +110,6 @@ const MAPPING = {
   'building.2': 'business',
   'number': 'tag',
   // Producer casting screens: invitations, bookings and notes.
-  'paperplane': 'send',
   'checkmark': 'check',
   'note.text': 'sticky-note-2',
 } satisfies IconMapping;
