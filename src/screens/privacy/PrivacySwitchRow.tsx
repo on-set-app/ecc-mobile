@@ -7,15 +7,21 @@ import { size, space } from '@/src/design/tokens';
 
 // =============================================================================
 // A switch row for the P-10 "What producers see" group and the Settings
-// switches: an optional icon box, title, one line on what it does, the
-// platform switch. Not a ListRow: its accessible wrapper would hide the
-// switch from VoiceOver, so the switch itself carries the label and the hint.
+// switches: an optional icon box, title, one line on what it does (or a
+// visible-only second line), the platform switch. Not a ListRow: its
+// accessible wrapper would hide the switch from VoiceOver, so the switch
+// itself carries the label and the hint.
 // =============================================================================
 
 interface PrivacySwitchRowProps {
   title: string;
   /** One line on what it does; leave out when the title says it all. */
   hint?: string;
+  /**
+   * A second line shown in place of the hint but not announced, for a line
+   * that only repeats what the switch already says (Dark mode's On / Off).
+   */
+  subtitle?: string;
   value: boolean;
   disabled?: boolean;
   /** A leading icon box, as on the other rows of a Settings list. */
@@ -23,8 +29,9 @@ interface PrivacySwitchRowProps {
   onValueChange: (next: boolean) => void;
 }
 
-export function PrivacySwitchRow({ title, hint, value, disabled = false, icon, onValueChange }: PrivacySwitchRowProps) {
+export function PrivacySwitchRow({ title, hint, subtitle, value, disabled = false, icon, onValueChange }: PrivacySwitchRowProps) {
   const theme = useTheme();
+  const secondLine = subtitle ?? hint;
   return (
     <View
       style={{
@@ -40,9 +47,9 @@ export function PrivacySwitchRow({ title, hint, value, disabled = false, icon, o
       {icon ? <IconBox name={icon} /> : null}
       <View style={{ flex: 1, gap: 2 }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <Text variant="rowTitle">{title}</Text>
-        {hint ? (
+        {secondLine ? (
           <Text variant="subhead" tone="secondary">
-            {hint}
+            {secondLine}
           </Text>
         ) : null}
       </View>

@@ -13,7 +13,7 @@ One list of rows, each with its icon box and a second line saying where it stand
 | Profile / account | Edit account information | `/profile-edit` (talent) or `/producer-profile-edit` (producer) |
 | Notifications | On / Off (the device permission; none where the API is missing) | `/notification-tiers` |
 | Language | the current language | switches to the other language at once (layout direction included); the hint names the target |
-| Dark mode (switch) | none | one switch showing the scheme on screen. Until it is touched the app follows the phone (the stored preference stays System); once flipped, Light or Dark is stored and holds. A device that already stored Light or Dark keeps it (`src/lib/dark-mode-switch.ts`) |
+| Dark mode (switch) | On / Off (shown only; the switch announces its state, so there is no hint) | one switch showing the scheme on screen. Until it is touched the app follows the phone (the stored preference stays System); once flipped, Light or Dark is stored and holds, and nothing in the UI returns to following the phone (the owner's choice). A device that already stored Light or Dark keeps it (`src/lib/dark-mode-switch.ts`) |
 | Motion effects (switch) | On (· Liquid Glass where glass is drawn), Reduced · still backgrounds, or reduced by the device's Reduce Motion | `src/store/motion-effects.ts`, with a toast |
 | Privacy & security | Control profile visibility (talent) / Safety and reporting (producer) | `/privacy` |
 | Identity verification | Verified / Not verified / the state in words, read on focus from the same sources as the Account tab (`src/lib/settings-verification.ts`: producers the verification summary, else the checks and the profile flag) | `/verify-identity` (talent) or `/verify-producer` (producer) |

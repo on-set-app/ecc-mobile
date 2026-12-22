@@ -46,6 +46,8 @@ import { useSession } from '@/src/store/session';
 //                           it is touched the app follows the phone; once
 //                           flipped, light or dark is stored and holds
 //                           (src/lib/dark-mode-switch.ts, theme-preference).
+//                           Second line On / Off, shown only: the switch
+//                           already announces its state.
 //   Motion effects        — the switch (src/store/motion-effects.ts): off,
 //                           backgrounds stand still and there is no ripple,
 //                           enter animation or gliding lens. The system
@@ -189,6 +191,7 @@ function SettingsScreen() {
           <PrivacySwitchRow
             icon="moon"
             title={t('settings.darkMode')}
+            subtitle={t(darkMode ? 'settings.on' : 'settings.off')}
             value={darkMode}
             onValueChange={(next) => setPreference(preferenceForDarkMode(next))}
           />
