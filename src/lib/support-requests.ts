@@ -3,7 +3,6 @@ import {
   GENERAL_REPORT_SUBJECT_TYPE,
   REPORT_GOOD_FAITH_CONSENT,
   REPORT_NOTES_MAX,
-  type CreateReportInput,
   type GeneralReportInput,
   type GeneralReportReason,
 } from '../shared/dto/report';
@@ -238,8 +237,8 @@ export function retryWait(seconds: number): { unit: 'minutes' | 'hours'; count: 
 export interface SubmitDeps {
   /** POST /v1/support. */
   sendSupportRequest: (input: CreateSupportRequestInput) => Promise<unknown>;
-  /** POST /v1/reports. */
-  sendReport: (input: CreateReportInput) => Promise<unknown>;
+  /** POST /v1/reports, a GENERAL report. */
+  sendReport: (input: GeneralReportInput) => Promise<unknown>;
   /** Opens a mailto URL; resolves false when no email app took it. */
   openMailApp: (url: string) => Promise<boolean>;
 }

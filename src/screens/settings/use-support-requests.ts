@@ -5,7 +5,7 @@ import { Linking } from 'react-native';
 import { useConfirmSheet, useToast } from '@/src/design/components';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import type { FieldErrorMap, ServerFormErrors } from '@/src/lib/form-errors';
-import { submitReport } from '@/src/lib/report-client';
+import { submitGeneralReport } from '@/src/lib/report-client';
 import { createSupportRequest } from '@/src/lib/support-client';
 import {
   SUPPORT_EMAIL,
@@ -54,7 +54,7 @@ export function useSupportRequests(): SupportRequestActions {
 
   const deps: SubmitDeps = {
     sendSupportRequest: createSupportRequest,
-    sendReport: submitReport,
+    sendReport: submitGeneralReport,
     openMailApp: async (url) => {
       try {
         // openURL rejects when nothing handles mailto; canOpenURL would also

@@ -73,6 +73,13 @@ type RequestOptions = {
   anonymous?: boolean;
   /** Extra request headers (e.g. the referral reads' X-Device-Id). */
   headers?: Record<string, string>;
+  /**
+   * Opt-in for the contract B8 calls, which tell a server without their
+   * route by its status: a failure whose body is not JSON (a gateway's or
+   * proxy's HTML 404 / 405 page) becomes an ApiError with that status.
+   * Every other caller keeps the parse error such a body has always thrown.
+   */
+  nonJsonErrorAsApiError?: boolean;
   /** Internal: prevents infinite refresh loops. */
   _retried?: boolean;
 };
@@ -112,13 +119,12 @@ async function refreshOnce(): Promise<TokenPair | null> {
 }
 
 /**
- * The response body. A failure that is not the API's JSON (a gateway's or
- * proxy's HTML 404 / 405 page) still becomes an ApiError with its status,
- * so callers can tell a route this server does not have from no reply.
+ * The response body. Not JSON throws, unless `tolerate` (a failure the
+ * caller opted in for, see nonJsonErrorAsApiError): then it reads as none.
  */
-function parseBody(text: string, ok: boolean): unknown {
+function parseBody(text: string, tolerate: boolean): unknown {
   if (!text) return null;
-  if (ok) return JSON.parse(text) as unknown;
+  if (!tolerate) return JSON.parse(text) as unknown;
   try {
     return JSON.parse(text) as unknown;
   } catch {
@@ -158,7 +164,7 @@ export async function apiRequest<T>(
   }
 
   const text = await response.text();
-  const payload = parseBody(text, response.ok);
+  const payload = parseBody(text, !response.ok && options.nonJsonErrorAsApiError === true);
 
   if (!response.ok) {
     const env = (payload as ErrorEnvelope | null) ?? {};
