@@ -140,9 +140,15 @@ describe('offerCard', () => {
 
   it('writes the card in Arabic, with Latin digits', () => {
     const card = offerCard([offer('o', '2026-12-31T10:00:00.000Z')], 'ar', tAr);
-    expect(plain(card!.label)).toBe('عرض · اتبعت الخميس، 31 ديسمبر');
+    expect(plain(card!.label)).toBe('عرض · أُرسل الخميس، 31 ديسمبر');
     expect(plain(card!.title)).toBe('Lead في Summer juice ad');
     expect(plain(card!.terms)).toBe('4,000 ج.م. · 12–14 يناير · الجيزة');
+  });
+
+  it('names the reply-by day when the producer set one', () => {
+    const withReply = offer('o', '2026-12-31T10:00:00.000Z', { replyBy: '2027-01-08' });
+    expect(plain(offerCard([withReply], 'en', tEn)!.label)).toBe('Offer · answer by Fri 8 Jan');
+    expect(plain(offerCard([withReply], 'ar', tAr)!.label)).toBe('عرض · الرد قبل الجمعة، 8 يناير');
   });
 
   it('leaves out what the offer does not carry', () => {
@@ -193,28 +199,6 @@ describe('upNextRows', () => {
     expect(rows.map((row) => row.kind)).toEqual(['invitations']);
   });
 
-  it('counts invitations from the uncapped counter, not the capped list', () => {
-    const five = ['a', 'b', 'c', 'd', 'e'].map((id) => invitation(id, `Project ${id}`));
-    const [capped] = upNextRows(
-      { ...NOTHING, invitations: five, pendingInvitations: 12 },
-      'en',
-      tEn,
-      NOW,
-    );
-    expect(capped?.title).toBe('12 invitations to apply');
-    // An older backend sends no counter: the list length stands.
-    const [legacy] = upNextRows({ ...NOTHING, invitations: five }, 'en', tEn, NOW);
-    expect(legacy?.title).toBe('5 invitations to apply');
-    // A counter below the list (a stale read) never undercounts what is shown.
-    const [stale] = upNextRows(
-      { ...NOTHING, invitations: five, pendingInvitations: 2 },
-      'en',
-      tEn,
-      NOW,
-    );
-    expect(stale?.title).toBe('5 invitations to apply');
-  });
-
   it('drops a saved deadline that has passed', () => {
     const past = { ...DEADLINE, applyDeadline: '2026-12-30T10:00:00.000Z' };
     expect(upNextRows({ ...NOTHING, nextDeadline: past }, 'en', tEn, NOW)).toEqual([]);
@@ -238,7 +222,7 @@ describe('upNextRows', () => {
     ).map((row) => [plain(row.title), plain(row.subtitle)]);
     expect(rows).toEqual([
       ['Shoot Mon 4 Jan', 'Extra · Phone launch · Zamalek'],
-      ['3 invitations to apply', 'Ramadan series, Music video'],
+      ['Invitations to apply', 'Ramadan series, Music video'],
       ['Saved role closes Fri 8 Jan', 'Lead · Summer juice ad'],
       ['Add 2 photos to your profile', 'Complete profiles appear first to producers.'],
     ]);
@@ -258,9 +242,9 @@ describe('upNextRows', () => {
     ).map((row) => [plain(row.title), plain(row.subtitle)]);
     expect(rows).toEqual([
       ['تصوير الاثنين، 4 يناير', 'Extra · Phone launch · Zamalek'],
-      ['دعوتين للتقديم', 'Ramadan series، Music video'],
+      ['دعوات التقديم', 'Ramadan series، Music video'],
       ['دور محفوظ بيقفل الجمعة، 8 يناير', 'Lead · Summer juice ad'],
-      ['ضيف 3 صور لملفك', 'الملفات المكتملة بتظهر للمنتجين الأول.'],
+      ['أضف 3 صور لملفك', 'الملفات المكتملة بتظهر للمنتجين الأول.'],
     ]);
   });
 

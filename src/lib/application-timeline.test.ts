@@ -2,6 +2,7 @@ import {
   buildApplicationTimeline,
   NEXT_ACTIONS,
   TIMELINE_STEPS,
+  timelineStages,
   type TimelineInput,
 } from './application-timeline';
 
@@ -101,5 +102,41 @@ describe('buildApplicationTimeline', () => {
     const timeline = buildApplicationTimeline(input({ status: 'WITHDRAWN' }));
     expect(timeline.steps.map((s) => s.key)).toEqual([TIMELINE_STEPS.SENT, TIMELINE_STEPS.WITHDRAWN]);
     expect(timeline.canWithdraw).toBe(false);
+  });
+});
+
+describe('timelineStages', () => {
+  const stages = (i: TimelineInput) => timelineStages(buildApplicationTimeline(i));
+
+  test('always three stages, in the design order', () => {
+    expect(stages(input({})).map((s) => s.key)).toEqual(['received', 'review', 'outcome']);
+  });
+
+  test('a fresh application: received, review under way, nothing yet', () => {
+    expect(stages(input({}))).toEqual([
+      { key: 'received', state: 'done', at: CREATED },
+      { key: 'review', state: 'current', at: null, detail: 'pending' },
+      { key: 'outcome', state: 'upcoming', detail: 'notYet' },
+    ]);
+  });
+
+  test('seen, then shortlisted, reads in the review stage', () => {
+    expect(stages(input({ seenAt: SEEN_AT }))[1]).toEqual({ key: 'review', state: 'current', at: SEEN_AT, detail: 'seen' });
+    expect(stages(input({ status: 'SHORTLISTED' }))[1]).toMatchObject({ state: 'current', detail: 'shortlisted' });
+  });
+
+  test('an offer or a booking closes the review', () => {
+    const offer = stages(input({ status: 'SHORTLISTED', booking: 'ISSUED' }));
+    expect(offer[1].state).toBe('done');
+    expect(offer[2]).toEqual({ key: 'outcome', state: 'current', detail: 'offer' });
+    expect(stages(input({ status: 'BOOKED', booking: 'ACCEPTED' }))[2]).toMatchObject({ detail: 'booked' });
+  });
+
+  test('declined and withdrawn are outcomes', () => {
+    expect(stages(input({ status: 'REJECTED' }))[2]).toMatchObject({ detail: 'notThisTime' });
+    const unseen = stages(input({ status: 'WITHDRAWN' }));
+    expect(unseen[1].state).toBe('upcoming');
+    expect(unseen[2]).toMatchObject({ detail: 'withdrawn' });
+    expect(stages(input({ status: 'WITHDRAWN', seenAt: SEEN_AT }))[1].state).toBe('done');
   });
 });

@@ -589,14 +589,13 @@ function BookingDetailScreen() {
 
   if (viewer === 'TALENT') {
     return (
-      <DetailShell dock={primary ? <FloatingActionBar primary={primary} /> : null}>
+      <DetailShell>
         <ScrollView
-          scrollIndicatorInsets={primary ? barInset.scrollIndicatorInsets : undefined}
           contentContainerStyle={{
             paddingHorizontal: space[4],
             paddingTop: space[2],
-            paddingBottom: primary ? barInset.contentPadding : space[16],
-            gap: space[4],
+            paddingBottom: space[16],
+            gap: space[6],
           }}
         >
           <ScreenHeader title={t(talentBookingTitleKey(booking.status))} onBack={goBack} />
@@ -606,6 +605,8 @@ function BookingDetailScreen() {
             closed={closed}
             busy={busy}
             threadId={threadId}
+            canAccept={actions.primary?.action === 'accept'}
+            onAccept={() => setAcceptOpen(true)}
             canDecline={actions.decline}
             onDecline={() => setReasonMode('decline')}
             steps={talentShootSteps({ booking, closed })}

@@ -2010,8 +2010,6 @@
     "subtitle": "دوس على أي طلب عشان ترجع تشوف الدور.",
     "myEmpty": "ما قدّمتش على أي دور لسه.",
     "segmentApplications": "التقديمات",
-    "sectionInProgress": "قيد المتابعة",
-    "sectionClosed": "اتقفلت",
     "invitationsEmptyHint": "لما منتج يدعوك لدور، الدعوة هتظهر هنا.",
     "emptyForProducer": "مفيش تقديمات لسه على المشروع ده.",
     "applyCta": "قدّم على الدور",
@@ -2019,14 +2017,14 @@
     "applyTitle": "التقديم للدور",
     "applySubtitle": "ممكن تضيف ملاحظة قصيرة. المنتج هيشوفها مع صورة وشك.",
     "noteLabel": "ملاحظة (اختياري)",
-    "notePlaceholder": "ليه الدور ده؟ أي حاجة تحب المنتج يعرفها.",
+    "notePlaceholder": "لماذا هذا الدور؟ أي شيء تودّ أن يعرفه المنتج.",
     "submitCta": "ارسل التقديم",
     "submitting": "جاري الإرسال…",
     "folderNo": "مش المرة دي",
     "shortlistCta": "ضيف للقائمة",
     "rejectCta": "مش المرة دي",
     "status": {
-      "SUBMITTED": "اتبعت",
+      "SUBMITTED": "تم التقديم",
       "SHORTLISTED": "في قائمة الترشيحات",
       "REJECTED": "المرة دي لأ",
       "BOOKED": "متعاقد",
@@ -2076,10 +2074,10 @@
       "previous": "المقدم السابق",
       "next": "المقدم التالي"
     },
-    "withdrawCta": "اسحب التقديم",
-    "withdrawConfirmTitle": "تسحب التقديم ده؟",
-    "withdrawConfirmBody": "المنتج مش هيشوفك في الدور ده تاني، ومش هتقدر تقدّم عليه مرة كمان.",
-    "withdrawSuccess": "سحبت التقديم.",
+    "withdrawCta": "سحب الطلب",
+    "withdrawConfirmTitle": "هل تريد سحب هذا الطلب؟",
+    "withdrawConfirmBody": "لن يراك المنتج بعد الآن لهذا الدور، ولن تتمكن من التقديم عليه مرة أخرى.",
+    "withdrawSuccess": "تم سحب الطلب.",
     "applySuccess": "تم إرسال الطلب",
     "fit": {
       "title": "الدور ده طالب حاجة تانية",
@@ -2208,7 +2206,8 @@
     "showMore": "اعرض أكتر",
     "segmentOlder": "مفيش حاجة هنا في طلباتك الأخيرة.",
     "loadOlder": "شوف الطلبات الأقدم",
-    "archivedProjectHint": "المشروع ده متأرشف، فالترشيح والعروض مستنيين لحد ما يرجع منشور."
+    "archivedProjectHint": "المشروع ده متأرشف، فالترشيح والعروض مستنيين لحد ما يرجع منشور.",
+    "rowOffer": "عرض"
   },
   "applicantNotes": {
     "title": "ملاحظات · {{name}}",
@@ -2551,7 +2550,7 @@
     "declinedTerminal": "وصل اعتذار عن الحجز ده.",
     "cancelledTerminal": "الحجز ده اتلغى.",
     "completedTerminal": "الحجز خلص.",
-    "talentWaitingComplete": "بعد التصوير، المنتج بيأكد إن الحجز خلص. وبعدها تقدروا تقيّموا بعض.",
+    "talentWaitingComplete": "بعد التصوير، يؤكد المنتج اكتمال الحجز، ثم يمكنكما تقييم بعضكما.",
     "talentLabel": "الموهبة",
     "producerLabel": "المنتج",
     "termsLabel": "شروط العقد",
@@ -2560,7 +2559,7 @@
     "acceptedAtLabel": "اتقبل",
     "completedAtLabel": "خلص",
     "noteFromProducer": "ملاحظة من المنتج",
-    "replyByLabel": "آخر ميعاد للرد",
+    "replyByLabel": "الرد قبل",
     "usageTermsLabel": "حقوق الاستخدام",
     "declineReasonLabel": "سبب الاعتذار",
     "cancellationReasonLabel": "سبب الإلغاء",
@@ -2631,24 +2630,24 @@
     "callA11y": "كلّم {{name}}، {{phone}}",
     "callHint": "بيفتح تطبيق الاتصال",
     "callFailed": "مقدرناش نفتح تطبيق الاتصال.",
-    "offerNote": "ON-SET مش بيتدخل في الفلوس أو العقود أو التفاوض بين الموهبة والمنتج. أكّد المواعيد واتفق على الأجر وشروط الاستخدام معاه مباشرةً.",
+    "offerNote": "لا تدير ON-SET المدفوعات أو العقود أو المفاوضات بين الموهبة والمنتج. أكّد المواعيد واتفق على المقابل وشروط الاستخدام مباشرةً.",
     "discussTerms": "مناقشة الشروط",
     "declineOffer": "رفض العرض",
     "accepted": {
       "title": "تم تأكيد حجزك",
-      "body": "المنتج يقدر دلوقتي يشاركك خطة التصوير. اتفق على كل الشروط المادية معاه مباشرةً.",
+      "body": "يمكن للمنتج الآن مشاركة خطة التصوير. اتفق على جميع الشروط التجارية معه مباشرةً.",
       "viewShoot": "عرض تفاصيل التصوير",
       "heading": "تم قبول العرض"
     },
     "referenceLabel": "رقم المرجع",
-    "replyByPassedTalent": "اليوم ده عدّى، بس لسه تقدر ترد.",
+    "replyByPassedTalent": "انقضى هذا اليوم، ولا يزال بإمكانك الرد.",
     "talentSteps": {
-      "confirmAttendance": "أكّد حضورك",
-      "confirmAttendanceHint": "بيعرّف المنتج إنك جاي",
+      "confirmAttendance": "تأكيد الحضور",
+      "confirmAttendanceHint": "يُعلم المنتج بأنك ستحضر",
       "attendanceConfirmed": "اتأكد حضورك. المنتج هيشوف ده.",
       "attendanceConfirmedAt": "أكّدت حضورك",
-      "markDone": "سجّل إن التصوير خلص",
-      "markDoneHint": "بيعرّف المنتج إن التصوير خلص",
+      "markDone": "إنهاء التصوير",
+      "markDoneHint": "يُعلم المنتج بأن التصوير انتهى",
       "markDoneConfirm": {
         "title": "تسجّل إن التصوير خلص؟",
         "message": "المنتج هيشوف ده في الحجز. التقييم بيتفتح لما المنتج يسجّل إن الحجز خلص.",
@@ -2669,7 +2668,13 @@
     "producerPaysDirectly": "الأجر بيتدفع للموهبة مباشرةً. ON-SET مالوش دخل بالدفع أو العقود.",
     "replyByPassedProducer": "اليوم ده عدّى، بس الرد لسه ممكن.",
     "talentAttendanceConfirmedAtLabel": "الموهبة أكّدت الحضور",
-    "talentCompletedAtLabel": "الموهبة سجّلت إن التصوير خلص"
+    "talentCompletedAtLabel": "الموهبة سجّلت إن التصوير خلص",
+    "talentPending": "بانتظار ردك",
+    "addressFromProducer": "يشارك المنتج العنوان بالتفصيل",
+    "usageDiscuss": "تُناقش مباشرةً",
+    "preparation": "التحضير",
+    "confirmTerms": "تأكيد الشروط",
+    "historyTitle": "السجل"
   },
   "rating": {
     "sectionLabel": "التقييمات",
@@ -2905,7 +2910,7 @@
       "unpaid": "دور من غير أجر",
       "deferred": "أجر مؤجل"
     },
-    "accept": "اقبل العرض",
+    "accept": "قبول العرض",
     "decline": "اعتذر",
     "requestChanges": "اطلب تعديل",
     "cancel": "الغي الحجز",
@@ -2942,19 +2947,15 @@
     "alreadyInvited": "انت دعيت {{name}} للدور ده قبل كده.",
     "noOpenRoles": "مفيش أدوار مفتوحة تدعو ليها.",
     "noOpenRolesHint": "لازم نشر مشروع فيه دور مفتوح الأول، وبعدها ممكن إرسال دعوات للمواهب.",
-    "unknownProducer": "منتج",
-    "noteQuote": "«{{note}}»",
-    "viewRoleCta": "شوف الدور",
-    "viewRoleA11y": "شوف الدور اللي اتدعيت ليه",
-    "declineCta": "اعتذر",
-    "declineA11y": "اعتذر عن الدعوة دي",
-    "declineConfirmTitle": "تعتذر عن الدعوة؟",
-    "declineConfirmBody": "المنتج مش هيقدر يدعوك للدور ده تاني.",
-    "declineSuccess": "اعتذرت عن الدعوة.",
+    "viewRoleA11y": "عرض الدور الذي دُعيت إليه",
+    "declineCta": "اعتذار",
+    "declineConfirmTitle": "هل تريد الاعتذار عن هذه الدعوة؟",
+    "declineConfirmBody": "لن يتمكن المنتج من دعوتك إلى هذا الدور مرة أخرى.",
+    "declineSuccess": "تم الاعتذار عن الدعوة.",
     "errors": {
       "sendFailed": "ماقدرناش نبعت الدعوة.",
       "rolesLoad": "ماقدرناش نحمّل أدوارك.",
-      "declineFailed": "معرفناش نعتذر عن الدعوة."
+      "declineFailed": "تعذّر الاعتذار عن الدعوة."
     },
     "invitedTag": "الدعوة اتبعتت",
     "roles": {
@@ -2975,7 +2976,11 @@
       "notAllowed": "مينفعش تدعو {{name}} للدور ده.",
       "ageGroupMismatch": "مينفعش تدعو {{name}} للدور ده، لأنه لفئة سن تانية."
     },
-    "title": "الدعوات"
+    "title": "الدعوات",
+    "rowInvited": "دعوة للتقديم",
+    "rowFrom": "دعوة للتقديم · {{producer}}",
+    "otherTitle": "دعوات أخرى",
+    "otherEmpty": "ستظهر دعوات المشاريع هنا."
   },
   "reel": {
     "closeA11y": "اقفل الفيديو",
@@ -3010,7 +3015,7 @@
     "shootDaysCount_other": "{{count}} يوم",
     "errors": {
       "title": "الدور غير متاح",
-      "body": "يمكن الدور ده اتقفل أو اتسحب. شوف الأدوار المفتوحة في تبويب الاستكشاف."
+      "body": "ربما أُغلق هذا الدور أو سُحب. تصفّح الأدوار المفتوحة في تبويب الأدوار."
     },
     "req": {
       "title": "التفاصيل",
@@ -3052,8 +3057,8 @@
       "calendarFree": "فاضي",
       "addressNote": "العنوان بالتفصيل بيظهر بس بعد ما تقبل الحجز.",
       "withdraw": "اسحب التقديم",
-      "closedTitle": "التقديم على الدور ده اتقفل",
-      "closedBody": "آخر ميعاد للتقديم عدّى.",
+      "closedTitle": "أُغلق التقديم على هذا الدور",
+      "closedBody": "انقضى آخر موعد للتقديم على هذا الدور.",
       "rating_zero": "تقييم {{rating}} من {{count}}",
       "rating_one": "تقييم {{rating}} من {{count}}",
       "rating_two": "تقييم {{rating}} من {{count}}",
@@ -3062,15 +3067,21 @@
       "rating_other": "تقييم {{rating}} من {{count}}",
       "paidOnTime": "{{pct}}٪ دفع في ميعاده",
       "paidOnTimeNote": "الدفع في الميعاد ده من كلام المواهب اللي اشتغلت معاهم، مش إحنا اللي بنتأكد منه.",
-      "verifiedProducer": "موثّق من ON-SET",
-      "notVerified": "لسه مش موثّق",
+      "verifiedProducer": "منتج موثّق",
+      "notVerified": "غير موثّق بعد",
       "title": "تفاصيل الدور",
       "brief": "تفاصيل الدور",
       "deadline": "آخر موعد للتقديم",
       "whatToSubmit": "المطلوب للتقديم",
-      "whatToSubmitBody": "ملفك، وصورة وش حديثة، ونبذة قصيرة عنك.",
+      "whatToSubmitBody": "الملف الشخصي، وصورة حديثة للوجه، ونبذة قصيرة.",
       "owner": "صاحب المشروع",
-      "payNote": "المقابل تقريبي؛ اتفق على الشروط وحقوق الاستخدام مع المنتج مباشرةً."
+      "payNote": "المقابل تقديري؛ تفاوض على الشروط وحقوق الاستخدام مباشرةً مع المنتج.",
+      "playingAge": "العمر التمثيلي",
+      "location": "الموقع",
+      "compensation": "المقابل",
+      "applyCta": "التقديم للدور",
+      "viewApplication": "عرض الطلب",
+      "contactAfter": "التواصل بعد التقديم"
     },
     "project": {
       "rolesTitle": "الأدوار ({{count}})",
@@ -3081,14 +3092,13 @@
     },
     "apply": {
       "noteLabel": "رسالة اختيارية",
-      "noteHint": "المنتج هيشوفها مع صورة وشك.",
       "send": "إرسال الطلب",
       "yourApplication": "طلب التقديم",
-      "privacyNote": "بيانات التواصل بتاعتك بتفضل مخفية لحد ما تختار تشاركها.",
-      "notOpen": "مينفعش تقدّم على الدور ده دلوقتي: إنت قدّمت قبل كده، أو التقديم اتقفل."
+      "privacyNote": "تظل بيانات التواصل الخاصة بك خاصة إلى أن تختار مشاركتها.",
+      "notOpen": "لا يمكنك التقديم على هذا الدور الآن: إما أنك قدّمت عليه من قبل، أو أُغلق التقديم."
     },
     "applied": {
-      "body": "تابعه من «طلباتي»، ورد المنتج هيظهر هناك برضه.",
+      "body": "تابع طلبك وردّ على دعوات تجارب الأداء من «طلباتي».",
       "viewApplications": "عرض الطلبات",
       "heading": "تم إرسال الطلب"
     }
@@ -3308,30 +3318,24 @@
   },
   "myApplication": {
     "title": "تفاصيل الطلب",
-    "steps": {
-      "offer": "عرض",
-      "seen": "اتشاف"
-    },
-    "line": {
-      "sent": "هنقولك أول ما يحصل جديد.",
-      "shortlisted": "إنت في قائمة الترشيحات. ممكن يبعتوا عرض.",
-      "offer": "عندك عرض مستني ردك.",
-      "booked": "اتحجزت. تفاصيل التصوير موجودة في الحجز.",
-      "notThisTime": "اختاروا حد تاني المرة دي. شكرًا إنك قدّمت.",
-      "withdrawn": "إنت سحبت الطلب ده. المنتج مبقاش شايفه.",
-      "seen": "المنتج شاف طلبك."
-    },
-    "whatYouSent": "اللي بعته",
-    "viewRole": "شوف الدور",
-    "action": {
-      "viewOffer": "شوف العرض",
-      "viewBooking": "شوف الحجز"
-    },
-    "notFound": "مش لاقيين الطلب ده.",
+    "notFound": "تعذّر العثور على هذا الطلب.",
     "messageProducer": "مراسلة المنتج",
     "timeline": "مراحل الطلب",
-    "notYet": "لسه",
-    "currentA11y": "المرحلة الحالية"
+    "currentA11y": "المرحلة الحالية",
+    "stages": {
+      "received": "تم استلام الطلب",
+      "review": "مراجعة فريق الإنتاج",
+      "outcome": {
+        "notYet": "ليس بعد",
+        "offer": "عرض بانتظار ردك",
+        "booked": "تم الحجز",
+        "notThisTime": "لم يتم الاختيار هذه المرة",
+        "withdrawn": "تم السحب"
+      },
+      "receivedLine": "تم إرسال الملف",
+      "reviewLine": "تظهر تحديثات الحالة هنا",
+      "seenLine": "اطّلع عليه المنتج"
+    }
   },
   "verifyIdentity": {
     "title": "وثّق هويتك",
@@ -3419,17 +3423,17 @@
   },
   "savedRoles": {
     "title": "الأدوار المحفوظة",
-    "closedHeader": "اتقفلت",
-    "removeClosed": "شيلهم كلهم",
-    "removedOne": "شلنا {{title}}",
-    "removedMany_zero": "مفيش أدوار اتشالت",
-    "removedMany_one": "شلنا {{count}} دور",
-    "removedMany_two": "شلنا دورين",
-    "removedMany_few": "شلنا {{count}} أدوار",
-    "removedMany_many": "شلنا {{count}} دور",
-    "removedMany_other": "شلنا {{count}} دور",
+    "closedHeader": "مغلقة",
+    "removeClosed": "إزالة الكل",
+    "removedOne": "تمت إزالة {{title}}",
+    "removedMany_zero": "لم تُزل أي أدوار",
+    "removedMany_one": "تمت إزالة دور واحد",
+    "removedMany_two": "تمت إزالة دورين",
+    "removedMany_few": "تمت إزالة {{count}} أدوار",
+    "removedMany_many": "تمت إزالة {{count}} دورًا",
+    "removedMany_other": "تمت إزالة {{count}} دور",
     "undo": "تراجع",
-    "browse": "اتفرج على الأدوار"
+    "browse": "ابحث عن أدوار"
   },
   "search": {
     "title": "الأدوار",
@@ -3441,12 +3445,12 @@
     "savedTitleCount_many": "{{count}} دور محفوظ",
     "savedTitleCount_other": "{{count}} دور محفوظ",
     "subtitle": "إعلانات كاستينج مرتّبة حسب مدى مناسبتها لملفك.",
-    "placeholder": "ابحث عن أدوار أو مشاريع…",
+    "placeholder": "ابحث عن دور أو مشروع أو مكان",
     "tabs": {
       "open": "إعلانات مفتوحة"
     },
     "sort": {
-      "match": "الأنسب ليك",
+      "match": "الأنسب لك",
       "newest": "الأحدث"
     },
     "match": {
@@ -3469,17 +3473,17 @@
     "endedTitle": "التصوير ده خلص خلاص",
     "endedBody": "مواعيد الدور ده عدّت، فمبقاش بيستقبل تقديمات.",
     "saved": {
-      "add": "احفظ الدور",
-      "remove": "شيل من المحفوظات",
+      "add": "حفظ الدور",
+      "remove": "إزالة من المحفوظات",
       "saveCta": "احفظ",
       "savedCta": "محفوظ",
       "removed": "اتشال من المحفوظات.",
-      "error": "ماقدرناش نحدّث المحفوظات. جرّب تاني."
+      "error": "تعذّر تحديث الأدوار المحفوظة. حاول مرة أخرى."
     },
-    "truncated": "دي آخر النتايج الأنسب ليك. حوّل على «الأحدث» تشوف أدوار أقدم.",
+    "truncated": "هذه نهاية الأدوار الأنسب لك. رتّب حسب «الأحدث» من الفلاتر لرؤية أدوار أقدم.",
     "emptyDrafts": "لا توجد أدوار محفوظة بعد.",
-    "emptyFiltered": "مفيش نتايج بالفلاتر دي",
-    "clearFilters": "امسح الفلاتر",
+    "emptyFiltered": "لا توجد نتائج مطابقة. غيّر الفلاتر.",
+    "clearFilters": "مسح الفلاتر",
     "filters": {
       "title": "الفلاتر",
       "titleCount": "الفلاتر · {{count}}",
@@ -3500,7 +3504,8 @@
       "gender": "النوع",
       "governorate": "المحافظة",
       "sheetTitle": "تصفية الأدوار",
-      "apply": "تطبيق الفلاتر"
+      "apply": "تطبيق الفلاتر",
+      "sort": "الترتيب"
     },
     "emptyQuery": "مفيش نتايج لـ«{{query}}»",
     "clearSearch": "امسح البحث",
@@ -3508,7 +3513,8 @@
     "segment": {
       "invited": "مدعو",
       "applied": "تم التقديم"
-    }
+    },
+    "myApplicationsLink": "طلباتي ←"
   },
   "home": {
     "prompts": {
@@ -3529,11 +3535,11 @@
       }
     },
     "title": "النهارده",
-    "allClear": "مفيش حاجة مستنياك دلوقتي.",
-    "allClearCta": "اتفرج على الأدوار",
+    "allClear": "لا شيء ينتظرك الآن.",
+    "allClearCta": "تصفّح الأدوار",
     "partialError": "جزء من النهارده ماتحمّلش.",
     "offers": {
-      "label": "عرض · اتبعت {{date}}",
+      "label": "عرض · أُرسل {{date}}",
       "roleIn": "{{role}} في {{project}}",
       "cta": "عرض التفاصيل",
       "openHint": "بيفتح العرض عشان توافق أو تعتذر",
@@ -3545,30 +3551,26 @@
       "more_many": "{{count}} عرض كمان",
       "more_other": "{{count}} عرض كمان",
       "moreHint": "بيعرض باقي عروضك هنا",
-      "less": "اعرض أقل"
+      "less": "اعرض أقل",
+      "answerBy": "عرض · الرد قبل {{date}}"
     },
     "upNext": {
       "title": "الخطوات الجاية",
       "shoot": "تصوير {{when}}",
       "shootToday": "تصوير النهارده",
       "shootTomorrow": "تصوير بكرة",
-      "invites_zero": "مفيش دعوات للتقديم",
-      "invites_one": "دعوة للتقديم",
-      "invites_two": "دعوتين للتقديم",
-      "invites_few": "{{count}} دعوات للتقديم",
-      "invites_many": "{{count}} دعوة للتقديم",
-      "invites_other": "{{count}} دعوة للتقديم",
       "invitesHint": "بيفتح دعواتك",
       "deadline": "دور محفوظ بيقفل {{when}}",
       "deadlineToday": "دور محفوظ بيقفل النهارده",
       "deadlineTomorrow": "دور محفوظ بيقفل بكرة",
-      "photos_zero": "مفيش صور ناقصة",
-      "photos_one": "ضيف صورة لملفك",
+      "photos_zero": "لا توجد صور ناقصة",
+      "photos_one": "أضف صورة إلى ملفك",
       "photos_two": "أضف صورتين لملفك",
-      "photos_few": "ضيف {{count}} صور لملفك",
-      "photos_many": "ضيف {{count}} صورة لملفك",
-      "photos_other": "ضيف {{count}} صورة لملفك",
-      "applicationsSubtitle": "تابع طلباتك وعروضك"
+      "photos_few": "أضف {{count}} صور لملفك",
+      "photos_many": "أضف {{count}} صورة لملفك",
+      "photos_other": "أضف {{count}} صورة لملفك",
+      "applicationsSubtitle": "تابع الطلبات وتجارب الأداء",
+      "invites": "دعوات التقديم"
     },
     "roles": {
       "title": "أدوار مقترحة",
@@ -4075,7 +4077,7 @@
     "rowSubtitle": "قيّم شغلك مع المنتج ده",
     "rating": "التقييم",
     "yourReview": "رأيك",
-    "note": "التقييم عن الالتزام والتجربة، مش عن شكل حد.",
+    "note": "تتعلق التقييمات بالاحترافية والتجربة، وليس بالمظهر الشخصي.",
     "submit": "إرسال التقييم"
   },
   "support": {

@@ -26,8 +26,8 @@ import type { ApplicationView } from '@/src/shared/dto/application';
 // My applications — the talent's casting pipeline, one step in from Roles
 // (and from Today's My applications row); the old /(tabs)/applications tab
 // route redirects here. Back, the title, then All / Submitted / Offers
-// (src/lib/my-applications.ts) over one card of rows: role, "project ·
-// when", the status trailing. All splits In progress from Closed. The
+// (src/lib/my-applications.ts) over one card of rows: the folder icon box,
+// "Role · Project", the status as the subtitle. Live ones first. The
 // segments filter the pages read so far; an empty one reads older pages
 // before it says there is nothing, and Show more reads until it has a row
 // to add.
@@ -153,8 +153,6 @@ function MyApplicationsScreen() {
     autoLoadedRef.current = segment;
     void loadMore();
   }, [segmentStillEmpty, segment, loadMore]);
-  const groupTitle = (key: 'active' | 'closed') =>
-    key === 'active' ? t('applications.sectionInProgress') : t('applications.sectionClosed');
 
   return (
     <ScreenShell>
@@ -222,15 +220,8 @@ function MyApplicationsScreen() {
             <EmptyState message={t('applications.segmentEmpty')} />
           )
         ) : (
-          groups.map((group) => (
-            <ApplicationRows
-              key={group.key}
-              header={segment === MY_APPLICATIONS_SEGMENTS.ALL ? groupTitle(group.key) : undefined}
-              apps={group.items}
-              lang={lang}
-              onOpen={openApplication}
-            />
-          ))
+          // One flush card: the design has no In progress / Closed split.
+          <ApplicationRows apps={groups.flatMap((group) => group.items)} onOpen={openApplication} />
         )}
 
         {load.status === 'ready' && load.nextCursor && groups.length > 0 ? (

@@ -33,7 +33,8 @@ export interface ApplicationGroup {
   readonly items: readonly ApplicationView[];
 }
 
-function hasOffer(app: ApplicationView): boolean {
+/** An offer is out (or the talent is booked) on this application. */
+export function hasOffer(app: ApplicationView): boolean {
   return app.activeBookingId !== null || app.status === ApplicationStatuses.BOOKED;
 }
 
