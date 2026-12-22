@@ -362,6 +362,11 @@ function RootStack() {
       <Stack.Screen name="profile-complete" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="reminders" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="settings" options={{ animation: forwardAnimation }} />
+      {/* One step in from Settings: privacy and safety, help, a concern, sign out. */}
+      <Stack.Screen name="privacy" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="support" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="report" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="sign-out" options={{ animation: forwardAnimation }} />
       {/* Plans (FREE / PRO, no charge): the list, the confirmation, and the end. */}
       <Stack.Screen name="plan/index" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="plan/confirm" options={{ animation: forwardAnimation }} />

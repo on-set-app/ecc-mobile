@@ -8,7 +8,7 @@
 Choose the account's plan, FREE (every account's default) or PRO (contract B4). Plans cost nothing: no payment, price, receipt or trial exists, and every step says so. In this step the plan changes nothing else in the app; no feature is gated by it.
 
 ## Entry points
-- Settings → **Plan** row (its value is the current plan's name).
+- Settings → **Plan** row (its second line is the current plan's name).
 - Producer Account tab → **Plan** row.
 
 ## UI structure

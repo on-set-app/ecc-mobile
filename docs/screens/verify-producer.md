@@ -1,13 +1,23 @@
 # Producer Verification
 
-**Route:** `/verify-producer` (modal, slide-from-bottom) · **File:** `app/verify-producer.tsx`
+## Status page (`/verify-producer`, and the talent's `/verify-identity`)
+
+**File:** `src/screens/verification/VerificationStatusScreen.tsx` (routes `app/verify-producer/index.tsx`, `app/verify-identity/index.tsx`).
+
+- Frame: `SettingsPage` — the header drawn in the page, round Back leading (`safeBack` → `/(tabs)`), title "Verification"; loading and error-with-retry states in the body; pull to refresh; refetched on every focus.
+- Body: the producer checklist (server with the verification summary) or the list of checks with one action (Start / Resubmit / …). Approved and rejected notices land here.
+- Entry points: Settings → Identity verification (its second line is the account's state), the producer Account tab's verification row, notice routes.
+
+## Submit form (`/verify-producer/submit`)
+
+**Route:** `/verify-producer/submit` (modal, slide-from-bottom) · **File:** `app/verify-producer/submit.tsx`
 **Who sees it:** Signed-in PRODUCER users (typically unverified)
 
 ## Purpose
 Submit a verification request: pick a verification type, paste a reviewable public URL, optionally add a note.
 
 ## Entry points
-- `router.push('/verify-producer')` from the producer Account tab (`app/(tabs)/me.tsx`, `onVerify` — the verification status card).
+- The status page's actions (above).
 
 ## UI structure
 - Top bar: "Cancel" left, centered title "Verify".

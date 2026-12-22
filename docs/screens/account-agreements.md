@@ -7,7 +7,7 @@
 A read-only list of every stored tick and Terms / Privacy acceptance the account has given (contract B5), newest first.
 
 ## Entry points
-- Settings → Legal → **Your agreements**.
+- Settings → **Your agreements** (the row after Terms & privacy).
 
 ## UI structure
 - In-page header with Back.

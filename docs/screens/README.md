@@ -88,6 +88,7 @@ flowchart TD
 | [detail-booking](detail-booking.md) | `/bookings/[id]` (talent: also `/accepted`, `/review`) | both (role-aware) |
 | [detail-thread](detail-thread.md) | `/threads/[id]` | both participants |
 | [notifications](notifications.md) | `/notifications` | both roles |
+| [settings](settings.md) | `/settings`, `/notification-tiers`, `/privacy`, `/support`, `/report`, `/sign-out`, `/legal` | both roles |
 | [producer-saved-talent](producer-saved-talent.md) | `/saved-talent` | producer |
 
 ### Producer project pipeline
@@ -113,7 +114,7 @@ flowchart TD
 | [profile-work-types](profile-work-types.md) | `/profile-work-types` | talent |
 | [profile-field-editors](profile-field-editors.md) | `/profile-playing-age`, `/profile-training`, `/profile-brands`, `/profile-not-open-to`, `/profile-measurements`, `/profile-availability`, `/profile-intro-video` | talent |
 | [edit-producer-profile](edit-producer-profile.md) | `/producer-profile-edit` | producer |
-| [verify-producer](verify-producer.md) | `/verify-producer` | producer |
+| [verify-producer](verify-producer.md) | `/verify-producer` (and the talent's `/verify-identity`) | producer (talent) |
 
 ### Settings: plan and agreements
 | Doc | Route | Audience |

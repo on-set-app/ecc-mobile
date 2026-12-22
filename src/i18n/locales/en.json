@@ -1199,9 +1199,7 @@
     "messages": {
       "title": "Know when a new message arrives"
     },
-    "settingsRow": "Notifications on this device",
-    "statusOn": "On",
-    "statusOff": "Off"
+    "settingsRow": "Notifications on this device"
   },
   "producerWizard": {
     "steps": {
@@ -2621,7 +2619,8 @@
       "today": "Today",
       "week": "This week",
       "earlier": "Earlier"
-    }
+    },
+    "markedRead": "Notifications marked read"
   },
   "messaging": {
     "title": "Messages",
@@ -3027,24 +3026,24 @@
     "daysAgo_other": "{{count}}d ago"
   },
   "legal": {
-    "label": "Legal",
+    "label": "Terms & privacy",
     "tab": {
       "terms": "Terms of Service",
       "privacy": "Privacy Policy"
     },
     "sections": "Sections",
     "lastUpdated": "Last updated {{date}}",
-    "footer": "ON-SET · Cairo, Egypt · legal@on-set.app"
+    "footer": "ON-SET · Cairo, Egypt · legal@on-set.app",
+    "principles": {
+      "title": "Platform principles",
+      "body": "ON-SET connects talent and project owners. It doesn't process payments between them. Keep communication respectful and about the project, and don't share sensitive information in messages."
+    }
   },
   "settings": {
     "title": "Settings",
     "language": "Language",
     "languageArabic": "العربية",
     "languageEnglish": "English",
-    "theme": "Appearance",
-    "themeSystem": "System",
-    "themeLight": "Light",
-    "themeDark": "Dark",
     "motionEffects": "Motion effects",
     "motionEffectsOn": "On",
     "motionEffectsOnGlass": "On · Liquid Glass",
@@ -3052,7 +3051,6 @@
     "motionEffectsSystem": "Reduced by your device's Reduce Motion setting",
     "motionEffectsEnabled": "Motion effects enabled",
     "motionEffectsDisabled": "Reduced motion enabled",
-    "account": "Account",
     "signOut": "Sign out",
     "deleteAccount": "Delete my account",
     "deleteConfirmTitle": "Delete your account?",
@@ -3060,17 +3058,32 @@
     "deleteConfirmCta": "Delete account",
     "deleteDone": "Your account is locked. Contact support if you want it back.",
     "notifications": "Notifications",
-    "notificationTiers": "How notifications work",
-    "legal": "Legal",
-    "terms": "Terms of Service",
-    "privacy": "Privacy Policy",
+    "pushHint": "When off, everything still shows up under the bell in the app.",
     "errors": {
       "delete": "Couldn't delete your account. Try again.",
       "suspended": "Your account is suspended, so it can't be deleted from the app. Contact ON-SET support at {{email}}.",
-      "suspendedTitle": "Your account is suspended"
+      "suspendedTitle": "Your account is suspended",
+      "push": "Couldn't change notifications. Try again."
     },
-    "supportEmail": "support@on-set.app",
-    "deleteConfirmProducer": "Closing your account also removes your project teams and your memberships on other producers' projects, and turns off the client links you made. Memberships don't come back if the account is restored."
+    "deleteConfirmProducer": "Closing your account also removes your project teams and your memberships on other producers' projects, and turns off the client links you made. Memberships don't come back if the account is restored.",
+    "profileAccount": "Profile / account",
+    "profileAccountHint": "Edit account information",
+    "on": "On",
+    "off": "Off",
+    "languageHint": "Switches the app to {{language}}",
+    "darkMode": "Dark mode",
+    "privacySecurity": "Privacy & security",
+    "privacySecurityHint": "Control profile visibility",
+    "privacySecurityHintProducer": "Safety and reporting",
+    "verification": "Identity verification",
+    "verificationHint": "Confirm your identity",
+    "verified": "Verified",
+    "notVerified": "Not verified",
+    "support": "Help & support",
+    "supportHint": "FAQs and contact",
+    "termsPrivacy": "Terms & privacy",
+    "termsPrivacyHint": "Platform rules",
+    "signOutHint": "End session"
   },
   "reminders": {
     "title": "Keep your profile current",
@@ -3591,7 +3604,6 @@
   "visibility": {
     "title": "Share & visibility",
     "rowTitle": "Visibility",
-    "settingsGroup": "Privacy",
     "groupHeader": "Who can see your profile",
     "footer": "Producers you blocked never see your profile, whatever you choose.",
     "shareFooter": "The link opens your comp card without signing up.",
@@ -3699,7 +3711,7 @@
     },
     "errors": {
       "failed": "Couldn't update the block. Try again.",
-      "limit": "You've blocked as many producers as you can. Unblock one in Settings, Blocked accounts, to block someone else.",
+      "limit": "You've blocked as many producers as you can. Unblock one in Settings → Privacy & security → Blocked accounts to block someone else.",
       "noteRequired": "Tell us what happened."
     }
   },
@@ -3923,5 +3935,72 @@
     "yourReview": "Your review",
     "note": "Reviews are about professionalism and the experience, not anyone's appearance.",
     "submit": "Submit review"
+  },
+  "support": {
+    "faq": {
+      "applications": {
+        "question": "How do applications work?",
+        "hint": "Apply, shortlist, offer and booking",
+        "answer": "Applications are project-based. Producers review your profile, shortlist the people who fit, and may send you an offer to book you."
+      },
+      "payments": {
+        "question": "How do payments work?",
+        "hint": "Direct agreement outside the app",
+        "answer": "ON-SET doesn't handle payments or contracts. Talent and producers agree pay and usage directly."
+      }
+    },
+    "reportHint": "Safety and support",
+    "contact": "Contact support",
+    "subject": "Subject",
+    "message": "Message",
+    "submit": "Submit request",
+    "sent": "Request sent",
+    "errors": {
+      "subject": "Write a subject of {{min}} to {{max}} characters, on one line.",
+      "message": "Write a message of {{min}} to {{max}} characters.",
+      "rateLimited": "You've sent a few of these lately. Try again a little later.",
+      "rateLimitedMinutes_one": "You've sent a few of these lately. You can send another in {{count}} minute.",
+      "rateLimitedMinutes_other": "You've sent a few of these lately. You can send another in {{count}} minutes.",
+      "rateLimitedHours_one": "You've sent a few of these lately. You can send another in about {{count}} hour.",
+      "rateLimitedHours_other": "You've sent a few of these lately. You can send another in about {{count}} hours.",
+      "sendFailed": "Couldn't send it. Try again."
+    },
+    "finishInEmailApp": "Finish sending it in your email app.",
+    "noMailTitle": "No email app found",
+    "noMailBody": "Write to us at {{email}}.",
+    "copyEmail": "Copy address",
+    "emailCopied": "Address copied"
+  },
+  "concern": {
+    "title": "Report a concern",
+    "hint": "Report harassment or suspicious casting",
+    "reasonLabel": "Reason",
+    "reasons": {
+      "suspiciousCasting": "Suspicious casting",
+      "harassment": "Harassment or inappropriate contact",
+      "misleadingProfile": "Misleading profile",
+      "privacy": "Privacy concern",
+      "other": "Other"
+    },
+    "detailsLabel": "Describe the concern",
+    "submit": "Submit report",
+    "sent": "Report sent",
+    "errors": {
+      "reason": "Pick what it's about.",
+      "details": "Describe it in {{min}} to {{max}} characters.",
+      "goodFaith": "Tick the box to send the report.",
+      "consent": "Your confirmation didn't reach us. Tick the box again, then send the report."
+    },
+    "fromScreenNote": "About a profile, a project or a message? Report it from that screen, so our team sees exactly what you mean."
+  },
+  "privacyPage": {
+    "visibility": "Profile visibility",
+    "visibilityHint": "Who can find and open your profile",
+    "blockedHint": "Producers you blocked",
+    "safety": "Safety"
+  },
+  "signOutPage": {
+    "question": "Sign out of ON-SET?",
+    "body": "You can sign in again at any time."
   }
 }
