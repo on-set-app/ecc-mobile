@@ -108,8 +108,11 @@ jobs:
           node-version: 22
 
       - name: Start the backend (seeded, local only)
-        working-directory: e2e-backend
         run: |
+          # Outside the app's checkout: pnpm would otherwise take the app's pnpm-workspace.yaml as
+          # the workspace root and install the app instead of the backend.
+          mv "$GITHUB_WORKSPACE/e2e-backend" "$RUNNER_TEMP/ecc-backend"
+          cd "$RUNNER_TEMP/ecc-backend"
           {
             echo "NODE_ENV=development"
             echo "PORT=3000"
