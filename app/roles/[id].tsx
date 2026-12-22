@@ -72,6 +72,8 @@ import { useProjectTypeDisplay } from '@/src/store/project-types';
 // bump, never a gate), then pushes the apply screen (roles/[id]/apply).
 // =============================================================================
 
+/** How long a tap on Apply blocks a second one if the push does not land. */
+const APPLY_GUARD_MS = 1000;
 /** Press feedback on the project link (a text row, not a filled card). */
 const PRESSED_OPACITY = 0.6;
 
@@ -243,16 +245,32 @@ function RoleDetailScreen() {
     });
   };
 
-  // One push per visit: a double tap must not stack two apply screens.
+  // One push per tap: a double tap must not stack two apply screens. The
+  // guard lifts on focus and blur, and after a moment by itself, so a push
+  // that never happened cannot leave Apply dead.
   const applyPushedRef = useRef(false);
+  const applyGuardTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useFocusEffect(
     useCallback(() => {
       applyPushedRef.current = false;
+      return () => {
+        applyPushedRef.current = false;
+      };
     }, []),
+  );
+  useEffect(
+    () => () => {
+      if (applyGuardTimer.current) clearTimeout(applyGuardTimer.current);
+    },
+    [],
   );
   const openApply = () => {
     if (applyPushedRef.current) return;
     applyPushedRef.current = true;
+    if (applyGuardTimer.current) clearTimeout(applyGuardTimer.current);
+    applyGuardTimer.current = setTimeout(() => {
+      applyPushedRef.current = false;
+    }, APPLY_GUARD_MS);
     router.push({ pathname: '/roles/[id]/apply', params: { id: id as string } } as never);
   };
 
