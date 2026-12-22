@@ -28,6 +28,13 @@
     "optional": "Optional",
     "dismiss": "Dismiss",
     "pickDate": "Pick a date",
+    "timePicker": {
+      "pick": "Pick a time",
+      "am": "AM",
+      "pm": "PM",
+      "hour": "Hour",
+      "minute": "Minutes"
+    },
     "pickRange": "Pick a date range",
     "pickStart": "Pick a start date",
     "pickEnd": "Now pick an end date",
@@ -2494,9 +2501,32 @@
     "historyTitle": "History",
     "projectLabel": "Project",
     "locationLabel": "Location",
-    "shareLogistics": "Share call time & location",
-    "shareLogisticsSubtitle": "In the project's details",
-    "messageTalent": "Message talent"
+    "messageTalent": "Message talent",
+    "callTimeLabel": "Call time",
+    "shootPlan": {
+      "title": "Call time & preparation",
+      "sheetTitle": "Shoot plan",
+      "share": "Share call time & preparation",
+      "edit": "Edit call time & preparation",
+      "notSet": "Not shared yet",
+      "save": "Save",
+      "dayLabel": "Day",
+      "timeLabel": "Time",
+      "callTimeHelper": "Cairo time",
+      "clearCallTime": "Clear call time",
+      "prepLabel": "Preparation",
+      "prepPlaceholder": "What to bring, wear or prepare",
+      "clearNotes": "Clear notes",
+      "talentSees": "The booked talent sees these on their booking.",
+      "saved": "Call time and preparation saved",
+      "errors": {
+        "pickTime": "Pick a time as well.",
+        "pickDay": "Pick a day as well.",
+        "past": "This time has passed. Pick a later one.",
+        "tooLong": "Keep it to {{max}} characters.",
+        "saveFailed": "Couldn't save. Try again."
+      }
+    }
   },
   "rating": {
     "sectionLabel": "Ratings",
@@ -2537,6 +2567,7 @@
     "title": "Messages",
     "searchPlaceholder": "Search people, projects or messages",
     "searchClear": "Clear search",
+    "youPrefix": "You · ",
     "empty": "No conversations yet",
     "emptySearch": "No results for “{{query}}”",
     "emptyUnread": "You're all caught up",

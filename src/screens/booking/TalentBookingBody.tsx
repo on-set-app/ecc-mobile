@@ -25,6 +25,7 @@ import { calendarDayToLocalDate } from '@/src/lib/apply-deadline';
 import { formatDayYear } from '@/src/lib/date-format';
 import type { TalentShootStep, TalentShootSteps } from '@/src/lib/detail-layout';
 import { spokenPhone, telLink } from '@/src/lib/phone-input';
+import { formatCallTime } from '@/src/lib/shoot-plan';
 import { PaidAttestationCard } from '@/src/screens/booking/PaidAttestationCard';
 import { ConflictNotice } from '@/src/screens/schedule/ConflictNotice';
 import type { BookingView } from '@/src/shared/dto/booking';
@@ -45,7 +46,9 @@ import { BookingStatuses, Roles, type BookingStatus } from '@/src/shared/enums';
 // A booking (ACCEPTED, COMPLETED): one card (the status chip, the project,
 // Date, Location (the street address once revealed, else the city and who
 // shares it), Role, Contact and the producer's phone, a call row, only
-// while the server sends it); the producer's note as "Preparation"; then
+// while the server sends it), led by the call time once the producer shares
+// it (in Cairo time); the shoot plan's notes as "Preparation", and the
+// offer's note under its own title; then
 // Confirm attendance, Message producer and Mark shoot complete; the
 // paid-on-time question, the ratings, and "Review your experience" once the
 // shoot is complete and the talent has not reviewed it yet. Marking it done
@@ -134,6 +137,8 @@ export function TalentBookingBody({
     place && booked && role && !role.addressLine ? `${place} · ${t('bookings.addressFromProducer')}` : place;
   const closedNoteKey = bookingClosedNoteKey(booking, 'TALENT');
   const phone = booked && !closed ? booking.producerPhone ?? null : null;
+  // The shoot plan's call time, in Cairo time.
+  const callTime = booked ? formatCallTime(booking.callTime, lang) : '';
 
   const call = (number: string) => {
     Linking.openURL(telLink(number)).catch(() => toast.showError(t('bookings.callFailed')));
@@ -181,6 +186,9 @@ export function TalentBookingBody({
             </Text>
           ) : null}
         </View>
+        {booked && callTime ? (
+          <ListRow key="callTime" kind="fact" title={t('bookings.callTimeLabel')} value={callTime} />
+        ) : null}
         {dates ? (
           <ListRow key="dates" kind="fact" title={booked ? t('bookings.dateLabel') : t('bookings.shootLabel')} value={dates} />
         ) : null}
@@ -235,10 +243,18 @@ export function TalentBookingBody({
         <ConflictNotice conflict={booking.conflict} showClear />
       ) : null}
 
-      {/* The producer's words on the offer: on a booked shoot they are the
-          preparation the design draws. */}
+      {/* Booked: how to prepare, as the producer shared it (the shoot plan). */}
+      {booked && booking.prepNotes ? (
+        <Section title={t('bookings.preparation')}>
+          <Surface padding={4}>
+            <Text variant="callout">{isolate(booking.prepNotes)}</Text>
+          </Surface>
+        </Section>
+      ) : null}
+
+      {/* The producer's words on the offer, kept on the booking too. */}
       {booking.note ? (
-        <Section title={booked ? t('bookings.preparation') : t('bookings.noteFromProducer')}>
+        <Section title={t('bookings.noteFromProducer')}>
           <Surface padding={4}>
             <Text variant="callout">{isolate(booking.note)}</Text>
           </Surface>

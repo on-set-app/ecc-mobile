@@ -8,6 +8,7 @@ import type {
   IssueBookingInput,
   ListBookingsForProducerQuery,
   ListBookingsForTalentQuery,
+  UpdateShootPlanInput,
 } from '../shared/dto/booking';
 import { apiRequest } from './api';
 
@@ -76,6 +77,20 @@ export function completeBooking(
     `/bookings/${encodeURIComponent(bookingId)}/complete`,
     { method: 'POST', body: input },
   );
+}
+
+/**
+ * Bookings and messages phase: share or change the shoot plan of an ACCEPTED
+ * booking (the producer, or a team member with BOOKING_MANAGE). Send only
+ * what changed: an absent key is left as it is, null clears it.
+ * 409 BOOKING_INVALID_TRANSITION unless ACCEPTED; 403 BOOKING_CLOSED while
+ * the talent has blocked the producer.
+ */
+export function updateShootPlan(bookingId: string, input: UpdateShootPlanInput): Promise<BookingView> {
+  return apiRequest<BookingView>(`/bookings/${encodeURIComponent(bookingId)}/shoot-plan`, {
+    method: 'PATCH',
+    body: input,
+  });
 }
 
 // ---------------------------------------------------------------------------

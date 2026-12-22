@@ -28,6 +28,13 @@
     "optional": "اختياري",
     "dismiss": "تجاهل",
     "pickDate": "اختر تاريخًا",
+    "timePicker": {
+      "pick": "اختر وقتًا",
+      "am": "ص",
+      "pm": "م",
+      "hour": "الساعة",
+      "minute": "الدقائق"
+    },
     "pickRange": "اختر الفترة",
     "pickStart": "اختر تاريخ البداية",
     "pickEnd": "اختر الآن تاريخ النهاية",
@@ -2651,9 +2658,32 @@
     "historyTitle": "السجل",
     "projectLabel": "المشروع",
     "locationLabel": "الموقع",
-    "shareLogistics": "مشاركة موعد الحضور والموقع",
-    "shareLogisticsSubtitle": "من تفاصيل المشروع",
-    "messageTalent": "مراسلة الموهبة"
+    "messageTalent": "مراسلة الموهبة",
+    "callTimeLabel": "موعد الحضور",
+    "shootPlan": {
+      "title": "موعد الحضور والتحضير",
+      "sheetTitle": "خطة التصوير",
+      "share": "مشاركة موعد الحضور والتحضير",
+      "edit": "تعديل موعد الحضور والتحضير",
+      "notSet": "لم يُشارَك بعد",
+      "save": "حفظ",
+      "dayLabel": "اليوم",
+      "timeLabel": "الوقت",
+      "callTimeHelper": "بتوقيت القاهرة",
+      "clearCallTime": "مسح موعد الحضور",
+      "prepLabel": "التحضير",
+      "prepPlaceholder": "ما يجب إحضاره أو ارتداؤه أو التحضير له",
+      "clearNotes": "مسح الملاحظات",
+      "talentSees": "تظهر هذه التفاصيل للموهبة المحجوزة في صفحة الحجز.",
+      "saved": "حُفظ موعد الحضور والتحضير",
+      "errors": {
+        "pickTime": "اختر الوقت أيضًا.",
+        "pickDay": "اختر اليوم أيضًا.",
+        "past": "هذا الموعد قد مضى. اختر موعدًا لاحقًا.",
+        "tooLong": "يجب ألا يتجاوز النص {{max}} حرف.",
+        "saveFailed": "تعذّر الحفظ. حاول مرة أخرى."
+      }
+    }
   },
   "rating": {
     "sectionLabel": "التقييمات",
@@ -2694,6 +2724,7 @@
     "title": "الرسائل",
     "searchPlaceholder": "ابحث عن شخص أو مشروع أو رسالة",
     "searchClear": "مسح البحث",
+    "youPrefix": "أنت · ",
     "empty": "لا توجد محادثات بعد",
     "emptySearch": "لا توجد نتائج لـ «{{query}}»",
     "emptyUnread": "لا توجد رسائل غير مقروءة",

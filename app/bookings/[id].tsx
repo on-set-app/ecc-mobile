@@ -32,6 +32,7 @@ import {
 import { calendarDayToLocalDate } from '@/src/lib/apply-deadline';
 import {
   isBookingClosedError,
+  isBookingInvalidTransition,
   parseCompleteTooEarly,
   talentShootStepRefusal,
   type TalentShootStepRefusal,
@@ -45,13 +46,13 @@ import {
 } from '@/src/lib/detail-layout';
 import { getProject } from '@/src/lib/project-client';
 import { getApplication } from '@/src/lib/application-client';
-import { projectEditHref } from '@/src/lib/retired-project-routes';
 import { bookingStatusTone } from '@/src/design/status-tones';
 import { bookingDates, bookingFee, bookingPlace } from '@/src/lib/booking-facts';
 import { Fact, FactsCard } from '@/src/screens/casting/FactsCard';
 import { isProjectTeamRefusal, projectAllows } from '@/src/lib/project-team';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
+import { isolate } from '@/src/lib/bidi';
 import {
   acceptBooking,
   cancelBooking,
@@ -61,7 +62,9 @@ import {
   declineBooking,
   getMyBooking,
   getProducerBooking,
+  updateShootPlan,
 } from '@/src/lib/booking-client';
+import { formatCallTime, shootPlanOf } from '@/src/lib/shoot-plan';
 import {
   getBookingRatings,
   RATING_ERROR_CODES,
@@ -69,12 +72,13 @@ import {
 } from '@/src/lib/rating-client';
 import { AcceptOfferSheet } from '@/src/screens/booking/AcceptOfferSheet';
 import { BookingReasonSheet, type BookingReasonMode } from '@/src/screens/booking/BookingReasonSheet';
+import { ShootPlanSheet } from '@/src/screens/booking/ShootPlanSheet';
 import { TalentBookingBody, talentBookingTitleKey } from '@/src/screens/booking/TalentBookingBody';
 import { DetailShell } from '@/src/screens/detail/DetailShell';
 import { DetailMoreButton, useDetailHardwareBack } from '@/src/screens/detail/DetailTopBar';
 import { findOwnApplication, recallApplication } from '@/src/screens/my-application/application-cache';
 import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
-import type { BookingView } from '@/src/shared/dto/booking';
+import type { BookingView, UpdateShootPlanInput } from '@/src/shared/dto/booking';
 import {
   RATING_COMMENT_MAX_LENGTH,
   RATING_MIN_SCORE,
@@ -141,6 +145,12 @@ import { useSession } from '@/src/store/session';
 // UX phase B6: a producer's Mark complete and "…" need BOOKING_MANAGE on
 // the booking's project, read from that project; until it is read (or when
 // the read fails) the producer only views.
+//
+// Bookings and messages phase: on a booked (ACCEPTED) booking, who may
+// manage it shares the call time and the preparation notes in "Call time &
+// preparation" (ShootPlanSheet, PATCH /v1/bookings/:id/shoot-plan); the
+// talent reads them on their side. "Message talent" / "Message producer"
+// open the booking's own threadId when it carries one.
 // =============================================================================
 
 /** The statuses where the talent's booking offers the chat. */
@@ -206,9 +216,11 @@ function BookingDetailScreen() {
   // Producer: whether the caller may manage this booking (B6). False until
   // the booking's project is read.
   const [mayManage, setMayManage] = useState(false);
-  // Producer: Manage booking's rows, each where the permission allows it.
-  const [mayEditProject, setMayEditProject] = useState(false);
+  // Producer: Message talent, where the permission allows it.
   const [mayMessage, setMayMessage] = useState(false);
+  // Producer: the call time & preparation sheet, and its refusal line.
+  const [planOpen, setPlanOpen] = useState(false);
+  const [planMessage, setPlanMessage] = useState<string | null>(null);
   const [producerThreadId, setProducerThreadId] = useState<string | null>(null);
 
   // Double-blind ratings block for COMPLETED bookings. Non-fatal on error:
@@ -239,15 +251,19 @@ function BookingDetailScreen() {
           getProject(booking.role.projectId)
             .then((project) => {
               setMayManage(projectAllows(project, 'BOOKING_MANAGE'));
-              setMayEditProject(projectAllows(project, 'PROJECT_EDIT'));
               setMayMessage(projectAllows(project, 'MESSAGE'));
             })
             .catch(() => setMayManage(false));
         }
-        // Message talent: the chat lives on the application. Best-effort.
-        getApplication(booking.applicationId)
-          .then((app) => setProducerThreadId(app.threadId ?? null))
-          .catch(() => undefined);
+        // Message talent: the booking names its thread; an older server
+        // (or none yet) leaves it to the application. Best-effort.
+        if (booking.threadId) {
+          setProducerThreadId(booking.threadId);
+        } else {
+          getApplication(booking.applicationId)
+            .then((app) => setProducerThreadId(app.threadId ?? null))
+            .catch(() => undefined);
+        }
       }
     } catch (err) {
       const message =
@@ -269,10 +285,15 @@ function BookingDetailScreen() {
     load.status === 'ready' &&
     !isBookingClosed(load.booking) &&
     CHAT_STATUSES.has(load.booking.status);
+  // The booking names its thread (bookings and messages phase); without it
+  // (an older server, or none yet) the application's is looked up.
+  const bookingThreadId = load.status === 'ready' ? (load.booking.threadId ?? null) : null;
   const applicationId =
-    role !== 'PRODUCER' && chatShown && load.status === 'ready' ? load.booking.applicationId : null;
+    role !== 'PRODUCER' && chatShown && load.status === 'ready' && !bookingThreadId
+      ? load.booking.applicationId
+      : null;
   const cachedThreadId = applicationId ? (recallApplication(applicationId)?.threadId ?? null) : null;
-  const threadId = cachedThreadId ?? fetchedThreadId;
+  const threadId = bookingThreadId ?? cachedThreadId ?? fetchedThreadId;
   const needsLookup = applicationId !== null && cachedThreadId === null;
   useEffect(() => {
     if (!needsLookup || !applicationId) return;
@@ -294,6 +315,7 @@ function BookingDetailScreen() {
     if (!isBookingClosedError(err) && !isProjectTeamRefusal(err)) return;
     setReasonMode(null);
     setAcceptOpen(false);
+    setPlanOpen(false);
     void refresh();
   };
 
@@ -410,6 +432,36 @@ function BookingDetailScreen() {
       toast.showServerError(
         apiErrorCopy(err, t, { fallbackKey: 'bookings.errors.cancelFailed', audience: errorAudience }),
       );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Producer: share or change the call time and preparation. A booking that
+  // moved on or closed shuts the sheet and is read again; anything else
+  // stays in the sheet as its message, the typed values kept for a retry.
+  const onSaveShootPlan = async (body: UpdateShootPlanInput) => {
+    if (busy || !id) return;
+    setBusy(true);
+    setPlanMessage(null);
+    try {
+      const updated = await updateShootPlan(id, body);
+      setLoad({ status: 'ready', booking: updated });
+      setPlanOpen(false);
+      toast.showSuccess(t('bookings.shootPlan.saved'));
+    } catch (err) {
+      const message = apiErrorCopy(err, t, {
+        fallbackKey: 'bookings.shootPlan.errors.saveFailed',
+        audience: errorAudience,
+      });
+      if (isBookingClosedError(err) || isProjectTeamRefusal(err) || isBookingInvalidTransition(err)) {
+        refreshIfClosed(err);
+        setPlanOpen(false);
+        if (isBookingInvalidTransition(err)) void refresh();
+        toast.showWarning(message);
+      } else {
+        setPlanMessage(message);
+      }
     } finally {
       setBusy(false);
     }
@@ -658,20 +710,45 @@ function BookingDetailScreen() {
         }
       : null;
 
+  // The shoot plan: editable on a booked (ACCEPTED) booking by who may
+  // manage it; read-only otherwise once there is something to read.
+  const canEditPlan = booking.status === 'ACCEPTED' && !closed && mayManage;
+  const plan = shootPlanOf(booking);
+  const showPlan =
+    canEditPlan ||
+    ((booking.status === 'ACCEPTED' || booking.status === 'COMPLETED') &&
+      (plan.callTime !== null || plan.prepNotes !== null));
+  const openPlan = () => {
+    setPlanMessage(null);
+    setPlanOpen(true);
+  };
+
   return (
     <ProjectPage
       title={pageTitle}
       onBack={goBack}
       actions={actions.more ? <DetailMoreButton onPress={openMore} disabled={busy} /> : undefined}
       overlays={
-        <BookingReasonSheet
-          mode={closed ? null : reasonMode}
-          busy={busy}
-          onClose={() => setReasonMode(null)}
-          onConfirm={(reason) => {
-            if (reasonMode === 'cancel') void onCancelConfirm(reason);
-          }}
-        />
+        <>
+          <BookingReasonSheet
+            mode={closed ? null : reasonMode}
+            busy={busy}
+            onClose={() => setReasonMode(null)}
+            onConfirm={(reason) => {
+              if (reasonMode === 'cancel') void onCancelConfirm(reason);
+            }}
+          />
+          {canEditPlan ? (
+            <ShootPlanSheet
+              visible={planOpen}
+              plan={shootPlanOf(booking)}
+              busy={busy}
+              message={planMessage}
+              onCancel={() => setPlanOpen(false)}
+              onSave={(body) => void onSaveShootPlan(body)}
+            />
+          ) : null}
+        </>
       }
     >
       <KeyboardScrollView
@@ -728,19 +805,36 @@ function BookingDetailScreen() {
           ) : null}
         </Stack>
 
-        {/* Manage booking: the talent's chat, the application behind it,
-            and (booked, for who may edit the project) where the call time
-            and the address are shared: the project's logistics. */}
+        {/* Call time & preparation (bookings and messages phase): what the
+            booked talent reads on their booking. The address is not here:
+            the booked talent already sees the project's. */}
+        {showPlan ? (
+          <Section title={t('bookings.shootPlan.title')}>
+            <ListGroup>
+              <ListRow
+                kind="fact"
+                title={t('bookings.callTimeLabel')}
+                value={plan.callTime ? formatCallTime(plan.callTime, lang) : t('bookings.shootPlan.notSet')}
+              />
+              {plan.prepNotes ? (
+                <ListRow kind="fact" title={t('bookings.preparation')} subtitle={isolate(plan.prepNotes)} />
+              ) : (
+                <ListRow kind="fact" title={t('bookings.preparation')} value={t('bookings.shootPlan.notSet')} />
+              )}
+              {canEditPlan ? (
+                <ListRow
+                  icon={plan.callTime || plan.prepNotes ? 'pencil' : 'clock'}
+                  title={t(plan.callTime || plan.prepNotes ? 'bookings.shootPlan.edit' : 'bookings.shootPlan.share')}
+                  onPress={openPlan}
+                />
+              ) : null}
+            </ListGroup>
+          </Section>
+        ) : null}
+
+        {/* Manage booking: the talent's chat and the application behind it. */}
         <Section title={t('bookings.manageSection')}>
           <ListGroup>
-            {booking.status === 'ACCEPTED' && !closed && mayEditProject ? (
-              <ListRow
-                icon="mappin"
-                title={t('bookings.shareLogistics')}
-                subtitle={t('bookings.shareLogisticsSubtitle')}
-                onPress={() => router.push(projectEditHref(booking.role?.projectId ?? '') as never)}
-              />
-            ) : null}
             {producerThreadId && mayMessage && !closed ? (
               <ListRow
                 icon="bubble.left"
