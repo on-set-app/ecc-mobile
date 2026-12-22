@@ -60,6 +60,11 @@ export interface SaveOptions {
 export interface SubmitOptions {
   /** The toast when the write fails with nothing more specific. */
   readonly fallbackKey?: string;
+  /**
+   * A refusal the editor shows itself (under its fields): true when it did,
+   * and then no toast is shown.
+   */
+  readonly onRefused?: (err: unknown) => boolean;
 }
 
 export interface EditorOptions<S> {
@@ -168,6 +173,7 @@ export function useProfileFieldEditor<D, S = TalentPublicView>(
     write: () => Promise<R>,
     onSaved: (result: R) => void,
     fallbackKey: string,
+    onRefused?: (err: unknown) => boolean,
   ): Promise<void> => {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -184,7 +190,7 @@ export function useProfileFieldEditor<D, S = TalentPublicView>(
         await signOutToWelcome(router);
         return;
       }
-      toast.showServerError(apiErrorCopy(err, t, { fallbackKey }));
+      if (!onRefused?.(err)) toast.showServerError(apiErrorCopy(err, t, { fallbackKey }));
     }
     inFlight.current = false;
     setSaving(false);
@@ -207,8 +213,10 @@ export function useProfileFieldEditor<D, S = TalentPublicView>(
     );
   };
 
-  const submit = (write: () => Promise<unknown>, { fallbackKey = 'profile.errors.save' }: SubmitOptions = {}) =>
-    run(write, () => toast.showSuccess(t('profile.saveSuccess')), fallbackKey);
+  const submit = (
+    write: () => Promise<unknown>,
+    { fallbackKey = 'profile.errors.save', onRefused }: SubmitOptions = {},
+  ) => run(write, () => toast.showSuccess(t('profile.saveSuccess')), fallbackKey, onRefused);
 
   const setDraft = (update: (prev: D) => D) => setDraftState((prev) => (prev === null ? prev : update(prev)));
 

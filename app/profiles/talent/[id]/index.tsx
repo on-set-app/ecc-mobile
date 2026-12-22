@@ -26,10 +26,12 @@ import {
   type ProfileLoadError,
 } from '@/src/lib/profile-load-error';
 import {
+  asAudienceSees,
   asProducerSees,
   ProfileModes,
   withoutProducerHiddenFields,
   type OwnAgePrivacy,
+  type ProfileAudience,
 } from '@/src/lib/profile-view-model';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { canProducerShareTalent } from '@/src/lib/profile-visibility';
@@ -269,14 +271,23 @@ function TalentPublicProfileScreen() {
   // asProducerSees mirrors the server's producer projection (age, governorate
   // city, owner-only fields). If the server ever adds a preview endpoint,
   // load that instead and drop the projection here.
+  // B9: nationality is for casting viewers (producers, admins, the owner's
+  // preview); another talent never sees it, even if a server sent it.
+  const audience: ProfileAudience =
+    isPreview ||
+    (session.status === 'signed-in' &&
+      (session.pair.user.role === Roles.PRODUCER || session.pair.user.role === Roles.ADMIN))
+      ? 'casting'
+      : 'public';
   const shown = useMemo(
     () =>
       load.status !== 'ready'
         ? null
-        : isPreview
-          ? asProducerSees(load.data, load.own)
-          : withoutProducerHiddenFields(load.data),
-    [load, isPreview],
+        : asAudienceSees(
+            isPreview ? asProducerSees(load.data, load.own) : withoutProducerHiddenFields(load.data),
+            audience,
+          ),
+    [load, isPreview, audience],
   );
 
   if (load.status === 'loading') {
