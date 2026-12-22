@@ -1,259 +1,677 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Switch, View } from 'react-native';
 
-import { Button, Chip, Disclosure, Input, ListRow, Stack, Text } from '@/src/design/components';
+import {
+  Button,
+  Chip,
+  DateField,
+  Disclosure,
+  FormSheet,
+  Input,
+  ListGroup,
+  ListRow,
+  SearchField,
+  Segment,
+  Stack,
+  Text,
+  TickBox,
+} from '@/src/design/components';
 import { space } from '@/src/design/tokens';
-import { EgyptGovernorates, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
-import {
-  GenderValues,
-  type Gender,
-  type TalentCategory,
-} from '@/src/shared/enums';
+import { todayCalendarDay } from '@/src/lib/calendar-days';
+import { joinList } from '@/src/lib/date-format';
 import { governorateLabel } from '@/src/lib/location-labels';
+import { LOCATION_PICK_MODES, searchLocations } from '@/src/lib/location-search';
 import { numericInput } from '@/src/lib/numeric-input';
+import { parseRangeInput, RANGE_INPUT_ERRORS, type RangeInputError } from '@/src/lib/role-look';
+import type { TalentSearchCaps } from '@/src/lib/search-seams';
 import {
-  displayTalentCategory,
-  offeredCategories,
-  talentCategoryLabel,
-  toggleCategoryFilter,
-} from '@/src/lib/talent-types';
-import { FormSheet } from '@/src/screens/casting/FormSheet';
+  OPTION_KINDS,
+  languageDialectGroups,
+  searchSkillsAndLanguages,
+  type OptionKind,
+} from '@/src/lib/search-options';
+import { SKILL_AUDIENCES } from '@/src/lib/skill-search';
+import {
+  clearTalentFilters,
+  formatResultCount,
+  talentFilterCount,
+  togglePick,
+  type TalentFilterState,
+} from '@/src/lib/talent-search-filters';
+import { offeredCategories, talentCategoryLabel } from '@/src/lib/talent-types';
+import {
+  TALENT_SEARCH_HEIGHT_MAX_CM,
+  TALENT_SEARCH_HEIGHT_MIN_CM,
+  TALENT_SEARCH_SKILLS_MAX,
+} from '@/src/shared/dto/talent';
+import {
+  BodyBuildValues,
+  DIALECT_PICKER_ORDER,
+  GenderIdentityValues,
+  HairColorValues,
+  TalentSearchSortValues,
+  type Dialect,
+  type TalentSearchSort,
+} from '@/src/shared/enums';
+import { EgyptGovernorates, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
+import { pickableGroups } from '@/src/shared/taxonomy/skill-taxonomy';
+import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 
 // =============================================================================
-// TalentSearchFilterSheet — modal filter UI for the Discover screen.
+// TalentSearchFilterSheet: "Filter talent", the producer's filter sheet (the
+// approved search plan).
 // -----------------------------------------------------------------------------
-// A form sheet (R-21): Cancel leading dismisses without applying. The
-// design's order: City (governorate), Talent type, Playing age, then
-// "Appearance & availability" as a disclosure (gender, open to travel); the
-// footer holds "Apply filters" (gold) and "Clear filters".
-// Local draft state re-syncs from `initial` every time the sheet opens, so
-// chips removed on the Discover screen are reflected on reopen.
+// Always in view at the top: City (a page of governorates), Talent type,
+// Playing age and Gender. Then "Skills and languages", a row that opens a
+// page inside the sheet with its own search, and "Appearance &
+// availability", a disclosure that opens in place: height, build, hair
+// colour, "Free on my dates" and "Has a showreel". The footer holds the gold
+// "Apply filters" (with the live count once the server sends one) and
+// "Clear filters"; the bar holds Cancel, or Back on an inner page.
 //
-// Filters today: talent type, gender, age range, governorate and open to
-// travel. Skills and dialects are deferred.
+// A control whose filter the server does not take yet is not drawn
+// (TalentSearchCaps, src/lib/search-seams.ts). Lists hold one value until
+// the server takes several.
+//
+// The draft re-seeds from `initial` each time the sheet opens, so chips
+// removed on the screen behind are reflected on reopen.
 // =============================================================================
 
-export interface TalentSearchFilters {
-  category?: TalentCategory;
-  gender?: Gender;
-  governorate?: EgyptGovernorate;
-  ageMin?: number;
-  ageMax?: number;
-  openToTravel?: boolean;
-}
+const AGE_BOUNDS = { min: 13, max: 99 } as const;
+const HEIGHT_BOUNDS = { min: TALENT_SEARCH_HEIGHT_MIN_CM, max: TALENT_SEARCH_HEIGHT_MAX_CM } as const;
+/** Wait this long after the last change before asking for a count. */
+const COUNT_DEBOUNCE_MS = 300;
+const SEARCH_MAX_LENGTH = 60;
+
+type Page = 'main' | 'city' | 'skills';
 
 interface Props {
   visible: boolean;
-  initial: TalentSearchFilters;
-  onApply: (filters: TalentSearchFilters) => void;
+  initial: TalentFilterState;
+  caps: TalentSearchCaps;
+  onApply: (filters: TalentFilterState) => void;
   onCancel: () => void;
+  /**
+   * How many talents a draft finds exactly, for the Apply label (seam: the
+   * count route). Pass it only when the server has the route; null hides
+   * the number.
+   */
+  countFor?: (draft: TalentFilterState) => Promise<number | null>;
 }
 
-function ageText(age: number | undefined): string {
-  return age !== undefined ? String(age) : '';
-}
+const numText = (value: number | undefined): string => (value !== undefined ? String(value) : '');
 
-export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }: Props) {
+export function TalentSearchFilterSheet({ visible, initial, caps, onApply, onCancel, countFor }: Props) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const [filters, setFilters] = useState<TalentSearchFilters>(initial);
-  // The design's 5 (TALENT_CATEGORY_CHOICES). A filter applied before shows
-  // as the chip it folds into, and the search sends that chip's value
-  // (talentCategoryFilterValue): Model as MODEL, which matches every
-  // modeling type. No old-server fallback here: only a talent's own
-  // profile says which server this is.
-  const categoryOptions = offeredCategories('unknown', initial.category ? [initial.category] : []);
-  const [ageMinStr, setAgeMinStr] = useState(() => ageText(initial.ageMin));
-  const [ageMaxStr, setAgeMaxStr] = useState(() => ageText(initial.ageMax));
+  const [draft, setDraft] = useState<TalentFilterState>(initial);
+  const [page, setPage] = useState<Page>('main');
+  const [query, setQuery] = useState('');
+  const [ageMinText, setAgeMinText] = useState(() => numText(initial.ageMin));
+  const [ageMaxText, setAgeMaxText] = useState(() => numText(initial.ageMax));
+  const [heightMinText, setHeightMinText] = useState(() => numText(initial.heightMin));
+  const [heightMaxText, setHeightMaxText] = useState(() => numText(initial.heightMax));
+  // The newest count answer and the draft it counted.
+  const [counted, setCounted] = useState<{ key: string; n: number | null } | null>(null);
 
-  // Re-seed the draft from the applied filters each time the sheet opens —
-  // the Modal stays mounted across open/close, so without this the draft
-  // drifts from chips the user removed on the Discover screen. Adjusted
-  // during render on the closed→open edge (React's "storing information
-  // from previous renders" pattern), not in an effect.
+  // Re-seed on the closed→open edge, during render (React's "storing
+  // information from previous renders" pattern), not in an effect.
   const [wasVisible, setWasVisible] = useState(visible);
   if (visible !== wasVisible) {
     setWasVisible(visible);
     if (visible) {
-      setFilters(initial);
-      setAgeMinStr(ageText(initial.ageMin));
-      setAgeMaxStr(ageText(initial.ageMax));
+      setDraft(initial);
+      setPage('main');
+      setQuery('');
+      setAgeMinText(numText(initial.ageMin));
+      setAgeMaxText(numText(initial.ageMax));
+      setHeightMinText(numText(initial.heightMin));
+      setHeightMaxText(numText(initial.heightMax));
+      setCounted(null);
     }
   }
 
-  const ageMin = ageMinStr.trim() === '' ? undefined : Number.parseInt(ageMinStr, 10);
-  const ageMax = ageMaxStr.trim() === '' ? undefined : Number.parseInt(ageMaxStr, 10);
-  const ageRangeInvalid =
-    ageMin !== undefined &&
-    ageMax !== undefined &&
-    Number.isFinite(ageMin) &&
-    Number.isFinite(ageMax) &&
-    ageMin > ageMax;
+  const age = parseRangeInput(ageMinText, ageMaxText, AGE_BOUNDS);
+  const height = parseRangeInput(heightMinText, heightMaxText, HEIGHT_BOUNDS);
+  const rangeInvalid =
+    age.minError !== null ||
+    age.maxError !== null ||
+    (caps.heightRange && (height.minError !== null || height.maxError !== null));
 
-  const draftCount = [
-    filters.category,
-    filters.gender,
-    filters.governorate,
-    ageMin,
-    ageMax,
-    filters.openToTravel,
-  ].filter((v) => v !== undefined).length;
+  /** The draft with the typed ranges read in. */
+  const settled: TalentFilterState = useMemo(
+    () => ({
+      ...draft,
+      ageMin: age.min ?? undefined,
+      ageMax: age.max ?? undefined,
+      heightMin: caps.heightRange ? (height.min ?? undefined) : undefined,
+      heightMax: caps.heightRange ? (height.max ?? undefined) : undefined,
+    }),
+    [draft, age.min, age.max, height.min, height.max, caps.heightRange],
+  );
+  const draftCount = talentFilterCount(settled, caps);
 
-  const handleApply = () => {
-    onApply({
-      ...filters,
-      ageMin: Number.isFinite(ageMin) ? ageMin : undefined,
-      ageMax: Number.isFinite(ageMax) ? ageMax : undefined,
-    });
+  // The live count (seam): only when the screen passes countFor, which it
+  // does once the server's answers carry `total`. The newest ask wins.
+  const countSeq = useRef(0);
+  const settledKey = JSON.stringify(settled);
+  useEffect(() => {
+    const seq = ++countSeq.current;
+    if (!visible || !countFor || rangeInvalid) return;
+    const timer = setTimeout(() => {
+      countFor(JSON.parse(settledKey) as TalentFilterState)
+        .then((n) => {
+          if (seq === countSeq.current) setCounted({ key: settledKey, n });
+        })
+        .catch(() => {
+          if (seq === countSeq.current) setCounted({ key: settledKey, n: null });
+        });
+    }, COUNT_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [visible, countFor, rangeInvalid, settledKey]);
+
+  const multi = caps.multiValue;
+  const categoryOptions = offeredCategories('unknown', initial.categories);
+
+  const rangeError = (error: RangeInputError | null, kind: 'age' | 'height'): string | undefined => {
+    if (error === RANGE_INPUT_ERRORS.ORDER) return t('discover.filters.rangeOrder');
+    if (error === RANGE_INPUT_ERRORS.BOUNDS) {
+      const bounds = kind === 'age' ? AGE_BOUNDS : HEIGHT_BOUNDS;
+      return t('discover.filters.rangeBounds', { min: bounds.min, max: bounds.max });
+    }
+    return undefined;
   };
 
-  const handleReset = () => {
-    setFilters({});
-    setAgeMinStr('');
-    setAgeMaxStr('');
+  const clearAll = () => {
+    setDraft(clearTalentFilters(draft));
+    setAgeMinText('');
+    setAgeMaxText('');
+    setHeightMinText('');
+    setHeightMaxText('');
   };
+
+  const openPage = (next: Page) => {
+    setQuery('');
+    setPage(next);
+  };
+
+  // While a count loads (it counted another draft), or if it failed, the
+  // button carries no number.
+  const count = counted && counted.key === settledKey ? counted.n : null;
+  const applyLabel =
+    count !== null && !rangeInvalid
+      ? t('discover.filters.applyWithCount', { shown: formatResultCount(count) })
+      : t('discover.filters.apply');
+
+  const footer = (
+    <Stack gap={2}>
+      <Button
+        label={applyLabel}
+        variant="primary"
+        size="lg"
+        fullWidth
+        disabled={rangeInvalid}
+        onPress={() => onApply(settled)}
+      />
+      <Button
+        label={t('discover.filters.resetAll')}
+        variant="ghost"
+        size="md"
+        fullWidth
+        disabled={draftCount === 0}
+        onPress={clearAll}
+      />
+    </Stack>
+  );
+
+  if (page !== 'main') {
+    return (
+      <FormSheet
+        visible={visible}
+        title={page === 'city' ? t('discover.filters.governorate') : t('discover.filters.skillsLanguages')}
+        onCancel={onCancel}
+        scrimLabel={t('discover.filters.closeA11y')}
+        leadingAction={{ label: t('common.back'), onPress: () => setPage('main') }}
+        fill
+        gap={4}
+        header={
+          <SearchField
+            value={query}
+            onChangeText={setQuery}
+            placeholder={
+              page === 'city' ? t('discover.filters.citySearch') : t('discover.filters.skillsSearch')
+            }
+            clearLabel={t('discover.search.clear')}
+            maxLength={SEARCH_MAX_LENGTH}
+            autoCorrect={false}
+            returnKeyType="search"
+          />
+        }
+        footer={footer}
+      >
+        {page === 'city' ? (
+          <CityPage
+            query={query}
+            lang={lang}
+            picked={draft.governorates}
+            onToggle={(g) => setDraft((p) => ({ ...p, governorates: togglePick(p.governorates, g, multi) }))}
+          />
+        ) : (
+          <SkillsPage
+            query={query}
+            lang={lang}
+            draft={draft}
+            onToggle={(kind, value) =>
+              setDraft((p) => {
+                if (kind === OPTION_KINDS.LANGUAGE) return { ...p, languages: togglePick(p.languages, value, true) };
+                if (kind === OPTION_KINDS.DIALECT)
+                  return { ...p, dialects: togglePick(p.dialects, value as Dialect, true) };
+                // The server takes TALENT_SEARCH_SKILLS_MAX; past it a tick only removes.
+                if (!p.skills.includes(value) && p.skills.length >= TALENT_SEARCH_SKILLS_MAX) return p;
+                return { ...p, skills: togglePick(p.skills, value, true) };
+              })
+            }
+          />
+        )}
+      </FormSheet>
+    );
+  }
+
+  const cityValue =
+    draft.governorates.length === 0
+      ? t('discover.filters.anyCity')
+      : joinList(
+          draft.governorates.map((g) => governorateLabel(g, lang)),
+          lang,
+        );
+  const skillsPicked = draft.skills.length + draft.languages.length + draft.dialects.length;
 
   return (
     <FormSheet
       visible={visible}
       title={t('discover.filters.sheetTitle')}
       onCancel={onCancel}
-      scrimLabel={t('discover.filters.closeA11y', { defaultValue: 'Close filters' })}
-      footer={
-        <Stack gap={2}>
-          <Button
-            label={t('discover.filters.apply')}
-            variant="primary"
-            size="lg"
-            fullWidth
-            disabled={ageRangeInvalid}
-            onPress={handleApply}
-          />
-          <Button
-            label={t('discover.filters.resetAll')}
-            variant="ghost"
-            size="md"
-            fullWidth
-            disabled={draftCount === 0}
-            onPress={handleReset}
-          />
-        </Stack>
-      }
+      scrimLabel={t('discover.filters.closeA11y')}
+      footer={footer}
     >
-      <FilterSection label={t('discover.filters.governorate')}>
-        {EgyptGovernorates.map((g) => (
-          <Chip
-            key={g}
-            label={governorateLabel(g, lang)}
-            selected={filters.governorate === g}
-            onPress={() =>
-              setFilters((p) => ({
-                ...p,
-                governorate: p.governorate === g ? undefined : g,
-              }))
-            }
-          />
-        ))}
-      </FilterSection>
+      <ListGroup>
+        <ListRow
+          title={t('discover.filters.governorate')}
+          value={cityValue}
+          chevron
+          onPress={() => openPage('city')}
+        />
+      </ListGroup>
 
       <FilterSection label={t('discover.filters.category')}>
         {categoryOptions.map((c) => (
           <Chip
             key={c}
             label={talentCategoryLabel(t, c)}
-            selected={filters.category !== undefined && displayTalentCategory(filters.category) === c}
-            onPress={() =>
-              setFilters((p) => ({
-                ...p,
-                category: toggleCategoryFilter(p.category, c),
-              }))
-            }
+            selected={draft.categories.includes(c)}
+            onPress={() => setDraft((p) => ({ ...p, categories: togglePick(p.categories, c, multi) }))}
           />
         ))}
       </FilterSection>
 
       <Stack gap={3}>
-        <FilterLabel label={t('discover.filters.age')} />
-        <View style={{ flexDirection: 'row', gap: space[3] }}>
-          <View style={{ flex: 1 }}>
-            <Input
-              label={t('discover.filters.ageFrom', { defaultValue: 'Age from' })}
-              value={ageMinStr}
-              onChangeText={(v) => setAgeMinStr(numericInput(v))}
-              keyboardType="number-pad"
-              placeholder="13"
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Input
-              label={t('discover.filters.ageTo', { defaultValue: 'to' })}
-              value={ageMaxStr}
-              onChangeText={(v) => setAgeMaxStr(numericInput(v))}
-              keyboardType="number-pad"
-              placeholder="99"
-              error={
-                ageRangeInvalid
-                  ? t('discover.filters.ageRangeInvalid', {
-                      defaultValue: 'Max must be ≥ Min',
-                    })
-                  : undefined
-              }
-            />
-          </View>
-        </View>
+        <FilterLabel label={t('discover.filters.playingAge')} />
+        <RangeInputs
+          fromLabel={t('discover.filters.from')}
+          toLabel={t('discover.filters.to')}
+          minText={ageMinText}
+          maxText={ageMaxText}
+          onMin={setAgeMinText}
+          onMax={setAgeMaxText}
+          minError={rangeError(age.minError, 'age')}
+          maxError={rangeError(age.maxError, 'age')}
+          minPlaceholder={String(AGE_BOUNDS.min)}
+          maxPlaceholder={String(AGE_BOUNDS.max)}
+        />
       </Stack>
+
+      <FilterSection label={t('discover.filters.gender')}>
+        {GenderIdentityValues.map((g) => (
+          <Chip
+            key={g}
+            label={t(`values.gender.${g}`)}
+            selected={draft.gender === g}
+            onPress={() => setDraft((p) => ({ ...p, gender: p.gender === g ? undefined : g }))}
+          />
+        ))}
+      </FilterSection>
+
+      {caps.skillsLanguages ? (
+        <ListGroup>
+          <ListRow
+            title={t('discover.filters.skillsLanguages')}
+            value={skillsPicked > 0 ? t('discover.filters.pickedCount', { picked: skillsPicked }) : undefined}
+            chevron
+            onPress={() => openPage('skills')}
+          />
+        </ListGroup>
+      ) : null}
 
       {/* The design's "Appearance & availability", closed until opened. */}
       <Disclosure title={t('discover.filters.appearance')}>
-        <View style={{ paddingHorizontal: space[4], paddingBottom: space[3] }}>
-          <FilterSection label={t('discover.filters.gender')}>
-            {GenderValues.map((g) => (
+        <Stack gap={5} style={{ paddingHorizontal: space[4], paddingTop: space[1], paddingBottom: space[4] }}>
+          {caps.heightRange ? (
+            <Stack gap={3}>
+              <FilterLabel label={t('discover.filters.height')} />
+              <RangeInputs
+                fromLabel={t('discover.filters.from')}
+                toLabel={t('discover.filters.to')}
+                minText={heightMinText}
+                maxText={heightMaxText}
+                onMin={setHeightMinText}
+                onMax={setHeightMaxText}
+                minError={rangeError(height.minError, 'height')}
+                maxError={rangeError(height.maxError, 'height')}
+                minPlaceholder="150"
+                maxPlaceholder="190"
+              />
+            </Stack>
+          ) : null}
+
+          <FilterSection label={t('discover.filters.build')}>
+            {BodyBuildValues.map((b) => (
               <Chip
-                key={g}
-                label={t(`projects.role.genderOptions.${g}`, { defaultValue: g })}
-                selected={filters.gender === g}
-                onPress={() =>
-                  setFilters((p) => ({
-                    ...p,
-                    gender: p.gender === g ? undefined : g,
-                  }))
-                }
+                key={b}
+                label={t(`values.build.${b}`)}
+                selected={draft.builds.includes(b)}
+                onPress={() => setDraft((p) => ({ ...p, builds: togglePick(p.builds, b, multi) }))}
               />
             ))}
           </FilterSection>
-        </View>
-        <ListRow
-          kind="fact"
-          title={t('discover.filters.openToTravel', { defaultValue: 'Open to travel' })}
-          subtitle={t('discover.filters.openToTravelHint')}
-          trailing={
-            <Switch
-              value={filters.openToTravel === true}
-              onValueChange={(v) =>
-                setFilters((p) => ({
-                  ...p,
-                  openToTravel: v ? true : undefined,
-                }))
-              }
-              accessibilityLabel={t('discover.filters.openToTravel', {
-                defaultValue: 'Open to travel',
-              })}
+
+          <FilterSection label={t('discover.filters.hairColor')}>
+            {HairColorValues.map((h) => (
+              <Chip
+                key={h}
+                label={t(`values.hairColor.${h}`)}
+                selected={draft.hairColors.includes(h)}
+                onPress={() => setDraft((p) => ({ ...p, hairColors: togglePick(p.hairColors, h, multi) }))}
+              />
+            ))}
+          </FilterSection>
+        </Stack>
+
+        {caps.freeFrom ? (
+          <ListRow
+            kind="fact"
+            title={t('discover.filters.freeFrom')}
+            subtitle={t('discover.filters.freeFromHint')}
+            trailing={
+              <Switch
+                value={draft.freeFrom !== undefined}
+                onValueChange={(on) =>
+                  setDraft((p) => ({ ...p, freeFrom: on ? todayCalendarDay() : undefined }))
+                }
+                accessibilityLabel={t('discover.filters.freeFrom')}
+              />
+            }
+          />
+        ) : null}
+        {caps.freeFrom && draft.freeFrom !== undefined ? (
+          <View style={{ paddingHorizontal: space[4], paddingBottom: space[3] }}>
+            <DateField
+              label={t('discover.filters.firstShootDay')}
+              value={`${draft.freeFrom}T00:00:00.000Z`}
+              minDate={new Date()}
+              onChange={(iso) => setDraft((p) => ({ ...p, freeFrom: iso.slice(0, 10) }))}
             />
-          }
-        />
+          </View>
+        ) : null}
+        {caps.hasReel ? (
+          <ListRow
+            kind="fact"
+            title={t('discover.filters.hasReel')}
+            trailing={
+              <Switch
+                value={draft.hasReel === true}
+                onValueChange={(on) => setDraft((p) => ({ ...p, hasReel: on ? true : undefined }))}
+                accessibilityLabel={t('discover.filters.hasReel')}
+              />
+            }
+          />
+        ) : null}
       </Disclosure>
 
-      {/* Look and level criteria (eyes, hair, build, sizes, experience
-          level) join the disclosure once talent profiles and the search
-          endpoint carry them; each is one more key on TalentSearchFilters. */}
+      {caps.sort ? (
+        <Stack gap={3}>
+          <FilterLabel label={t('discover.filters.sort')} />
+          <Segment<TalentSearchSort>
+            value={draft.sort ?? 'BEST_FIT'}
+            onChange={(sort) => setDraft((p) => ({ ...p, sort }))}
+            fullWidth
+            options={TalentSearchSortValues.map((value) => ({
+              value,
+              label: t(`discover.sort.${value}`),
+            }))}
+          />
+        </Stack>
+      ) : null}
     </FormSheet>
   );
 }
 
 // =============================================================================
-// FilterSection — a group label (sentence case) over a wrapping chip row.
+// Inner pages
 // =============================================================================
+
+function CityPage({
+  query,
+  lang,
+  picked,
+  onToggle,
+}: {
+  query: string;
+  lang: 'en' | 'ar';
+  picked: readonly EgyptGovernorate[];
+  onToggle: (g: EgyptGovernorate) => void;
+}) {
+  const { t } = useTranslation();
+  // A city typed finds its governorate (Sheikh Zayed finds Giza): the
+  // search filters by governorate.
+  const governorates = useMemo(() => {
+    if (!query.trim()) {
+      return [...EgyptGovernorates].sort((a, b) =>
+        governorateLabel(a, lang).localeCompare(governorateLabel(b, lang), lang),
+      );
+    }
+    const seen = new Set<EgyptGovernorate>();
+    for (const hit of searchLocations(query, { lang, mode: LOCATION_PICK_MODES.GOVERNORATE })) {
+      seen.add(hit.governorate);
+    }
+    return [...seen];
+  }, [query, lang]);
+
+  if (governorates.length === 0) {
+    return (
+      <Text tone="secondary" align="center">
+        {t('discover.filters.noMatch')}
+      </Text>
+    );
+  }
+  return (
+    <ListGroup>
+      {governorates.map((g) => (
+        <TickRow key={g} label={governorateLabel(g, lang)} checked={picked.includes(g)} onToggle={() => onToggle(g)} />
+      ))}
+    </ListGroup>
+  );
+}
+
+function SkillsPage({
+  query,
+  lang,
+  draft,
+  onToggle,
+}: {
+  query: string;
+  lang: 'en' | 'ar';
+  draft: TalentFilterState;
+  onToggle: (kind: OptionKind, value: string) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const { taxonomy } = useSkillTaxonomy({ refreshIfStale: true });
+  const skillGroups = useMemo(() => pickableGroups(taxonomy, SKILL_AUDIENCES.ADULT), [taxonomy]);
+  const languageGroups = useMemo(() => {
+    const en = i18n.getFixedT('en');
+    const ar = i18n.getFixedT('ar');
+    return languageDialectGroups((d, l) => (l === 'en' ? en : ar)(`wizard.skills.dialects.${d}`), {
+      languages: { en: en('discover.filters.languages'), ar: ar('discover.filters.languages') },
+      dialects: { en: en('discover.filters.dialects'), ar: ar('discover.filters.dialects') },
+    });
+  }, [i18n]);
+
+  const isPicked = (kind: OptionKind, value: string) =>
+    kind === OPTION_KINDS.LANGUAGE
+      ? draft.languages.includes(value)
+      : kind === OPTION_KINDS.DIALECT
+        ? draft.dialects.includes(value as Dialect)
+        : draft.skills.includes(value);
+
+  if (query.trim()) {
+    const hits = searchSkillsAndLanguages(query, skillGroups, languageGroups);
+    if (hits.length === 0) {
+      return (
+        <Text tone="secondary" align="center">
+          {t('discover.filters.noMatch')}
+        </Text>
+      );
+    }
+    return (
+      <ListGroup>
+        {hits.map((hit) => (
+          <TickRow
+            key={`${hit.kind}:${hit.value}`}
+            label={hit.label[lang]}
+            checked={isPicked(hit.kind, hit.value)}
+            onToggle={() => onToggle(hit.kind, hit.value)}
+          />
+        ))}
+      </ListGroup>
+    );
+  }
+
+  const [languages, dialects] = languageGroups;
+  const pickedIn = (values: readonly string[], kind: OptionKind) =>
+    values.filter((value) => isPicked(kind, value)).length;
+  const titled = (name: string, picked: number) =>
+    picked > 0 ? t('discover.filters.groupPicked', { group: name, picked }) : name;
+
+  return (
+    <>
+      <Text variant="footnote" tone="secondary">
+        {t('discover.filters.skillsAllHint')}
+      </Text>
+      <Disclosure
+        title={titled(languages.name[lang], pickedIn(languages.sections[0].skills.map((s) => s.value), OPTION_KINDS.LANGUAGE))}
+        initiallyOpen
+      >
+        {languages.sections[0].skills.map((item) => (
+          <TickRow
+            key={item.value}
+            label={item.label[lang]}
+            checked={isPicked(OPTION_KINDS.LANGUAGE, item.value)}
+            onToggle={() => onToggle(OPTION_KINDS.LANGUAGE, item.value)}
+          />
+        ))}
+      </Disclosure>
+      <Disclosure title={titled(dialects.name[lang], pickedIn(DIALECT_PICKER_ORDER, OPTION_KINDS.DIALECT))}>
+        {dialects.sections[0].skills.map((item) => (
+          <TickRow
+            key={item.value}
+            label={item.label[lang]}
+            checked={isPicked(OPTION_KINDS.DIALECT, item.value)}
+            onToggle={() => onToggle(OPTION_KINDS.DIALECT, item.value)}
+          />
+        ))}
+      </Disclosure>
+      {skillGroups.map((group) => {
+        const values = group.sections.flatMap((section) => section.skills.map((s) => s.value));
+        return (
+          <Disclosure key={group.id} title={titled(group.name[lang], pickedIn(values, OPTION_KINDS.SKILL))}>
+            {group.sections.flatMap((section) =>
+              section.skills.map((skill) => (
+                <TickRow
+                  key={skill.value}
+                  label={skill.label[lang]}
+                  checked={draft.skills.includes(skill.value)}
+                  onToggle={() => onToggle(OPTION_KINDS.SKILL, skill.value)}
+                />
+              )),
+            )}
+          </Disclosure>
+        );
+      })}
+    </>
+  );
+}
+
+// =============================================================================
+// Parts
+// =============================================================================
+
+/** A tick row inside a list card: the shared TickBox, inset like a row. */
+function TickRow({ label, checked, onToggle }: { label: string; checked: boolean; onToggle: () => void }) {
+  return (
+    <View style={{ paddingHorizontal: space[4], paddingVertical: space[1] }}>
+      <TickBox label={label} checked={checked} onToggle={onToggle} />
+    </View>
+  );
+}
+
+function RangeInputs({
+  fromLabel,
+  toLabel,
+  minText,
+  maxText,
+  onMin,
+  onMax,
+  minError,
+  maxError,
+  minPlaceholder,
+  maxPlaceholder,
+}: {
+  fromLabel: string;
+  toLabel: string;
+  minText: string;
+  maxText: string;
+  onMin: (v: string) => void;
+  onMax: (v: string) => void;
+  minError?: string;
+  maxError?: string;
+  minPlaceholder: string;
+  maxPlaceholder: string;
+}) {
+  return (
+    <View style={{ flexDirection: 'row', gap: space[3], alignItems: 'flex-start' }}>
+      <View style={{ flex: 1 }}>
+        <Input
+          label={fromLabel}
+          value={minText}
+          onChangeText={(v) => onMin(numericInput(v))}
+          keyboardType="number-pad"
+          placeholder={minPlaceholder}
+          error={minError}
+        />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Input
+          label={toLabel}
+          value={maxText}
+          onChangeText={(v) => onMax(numericInput(v))}
+          keyboardType="number-pad"
+          placeholder={maxPlaceholder}
+          error={maxError}
+        />
+      </View>
+    </View>
+  );
+}
 
 function FilterLabel({ label }: { label: string }) {
   return (
@@ -263,13 +681,7 @@ function FilterLabel({ label }: { label: string }) {
   );
 }
 
-function FilterSection({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
+function FilterSection({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <Stack gap={3}>
       <FilterLabel label={label} />

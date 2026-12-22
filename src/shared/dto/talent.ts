@@ -11,6 +11,9 @@ import {
   ContentTypeValues,
   CreditBillingValues,
   DialectValues,
+  TalentCountFilterValues,
+  TalentSearchLanguageValues,
+  TalentSearchSortValues,
   EducationLevelValues,
   ExperienceLevelValues,
   EyeColorValues,
@@ -761,6 +764,70 @@ export const BlockedProducerList = z.object({
 });
 export type BlockedProducerList = z.infer<typeof BlockedProducerList>;
 
+/** Most skills one search may require. */
+export const TALENT_SEARCH_SKILLS_MAX = 10;
+/** The height filter's bounds, whole cm. */
+export const TALENT_SEARCH_HEIGHT_MIN_CM = 100;
+export const TALENT_SEARCH_HEIGHT_MAX_CM = 230;
+/** The live count's ceiling: shown as "99+". */
+export const TALENT_COUNT_CAP = 100;
+/** Most "drop this filter" suggestions a zero count carries. */
+export const TALENT_COUNT_SUGGESTIONS_MAX = 3;
+/** Most values any other repeatable key may carry. */
+export const TALENT_SEARCH_LIST_MAX = 30;
+
+/** One value, or (a repeatable key, sent several times) a list: any of them. */
+const oneOrMany = <T extends z.ZodTypeAny>(item: T) =>
+  z.union([item, z.array(item).min(1).max(TALENT_SEARCH_LIST_MAX)]);
+
+/**
+ * Search plan seam (request, GET /v1/talents and GET /v1/talents/count):
+ * keys today's server does not take. Every one optional; the app sends them
+ * only once TalentSearchCaps (src/lib/search-seams.ts) says the server does.
+ * `governorate`, `category`, `build` and `hairColor` stay as today and also
+ * become repeatable (any of them); see TalentSearchQuery.
+ */
+export const TalentSearchSeamFields = {
+  /** Stored skill values; a talent must have all. */
+  skills: z.array(z.string().min(1)).max(TALENT_SEARCH_SKILLS_MAX).optional(),
+  /** The nine English language names; all. */
+  languages: z.array(z.enum(TalentSearchLanguageValues)).max(TalentSearchLanguageValues.length).optional(),
+  /** All. */
+  dialects: z.array(z.enum(DialectValues)).max(TALENT_SEARCH_LIST_MAX).optional(),
+  /** Whole cm, inclusive. */
+  heightMin: z.coerce.number().int().min(TALENT_SEARCH_HEIGHT_MIN_CM).max(TALENT_SEARCH_HEIGHT_MAX_CM).optional(),
+  heightMax: z.coerce.number().int().min(TALENT_SEARCH_HEIGHT_MIN_CM).max(TALENT_SEARCH_HEIGHT_MAX_CM).optional(),
+  /** "Free on my dates": the first shoot day, YYYY-MM-DD, today or later in Cairo (platform day). */
+  freeFrom: z.string().regex(CALENDAR_DAY_PATTERN).optional(),
+  /** `true` only. */
+  hasReel: z.literal(true).optional(),
+  sort: z.enum(TalentSearchSortValues).optional(),
+  /** `true` only: "Might also fit" rows after the exact matches, one cursor across both. */
+  includeMaybe: z.literal(true).optional(),
+} as const;
+
+/** One "drop this filter" suggestion of a zero count. */
+export const TalentCountSuggestion = z.object({
+  filter: z.enum(TalentCountFilterValues),
+  /** Set for skills, languages and dialects: the one value. Absent: the whole filter. */
+  value: z.string().optional(),
+  /** Exact matches without it. */
+  count: z.number().int().min(1).max(TALENT_COUNT_CAP),
+});
+export type TalentCountSuggestion = z.infer<typeof TalentCountSuggestion>;
+
+/**
+ * GET /v1/talents/count: each count capped at TALENT_COUNT_CAP (100, shown
+ * "99+"). `without` only with `suggest=true` and both counts 0, biggest
+ * first. An older server has no such route and answers 404.
+ */
+export const TalentCountResult = z.object({
+  exact: z.number().int().min(0).max(TALENT_COUNT_CAP),
+  maybe: z.number().int().min(0).max(TALENT_COUNT_CAP),
+  without: z.array(TalentCountSuggestion).max(TALENT_COUNT_SUGGESTIONS_MAX).optional(),
+});
+export type TalentCountResult = z.infer<typeof TalentCountResult>;
+
 // Producer-side talent search query + paginated result. Filters mirror the
 // backend; row shape is intentionally smaller than TalentPublicView (drops
 // bio / skills / the gallery) to keep list rendering cheap.
@@ -769,11 +836,12 @@ export const TALENT_SEARCH_QUERY_MAX = 60;
 
 export const TalentSearchQuery = z
   .object({
-    category: TalentCategoryField.optional(),
+    // Search plan seam: repeatable (any of them) once the server takes it.
+    category: oneOrMany(TalentCategoryField).optional(),
     // B3a: any stored value. OTHER finds everyone the gender key shows as
     // OTHER; a new value finds the talents whose genderIdentity reads it.
     gender: z.enum(StoredGenderValues).optional(),
-    governorate: z.enum(EgyptGovernorates).optional(),
+    governorate: oneOrMany(z.enum(EgyptGovernorates)).optional(),
     ageMin: z.coerce.number().int().min(13).max(99).optional(),
     ageMax: z.coerce.number().int().min(13).max(99).optional(),
     openToTravel: z.coerce.boolean().optional(),
@@ -787,6 +855,12 @@ export const TalentSearchQuery = z
     // B3a: look and level filters (exact look match; a level matches a pick
     // on that scale ranked the rung or higher).
     ...TalentSearchCriteriaFields,
+    // Search plan seam: fields the server does not take yet. The app sends
+    // them only once TALENT_SEARCH_CAPS (src/lib/talent-search-filters.ts)
+    // says the server filters by them; until then they are never sent.
+    ...TalentSearchSeamFields,
+    build: oneOrMany(z.enum(BodyBuildValues)).optional(),
+    hairColor: oneOrMany(z.enum(HairColorValues)).optional(),
     cursor: z.string().optional(),
     limit: z.coerce.number().int().min(1).max(50).default(20),
   })
@@ -823,6 +897,10 @@ export const TalentSearchRow = z.object({
   // B7: a guardian-managed child's profile (switch on). Never the guardian's
   // name on this side. Optional: absent everywhere else.
   guardianManaged: z.boolean().optional(),
+  // Search plan seam: present only on a "Might also fit" row (includeMaybe),
+  // saying which filters it misses. Read as strings: a value this build does
+  // not know is dropped, not a failed row.
+  missing: z.array(z.string()).optional(),
 });
 export type TalentSearchRow = z.infer<typeof TalentSearchRow>;
 
