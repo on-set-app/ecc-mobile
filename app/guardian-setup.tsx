@@ -1,8 +1,9 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View, type ScrollViewInstance } from 'react-native';
 
+import { ProfileCheckState } from '@/src/components/ProfileCheckState';
 import {
   Button,
   DateField,
@@ -19,6 +20,7 @@ import {
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { SIGNED_OUT_ENTRY_ROUTE } from '@/src/lib/auth-routes';
 import { serverErrorToFormErrors, type FieldErrorMap } from '@/src/lib/form-errors';
 import {
   GUARDIAN_SETUP_CODES,
@@ -58,6 +60,10 @@ import { markProfilePresent, useSession } from '@/src/store/session';
 //     ACCOUNT_TYPE_UNAVAILABLE says it went off), the screen sends nothing
 //     and says calmly that the setup is not open, with Try again.
 // Sign out trailing is the only way out, as on Choose your account.
+// Guarded like the talent wizard: signed out → the entry; a typeless or
+// non-talent account → the root gate. Not on `user.guardian` or the local
+// switch: the wizard's 409 GUARDIAN_SETUP_REQUIRED sends an account here
+// before either may say so, and the closed state covers the switch.
 // =============================================================================
 
 type Field = GuardianSetupField;
@@ -72,12 +78,18 @@ function childDobBounds(now: Date): { min: Date; max: Date } {
 }
 
 export default function GuardianSetupScreen() {
+  const session = useSession();
+  if (session.status === 'loading') return <ProfileCheckState />;
+  if (session.status === 'signed-out') return <Redirect href={SIGNED_OUT_ENTRY_ROUTE as never} />;
+  if (!session.pair.user.roleConfirmed || session.pair.user.role !== 'TALENT') return <Redirect href="/" />;
+  return <GuardianSetupForm key={session.pair.user.id} accountName={session.pair.user.fullName ?? ''} />;
+}
+
+function GuardianSetupForm({ accountName }: { accountName: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   const toast = useToast();
-  const session = useSession();
   const guardianMinors = useGuardianMinors();
-  const accountName = session.status === 'signed-in' ? (session.pair.user.fullName ?? '') : '';
 
   const [guardianName, setGuardianName] = useState(accountName);
   const [displayName, setDisplayName] = useState('');

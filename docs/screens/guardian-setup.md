@@ -23,6 +23,7 @@ The guardian makes their child's profile. The guardian, not the child, holds the
 - 403 `ACCOUNT_TYPE_UNAVAILABLE` (the switch went off) → the switch is marked off and re-read; the screen shows its closed state.
 
 ## States
+- Guarded like the talent wizard: signed out → the welcome screen; a typeless or non-talent account → the root gate. Not guarded on `user.guardian` or the switch, so the wizard's 409 path never loops.
 - Switch off: nothing is sent; a calm line says guardian profiles are not open yet, with Try again (re-reads the switches) and Sign out. No redirect, so the root gate and this screen never bounce.
 
 ## Notes
