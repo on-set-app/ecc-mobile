@@ -18,7 +18,8 @@ import { motion } from '../tokens';
 // MotionBackdrop — a moving background image behind a calm, low-content
 // screen (welcome, sign-in, success; DESIGN.md, Motion). The photo drifts
 // slowly — scale 1.01 → 1.09 and a 7 pt rise over 13 s, there and back —
-// and an animated image (GIF / animated WebP) plays. Under the system Reduce
+// and an animated image (GIF / animated WebP) plays. A texture that moves
+// by itself (TextureBackdrop) turns the drift off. Under the system Reduce
 // Motion setting it is still: `stillSource` (or the first frame) with no
 // drift.
 //
@@ -35,6 +36,10 @@ export interface MotionBackdropProps {
   stillSource?: ImageSource | number;
   /** Where the image is anchored when cropped (expo-image contentPosition). */
   contentPosition?: 'center' | 'top' | 'bottom';
+  /** The slow drift; off for a texture whose own frames move. On by default. */
+  drift?: boolean;
+  /** The image's opacity over what lies behind it. */
+  opacity?: number;
 }
 
 /**
@@ -82,25 +87,32 @@ export function DriftView({ style, children }: { style?: StyleProp<ViewStyle>; c
   );
 }
 
-export function MotionBackdrop({ source, stillSource, contentPosition = 'center' }: MotionBackdropProps) {
+export function MotionBackdrop({
+  source,
+  stillSource,
+  contentPosition = 'center',
+  drift = true,
+  opacity = 1,
+}: MotionBackdropProps) {
   const allowed = useMotionAllowed();
+  const image = (
+    <Image
+      source={allowed ? source : (stillSource ?? source)}
+      autoplay={allowed}
+      contentFit="cover"
+      contentPosition={contentPosition}
+      style={StyleSheet.absoluteFill}
+      accessible={false}
+    />
+  );
   return (
     <View
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}
+      style={[StyleSheet.absoluteFill, { overflow: 'hidden', opacity }]}
     >
-      <DriftView style={StyleSheet.absoluteFill}>
-        <Image
-          source={allowed ? source : (stillSource ?? source)}
-          autoplay={allowed}
-          contentFit="cover"
-          contentPosition={contentPosition}
-          style={StyleSheet.absoluteFill}
-          accessible={false}
-        />
-      </DriftView>
+      {drift ? <DriftView style={StyleSheet.absoluteFill}>{image}</DriftView> : image}
     </View>
   );
 }

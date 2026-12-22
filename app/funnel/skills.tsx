@@ -6,7 +6,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FunnelHeader, { useSignupSteps } from '@/src/components/FunnelHeader';
 import { Button, Stack, Text } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import {
@@ -91,16 +90,14 @@ export default function FunnelSkillsScreen() {
           showSummary={false}
           header={
             <View style={{ paddingTop: space[5] }}>
-              <WithPageIllustration kind="prop-trunk">
-                <Stack gap={1}>
-                  <Text variant="title1" accessibilityRole="header">
-                    {t('funnel.skills.title')}
-                  </Text>
-                  <Text variant="callout" tone="secondary">
-                    {t('funnel.skills.sub')}
-                  </Text>
-                </Stack>
-              </WithPageIllustration>
+              <Stack gap={1}>
+                <Text variant="title1" accessibilityRole="header">
+                  {t('funnel.skills.title')}
+                </Text>
+                <Text variant="callout" tone="secondary">
+                  {t('funnel.skills.sub')}
+                </Text>
+              </Stack>
             </View>
           }
           onChange={(next) => {

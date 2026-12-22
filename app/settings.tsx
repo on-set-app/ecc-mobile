@@ -8,7 +8,6 @@ import {
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme, useThemePreference } from '@/src/design/theme';
 import { setAppLocale, type AppLocale } from '@/src/i18n';
 import { ApiError, apiRequest } from '@/src/lib/api';
@@ -147,83 +146,81 @@ function SettingsScreen() {
 
   return (
     <SettingsPage title={t('settings.title')} onBack={() => safeBack(router, '/(tabs)')}>
-      <WithPageIllustration kind="mixer">
-        <ListGroup>
-          <ListRow
-            icon="person.fill"
-            title={t('settings.profileAccount')}
-            subtitle={t('settings.profileAccountHint')}
-            onPress={() => go(isProducer ? '/producer-profile-edit' : '/profile-edit')}
-          />
-          {pushSwitch.state.kind === 'ready' ? (
-            <PrivacySwitchRow
-              icon="bell"
-              title={t('settings.notifications')}
-              hint={t('settings.pushHint')}
-              value={pushSwitch.state.pushEnabled}
-              disabled={pushSwitch.state.saving}
-              onValueChange={pushSwitch.change}
-            />
-          ) : null}
-          <ListRow
-            icon={pushSwitch.state.kind === 'ready' ? 'iphone' : 'bell'}
-            title={t(pushSwitch.state.kind === 'ready' ? 'notifTip.settingsRow' : 'settings.notifications')}
-            subtitle={notificationsLine}
-            onPress={() => go('/notification-tiers')}
-          />
-          <ListRow
-            icon="globe"
-            title={t('settings.language')}
-            subtitle={languageName(lang)}
-            chevron={false}
-            accessibilityHint={t('settings.languageHint', { language: languageName(otherLocale) })}
-            onPress={() => void setAppLocale(otherLocale)}
-          />
+      <ListGroup>
+        <ListRow
+          icon="person.fill"
+          title={t('settings.profileAccount')}
+          subtitle={t('settings.profileAccountHint')}
+          onPress={() => go(isProducer ? '/producer-profile-edit' : '/profile-edit')}
+        />
+        {pushSwitch.state.kind === 'ready' ? (
           <PrivacySwitchRow
-            icon="moon"
-            title={t('settings.darkMode')}
-            subtitle={t(darkMode ? 'settings.on' : 'settings.off')}
-            value={darkMode}
-            onValueChange={(next) => setPreference(preferenceForDarkMode(next))}
+            icon="bell"
+            title={t('settings.notifications')}
+            hint={t('settings.pushHint')}
+            value={pushSwitch.state.pushEnabled}
+            disabled={pushSwitch.state.saving}
+            onValueChange={pushSwitch.change}
           />
-          <ListRow
-            icon="lock"
-            title={t('settings.privacySecurity')}
-            subtitle={t(isProducer ? 'settings.privacySecurityHintProducer' : 'settings.privacySecurityHint')}
-            onPress={() => go('/privacy')}
-          />
-          <ListRow
-            icon="checkmark.seal.fill"
-            title={t('settings.verification')}
-            subtitle={t(verificationLine ?? 'settings.verificationHint')}
-            onPress={() => go(isProducer ? VERIFY_PRODUCER_ROUTE : VERIFY_IDENTITY_ROUTE)}
-          />
-          <ListRow
-            icon="questionmark.circle"
-            title={t('settings.support')}
-            subtitle={t('settings.supportHint')}
-            onPress={() => go('/support')}
-          />
-          <ListRow
-            icon="doc.text"
-            title={t('settings.termsPrivacy')}
-            subtitle={t('settings.termsPrivacyHint')}
-            onPress={() => go('/legal?tab=terms')}
-          />
-          {/* Every tick and legal acceptance given since sign-up (contract B5, read-only). */}
-          <ListRow
-            icon="checkmark.circle"
-            title={t('consents.list.title')}
-            onPress={() => go('/agreements')}
-          />
-          <ListRow
-            icon="rectangle.portrait.and.arrow.right"
-            title={t('settings.signOut')}
-            subtitle={t('settings.signOutHint')}
-            onPress={() => go('/sign-out')}
-          />
-        </ListGroup>
-      </WithPageIllustration>
+        ) : null}
+        <ListRow
+          icon={pushSwitch.state.kind === 'ready' ? 'iphone' : 'bell'}
+          title={t(pushSwitch.state.kind === 'ready' ? 'notifTip.settingsRow' : 'settings.notifications')}
+          subtitle={notificationsLine}
+          onPress={() => go('/notification-tiers')}
+        />
+        <ListRow
+          icon="globe"
+          title={t('settings.language')}
+          subtitle={languageName(lang)}
+          chevron={false}
+          accessibilityHint={t('settings.languageHint', { language: languageName(otherLocale) })}
+          onPress={() => void setAppLocale(otherLocale)}
+        />
+        <PrivacySwitchRow
+          icon="moon"
+          title={t('settings.darkMode')}
+          subtitle={t(darkMode ? 'settings.on' : 'settings.off')}
+          value={darkMode}
+          onValueChange={(next) => setPreference(preferenceForDarkMode(next))}
+        />
+        <ListRow
+          icon="lock"
+          title={t('settings.privacySecurity')}
+          subtitle={t(isProducer ? 'settings.privacySecurityHintProducer' : 'settings.privacySecurityHint')}
+          onPress={() => go('/privacy')}
+        />
+        <ListRow
+          icon="checkmark.seal.fill"
+          title={t('settings.verification')}
+          subtitle={t(verificationLine ?? 'settings.verificationHint')}
+          onPress={() => go(isProducer ? VERIFY_PRODUCER_ROUTE : VERIFY_IDENTITY_ROUTE)}
+        />
+        <ListRow
+          icon="questionmark.circle"
+          title={t('settings.support')}
+          subtitle={t('settings.supportHint')}
+          onPress={() => go('/support')}
+        />
+        <ListRow
+          icon="doc.text"
+          title={t('settings.termsPrivacy')}
+          subtitle={t('settings.termsPrivacyHint')}
+          onPress={() => go('/legal?tab=terms')}
+        />
+        {/* Every tick and legal acceptance given since sign-up (contract B5, read-only). */}
+        <ListRow
+          icon="checkmark.circle"
+          title={t('consents.list.title')}
+          onPress={() => go('/agreements')}
+        />
+        <ListRow
+          icon="rectangle.portrait.and.arrow.right"
+          title={t('settings.signOut')}
+          subtitle={t('settings.signOutHint')}
+          onPress={() => go('/sign-out')}
+        />
+      </ListGroup>
 
       {/* Alone and red, with no chevron: it opens a confirmation, not a page. */}
       <ListGroup>

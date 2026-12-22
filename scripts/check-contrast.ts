@@ -257,6 +257,23 @@ const pairs: Pair[] = schemes.flatMap((sc) => [
   { label: `accentText on pressedFill (${sc})`, fg: color.accentText[sc], bg: color.pressedFill[sc], level: 'normal' as const },
   { label: `successInk on pressedFill (${sc})`, fg: color.successInk[sc], bg: color.pressedFill[sc], level: 'normal' as const },
   { label: `slatePaper on slateInk (${sc})`, fg: color.slatePaper, bg: color.slateInk, level: 'normal' as const },
+  // The success moment: its header, title and body straight on the texture,
+  // at its lightest and darkest point; the check on each stop of the circle
+  // over both, and on the circle's solid twin.
+  ...(['lightest', 'darkest'] as const).flatMap((point) => {
+    const ground = color.successMoment.texture[point][sc];
+    return [
+      { label: `text.primary on successMoment.texture.${point} (${sc})`, fg: color.text.primary[sc], bg: ground, level: 'normal' as const },
+      { label: `successMoment.body on successMoment.texture.${point} (${sc})`, fg: color.successMoment.body[sc], bg: ground, level: 'normal' as const },
+      ...Object.entries(color.successMoment.circle).map(([stop, fill]) => ({
+        label: `successMoment.check on successMoment.circle.${stop} over texture.${point} (${sc})`,
+        fg: color.successMoment.check[sc],
+        bg: over(fill, ground),
+        level: 'ui' as const,
+      })),
+    ];
+  }),
+  { label: `successMoment.check on successMoment.circleSolid (${sc})`, fg: color.successMoment.check[sc], bg: color.successMoment.circleSolid[sc], level: 'ui' as const },
   ...mediaPairs(sc),
 ]);
 

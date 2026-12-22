@@ -6,15 +6,15 @@ import { AccessibilityInfo, Pressable, ScrollView, View } from 'react-native';
 import {
   BottomBar,
   Button,
+  EmptyState,
   FormMessage,
   ListGroup,
   ListRow,
   Stack,
   Text,
-  useToast,
   useConfirmSheet,
+  useToast,
 } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { usePayLabel } from '@/src/design/components/PayBadge';
 import { PlusGlyph } from '@/src/design/icons/glyphs';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
@@ -282,72 +282,56 @@ function RolesScreen() {
         {isDraft ? <WizardSteps current={PROJECT_WIZARD_STEPS.ROLES} /> : null}
 
         {roles.length === 0 ? (
-          <Stack gap={3} style={{ alignItems: 'center', paddingTop: space[8], paddingHorizontal: space[4] }}>
-            {/* The costume rail marks the wizard step: drafts only. */}
-            <WithPageIllustration kind="costume-rail" align="center" visible={isDraft}>
-              <Text variant="title3" align="center">
-                {t('projects.roles.empty.title')}
-              </Text>
-            </WithPageIllustration>
-            <Text variant="callout" tone="secondary" align="center">
-              {t('projects.roles.empty.subtitle')}
-            </Text>
-            {canAddRole ? (
-              <View style={{ paddingTop: space[2] }}>
-                <Button
-                  label={t('projects.roles.addFirstCta')}
-                  variant="tinted"
-                  size="md"
-                  onPress={onAddRole}
-                />
-              </View>
-            ) : isDraft && addBlock ? (
-              <Text variant="callout" tone="secondary" align="center">
+          <Stack gap={3}>
+            <EmptyState
+              message={t('projects.roles.empty')}
+              action={canAddRole ? { label: t('projects.roles.addFirstCta'), onPress: onAddRole } : undefined}
+            />
+            {!canAddRole && isDraft && addBlock ? (
+              <Text variant="footnote" tone="secondary">
                 {t(ROLE_ADD_BLOCK_COPY[addBlock])}
               </Text>
             ) : null}
           </Stack>
         ) : (
-          <WithPageIllustration kind="costume-rail" visible={isDraft}>
-            <ListGroup
-              header={t('projects.roles.header', { count: roles.length })}
-              footer={isDraft && addBlock ? t(ROLE_ADD_BLOCK_COPY[addBlock]) : undefined}
-            >
-              {roles.map((r) => {
-                const removal = roleRemovalAction(project, r);
-                const onRemove =
-                  removal === 'delete'
-                    ? () => onDeleteRequest(r)
-                    : removal === 'close'
-                      ? () => onCloseRequest(r)
-                      : null;
-                return (
-                  <RoleRow
-                    key={r.id}
-                    role={r}
-                    // Same rule as the role builder: a draft's roles and a live
-                    // call's roles can be edited (decision G); review and closed
-                    // cannot.
-                    onPress={isDraft || project.status === 'PUBLISHED' ? () => onEditRole(r) : undefined}
-                    removeLabel={t(
-                      removal === 'delete' ? 'projects.role.modal.deleteCta' : 'projects.roles.close.cta',
-                    )}
-                    removing={deleting}
-                    onRemove={onRemove}
-                  />
-                );
-              })}
-              {canAddRole ? (
-                <ListRow
-                  title={t('projects.roles.addCta')}
-                  tone="accent"
-                  chevron={false}
-                  leading={<PlusGlyph size={18} color={theme.accentText} />}
-                  onPress={onAddRole}
+          <ListGroup
+            header={t('projects.roles.header', { count: roles.length })}
+            footer={isDraft && addBlock ? t(ROLE_ADD_BLOCK_COPY[addBlock]) : undefined}
+          >
+            {roles.map((r) => {
+              const removal = roleRemovalAction(project, r);
+              const onRemove =
+                removal === 'delete'
+                  ? () => onDeleteRequest(r)
+                  : removal === 'close'
+                    ? () => onCloseRequest(r)
+                    : null;
+              return (
+                <RoleRow
+                  key={r.id}
+                  role={r}
+                  // Same rule as the role builder: a draft's roles and a live
+                  // call's roles can be edited (decision G); review and closed
+                  // cannot.
+                  onPress={isDraft || project.status === 'PUBLISHED' ? () => onEditRole(r) : undefined}
+                  removeLabel={t(
+                    removal === 'delete' ? 'projects.role.modal.deleteCta' : 'projects.roles.close.cta',
+                  )}
+                  removing={deleting}
+                  onRemove={onRemove}
                 />
-              ) : null}
-            </ListGroup>
-          </WithPageIllustration>
+              );
+            })}
+            {canAddRole ? (
+              <ListRow
+                title={t('projects.roles.addCta')}
+                tone="accent"
+                chevron={false}
+                leading={<PlusGlyph size={18} color={theme.accentText} />}
+                onPress={onAddRole}
+              />
+            ) : null}
+          </ListGroup>
         )}
       </ScrollView>
     </ProjectPage>

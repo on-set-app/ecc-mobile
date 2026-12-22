@@ -19,6 +19,7 @@ import {
 import {
   Button,
   Chip,
+  EmptyState,
   RoundButton,
   ScreenHeader,
   ScreenShell,
@@ -47,7 +48,6 @@ import {
   saveRole,
   unsaveRole,
 } from '@/src/lib/discovery-client';
-import { EmptyMessage } from '@/src/screens/my-application/rows';
 import { RoleTile, TileGridRow } from '@/src/screens/search/RoleTile';
 import { RoleFilterSheet, type RoleFilters } from '@/src/screens/search/RoleFilterSheet';
 import { RolesSegmentList, type RolesSegmentKind } from '@/src/screens/search/RolesSegmentList';
@@ -612,49 +612,40 @@ function SearchScreen() {
               <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
             </View>
           ) : load.status === 'error' ? (
-            <EmptyMessage title={t('explore.errorLoad')} body={load.message}>
-              <Button
-                label={t('explore.retry')}
-                variant="secondary"
-                size="md"
-                onPress={() => {
+            <EmptyState
+              message={load.message}
+              action={{
+                label: t('explore.retry'),
+                onPress: () => {
                   setLoad({ status: 'loading' });
                   void refresh();
-                }}
-              />
-            </EmptyMessage>
+                },
+              }}
+            />
           ) : (
-            <EmptyMessage
-              illustrated
-              title={
+            // Saving a search that found nothing stays in the header's chips.
+            <EmptyState
+              message={
                 isFiltered && filterCount === 0
                   ? t('search.emptyQuery', { query: isolate(appliedQuery) })
                   : isFiltered
                     ? t('search.emptyFiltered')
                     : t('explore.empty')
               }
-              body={
-                isFiltered && filterCount === 0
-                  ? t('search.emptyQueryHint')
-                  : isFiltered
-                    ? t('search.emptyFilteredHint')
-                    : t('explore.emptyHint')
+              action={
+                isFiltered
+                  ? {
+                      label: filterCount === 0 ? t('search.clearSearch') : t('search.clearFilters'),
+                      onPress: () => {
+                        setFilters({});
+                        setQueryText('');
+                        setAppliedQuery('');
+                        restart();
+                      },
+                    }
+                  : undefined
               }
-            >
-              {isFiltered ? (
-                <Button
-                  label={filterCount === 0 ? t('search.clearSearch') : t('search.clearFilters')}
-                  variant="secondary"
-                  size="md"
-                  onPress={() => {
-                    setFilters({});
-                    setQueryText('');
-                    setAppliedQuery('');
-                    restart();
-                  }}
-                />
-              ) : null}
-            </EmptyMessage>
+            />
           )
         }
         ListFooterComponent={

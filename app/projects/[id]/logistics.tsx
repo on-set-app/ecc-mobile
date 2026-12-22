@@ -15,7 +15,6 @@ import {
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { MultiDateField } from '@/src/design/components/MultiDateField';
 import { space } from '@/src/design/tokens';
 import { useFormErrors } from '@/src/design/use-form-errors';
@@ -466,9 +465,7 @@ function LogisticsScreen() {
               (an explicit list). Flipping carries the selection over — see
               switchShootMode. The pickers enforce valid dates. */}
           <Stack gap={3} ref={formErrors.fieldRef(SCHEDULE_FIELDS.SHOOT_DATES)} collapsable={false}>
-            <WithPageIllustration kind="call-sheet">
-              <SectionTitle label={t('projects.logistics.datesHeader')} required />
-            </WithPageIllustration>
+            <SectionTitle label={t('projects.logistics.datesHeader')} required />
             <Segment<ShootMode>
               value={form.schedule.mode}
               onChange={onModeChange}

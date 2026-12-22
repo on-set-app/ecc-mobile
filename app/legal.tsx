@@ -17,11 +17,6 @@ import {
   Surface,
   Text,
 } from '@/src/design/components';
-import {
-  PageIllustration,
-  usePageIllustrationSize,
-} from '@/src/design/illustrations/PageIllustration';
-import { PAGE_ILLUSTRATION_TITLE_GAP } from '@/src/design/illustrations/page-illustration-size';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { formatDayYear } from '@/src/lib/date-format';
@@ -59,12 +54,6 @@ const VERSION_DATE_LENGTH = 10;
 const SCROLL_ANCHOR_PADDING = space[4];
 /** Room above the segment, so it does not touch the bar once it sticks. */
 const SEGMENT_PADDING_TOP = space[2];
-/**
- * The art cannot share a view with the segment (only a direct scroll child
- * can stick), so it pads itself down to the shared art-to-title gap, counting
- * the segment's own top padding.
- */
-const ART_PADDING_BOTTOM = Math.max(PAGE_ILLUSTRATION_TITLE_GAP - SEGMENT_PADDING_TOP, 0);
 
 export default function LegalScreen() {
   const { t, i18n } = useTranslation();
@@ -87,9 +76,6 @@ export default function LegalScreen() {
   // (measured inside it) are shifted by its own top.
   const documentTop = useRef(0);
   const segmentHeight = useRef(0);
-  // The binder scrolls away above the sticky segment; when it is hidden (large
-  // text, short windows) the segment is the first child again.
-  const showArt = usePageIllustrationSize() !== null;
 
   const sections: LegalSection[] =
     lang === 'ar'
@@ -149,19 +135,8 @@ export default function LegalScreen() {
         ref={scrollRef}
         style={{ flex: 1 }}
         contentInsetAdjustmentBehavior="automatic"
-        stickyHeaderIndices={[showArt ? 1 : 0]}
+        stickyHeaderIndices={[0]}
       >
-        {showArt ? (
-          <View
-            style={{
-              paddingHorizontal: space[4],
-              paddingTop: SEGMENT_PADDING_TOP,
-              paddingBottom: ART_PADDING_BOTTOM,
-            }}
-          >
-            <PageIllustration kind="binder" />
-          </View>
-        ) : null}
 
         {/* Sticky: the Terms / Privacy segment stays reachable while the
             document scrolls under it. */}

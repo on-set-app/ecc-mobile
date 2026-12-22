@@ -8,7 +8,6 @@ import Svg, { Path } from 'react-native-svg';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import FunnelHeader, { useSignupSteps } from '@/src/components/FunnelHeader';
 import { AnimatedIcon, Button, FieldError, Stack, Text, useSelectIconTrigger } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
 import { SIGNED_OUT_ENTRY_ROUTE, TALENT_FUNNEL_ROUTES } from '@/src/lib/auth-routes';
@@ -138,16 +137,14 @@ export default function FunnelCatsScreen() {
             gap: space[5],
           }}
         >
-          <WithPageIllustration kind="spotlight">
-            <Stack gap={1}>
-              <Text variant="title1" accessibilityRole="header">
-                {t('funnel.cats.title')}
-              </Text>
-              <Text variant="callout" tone="secondary">
-                {t('funnel.cats.sub')}
-              </Text>
-            </Stack>
-          </WithPageIllustration>
+          <Stack gap={1}>
+            <Text variant="title1" accessibilityRole="header">
+              {t('funnel.cats.title')}
+            </Text>
+            <Text variant="callout" tone="secondary">
+              {t('funnel.cats.sub')}
+            </Text>
+          </Stack>
 
           <View style={{ gap: space[3] }}>
             {rows.map((row) => (

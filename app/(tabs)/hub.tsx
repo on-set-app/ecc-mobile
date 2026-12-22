@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView } from 'react-native';
 
 import { Button, NotificationBell, ScreenHeader, ScreenShell, Stack, Text } from '@/src/design/components';
-import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
@@ -323,7 +322,6 @@ function HubScreen() {
                 place to go next. Never while a read failed: then retry. */}
             {layout.footer === 'allClear' ? (
               <Stack gap={3} style={{ alignItems: 'center' }}>
-                <StateIllustration kind="next-scene" />
                 <Text align="center" variant="callout" tone="secondary">
                   {t('home.allClear')}
                 </Text>

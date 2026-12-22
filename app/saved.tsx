@@ -12,13 +12,13 @@ import {
 
 import {
   Button,
+  EmptyState,
   ScreenHeader,
   ScreenShell,
   Stack,
   Text,
   useToast,
 } from '@/src/design/components';
-import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -306,24 +306,14 @@ function SavedScreen() {
         onEndReached={() => void loadMore()}
         onEndReachedThreshold={END_REACHED_THRESHOLD}
         ListEmptyComponent={
-          // No box: the one thing to do here is go and find a role.
-          <View style={styles.empty}>
-            <Stack gap={3} style={{ alignItems: 'center' }}>
-              <StateIllustration kind="next-scene" />
-              <Text variant="title3" align="center">
-                {t('search.emptyDrafts')}
-              </Text>
-              <Text variant="callout" tone="secondary" align="center">
-                {t('search.emptyDraftsHint')}
-              </Text>
-              <Button
-                label={t('savedRoles.browse')}
-                variant="secondary"
-                size="md"
-                onPress={() => router.navigate('/(tabs)/explore' as never)}
-              />
-            </Stack>
-          </View>
+          // The one thing to do here is go and find a role.
+          <EmptyState
+            message={t('search.emptyDrafts')}
+            action={{
+              label: t('savedRoles.browse'),
+              onPress: () => router.navigate('/(tabs)/explore' as never),
+            }}
+          />
         }
         ListFooterComponent={
           loadingMore ? (
@@ -356,7 +346,6 @@ const styles = StyleSheet.create({
   headerOnly: { paddingHorizontal: space[4], paddingTop: space[2], gap: space[4] },
   listHeader: { gap: space[4], marginBottom: space[2] },
   content: { paddingHorizontal: space[4], paddingTop: space[2], paddingBottom: space[16] },
-  empty: { paddingVertical: space[8], paddingHorizontal: space[4] },
   closedHeader: {
     flexDirection: 'row',
     alignItems: 'center',
