@@ -214,6 +214,8 @@ export default function CreateAccountScreen() {
       <Stack gap={4}>
         <Input
           ref={form.inputRef('fullName')}
+          // E2E (e2e/flows): the field has no placeholder or label of its own to select by.
+          testID="signup-full-name"
           label={t('auth.signUp.fullName')}
           value={fullName}
           onChangeText={setFullName}

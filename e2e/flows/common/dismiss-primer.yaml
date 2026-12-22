@@ -1,0 +1,10 @@
+# The app's own notification screen opens on the first visit to a home tab while the OS
+# permission is undetermined (src/lib/notification-primer.ts). Close it when it shows.
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      visible: "${PRIMER_NOT_NOW}"
+    commands:
+      - takeScreenshot: ${LANG}-${SHOT}-notification-primer
+      - tapOn: "${PRIMER_NOT_NOW}"

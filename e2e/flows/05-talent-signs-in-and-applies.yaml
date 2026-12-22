@@ -1,0 +1,67 @@
+# The talent signs in with the password from 04, finds the seeded extras role in the
+# "[E2E] Cairo 2040" film, ticks both boxes and applies.
+appId: ${APP_ID}
+name: 05-talent-signs-in-and-applies
+---
+- runFlow: common/launch-fresh.yaml
+- extendedWaitUntil:
+    visible: "${SIGN_IN}"
+    timeout: 60000
+- tapOn: "${SIGN_IN}"
+- extendedWaitUntil:
+    visible: "${SIGN_IN_LEAD}"
+    timeout: 15000
+- tapOn: "${EMAIL_PH}"
+- inputText: ${TALENT_EMAIL}
+- tapOn:
+    text: "${PASSWORD}"
+    index: 1
+- inputText: ${PASSWORD_VALUE}
+- takeScreenshot: ${LANG}-05-sign-in
+- tapOn:
+    text: "${SIGN_IN}"
+    below: "${FORGOT}"
+- extendedWaitUntil:
+    visible: "${TAB_TODAY}"
+    timeout: 30000
+- runFlow:
+    file: common/dismiss-primer.yaml
+    env:
+      SHOT: "05"
+- tapOn: "${TAB_ROLES}"
+- extendedWaitUntil:
+    visible: "${SEARCH_PH}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-05-roles
+- tapOn: "${SEARCH_PH}"
+- inputText: كومبارس
+- hideKeyboard
+- extendedWaitUntil:
+    visible: ".*كومبارس مشاهد السوق.*"
+    timeout: 20000
+- takeScreenshot: ${LANG}-05-roles-search
+- tapOn: ".*كومبارس مشاهد السوق.*"
+- extendedWaitUntil:
+    visible: "${APPLY_CTA}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-05-role-details
+- tapOn: "${APPLY_CTA}"
+- extendedWaitUntil:
+    visible: "${SUBMIT_APPLICATION}"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "${TICK_SHARE}"
+    direction: DOWN
+- tapOn: "${TICK_AVAILABLE}"
+- tapOn: "${TICK_SHARE}"
+- takeScreenshot: ${LANG}-05-apply
+- tapOn: "${SUBMIT_APPLICATION}"
+- extendedWaitUntil:
+    visible: "${APPLIED}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-05-applied
+- tapOn: "${VIEW_APPLICATIONS}"
+- extendedWaitUntil:
+    visible: ".*كومبارس مشاهد السوق.*"
+    timeout: 20000
+- takeScreenshot: ${LANG}-05-my-applications

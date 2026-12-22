@@ -1,0 +1,43 @@
+# Create account with an address that already has an account: the error under Email, then
+# "Sign in with this email" opens Sign in.
+appId: ${APP_ID}
+name: 03-sign-up-existing-email
+---
+- runFlow: common/launch-fresh.yaml
+- extendedWaitUntil:
+    visible: "${SKIP_A11Y}"
+    timeout: 60000
+- tapOn: "${SKIP_A11Y}"
+- extendedWaitUntil:
+    visible: "${ADULT_TICK}"
+    timeout: 15000
+- tapOn:
+    id: signup-full-name
+- inputText: E2E Existing
+- tapOn: "${EMAIL_PH}"
+- inputText: ${TALENT_EMAIL}
+- tapOn:
+    text: "${PASSWORD}"
+    index: 1
+- inputText: ${PASSWORD_VALUE}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "${ADULT_TICK}"
+    direction: DOWN
+- tapOn:
+    text: "${TERMS_LEAD}.*"
+    index: 0
+- tapOn: "${ADULT_TICK}"
+- tapOn:
+    text: "${CREATE_ACCOUNT}"
+    below: "${ADULT_TICK}"
+- scrollUntilVisible:
+    element: "${EMAIL_IN_USE}"
+    direction: UP
+    timeout: 20000
+- takeScreenshot: ${LANG}-03-email-in-use
+- tapOn: "${SIGN_IN_INSTEAD}"
+- extendedWaitUntil:
+    visible: "${SIGN_IN_LEAD}"
+    timeout: 15000
+- takeScreenshot: ${LANG}-03-sign-in-prefilled

@@ -1,0 +1,24 @@
+appId: ${APP_ID}
+name: 01-welcome
+---
+- runFlow: common/launch-fresh.yaml
+- extendedWaitUntil:
+    visible: "${WELCOME_SLIDE1}"
+    timeout: 60000
+- takeScreenshot: ${LANG}-01-welcome-slide-1
+- tapOn: "${CONTINUE}"
+- extendedWaitUntil:
+    visible: "${WELCOME_SLIDE2}"
+    timeout: 10000
+- takeScreenshot: ${LANG}-01-welcome-slide-2
+- tapOn: "${CONTINUE}"
+- extendedWaitUntil:
+    visible: "${GET_STARTED}"
+    timeout: 10000
+- assertVisible: "${WELCOME_SLIDE3}"
+- takeScreenshot: ${LANG}-01-welcome-slide-3
+- tapOn: "${GET_STARTED}"
+- extendedWaitUntil:
+    visible: "${ADULT_TICK}"
+    timeout: 15000
+- takeScreenshot: ${LANG}-01-create-account

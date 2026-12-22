@@ -30,6 +30,8 @@ export const CodeInput = forwardRef<TextInputInstance, Props>(function CodeInput
   return (
     <Input
       ref={ref}
+      // E2E (e2e/flows): the field has no placeholder or label of its own to select by.
+      testID="auth-code-input"
       {...rest}
       label={t('auth.code.label')}
       value={value}

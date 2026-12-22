@@ -1,0 +1,52 @@
+# A new talent: Create account (name, email, password, both ticks) → Choose your account →
+# Verify your email with the 6-digit code → the profile wizard's first step.
+appId: ${APP_ID}
+name: 02-sign-up
+---
+- runFlow: common/launch-fresh.yaml
+- extendedWaitUntil:
+    visible: "${SKIP_A11Y}"
+    timeout: 60000
+- tapOn: "${SKIP_A11Y}"
+- extendedWaitUntil:
+    visible: "${ADULT_TICK}"
+    timeout: 15000
+- tapOn:
+    id: signup-full-name
+- inputText: E2E Talent
+- tapOn: "${EMAIL_PH}"
+- inputText: new-${RUN}@demo.on-set.app
+- tapOn:
+    text: "${PASSWORD}"
+    index: 1
+- inputText: ${PASSWORD_VALUE}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "${ADULT_TICK}"
+    direction: DOWN
+- tapOn:
+    text: "${TERMS_LEAD}.*"
+    index: 0
+- tapOn: "${ADULT_TICK}"
+- takeScreenshot: ${LANG}-02-create-account-filled
+- tapOn:
+    text: "${CREATE_ACCOUNT}"
+    below: "${ADULT_TICK}"
+- extendedWaitUntil:
+    visible: "${ACCOUNT_TYPE_TITLE}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-02-choose-account
+- tapOn: "${TYPE_TALENT}.*"
+- tapOn: "${CONTINUE}"
+- extendedWaitUntil:
+    visible: "${VERIFY_TITLE}"
+    timeout: 20000
+- tapOn:
+    id: auth-code-input
+- inputText: ${CODE}
+- takeScreenshot: ${LANG}-02-verify-email
+- tapOn: "${VERIFY}"
+- extendedWaitUntil:
+    visible: "${FUNNEL_CATS_TITLE}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-02-profile-wizard

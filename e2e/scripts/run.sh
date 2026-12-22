@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Run the Maestro flows once per language on the booted simulator ($UDID) with the app ($APP).
+# Each language gets its own folder in $OUT: screenshots, a video, the JUnit report and Maestro's
+# debug output. A failing language prints what was on screen, and the next language still runs.
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+flows="$here/../flows"
+status=0
+
+for lang in $E2E_LANGUAGES; do
+  dir="$OUT/$lang"
+  mkdir -p "$dir/screens"
+  echo "::group::Flows in $lang"
+
+  # Device language: the app follows it on a fresh install.
+  locale=$([ "$lang" = ar ] && echo ar_EG || echo en_US)
+  xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true
+  xcrun simctl spawn "$UDID" defaults write -g AppleLanguages -array "$lang" 2>/dev/null || true
+  xcrun simctl boot "$UDID" >/dev/null 2>&1 || true
+  xcrun simctl bootstatus "$UDID" -b >/dev/null
+  xcrun simctl spawn "$UDID" defaults write -g AppleLanguages -array "$lang"
+  xcrun simctl spawn "$UDID" defaults write -g AppleLocale "$locale"
+  xcrun simctl uninstall "$UDID" "$APP_ID" >/dev/null 2>&1 || true
+  xcrun simctl install "$UDID" "$APP"
+
+  # Demo accounts from ecc-backend's seed (prisma/seed/fixtures.dev.ts). Each language applies as
+  # a different talent, so the Arabic run has its own fresh application to review.
+  if [ "$lang" = ar ]; then talent_email=mohamed@demo.on-set.app; talent_name="محمد"
+  else talent_email=sara@demo.on-set.app; talent_name="سارة"; fi
+  # Calmer screens for Maestro's settle checks (the welcome photos drift on a loop).
+  xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true || true
+
+  strings=()
+  while IFS= read -r -d '' arg; do strings+=("$arg"); done < <(node "$here/strings-env.mjs" "$lang"; printf '\0')
+  [ "${#strings[@]}" -gt 0 ] || { echo "::error::no $lang strings"; status=1; echo "::endgroup::"; continue; }
+
+  xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$dir/video-$lang.mp4" >/dev/null 2>&1 &
+  video=$!
+  sleep 2
+
+  (cd "$dir/screens" && maestro --device "$UDID" test "$flows" \
+    --config "$flows/config.yaml" \
+    -e APP_ID="$APP_ID" -e LANG="$lang" -e CODE="$E2E_CODE" -e RUN="${GITHUB_RUN_ID:-local}${lang}" \
+    -e TALENT_EMAIL="$talent_email" -e TALENT_NAME="$talent_name" \
+    -e PRODUCER_EMAIL=studio@demo.on-set.app -e PASSWORD_VALUE="$E2E_PASSWORD" \
+    "${strings[@]}" \
+    --format junit --output "$dir/report.xml" \
+    --test-output-dir "$dir/maestro" --debug-output "$dir/debug")
+  result=$?
+
+  kill -INT "$video" 2>/dev/null; wait "$video" 2>/dev/null
+  if [ "$result" -ne 0 ]; then
+    status=1
+    echo "::error::Flows failed in $lang"
+    maestro --device "$UDID" hierarchy 2>/dev/null | python3 "$here/visible-text.py" || true
+  fi
+  echo "::endgroup::"
+done
+
+exit "$status"
