@@ -115,6 +115,7 @@ export const INVITATION_REFUSAL_KEYS = {
   ALREADY_APPLIED: 'invitations.refused.alreadyApplied',
   ALREADY_INVITED: 'invitations.alreadyInvited',
   ROLE_NOT_OPEN: 'invitations.refused.roleNotOpen',
+  AGE_GROUP_MISMATCH: 'invitations.refused.ageGroupMismatch',
 } as const satisfies Record<InvitationRefusalReason, string>;
 
 /** A 403 INVITATION_NOT_ALLOWED with no reason we know. */

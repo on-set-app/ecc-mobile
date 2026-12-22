@@ -62,7 +62,35 @@ export const API_ERROR_CODE_COPY: Readonly<Record<string, string>> = {
   MEDIA_INTRO_INVALID_KIND: 'profile.gallery.errors.introInvalidKind',
   MEDIA_SHOT_TYPE_INVALID_KIND: 'profile.gallery.errors.shotTypeInvalidKind',
   SAVED_TALENT_LIMIT: 'talentSaved.errors.limit',
+  // B7 (guardian switch on): a KID role, a child whose guardian's ID
+  // verification (the consent) is not approved yet.
+  TALENT_MINOR_CONSENT_REQUIRED: 'guardian.errors.consentRequired',
 };
+
+/**
+ * Codes whose meaning is in `params.reason` (B7: who a role is for). Checked
+ * before the code's own line; a reason not listed falls through to it.
+ */
+export const API_ERROR_REASON_COPY: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  APPLICATION_NOT_ALLOWED: {
+    ROLE_FOR_MINORS: 'guardian.errors.roleForMinors',
+    ROLE_FOR_ADULTS: 'guardian.errors.roleForAdults',
+  },
+  BOOKING_NOT_ALLOWED: {
+    ROLE_FOR_MINORS: 'guardian.errors.offerRoleForMinors',
+    ROLE_FOR_ADULTS: 'guardian.errors.offerRoleForAdults',
+  },
+  // INVITATION_NOT_ALLOWED's reasons (AGE_GROUP_MISMATCH among them) name
+  // the talent, so the invite sheet says them (invite-roles.ts).
+};
+
+/** The line for a refusal's `params.reason`, when this app knows it. */
+export function apiErrorReasonKey(err: { readonly code?: string; readonly params?: Record<string, unknown> }): string | null {
+  const byReason = err.code ? API_ERROR_REASON_COPY[err.code] : undefined;
+  const reason = err.params?.reason;
+  if (!byReason || typeof reason !== 'string' || !Object.hasOwn(byReason, reason)) return null;
+  return byReason[reason] ?? null;
+}
 
 /**
  * The same codes as the producer meets them (QA 2026-11-02, producer slice):
@@ -78,6 +106,8 @@ export const PRODUCER_API_ERROR_CODE_COPY: Readonly<Record<string, string>> = {
   BOOKING_INVALID_TRANSITION: 'bookings.errors.invalidTransition',
   THREAD_BLOCKED: 'messaging.errors.threadBlocked',
   MESSAGE_ONLY_CONTACT: 'messaging.errors.onlyContact',
+  // B7: the offer waits for the guardian's ID verification.
+  TALENT_MINOR_CONSENT_REQUIRED: 'guardian.errors.offerConsentRequired',
 };
 
 export const API_ERROR_AUDIENCES = {
@@ -166,6 +196,8 @@ export function apiErrorCopy(
   }: ApiErrorCopyOptions,
 ): string {
   if (!(err instanceof ApiError)) return t(API_ERROR_COPY_KEYS.NETWORK);
+  const reasonKey = apiErrorReasonKey(err);
+  if (reasonKey) return t(reasonKey);
   const codeKey = err.code ? codeCopyKey(err.code, audience) : undefined;
   if (err.code && codeKey) return codeCopy(err.code, codeKey, err.params, t);
   if (err.status === NOT_FOUND_STATUS) return t(notFoundKey ?? API_ERROR_COPY_KEYS.NOT_FOUND);

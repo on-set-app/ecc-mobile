@@ -117,7 +117,13 @@ export type InviteRolesView = z.infer<typeof InviteRolesViewSchema>;
 
 /**
  * POST /v1/invitations refusals: 403 INVITATION_NOT_ALLOWED with
- * `params.reason` one of these.
+ * `params.reason` one of these. B7 (guardian switch on): AGE_GROUP_MISMATCH,
+ * a minor to a role for adults or an adult to a role for minors.
  */
-export const InvitationRefusalReasonValues = ['ALREADY_APPLIED', 'ALREADY_INVITED', 'ROLE_NOT_OPEN'] as const;
+export const InvitationRefusalReasonValues = [
+  'ALREADY_APPLIED',
+  'ALREADY_INVITED',
+  'ROLE_NOT_OPEN',
+  'AGE_GROUP_MISMATCH',
+] as const;
 export type InvitationRefusalReason = (typeof InvitationRefusalReasonValues)[number];
