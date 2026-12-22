@@ -1,91 +1,55 @@
-import type { TFunction } from 'i18next';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
 
-import {
-  Button,
-  ListGroup,
-  ListRow,
-  Stack,
-  Surface,
-  Tag,
-  Text,
-  useConfirmSheet,
-  useToast,
-  VerifiedMark,
-} from '@/src/design/components';
-import { applicationStatusTone } from '@/src/design/status-tones';
-import { space } from '@/src/design/tokens';
+import { ListGroup, ListRow, useConfirmSheet, useToast } from '@/src/design/components';
+import { MoreIcon } from '@/src/design/icons/MoreIcon';
+import { useTheme } from '@/src/design/theme';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolate } from '@/src/lib/bidi';
-import { conflictDisplay } from '@/src/lib/conflict';
-import { formatDayYear } from '@/src/lib/date-format';
 import { declineInvitation } from '@/src/lib/invitation-client';
-import { ConflictChip } from '@/src/screens/schedule/ConflictChip';
+import { hasOffer } from '@/src/lib/my-applications';
+import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
 import type { ApplicationView } from '@/src/shared/dto/application';
 import type { InvitationView } from '@/src/shared/dto/invitation';
 
 // =============================================================================
 // The talent's application and invitation rows, shared by My applications,
 // Invitations and the Roles tab's Invited / Applied segments.
-//   ApplicationRows — one card of rows: role, "project · when", the status
-//                     as one Tag trailing.
-//   InvitationCard  — an invite to apply: role, project, who and when, the
-//                     producer's note, View role and Decline.
+//   ApplicationRows — one card of rows: the folder icon box, "Role ·
+//                     Project", the status as the subtitle, a chevron.
+//   InvitationRows  — invites to apply, one card of rows: the send icon box,
+//                     "Role · Project", "Invited to apply", "…" to decline.
 // =============================================================================
-
-const MS_PER_MINUTE = 60_000;
-const MINUTES_PER_HOUR = 60;
-const HOURS_PER_DAY = 24;
-const DAYS_PER_WEEK = 7;
-const VERIFIED_MARK_SIZE = 14;
-
-/**
- * Compact relative timestamp, matching the notifications feed treatment.
- * Copy comes from the time.* namespace (CLDR plural forms per locale).
- */
-function formatRelative(iso: string, lang: 'en' | 'ar', t: TFunction): string {
-  const min = Math.floor((Date.now() - new Date(iso).getTime()) / MS_PER_MINUTE);
-  if (min < 1) return t('time.justNow', { defaultValue: 'Just now' });
-  if (min < MINUTES_PER_HOUR) return t('time.minutesAgo', { defaultValue: '{{count}}m ago', count: min });
-  const hr = Math.floor(min / MINUTES_PER_HOUR);
-  if (hr < HOURS_PER_DAY) return t('time.hoursAgo', { defaultValue: '{{count}}h ago', count: hr });
-  const day = Math.floor(hr / HOURS_PER_DAY);
-  if (day < DAYS_PER_WEEK) return t('time.daysAgo', { defaultValue: '{{count}}d ago', count: day });
-  return formatDayYear(iso, lang);
-}
 
 export function ApplicationRows({
   apps,
-  lang,
   onOpen,
-  header,
 }: {
-  /** The group's title (In progress, Closed). */
-  header?: string;
   apps: readonly ApplicationView[];
-  lang: 'en' | 'ar';
   onOpen: (app: ApplicationView) => void;
 }) {
   const { t } = useTranslation();
   const rows = apps.filter((app) => app.role !== null);
   if (rows.length === 0) return null;
   return (
-    <ListGroup header={header}>
+    <ListGroup>
       {rows.map((app) => {
         const role = app.role;
         if (!role) return null;
-        const statusLabel = t(`applications.status.${app.status}`, { defaultValue: app.status });
-        const subtitle = `${isolate(role.projectTitle)} · ${formatRelative(app.updatedAt, lang, t)}`;
+        const title = `${isolate(role.title)} · ${isolate(role.projectTitle)}`;
+        // The status is the row's second line (the design's plain subtitle):
+        // "Offer" while an offer is out, else the application's status.
+        const status =
+          hasOffer(app) && app.status !== 'BOOKED'
+            ? t('applications.rowOffer')
+            : t(`applications.status.${app.status}`, { defaultValue: app.status });
         return (
           <ListRow
             key={app.id}
-            title={role.title}
-            subtitle={subtitle}
-            trailing={<Tag label={statusLabel} tone={applicationStatusTone(app.status)} />}
-            chevron
-            accessibilityLabel={`${role.title}, ${subtitle}, ${statusLabel}`}
+            icon="folder"
+            title={title}
+            subtitle={status}
+            accessibilityLabel={`${title}, ${status}`}
             onPress={() => onOpen(app)}
           />
         );
@@ -131,81 +95,54 @@ export function useDeclineInvitation(onDeclined: (invite: InvitationView) => voi
 }
 
 /**
- * An invite to apply. Accepting is implicit: View role opens the role, where
- * applying resolves the invite on the server; only Decline is asked here.
+ * Invites to apply as the design's rows, in one card: the send icon box,
+ * "Role · Project", "Invited to apply" (with who sent it). A tap opens the
+ * role, where applying answers the invite; the row's "…" declines, after a
+ * confirm.
  */
-export function InvitationCard({
-  invite,
-  lang,
+export function InvitationRows({
+  invites,
   onViewRole,
   onDecline,
 }: {
-  invite: InvitationView;
-  lang: 'en' | 'ar';
+  invites: readonly InvitationView[];
   onViewRole: (roleId: string) => void;
   onDecline: (invite: InvitationView) => void;
 }) {
   const { t } = useTranslation();
-  const role = invite.role;
-  const producer = invite.producer;
-  if (!role) return null;
-
+  const theme = useTheme();
+  const rows = invites.filter((invite) => invite.role !== null);
+  if (rows.length === 0) return null;
   return (
-    <Surface padding={4}>
-      <Stack gap={3}>
-        <View style={{ gap: 2 }}>
-          <Text variant="headline" numberOfLines={2} uiDirection>
-            {role.title}
-          </Text>
-          <Text variant="subhead" tone="secondary" numberOfLines={1} uiDirection>
-            {role.projectTitle}
-          </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-            <Text variant="footnote" tone="secondary" numberOfLines={1} style={{ flexShrink: 1 }}>
-              {producer?.companyName ?? t('invitations.unknownProducer')}
-            </Text>
-            {/* Verification is a check next to the name, not a tag. */}
-            {producer?.verified ? (
-              <VerifiedMark label={t('profile.verified')} size={VERIFIED_MARK_SIZE} />
-            ) : null}
-            <Text variant="footnote" tone="secondary" numberOfLines={1}>
-              {`· ${formatRelative(invite.createdAt, lang, t)}`}
-            </Text>
-          </View>
-        </View>
-
-        {invite.note ? (
-          <Text variant="callout" tone="secondary" numberOfLines={3}>
-            {t('invitations.noteQuote', { note: invite.note })}
-          </Text>
-        ) : null}
-
-        {/* Whether this collides with something the talent already holds.
-            The server sends null since the Calendar went (round 4 set 2):
-            the chip then draws nothing. */}
-        {conflictDisplay(invite.conflict, { showClear: false }) === 'nothing' ? null : (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[1] }}>
-            <ConflictChip conflict={invite.conflict} />
-          </View>
-        )}
-
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-          <Button
-            label={t('invitations.viewRoleCta')}
-            variant="tinted"
-            size="sm"
+    <ListGroup>
+      {rows.map((invite) => {
+        const role = invite.role;
+        if (!role) return null;
+        const title = `${isolate(role.title)} · ${isolate(role.projectTitle)}`;
+        const from = invite.producer?.companyName;
+        const subtitle = from
+          ? t('invitations.rowFrom', { producer: isolate(from) })
+          : t('invitations.rowInvited');
+        return (
+          <ListRow
+            key={invite.id}
+            icon="paperplane.fill"
+            title={title}
+            subtitle={subtitle}
+            accessibilityLabel={`${title}, ${subtitle}`}
+            accessibilityHint={t('invitations.viewRoleA11y')}
             onPress={() => onViewRole(role.id)}
-            accessibilityLabel={t('invitations.viewRoleA11y')}
+            trailingAction={
+              <BarGlyphButton
+                accessibilityLabel={`${t('invitations.declineCta')}: ${role.title}`}
+                onPress={() => onDecline(invite)}
+              >
+                <MoreIcon size={20} color={theme.text.secondary} />
+              </BarGlyphButton>
+            }
           />
-          <Button
-            label={t('invitations.declineCta')}
-            variant="ghost"
-            size="sm"
-            onPress={() => onDecline(invite)}
-            accessibilityLabel={t('invitations.declineA11y')}
-          />
-        </View>
-      </Stack>
-    </Surface>
+        );
+      })}
+    </ListGroup>
   );
 }

@@ -15,7 +15,6 @@ import {
   EmptyState,
   ScreenHeader,
   ScreenShell,
-  Stack,
   Text,
   useToast,
 } from '@/src/design/components';
@@ -271,20 +270,16 @@ function SavedScreen() {
           {load.status === 'loading' ? (
             <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
           ) : (
-            <Stack gap={4} style={{ alignItems: 'center' }}>
-              <Text variant="callout" tone="secondary" align="center">
-                {load.message}
-              </Text>
-              <Button
-                label={t('explore.retry')}
-                variant="secondary"
-                size="md"
-                onPress={() => {
+            <EmptyState
+              message={load.message}
+              action={{
+                label: t('explore.retry'),
+                onPress: () => {
                   setLoad({ status: 'loading' });
                   void refresh();
-                }}
-              />
-            </Stack>
+                },
+              }}
+            />
           )}
         </View>
       </ScreenShell>
@@ -342,7 +337,7 @@ function RowGap() {
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space[6] },
+  center: { flex: 1, justifyContent: 'center', padding: space[4] },
   headerOnly: { paddingHorizontal: space[4], paddingTop: space[2], gap: space[4] },
   listHeader: { gap: space[4], marginBottom: space[2] },
   content: { paddingHorizontal: space[4], paddingTop: space[2], paddingBottom: space[16] },

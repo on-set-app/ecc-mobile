@@ -23,7 +23,7 @@ import { matchesQuery } from '@/src/lib/role-tile';
 import { rememberApplications } from '@/src/screens/my-application/application-cache';
 import {
   ApplicationRows,
-  InvitationCard,
+  InvitationRows,
   useDeclineInvitation,
 } from '@/src/screens/my-application/rows';
 import type { ApplicationView } from '@/src/shared/dto/application';
@@ -182,17 +182,11 @@ function InvitedList({ query, lang, onInvitationCount, ...scroll }: ListProps) {
       ) : items.length === 0 ? (
         <NoRows query={query} message={t('applications.invitationsEmptyHint')} />
       ) : (
-        <View style={{ gap: space[3] }}>
-          {items.map((invite) => (
-            <InvitationCard
-              key={invite.id}
-              invite={invite}
-              lang={lang}
-              onViewRole={(roleId) => router.push({ pathname: '/roles/[id]', params: { id: roleId } } as never)}
-              onDecline={onDecline}
-            />
-          ))}
-        </View>
+        <InvitationRows
+          invites={items}
+          onViewRole={(roleId) => router.push({ pathname: '/roles/[id]', params: { id: roleId } } as never)}
+          onDecline={onDecline}
+        />
       )}
     </SegmentScroll>
   );
@@ -215,7 +209,6 @@ function AppliedList({ query, lang, ...scroll }: ListProps) {
       ) : (
         <ApplicationRows
           apps={items}
-          lang={lang}
           onOpen={(app) => {
             rememberApplications([app]);
             router.push({ pathname: '/my-applications/[id]', params: { id: app.id } });

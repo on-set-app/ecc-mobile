@@ -6,10 +6,12 @@ import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import {
   Button,
   DisclosureChevron,
-  FloatingActionBar,
+  EmptyState,
   Hero,
   ListGroup,
   ListRow,
+  Notice,
+  RoundButton,
   ScreenHeader,
   Section,
   Stack,
@@ -17,23 +19,19 @@ import {
   Tag,
   Text,
   useConfirmSheet,
-  useFloatingActionBarInset,
   useToast,
-  type FloatingActionPrimary,
-  type FloatingActionSecondary,
 } from '@/src/design/components';
 import { BookmarkGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, size, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
-import { withdrawApplication } from '@/src/lib/application-client';
+import { numberRange } from '@/src/lib/bidi';
 import { formatDay } from '@/src/lib/date-format';
-import { roleDetailActions, roleMatchNote, shootFact, shootFactLine } from '@/src/lib/detail-layout';
-import { visibleMatchTier } from '@/src/lib/discover-chips';
+import { roleDetailActions, shootFact, shootFactLine } from '@/src/lib/detail-layout';
 import { getOpenRole, saveRole, unsaveRole } from '@/src/lib/discovery-client';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
 import { roleFitMismatches, talentFactsOf, type RoleFitMismatch } from '@/src/lib/role-fit';
-import { formatLookRange } from '@/src/lib/role-look';
+import { formatLookRange, lookSummaryParts } from '@/src/lib/role-look';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import { cityLabel, locationLabel } from '@/src/lib/location-labels';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
@@ -48,7 +46,6 @@ import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { DetailShell } from '@/src/screens/detail/DetailShell';
 import { ProducerTrustRow } from '@/src/screens/detail/ProducerTrustRow';
-import { RoleRequirements } from '@/src/screens/search/RoleRequirements';
 import type { ProducerPublicProfile } from '@/src/shared/dto/credits';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import { formatEgp, payDisplayOf } from '@/src/lib/pay-display';
@@ -61,13 +58,15 @@ import { useProjectTypeDisplay } from '@/src/store/project-types';
 // GET /v1/discover/roles/:id returns the role with its project joined.
 // `projectId` in the route is accepted for old links and ignored.
 //
-// Back and "Role details" drawn in the page; the project's cover when it has
-// one; the lead card (the talent type, the role, the project as a link to
-// its page, the project type and city, the match and apply-by line); then
-// "Casting brief" (the description and the deciding facts: where, when,
-// the fee, the deadline), "Who they want", "What to submit" and "Project
-// owner". The floating bar holds Save and the one amber Apply, or an inert
-// label once applied, ended or closed (src/lib/detail-layout.ts).
+// The design's page: Back, "Role details" and the round Save bookmark; the
+// project's cover as a banner; the talent type chip, the role as the large
+// title, the project (a link to its page) and "type · city · dates"; then
+// "Casting brief" (one card: the description and the deciding facts:
+// playing age, the look asked for, where, when, the fee, the deadline),
+// "What to submit", "Project owner", the amber note and, in the page, the
+// one action: Apply, View application once applied, or a disabled label
+// once ended or closed (src/lib/detail-layout.ts). Withdraw lives on the
+// application's own page.
 //
 // Apply checks the role against the talent's own profile first (a speed
 // bump, never a gate), then pushes the apply screen (roles/[id]/apply).
@@ -75,6 +74,8 @@ import { useProjectTypeDisplay } from '@/src/store/project-types';
 
 /** How long a tap on Apply blocks a second one if the push does not land. */
 const APPLY_GUARD_MS = 1000;
+/** The cover banner's height (the design's 210 pt). */
+const BANNER_HEIGHT = 210;
 /** Press feedback on the project link (a text row, not a filled card). */
 const PRESSED_OPACITY = 0.6;
 
@@ -107,7 +108,6 @@ function RoleDetailScreen() {
   }>();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
-  const barInset = useFloatingActionBarInset();
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   // ON-SET Phase 7: the trust card is fetched separately rather than
@@ -117,7 +117,6 @@ function RoleDetailScreen() {
   // deliberately opened is the cheaper trade.
   const [producer, setProducer] = useState<ProducerPublicProfile | null>(null);
   const [saving, setSaving] = useState(false);
-  const [withdrawing, setWithdrawing] = useState(false);
   // Q1 (T-20): the talent's own facts, so the app can say "this role asked
   // for something you are not" BEFORE the apply screen. Best-effort and
   // nullable — a profile that fails to load costs a warning, never the
@@ -355,44 +354,10 @@ function RoleDetailScreen() {
     focused,
   ]);
 
-  // T-21 — withdrawing is destructive and irreversible (the unique
-  // (role, talent) pair blocks a re-apply), so it goes through the ON-SET
-  // confirm sheet rather than firing on the first tap.
-  const onWithdraw = () => {
-    if (!applicationId || withdrawing) return;
-    confirmSheet.show({
-      title: t('applications.withdrawConfirmTitle'),
-      message: t('applications.withdrawConfirmBody'),
-      cancelLabel: t('common.cancel'),
-      actions: [
-        {
-          label: t('applications.withdrawCta'),
-          variant: 'destructive',
-          onPress: () => {
-            void (async () => {
-              setWithdrawing(true);
-              try {
-                await withdrawApplication(applicationId);
-                toast.showSuccess(t('applications.withdrawSuccess'));
-                // Back to the applications list, which refetches on focus.
-                safeBack(router, '/my-applications');
-              } catch (err) {
-                toast.showError(
-                  apiErrorCopy(err, t, { fallbackKey: 'applications.errors.withdrawFailed' }),
-                );
-              } finally {
-                setWithdrawing(false);
-              }
-            })();
-          },
-        },
-      ],
-    });
-  };
-
   const goBack = () => safeBack(router, '/(tabs)/explore');
 
   const header = <ScreenHeader title={t('roles.detail.title')} onBack={goBack} />;
+
 
   if (load.status === 'loading') {
     return (
@@ -409,19 +374,8 @@ function RoleDetailScreen() {
     return (
       <DetailShell>
         <View style={{ paddingHorizontal: space[4], paddingTop: space[2] }}>{header}</View>
-        <View
-          style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[5] }}
-          accessibilityLiveRegion="polite"
-        >
-          <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="title3" tone="primary" align="center">
-              {t('roles.errors.title')}
-            </Text>
-            <Text variant="callout" tone="secondary" align="center">
-              {load.message}
-            </Text>
-            <Button label={t('common.back')} variant="secondary" size="md" onPress={goBack} />
-          </Stack>
+        <View style={{ paddingHorizontal: space[4], paddingTop: space[4] }}>
+          <EmptyState message={load.message} action={{ label: t('common.back'), onPress: goBack }} />
         </View>
       </DetailShell>
     );
@@ -429,17 +383,11 @@ function RoleDetailScreen() {
 
   const { role } = load;
   const project = role.project;
-  const matchTier = visibleMatchTier(role.matchPct, {
-    genderMismatch: mismatches.some((m) => m.kind === 'gender'),
-  });
   // Q1 (T-18): the discovery endpoint's "open" filter is `closedAt: null`
   // and nothing else, so a call whose shoot finished in June is still
-  // served in September — and used to be served with "Apply for this role"
-  // under it. Applying to a shoot that has happened wastes the talent's
-  // time and puts a dead row in the producer's inbox. Anything else the
-  // server considers non-open would also land here.
-  // One gate for the Apply button and the intent=apply auto-start
-  // (role-apply-gate): applied, shoot ended, deadline passed, or open.
+  // served in September. One gate for the Apply button and the intent=apply
+  // auto-start (role-apply-gate): applied, shoot ended, deadline passed, or
+  // open.
   const applyState = roleApplyState({
     myApplicationStatus: role.myApplicationStatus,
     shootEnd: project.shootEnd,
@@ -450,19 +398,19 @@ function RoleDetailScreen() {
     myApplicationStatus: role.myApplicationStatus,
     applicationId,
   });
-  const matchNote = roleMatchNote({
-    applyState,
-    tier: matchTier,
-    applyDeadline: project.applyDeadline,
-  });
 
-  // The deciding facts, once, under the brief.
+  // The deciding facts, once, in the brief card.
   const shoot = shootFact(project, lang);
   const placeText = locationLabel(project.city, project.governorate, lang);
   const city = project.city?.trim();
-  const metaLine = [describeType(project).label, city ? cityLabel(city, lang) : null]
+  // "Drama · Cairo · February": type, city, the shoot dates.
+  const metaLine = [describeType(project).label, city ? cityLabel(city, lang) : null, shoot?.span ?? null]
     .filter(Boolean)
     .join(' · ');
+  const playingAge =
+    role.ageMin !== null || role.ageMax !== null ? formatAgeRange(role.ageMin, role.ageMax, t) : null;
+  // "170–185 cm · up to 85 kg": only when the role asks for a look.
+  const look = lookSummaryParts(role, t).join(' · ');
 
   // `from=role`: the project page may come back here (with the apply intent)
   // instead of pushing a second copy of this role.
@@ -478,154 +426,120 @@ function RoleDetailScreen() {
       params: { id: project.producer.id },
     } as never);
 
-  const statusLabel = role.myApplicationStatus
-    ? t(`applications.status.${role.myApplicationStatus}`, { defaultValue: role.myApplicationStatus })
-    : '';
-  // The floating bar's primary: Apply while open; otherwise an inert label
-  // that says why (applied with its status, shoot over, applications closed).
-  const primary: FloatingActionPrimary =
-    actions.primary === 'apply'
-      ? {
-          label: t('applications.applyCta'),
-          accessibilityHint: t('roles.detail.freeToApply'),
-          onPress: onApplyPressed,
-        }
-      : actions.primary === 'applied'
-        ? {
-            label: `${t('applications.alreadyAppliedLabel')} · ${statusLabel}`,
-            done: true,
-            onPress: () => undefined,
-          }
-        : {
-            label: actions.primary === 'ended' ? t('search.endedTitle') : t('roles.detail.closedTitle'),
-            disabled: true,
-            onPress: () => undefined,
-          };
-  const saveItem: FloatingActionSecondary = {
-    key: 'save',
-    accessibilityLabel: role.savedByMe ? t('search.saved.remove') : t('search.saved.add'),
-    selected: role.savedByMe,
-    onPress: () => void onToggleSave(),
-    icon: ({ color, selected }) => <BookmarkGlyph size={size.iconLg} color={color} filled={selected} />,
-  };
+  // Once applied, the button opens the application (its timeline holds
+  // Withdraw); the list hands its id over, else the list itself opens.
+  const openApplication = () =>
+    applicationId
+      ? router.push({ pathname: '/my-applications/[id]', params: { id: applicationId } } as never)
+      : router.push('/my-applications' as never);
+
+  const savedLabel = role.savedByMe ? t('search.saved.remove') : t('search.saved.add');
 
   return (
-    <DetailShell dock={<FloatingActionBar primary={primary} secondary={[saveItem]} />}>
+    <DetailShell>
       <ScrollView
-        scrollIndicatorInsets={barInset.scrollIndicatorInsets}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],
-          paddingBottom: barInset.contentPadding,
-          gap: space[4],
+          paddingBottom: space[12],
+          gap: space[6],
         }}
       >
-        {header}
+        {/* Back, the title, and Save as the round bookmark (the design's
+            header): saving is a toggle, never the page's action. */}
+        <ScreenHeader
+          title={t('roles.detail.title')}
+          onBack={goBack}
+          actions={
+            <RoundButton
+              accessibilityLabel={savedLabel}
+              accessibilityState={{ selected: role.savedByMe, busy: saving }}
+              onPress={() => void onToggleSave()}
+            >
+              {({ color }) => <BookmarkGlyph size={size.icon} color={color} filled={role.savedByMe} />}
+            </RoundButton>
+          }
+        />
 
-        {project.coverUrl ? (
-          <Hero source={{ uri: project.coverUrl }} accessibilityLabel={project.title} />
-        ) : null}
-
-        {/* The lead card: the talent type, the role, its project, the match. */}
-        <Surface padding={4} style={{ gap: space[3] }}>
+        {/* The banner, the talent type, the role, its project, the line. */}
+        <Stack gap={3}>
+          {project.coverUrl ? (
+            <Hero source={{ uri: project.coverUrl }} accessibilityLabel={project.title} height={BANNER_HEIGHT} />
+          ) : null}
           <Tag
             label={talentCategoryLabel(t, role.category)}
             tone="accent"
             alignSelf="flex-start"
           />
-          <View style={{ gap: space[1] }}>
-            <Text variant="title1" accessibilityRole="header" uiDirection>
-              {role.title}
+          <Text variant="largeTitle" accessibilityRole="header" uiDirection>
+            {role.title}
+          </Text>
+          {/* The project name opens the project page with every role on it. */}
+          <Pressable
+            onPress={openProject}
+            accessibilityRole="link"
+            accessibilityLabel={t('roles.project.openA11y', { title: project.title })}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: space[1],
+              minHeight: MIN_TOUCH_TARGET,
+              opacity: pressed ? PRESSED_OPACITY : 1,
+            })}
+          >
+            <Text variant="headline" numberOfLines={2} uiDirection style={{ flexShrink: 1 }}>
+              {project.title}
             </Text>
-            {/* The project name links to the project page with every role on it. */}
-            <Pressable
-              onPress={openProject}
-              accessibilityRole="link"
-              accessibilityLabel={t('roles.project.openA11y', { title: project.title })}
-              style={({ pressed }) => ({
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: space[2],
-                minHeight: MIN_TOUCH_TARGET,
-                opacity: pressed ? PRESSED_OPACITY : 1,
-              })}
-            >
-              <Text variant="headline" tone="secondary" numberOfLines={2} uiDirection style={{ flexShrink: 1 }}>
-                {project.title}
-              </Text>
-              <DisclosureChevron />
-            </Pressable>
-            {metaLine ? (
-              <Text variant="subhead" tone="secondary" uiDirection>
-                {metaLine}
-              </Text>
-            ) : null}
-          </View>
-          {matchNote ? (
-            <View style={{ gap: space[1] }}>
-              {matchNote.tier ? (
-                <Text variant="headline" tone={matchNote.tier === 'STRONG' ? 'accent' : 'secondary'}>
-                  {matchNote.tier === 'STRONG' ? t('search.match.strong') : t('search.match.good')}
-                </Text>
-              ) : null}
-              {matchNote.applyBy ? (
-                <Text variant="callout" tone="secondary">
-                  {t('search.deadline.applyBy', { date: formatDay(matchNote.applyBy, lang) })}
-                </Text>
-              ) : null}
-            </View>
+            <DisclosureChevron />
+          </Pressable>
+          {metaLine ? (
+            <Text variant="callout" tone="secondary" uiDirection>
+              {metaLine}
+            </Text>
           ) : null}
-          {/* Ended or closed: the bar names it; the reason reads here. */}
+          {/* Ended or closed: the button names it; the reason reads here. */}
           {actions.primary === 'ended' || actions.primary === 'closed' ? (
             <Text variant="callout" tone="secondary">
               {actions.primary === 'ended' ? t('search.endedBody') : t('roles.detail.closedBody')}
             </Text>
           ) : null}
-        </Surface>
+        </Stack>
 
-        {/* Withdraw is offered only while the application is still live and
-            only when the list handed us its id. Destructive, so a row in
-            the page, never in the floating bar. */}
-        {actions.canWithdraw ? (
-          <ListGroup>
-            <ListRow
-              title={t('applications.withdrawCta')}
-              tone="danger"
-              chevron={false}
-              disabled={withdrawing}
-              onPress={onWithdraw}
-            />
-          </ListGroup>
-        ) : null}
-
+        {/* One card: the brief, then the facts that decide. */}
         <Section title={t('roles.detail.brief')}>
-          {role.description ? (
-            <Surface padding={4}>
-              <Text variant="body" uiDirection>
-                {role.description}
-              </Text>
-            </Surface>
-          ) : null}
           <ListGroup>
+            {role.description ? (
+              <View key="brief" style={{ paddingHorizontal: space[4], paddingVertical: space[4] }}>
+                <Text variant="body" uiDirection>
+                  {role.description}
+                </Text>
+              </View>
+            ) : null}
+            {playingAge ? (
+              <ListRow key="age" kind="fact" title={t('roles.detail.playingAge')} value={playingAge} />
+            ) : null}
+            {look ? <ListRow key="look" kind="fact" title={t('roles.req.look')} value={look} /> : null}
             {placeText ? (
-              <ListRow kind="fact" title={t('offerCard.whereLabel')} value={placeText} />
+              <ListRow key="where" kind="fact" title={t('roles.detail.location')} value={placeText} />
             ) : null}
             {shoot ? (
-              <ListRow kind="fact" title={t('bookings.shootDatesLabel')} value={shootFactLine(shoot, t)} />
+              <ListRow
+                key="shoot"
+                kind="fact"
+                title={t('bookings.shootDatesLabel')}
+                value={shootFactLine(shoot, t)}
+              />
             ) : null}
-            <ListRow kind="fact" title={t('bookings.payLabel')} value={payLabel(role, lang, t)} />
+            <ListRow key="pay" kind="fact" title={t('roles.detail.compensation')} value={payLabel(role, lang, t)} />
             {project.applyDeadline ? (
               <ListRow
+                key="deadline"
                 kind="fact"
                 title={t('roles.detail.deadline')}
                 value={formatDay(project.applyDeadline, lang)}
               />
             ) : null}
           </ListGroup>
-        </Section>
-
-        <Section title={t('roles.detail.whoTheyWant')}>
-          <RoleRequirements role={role} lang={lang} />
         </Section>
 
         <Section title={t('roles.detail.whatToSubmit')}>
@@ -643,22 +557,47 @@ function RoleDetailScreen() {
           />
         </Section>
 
-        <View style={{ gap: space[2], paddingHorizontal: space[1] }}>
-          <Text variant="footnote" tone="secondary">
-            {t('roles.detail.payNote')}
-          </Text>
-          {producer?.paidOnTimePct != null ? (
-            <Text variant="footnote" tone="secondary">
-              {t('roles.detail.paidOnTimeNote')}
-            </Text>
-          ) : null}
-          <Text variant="footnote" tone="secondary">
-            {actions.primary === 'apply' ? t('roles.project.footnote') : t('roles.detail.addressNote')}
-          </Text>
-        </View>
+        {/* The closing note, then the page's one action, in the page. */}
+        <Stack gap={3}>
+          <Notice message={t('roles.detail.payNote')} />
+          {actions.primary === 'apply' ? (
+            <Button
+              label={t('roles.detail.applyCta')}
+              accessibilityHint={t('roles.detail.freeToApply')}
+              variant="primary"
+              fullWidth
+              onPress={onApplyPressed}
+            />
+          ) : actions.primary === 'applied' ? (
+            <Button
+              label={t('roles.detail.viewApplication')}
+              variant="primary"
+              fullWidth
+              onPress={openApplication}
+            />
+          ) : (
+            <Button
+              label={actions.primary === 'ended' ? t('search.endedTitle') : t('roles.detail.closedTitle')}
+              variant="primary"
+              fullWidth
+              disabled
+              onPress={() => undefined}
+            />
+          )}
+        </Stack>
       </ScrollView>
     </DetailShell>
   );
+}
+
+function formatAgeRange(
+  min: number | null,
+  max: number | null,
+  t: (key: string, opts?: Record<string, unknown>) => string,
+): string {
+  if (min !== null && max !== null) return numberRange(min, max);
+  if (min !== null) return t('roles.req.ageFrom', { age: min });
+  return t('roles.req.ageUpTo', { age: max });
 }
 
 /** The fee as text the producer wrote, or the localised pay status. */

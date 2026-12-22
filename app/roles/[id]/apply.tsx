@@ -5,9 +5,11 @@ import { ActivityIndicator, View } from 'react-native';
 
 import {
   Button,
+  EmptyState,
   Input,
   KeyboardAvoider,
   KeyboardScrollView,
+  Notice,
   ScreenHeader,
   Section,
   Surface,
@@ -39,13 +41,15 @@ import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 // =============================================================================
 // Apply to role — pushed from the role page once its fit check is past.
 // The role it is for, a clash with the talent's calendar (a warning, never
-// a block), the optional message (≤ 500 characters), the privacy line, the
-// two stored ticks (contract B5) and Submit application, which waits for
-// both. Sent → the confirmation (roles/[id]/applied), which
+// a block), the optional message (≤ 500 characters), the two stored ticks
+// (contract B5), Submit application, which waits for both, and the privacy
+// note under it, as the design orders them. Sent → the confirmation (roles/[id]/applied), which
 // replaces this screen so Back returns to the role.
 // =============================================================================
 
 const NOTE_MAX = 500;
+/** The character count shows from here on. */
+const NOTE_COUNT_FROM = 400;
 
 type Load =
   | { status: 'loading' }
@@ -145,12 +149,7 @@ function ApplyScreen() {
               <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
             </View>
           ) : load.status === 'error' ? (
-            <View style={{ gap: space[4], alignItems: 'center', paddingVertical: space[8] }}>
-              <Text variant="callout" tone="secondary" align="center" accessibilityLiveRegion="polite">
-                {load.message}
-              </Text>
-              <Button label={t('common.back')} variant="secondary" size="md" onPress={goBack} />
-            </View>
+            <EmptyState message={load.message} action={{ label: t('common.back'), onPress: goBack }} />
           ) : roleApplyState({
               myApplicationStatus: load.role.myApplicationStatus,
               shootEnd: load.role.project.shootEnd,
@@ -158,12 +157,7 @@ function ApplyScreen() {
             }) !== 'open' ? (
             // Applied already, shoot over or deadline passed (an old link, or
             // the role changed since the role page was read): nothing to send.
-            <View style={{ gap: space[4], alignItems: 'center', paddingVertical: space[8] }}>
-              <Text variant="callout" tone="secondary" align="center" accessibilityLiveRegion="polite">
-                {t('roles.apply.notOpen')}
-              </Text>
-              <Button label={t('common.back')} variant="secondary" size="md" onPress={goBack} />
-            </View>
+            <EmptyState message={t('roles.apply.notOpen')} action={{ label: t('common.back'), onPress: goBack }} />
           ) : (
             <>
               {/* The role this is for, once. */}
@@ -188,16 +182,14 @@ function ApplyScreen() {
                   placeholder={t('applications.notePlaceholder')}
                   textAlignVertical="top"
                   style={{ minHeight: size.textArea }}
-                  helper={t('roles.apply.noteHint')}
                 />
-                <Text variant="footnote" tone="secondary" tabular align="end">
-                  {`${note.length} / ${NOTE_MAX}`}
-                </Text>
+                {/* The count only near the limit, where it matters. */}
+                {note.length >= NOTE_COUNT_FROM ? (
+                  <Text variant="footnote" tone="secondary" tabular align="end">
+                    {`${note.length} / ${NOTE_MAX}`}
+                  </Text>
+                ) : null}
               </Section>
-
-              <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[1] }}>
-                {t('roles.apply.privacyNote')}
-              </Text>
 
               <ConsentTicks ticks={ticks} disabled={submitting} />
 
@@ -211,6 +203,9 @@ function ApplyScreen() {
                 accessibilityHint={ticks.complete ? undefined : t('consents.tickToContinue')}
                 onPress={() => void onSubmit()}
               />
+
+              {/* The closing note, after the button (the design's order). */}
+              <Notice message={t('roles.apply.privacyNote')} />
             </>
           )}
         </KeyboardScrollView>

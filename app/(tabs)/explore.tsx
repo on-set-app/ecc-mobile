@@ -12,13 +12,11 @@ import {
   FlatList,
   type ListRenderItemInfo,
   RefreshControl,
-  ScrollView,
   View,
 } from 'react-native';
 
 import {
   Button,
-  Chip,
   EmptyState,
   KeyboardAvoider,
   RoundButton,
@@ -28,7 +26,6 @@ import {
   Segment,
   Stack,
   Text,
-  useToast,
 } from '@/src/design/components';
 import { BookmarkGlyph, FilterGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
@@ -46,8 +43,6 @@ import { withTalentRoute } from '@/src/lib/route-guard';
 import {
   listOpenRoles,
   listSavedRoles,
-  saveRole,
-  unsaveRole,
 } from '@/src/lib/discovery-client';
 import { RoleTile, TileGridRow } from '@/src/screens/search/RoleTile';
 import { RoleFilterSheet, type RoleFilters } from '@/src/screens/search/RoleFilterSheet';
@@ -62,8 +57,8 @@ import { useProjectTypes } from '@/src/store/project-types';
 // The tab root's header (large title; Saved roles and Filters as round
 // glass buttons), the search field, then All / Invited / Applied:
 //   All      the open roles as tiles in two columns, ranked Best match or
-//            Newest, narrowed by the search text and the filter sheet;
-//            bookmark toggles on each tile.
+//            Newest (picked in the filter sheet), narrowed by the search
+//            text and the filter sheet. Saving a role happens on its page.
 //   Invited  the producers' invitations to apply (RolesSegmentList).
 //   Applied  the roles applied to (RolesSegmentList).
 // My applications and Invitations, the whole lists, sit one step in.
@@ -113,7 +108,6 @@ function SearchScreen() {
   const theme = useTheme(lang);
   const tabBar = useTabBarInset();
   const router = useRouter();
-  const toast = useToast();
 
   const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
 
@@ -136,12 +130,9 @@ function SearchScreen() {
    * changes to trigger the fetch.
    */
   const [reloadKey, setReloadKey] = useState(0);
-  // Saved count for the bookmark's label. Read on focus (Saved can change it),
-  // then kept in step locally as bookmarks toggle.
+  // Saved count for the bookmark's label. Read on focus (Saved and the role
+  // page can change it).
   const [savedCount, setSavedCount] = useState<number | null>(null);
-  // Pending invitations, as the Invited segment last read them (no read of
-  // its own): shown on the Invitations link once known.
-  const [invitationCount, setInvitationCount] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const hasLoadedRef = useRef(false);
@@ -357,47 +348,6 @@ function SearchScreen() {
     [],
   );
 
-  /**
-   * Optimistic bookmark toggle. The list repaints before the request lands
-   * — a bookmark that waits on a round-trip feels broken — and reverts with
-   * a toast if the server disagrees.
-   */
-  const onToggleSave = useCallback(
-    async (role: DiscoverRoleView) => {
-      const next = !role.savedByMe;
-
-      setSavedCount((c) => (c === null ? c : Math.max(0, c + (next ? 1 : -1))));
-      setLoad((prev) => {
-        if (prev.status !== 'ready') return prev;
-        return {
-          ...prev,
-          items: prev.items.map((i) =>
-            i.id === role.id ? { ...i, savedByMe: next } : i,
-          ),
-        };
-      });
-
-      try {
-        await (next ? saveRole(role.id) : unsaveRole(role.id));
-      } catch (err) {
-        setSavedCount((c) => (c === null ? c : Math.max(0, c + (next ? -1 : 1))));
-        setLoad((prev) => {
-          if (prev.status !== 'ready') return prev;
-          return {
-            ...prev,
-            items: prev.items.map((i) =>
-              i.id === role.id ? { ...i, savedByMe: !next } : i,
-            ),
-          };
-        });
-        toast.showError(
-          apiErrorCopy(err, t, { fallbackKey: 'search.saved.error' }),
-        );
-      }
-    },
-    [toast, t],
-  );
-
   const pairs = useMemo(() => (load.status === 'ready' ? inPairs(load.items) : []), [load]);
 
   const openRole = useCallback(
@@ -417,26 +367,12 @@ function SearchScreen() {
             key={role.id}
             role={role}
             lang={lang}
-            onToggleSave={onToggleSave}
             onPress={() => openRole(role)}
           />
         ))}
       </TileGridRow>
     ),
-    [lang, openRole, onToggleSave],
-  );
-
-  const sortChip = (value: DiscoverSort, label: string) => (
-    <Chip
-      label={label}
-      selected={sort === value}
-      size="sm"
-      onPress={() => {
-        if (sort === value) return;
-        setSort(value);
-        restart();
-      }}
-    />
+    [lang, openRole],
   );
 
   const savedLabel =
@@ -520,33 +456,20 @@ function SearchScreen() {
       {/* The talent's applications and invitations, whole, one step in. */}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <Button
-          label={t('applications.myTitle')}
+          label={t('search.myApplicationsLink')}
+          accessibilityLabel={t('applications.myTitle')}
           variant="ghost"
           size="sm"
           onPress={() => router.push('/my-applications' as never)}
         />
         <Button
-          label={
-            invitationCount ? `${t('invitations.title')} · ${invitationCount}` : t('invitations.title')
-          }
+          label={t('invitations.title')}
           variant="ghost"
           size="sm"
           onPress={() => router.push('/invitations' as never)}
         />
       </View>
 
-      {/* The order of the grid. */}
-      {segment === 'all' ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ marginHorizontal: -space[4] }}
-          contentContainerStyle={{ paddingHorizontal: space[4], gap: space[2] }}
-        >
-          {sortChip('MATCH', t('search.sort.match'))}
-          {sortChip('NEWEST', t('search.sort.newest'))}
-        </ScrollView>
-      ) : null}
     </Stack>
   );
 
@@ -554,10 +477,12 @@ function SearchScreen() {
     <RoleFilterSheet
       visible={filtersOpen}
       initial={filters}
+      initialSort={sort}
       onCancel={() => setFiltersOpen(false)}
-      onApply={(next) => {
+      onApply={(next, nextSort) => {
         setFiltersOpen(false);
         setFilters(next);
+        setSort(nextSort);
         restart();
       }}
     />
@@ -580,7 +505,6 @@ function SearchScreen() {
           header={header}
           contentContainerStyle={contentStyle}
           scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
-          onInvitationCount={setInvitationCount}
         />
         {filterSheet}
       </ScreenShell>

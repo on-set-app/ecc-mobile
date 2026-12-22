@@ -1,22 +1,24 @@
 import { useTranslation } from 'react-i18next';
 import { Linking, View } from 'react-native';
 
+import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
   Button,
   ListGroup,
   ListRow,
+  Notice,
   RatingStars,
   Section,
   Surface,
   Tag,
   Text,
   useToast,
-  VerifiedMark,
 } from '@/src/design/components';
 import { bookingStatusTone } from '@/src/design/status-tones';
+import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { isolate, ltrIsolate } from '@/src/lib/bidi';
-import { bookingClosedNoteKey, bookingHeadlineKey } from '@/src/lib/booking-closed';
+import { bookingClosedNoteKey } from '@/src/lib/booking-closed';
 import { bookingDates, bookingFee, bookingPlace, bookingReference } from '@/src/lib/booking-facts';
 import { shouldShowScheduleCheck } from '@/src/lib/conflict';
 import { calendarDayToLocalDate } from '@/src/lib/apply-deadline';
@@ -30,33 +32,33 @@ import type { BookingRatingsView, RatingView } from '@/src/shared/dto/rating';
 import { BookingStatuses, Roles, type BookingStatus } from '@/src/shared/enums';
 
 // =============================================================================
-// The talent's side of a booking, under the page's header.
+// The talent's side of a booking, under the page's header, as the design
+// draws "Offer details" and "Shoot details".
 //
-// An offer (ISSUED): the offer tag, the role and project, who sent it; a
-// clash with the talent's calendar; the terms as rows (shoot, where, the
-// fee); the producer's note; the line that ON-SET does not handle money or
-// contracts; then Discuss terms (the chat, when there is one) and Decline
-// offer. Accept offer is the amber primary in the page's floating bar.
+// An offer (ISSUED): one card (the Pending chip, "Role in Project", the
+// terms as fact rows: Shoot, Location, Proposed rate, Reply by, Usage
+// rights); a clash with the talent's calendar; the producer's note; then
+// "Confirm the terms": the amber note (ON-SET does not handle money or
+// contracts) and the answers in the page: Accept offer (the confirm sheet),
+// Discuss terms (the chat, when there is one) and Decline offer.
 //
-// A booking (ACCEPTED, COMPLETED): the booked tag, then the shoot as rows
-// (date, where, role, contact, the reference) and the producer's phone, a call button, only
-// while the server sends it (accepted, no block). Then Message producer, the
+// A booking (ACCEPTED, COMPLETED): one card (the status chip, the project,
+// Date, Location (the street address once revealed, else the city and who
+// shares it), Role, Contact and the producer's phone, a call row, only
+// while the server sends it); the producer's note as "Preparation"; then
+// Confirm attendance, Message producer and Mark shoot complete; the
 // paid-on-time question, the ratings, and "Review your experience" once the
-// shoot is complete and the talent has not reviewed it yet.
+// shoot is complete and the talent has not reviewed it yet. Marking it done
+// does not unlock rating: that still waits for the producer's complete (or
+// the auto-complete).
 //
-// B8: an offer can carry a reply-by day (a fact row; once the day has passed
-// it says so quietly, and Accept and Decline still work) and usage rights,
-// shown in full under the terms on every status. On an accepted booking the
-// talent can confirm attendance and, once the last shoot day is over, mark
-// the shoot done; each, once done, is a dated line in the history. Marking
-// it done does not unlock rating: that still waits for the producer's
-// complete (or the auto-complete).
-//
-// Declined or cancelled offers keep the lead card and the terms, read-only,
-// with the decline or cancellation reason under them.
+// Every status ends with the record (when each thing happened, and the
+// reference). Declined or cancelled offers keep the card read-only, with
+// the decline or cancellation reason under it.
 // =============================================================================
 
-const VERIFIED_MARK_SIZE = 14;
+/** The chat glyph on Discuss terms and Message producer. */
+const CHAT_ICON = 18;
 
 /** The tag word for each status, as the talent sees it. */
 const STATUS_WORD: Record<BookingStatus, string> = {
@@ -80,6 +82,8 @@ export function TalentBookingBody({
   closed,
   busy,
   threadId,
+  canAccept,
+  onAccept,
   canDecline,
   onDecline,
   steps,
@@ -97,6 +101,9 @@ export function TalentBookingBody({
   busy: boolean;
   /** The chat with the producer, when one exists. */
   threadId: string | null;
+  /** An open offer the talent can accept (opens the confirm sheet). */
+  canAccept: boolean;
+  onAccept: () => void;
   /** An open offer the talent can still turn down. */
   canDecline: boolean;
   onDecline: () => void;
@@ -113,6 +120,7 @@ export function TalentBookingBody({
 }) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
+  const theme = useTheme();
   const toast = useToast();
 
   const offer = booking.status === BookingStatuses.ISSUED;
@@ -121,6 +129,9 @@ export function TalentBookingBody({
   const producerName = booking.producer?.companyName ?? '';
   const dates = bookingDates(booking, lang, t);
   const place = bookingPlace(booking, lang);
+  // Booked without the street address yet: the city, and who will share it.
+  const placeLine =
+    place && booked && role && !role.addressLine ? `${place} · ${t('bookings.addressFromProducer')}` : place;
   const closedNoteKey = bookingClosedNoteKey(booking, 'TALENT');
   const phone = booked && !closed ? booking.producerPhone ?? null : null;
 
@@ -144,66 +155,66 @@ export function TalentBookingBody({
   const canReview =
     booking.status === BookingStatuses.COMPLETED && !closed && ratings !== null && ratings.mine === null;
 
+  // The card's heading: "Lead in Summer juice ad" on an offer; the project
+  // on a booked shoot (its role is a fact row there).
+  const heading = role
+    ? booked
+      ? role.projectTitle
+      : t('home.offers.roleIn', { role: isolate(role.title), project: isolate(role.projectTitle) })
+    : null;
+  const chatIcon = <IconSymbol name="bubble.left" size={CHAT_ICON} color={theme.text.primary} />;
+  const live = !closed && (offer || booked);
+
   return (
     <>
-      {/* Lead with the answer: the status, the role, who it is with, and one
-          sentence on where it stands. */}
-      <Surface padding={4} style={{ gap: space[3] }}>
-        <Tag
-          label={t(STATUS_WORD[booking.status])}
-          tone={offer ? 'accent' : bookingStatusTone(booking.status)}
-          alignSelf="flex-start"
-        />
-        {role ? (
-          <Text variant="title2" accessibilityRole="header" uiDirection>
-            {`${isolate(role.title)} · ${isolate(role.projectTitle)}`}
-          </Text>
-        ) : null}
-        {producerName ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-            <Text variant="callout" tone="secondary" uiDirection style={{ flexShrink: 1 }}>
-              {producerName}
-            </Text>
-            {booking.producer?.verified ? <VerifiedMark label={t('profile.verified')} size={VERIFIED_MARK_SIZE} /> : null}
-          </View>
-        ) : null}
-        <Text variant="callout" tone="secondary">
-          {t(bookingHeadlineKey(booking, 'TALENT'), { name: isolate(producerName) })}
-        </Text>
-      </Surface>
-
-      {/* The schedule check, where the talent commits; a clash informs, it
-          never blocks Accept. The server sends it on an ISSUED offer only. */}
-      {!closed && shouldShowScheduleCheck(booking.status, Roles.TALENT) ? (
-        <ConflictNotice conflict={booking.conflict} showClear />
-      ) : null}
-
+      {/* One card: the status chip, the heading, the terms as fact rows. */}
       <ListGroup>
+        <View key="lead" style={{ gap: space[3], paddingHorizontal: space[4], paddingTop: space[4], paddingBottom: space[2] }}>
+          <Tag
+            label={offer ? t('bookings.talentPending') : t(STATUS_WORD[booking.status])}
+            tone={offer ? 'accent' : bookingStatusTone(booking.status)}
+            alignSelf="flex-start"
+          />
+          {heading ? (
+            <Text variant="title2" accessibilityRole="header" uiDirection>
+              {heading}
+            </Text>
+          ) : null}
+        </View>
         {dates ? (
-          <ListRow kind="fact" icon="calendar" title={booked ? t('bookings.dateLabel') : t('bookings.shootLabel')} value={dates} />
+          <ListRow key="dates" kind="fact" title={booked ? t('bookings.dateLabel') : t('bookings.shootLabel')} value={dates} />
         ) : null}
-        {place ? <ListRow kind="fact" icon="mappin" title={t('offerCard.whereLabel')} value={place} /> : null}
-        {booked && role ? (
-          <ListRow kind="fact" icon="person.fill" title={t('bookings.roleLabel')} value={role.title} />
+        {placeLine ? <ListRow key="place" kind="fact" title={t('roles.detail.location')} value={placeLine} /> : null}
+        {booked && role ? <ListRow key="role" kind="fact" title={t('bookings.roleLabel')} value={role.title} /> : null}
+        {!booked ? (
+          <ListRow
+            key="fee"
+            kind="fact"
+            title={offer ? t('bookings.rateLabel') : t('bookings.payLabel')}
+            value={bookingFee(booking, lang, t)}
+          />
         ) : null}
-        <ListRow kind="fact" icon="banknote" title={offer ? t('bookings.rateLabel') : t('bookings.payLabel')} value={bookingFee(booking, lang, t)} />
         {replyBy ? (
           <ReplyByRow
+            key="replyBy"
             day={formatDayYear(calendarDayToLocalDate(replyBy), lang)}
             passedNote={booking.replyByPassed ? t('bookings.replyByPassedTalent') : null}
           />
         ) : null}
-        {booked && producerName ? (
-          <ListRow kind="fact" icon="building.2" title={t('bookings.contactLabel')} value={producerName} />
+        {!booked ? (
+          booking.usageTerms ? (
+            // The producer's own words can be long: they read under the label.
+            <ListRow key="usage" kind="fact" title={t('bookings.usageTermsLabel')} subtitle={isolate(booking.usageTerms)} />
+          ) : (
+            <ListRow key="usage" kind="fact" title={t('bookings.usageTermsLabel')} value={t('bookings.usageDiscuss')} />
+          )
         ) : null}
-        <ListRow
-          kind="fact"
-          icon="number"
-          title={t('bookings.referenceLabel')}
-          value={bookingReference(booking.id)}
-        />
+        {booked && producerName ? (
+          <ListRow key="contact" kind="fact" title={t('bookings.contactLabel')} value={producerName} />
+        ) : null}
         {phone ? (
           <ListRow
+            key="phone"
             icon="phone"
             title={t('bookings.callProducer')}
             value={ltrIsolate(phone)}
@@ -218,16 +229,16 @@ export function TalentBookingBody({
         ) : null}
       </ListGroup>
 
-      {booking.usageTerms ? (
-        <Section title={t('bookings.usageTermsLabel')}>
-          <Surface padding={4}>
-            <Text variant="callout">{isolate(booking.usageTerms)}</Text>
-          </Surface>
-        </Section>
+      {/* The schedule check, where the talent commits; a clash informs, it
+          never blocks Accept. The server sends it on an ISSUED offer only. */}
+      {!closed && shouldShowScheduleCheck(booking.status, Roles.TALENT) ? (
+        <ConflictNotice conflict={booking.conflict} showClear />
       ) : null}
 
+      {/* The producer's words on the offer: on a booked shoot they are the
+          preparation the design draws. */}
       {booking.note ? (
-        <Section title={t('bookings.noteFromProducer')}>
+        <Section title={booked ? t('bookings.preparation') : t('bookings.noteFromProducer')}>
           <Surface padding={4}>
             <Text variant="callout">{isolate(booking.note)}</Text>
           </Surface>
@@ -251,24 +262,71 @@ export function TalentBookingBody({
         </View>
       ) : null}
 
-      {offer && !closed ? (
-        <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[1] }}>
-          {t('bookings.offerNote')}
-        </Text>
+      {/* An open offer: "Confirm the terms", the note, then the answers in
+          the page: Accept, Discuss terms, Decline. */}
+      {offer && live ? (
+        <Section title={t('bookings.confirmTerms')}>
+          <View style={{ gap: space[3] }}>
+            <Notice message={t('bookings.offerNote')} />
+            {canAccept ? (
+              <Button
+                label={t('offerCard.accept')}
+                variant="primary"
+                size="lg"
+                fullWidth
+                loading={busy}
+                disabled={busy}
+                onPress={onAccept}
+              />
+            ) : null}
+            {threadId ? (
+              <Button
+                label={t('bookings.discussTerms')}
+                variant="secondary"
+                size="lg"
+                fullWidth
+                leadingIcon={chatIcon}
+                onPress={() => onMessage(threadId)}
+              />
+            ) : null}
+            {canDecline ? (
+              <Button
+                label={t('bookings.declineOffer')}
+                variant="destructive"
+                size="lg"
+                fullWidth
+                disabled={busy}
+                onPress={onDecline}
+              />
+            ) : null}
+          </View>
+        </Section>
       ) : null}
 
-      {!closed && (offer || booked) ? (
+      {/* A booked shoot: Confirm attendance leads, then the chat and Mark
+          shoot complete. */}
+      {booked && live && (steps.confirmAttendance || steps.markDone || threadId) ? (
         <View style={{ gap: space[3] }}>
           {steps.confirmAttendance ? (
             <Button
               label={t('bookings.talentSteps.confirmAttendance')}
-              variant="secondary"
+              variant="primary"
               size="lg"
               fullWidth
               loading={pendingStep === 'attendance'}
               disabled={busy}
               accessibilityHint={t('bookings.talentSteps.confirmAttendanceHint')}
               onPress={onConfirmAttendance}
+            />
+          ) : null}
+          {threadId ? (
+            <Button
+              label={t('myApplication.messageProducer')}
+              variant="secondary"
+              size="lg"
+              fullWidth
+              leadingIcon={chatIcon}
+              onPress={() => onMessage(threadId)}
             />
           ) : null}
           {steps.markDone ? (
@@ -281,25 +339,6 @@ export function TalentBookingBody({
               disabled={busy}
               accessibilityHint={t('bookings.talentSteps.markDoneHint')}
               onPress={onMarkDone}
-            />
-          ) : null}
-          {threadId ? (
-            <Button
-              label={offer ? t('bookings.discussTerms') : t('myApplication.messageProducer')}
-              variant="secondary"
-              size="lg"
-              fullWidth
-              onPress={() => onMessage(threadId)}
-            />
-          ) : null}
-          {canDecline ? (
-            <Button
-              label={t('bookings.declineOffer')}
-              variant="destructive"
-              size="lg"
-              fullWidth
-              disabled={busy}
-              onPress={onDecline}
             />
           ) : null}
         </View>
@@ -329,13 +368,17 @@ export function TalentBookingBody({
         </Text>
       ) : null}
 
-      {history.length > 0 ? (
+      {/* The record: when each thing happened, and the reference. */}
+      <Section title={t('bookings.historyTitle')}>
         <ListGroup>
-          {history.map((row) => (
-            <ListRow key={row.key} kind="fact" title={row.label} value={formatDayYear(row.at, lang)} />
-          ))}
+          {[
+            ...history.map((row) => (
+              <ListRow key={row.key} kind="fact" title={row.label} value={formatDayYear(row.at, lang)} />
+            )),
+            <ListRow key="reference" kind="fact" title={t('bookings.referenceLabel')} value={bookingReference(booking.id)} />,
+          ]}
         </ListGroup>
-      ) : null}
+      </Section>
 
       {closedNoteKey ? (
         <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[1] }}>
@@ -358,7 +401,6 @@ function ReplyByRow({ day, passedNote }: { day: string; passedNote: string | nul
   return (
     <ListRow
       kind="fact"
-      icon="clock"
       title={title}
       subtitle={passedNote ?? undefined}
       value={day}

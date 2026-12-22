@@ -108,10 +108,8 @@ import { useSession } from '@/src/store/session';
 // round Back, "Booking details" and the round "…" (Cancel). The ticket is
 // the lead card with the facts (the usage rights among them); Manage
 // booking opens the application; the payment line says the producer pays
-// directly; Mark complete is the amber primary in the floating action bar.
-// For the talent, Accept offer is that primary and Decline offer a
-// destructive button in the page (bookingDetailActions in
-// src/lib/detail-layout.ts).
+// directly; Mark complete is an amber button in the page
+// (bookingDetailActions in src/lib/detail-layout.ts).
 //
 // B8, producer side: the offer's Reply by day while it is open (quietly
 // marked once passed: the talent can still answer) and the talent's own
@@ -119,10 +117,8 @@ import { useSession } from '@/src/store/session';
 // dated steps. Each only when set.
 //
 // The producer's layout: round Back and the round "…" (Cancel) float on
-// top; the ticket is the lead card with the facts; Mark complete is the
-// amber primary in the floating action bar. For the talent, Accept offer is
-// that primary and Decline offer a destructive button in the page
-// (bookingDetailActions in src/lib/detail-layout.ts).
+// top; the ticket is the lead card with the facts; Mark complete is an
+// amber button in the page (bookingDetailActions in src/lib/detail-layout.ts).
 //
 // The talent's side is drawn by TalentBookingBody under "Offer details" or
 // "Shoot details" in the page. Accepting confirms in a sheet, then shows
@@ -606,7 +602,7 @@ function BookingDetailScreen() {
             paddingHorizontal: space[4],
             paddingTop: space[2],
             paddingBottom: space[16],
-            gap: space[4],
+            gap: space[6],
           }}
         >
           <ScreenHeader title={t(talentBookingTitleKey(booking.status))} onBack={goBack} />
@@ -616,6 +612,8 @@ function BookingDetailScreen() {
             closed={closed}
             busy={busy}
             threadId={threadId}
+            canAccept={actions.primary?.action === 'accept'}
+            onAccept={() => setAcceptOpen(true)}
             canDecline={actions.decline}
             onDecline={() => setReasonMode('decline')}
             steps={talentShootSteps({ booking, closed })}
@@ -627,17 +625,6 @@ function BookingDetailScreen() {
             onReview={() => router.push({ pathname: '/bookings/[id]/review', params: { id: booking.id } } as never)}
             onMessage={(thread) => router.push({ pathname: '/threads/[id]', params: { id: thread } } as never)}
           />
-          {primary ? (
-            <Button
-              label={primary.label}
-              variant="primary"
-              size="lg"
-              fullWidth
-              loading={primary.loading}
-              disabled={primary.disabled}
-              onPress={primary.onPress}
-            />
-          ) : null}
         </ScrollView>
         {!closed && booking.status === 'ISSUED' ? (
           <AcceptOfferSheet

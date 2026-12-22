@@ -37,10 +37,7 @@ const SOURCE_DIRS = ['app', 'src', 'components'];
 const DOCK_SCREENS = ['app/profiles/talent/[id]/index.tsx', 'app/applications/[id].tsx'];
 
 /** Screens still to move their action into the page (owned by their own PRs). */
-const MOVING = [
-  'app/roles/[id].tsx',
-  'app/my-applications/[id].tsx',
-];
+const MOVING: readonly string[] = [];
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
