@@ -10,6 +10,7 @@ import { promptAnswer, promptsToShow } from '@/src/lib/talent-prompt-sync';
 import { MODELING_KIND_OPTIONS } from '@/src/lib/talent-types';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import type { ModelingTalentCategory, TalentPrompt } from '@/src/shared/enums';
+import { modelingKindLabel } from '@/src/screens/talent-profile/profile-words';
 
 // =============================================================================
 // One-time prompts on Today (round 4 set 3, B1; SET3-CONTRACT §1.3).
@@ -175,7 +176,7 @@ function PromptCard({
             <Chip
               key={type}
               size="sm"
-              label={t(`wizard.categories.options.${type}`)}
+              label={modelingKindLabel(t, type)}
               selected={chosen.includes(type)}
               disabled={busy !== null}
               onPress={() => toggle(type)}

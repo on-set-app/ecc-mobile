@@ -9,11 +9,17 @@ import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { toLocaleChoice } from '@/src/i18n/direction';
 import { joinList } from '@/src/lib/date-format';
-import { offeredCategories } from '@/src/lib/talent-types';
+import {
+  isCategoryPicked,
+  modelingKindsOffered,
+  offeredCategories,
+  talentCategoryLabel,
+} from '@/src/lib/talent-types';
 import {
   checkWorkTypes,
   toggleWorkType,
   toggleWorkTypeKind,
+  toggleWorkTypeModelingKind,
   workTypeChecklist,
   workTypeGroups,
   workTypesDraft,
@@ -22,15 +28,18 @@ import {
   type WorkTypesDraft,
   type WorkTypesErrors,
 } from '@/src/lib/work-types';
-import type { ProfileTab, TalentCategory } from '@/src/shared/enums';
+import type { ModelingTalentCategory, ProfileTab } from '@/src/shared/enums';
 import { useTalentTypesServer } from '@/src/store/talent-types';
-import { categoryLabel } from '@/src/screens/talent-profile/profile-words';
+import { modelingKindLabel } from '@/src/screens/talent-profile/profile-words';
 
 import { announceFirstError, ProfileFieldEditorFrame, useProfileFieldEditor } from './ProfileFieldEditor';
 
 // =============================================================================
 // Work types (WorkTypes board): Acting, Commercial, Modeling — each a tab
-// producers see, with the kinds inside it. A checked type shows its "ready"
+// producers see, offering the design's 5 (Actor, Commercial Talent, Model;
+// Content Creator and Voice Talent below them). Under Model, on a set-3
+// server, the kind of modeling as an optional detail (the server's
+// MODELING_KIND answer). A checked type shows its "ready"
 // checklist (contract B4) with done / to-do marks; a type checked here but
 // not saved yet shows it after saving (nothing on a server without
 // readiness, where it never would). Content creator and Voice
@@ -53,7 +62,7 @@ const TAB_LABEL_KEYS: Readonly<Record<ProfileTab, string>> = {
 };
 
 function kindLabel(t: TFunction, kind: string): string {
-  return categoryLabel(t, kind as TalentCategory);
+  return talentCategoryLabel(t, kind);
 }
 
 export function WorkTypesEditor() {
@@ -64,6 +73,7 @@ export function WorkTypesEditor() {
   const [errors, setErrors] = useState<WorkTypesErrors | null>(null);
   const profile = editor.load.status === 'ready' ? editor.load.profile : null;
   const groups = workTypeGroups(offeredCategories(server, profile?.categories ?? []));
+  const modelingKinds = modelingKindsOffered(server);
 
   const needKind = t('profile.editors.workTypes.errors.needKind');
   const empty = t('profile.editors.workTypes.errors.empty');
@@ -104,6 +114,8 @@ export function WorkTypesEditor() {
               error={errors?.tabsWithoutKind.includes(group.tab) ? needKind : undefined}
               onToggle={() => change((prev) => toggleWorkType(prev, group))}
               onToggleKind={(kind) => change((prev) => toggleWorkTypeKind(prev, kind))}
+              modelingKinds={group.tab === 'MODELING' ? modelingKinds : []}
+              onToggleModelingKind={(kind) => change((prev) => toggleWorkTypeModelingKind(prev, kind))}
             />
           ))}
           {groups.untabbed.length > 0 ? (
@@ -160,7 +172,7 @@ function KindChips({
           key={kind}
           label={kindLabel(t, kind)}
           size="sm"
-          selected={picked.includes(kind)}
+          selected={isCategoryPicked(picked, kind)}
           onPress={() => onToggle(kind)}
         />
       ))}
@@ -176,6 +188,8 @@ function WorkTypeCard({
   error,
   onToggle,
   onToggleKind,
+  modelingKinds,
+  onToggleModelingKind,
 }: {
   readonly group: WorkTypeGroup;
   readonly draft: WorkTypesDraft;
@@ -185,13 +199,16 @@ function WorkTypeCard({
   readonly error: string | undefined;
   readonly onToggle: () => void;
   readonly onToggleKind: (kind: string) => void;
+  /** The kinds of modeling to offer under Model (none for other tabs). */
+  readonly modelingKinds: readonly ModelingTalentCategory[];
+  readonly onToggleModelingKind: (kind: ModelingTalentCategory) => void;
 }) {
   const { t, i18n } = useTranslation();
   const lang = toLocaleChoice(i18n.language);
   const theme = useTheme();
   const checked = draft.tabs.includes(group.tab);
   const title = t(TAB_LABEL_KEYS[group.tab]);
-  const picked = group.kinds.filter((kind) => draft.categories.includes(kind));
+  const picked = group.kinds.filter((kind) => isCategoryPicked(draft.categories, kind));
   const subtitle = joinList((checked && picked.length > 0 ? picked : group.kinds).map((kind) => kindLabel(t, kind)), lang);
   const status =
     checked && checklist !== null
@@ -246,6 +263,29 @@ function WorkTypeCard({
           <Stack gap={2}>
             <KindChips kinds={group.kinds} picked={draft.categories} onToggle={onToggleKind} />
             {error ? <FieldError message={error} /> : null}
+          </Stack>
+        ) : null}
+        {checked && modelingKinds.length > 0 ? (
+          <Stack gap={2}>
+            <Stack gap={1}>
+              <Text variant="subhead" weight="600">
+                {t('profile.editors.workTypes.modelingKind')}
+              </Text>
+              <Text variant="footnote" tone="secondary">
+                {t('profile.editors.workTypes.modelingKindHint')}
+              </Text>
+            </Stack>
+            <View style={styles.chips}>
+              {modelingKinds.map((kind) => (
+                <Chip
+                  key={kind}
+                  label={modelingKindLabel(t, kind)}
+                  size="sm"
+                  selected={draft.categories.includes(kind)}
+                  onPress={() => onToggleModelingKind(kind)}
+                />
+              ))}
+            </View>
           </Stack>
         ) : null}
         {checked && (checklist !== null || hasReadiness) ? (

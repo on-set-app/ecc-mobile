@@ -30,6 +30,7 @@ import {
 } from './freshness';
 import { LOCATION_PRECISION } from './profile-visibility';
 import { modelKinds, ProfileTabs, type ProfileScreenTab } from './profile-tabs';
+import { displayTalentCategories } from './talent-types';
 
 // =============================================================================
 // Talent profile view model (talent profile phase, M2) — what the profile
@@ -233,10 +234,13 @@ export function shownAge(
 
 /**
  * The types under the name, in the talent's order ("Actor · Commercial
- * talent · Model"). MODEL ("any modeling type") drops out once a specific
- * model kind is there, so the line never says modeling twice.
+ * Talent · Model"), folded to the design's 5 (displayTalentCategories), so
+ * Fashion and Beauty read as one Model and EXTRA as Actor. With the nine,
+ * MODEL ("any modeling type") drops out once a specific model kind is
+ * there, so the line never says modeling twice.
  */
-export function typeLineCategories(categories: readonly TalentCategory[]): TalentCategory[] {
+export function typeLineCategories(stored: readonly TalentCategory[]): TalentCategory[] {
+  const categories = displayTalentCategories(stored);
   const hasKind = categories.some((c) =>
     (MODELING_TALENT_CATEGORIES as readonly TalentCategory[]).includes(c),
   );

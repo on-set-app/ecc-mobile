@@ -26,7 +26,7 @@ import { isGuardianSetupRequired } from '@/src/lib/guardian-minors';
 import type { TalentBasicsDraft } from '@/src/lib/onboarding-progress';
 import { createTalentProfile } from '@/src/lib/talent-client';
 import { buildCreateTalentProfile, talentBasicsReady } from '@/src/lib/talent-setup-form';
-import { SETUP_TALENT_CATEGORIES } from '@/src/lib/talent-types';
+import { SETUP_TALENT_CATEGORIES, displayTalentCategories, offeredCategories } from '@/src/lib/talent-types';
 import { SetupNotice, SetupScreen } from '@/src/screens/setup/SetupParts';
 import { ReferralCodeField } from '@/src/screens/auth/ReferralCodeField';
 import { CreateTalentProfileInput } from '@/src/shared/dto/talent';
@@ -34,6 +34,7 @@ import type { TalentCategory } from '@/src/shared/enums';
 import { categoryLabel } from '@/src/shared/taxonomy/categories';
 import { clearFunnel, getFunnel, patchFunnel } from '@/src/store/funnel';
 import { refreshPublicFeatures } from '@/src/store/public-features';
+import { useTalentTypesServer } from '@/src/store/talent-types';
 import { markProfilePresent } from '@/src/store/session';
 
 import { useProfileReferral } from './useProfileReferral';
@@ -75,6 +76,9 @@ export function CategoriesStep({ basics, onBack, onBasicsIncomplete, onDone }: C
   const scrollRef = useRef<ScrollViewInstance>(null);
   const referral = useProfileReferral(lang, scrollRef);
   const [picked, setPicked] = useState<TalentCategory[]>([]);
+  // The five (SETUP_TALENT_CATEGORIES), narrowed to what an older server
+  // takes (src/lib/talent-types.ts, offeredCategories).
+  const offered = offeredCategories(useTalentTypesServer()).filter((value) => SETUP_TALENT_CATEGORIES.includes(value));
   const [stageName, setStageName] = useState<string | undefined>(undefined);
   const [saving, setSaving] = useState(false);
 
@@ -83,8 +87,10 @@ export function CategoriesStep({ basics, onBack, onBasicsIncomplete, onDone }: C
     void getFunnel().then((funnel) => {
       if (cancelled) return;
       setStageName(funnel.stageName);
-      // Only what this step offers: a pick from an older list is dropped.
-      setPicked(funnel.categories.filter((value) => SETUP_TALENT_CATEGORIES.includes(value)));
+      // Only what this step offers. A draft from an older build may hold a
+      // value the five fold away (FASHION_MODEL → Model, EXTRA → Actor): it is
+      // restored as that row; anything else is dropped.
+      setPicked(displayTalentCategories(funnel.categories).filter((value) => SETUP_TALENT_CATEGORIES.includes(value)));
     });
     return () => {
       cancelled = true;
@@ -176,7 +182,7 @@ export function CategoriesStep({ basics, onBack, onBasicsIncomplete, onDone }: C
       </Text>
       <View ref={form.fieldRef('categories')} collapsable={false} style={{ gap: 6 }}>
         <Surface glass padding={4} accessibilityRole="list">
-          {SETUP_TALENT_CATEGORIES.map((value) => (
+          {offered.map((value) => (
             <TickBox
               key={value}
               label={categoryLabel(value, lang)}

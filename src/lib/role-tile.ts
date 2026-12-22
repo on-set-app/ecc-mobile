@@ -6,6 +6,7 @@ import { isolate } from './bidi';
 import type { DateLang } from './date-format';
 import { deadlineStateOf, deadlineWordingOf, hasShootEnded, matchTierOf } from './discover-chips';
 import { cityLabel } from './location-labels';
+import { talentCategoryLabel } from './talent-types';
 
 // =============================================================================
 // The three lines of a role tile (Today's "Roles for you", the Roles grid,
@@ -45,9 +46,7 @@ export function roleTileText(
   const city = role.project.city?.trim();
   const title = dotted([isolate(role.title), isolate(role.project.title)]);
   const subtitle = dotted([
-    t(`projects.role.categoryOptions.${role.category}`, {
-      defaultValue: role.category,
-    }),
+    talentCategoryLabel(t, role.category),
     city ? cityLabel(city, lang) : null,
   ]);
 
