@@ -211,6 +211,6 @@ export function navScreenParentTab(
   routeName: string,
   role: 'talent' | 'producer',
 ): (typeof TALENT_TAB_ROUTES)[number] | (typeof PRODUCER_TAB_ROUTES)[number] | null {
-  if (!Object.prototype.hasOwnProperty.call(NAV_SCREEN_PARENT_TABS, routeName)) return null;
+  if (!Object.hasOwn(NAV_SCREEN_PARENT_TABS, routeName)) return null;
   return NAV_SCREEN_PARENT_TABS[routeName as keyof typeof NAV_SCREEN_PARENT_TABS][role];
 }
