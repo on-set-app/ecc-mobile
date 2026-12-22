@@ -418,7 +418,8 @@ function RootStack() {
       <Stack.Screen name="plan/index" options={{ animation: 'none' }} />
       <Stack.Screen name="plan/[...rest]" options={{ animation: 'none' }} />
       {/* Read-only trust sheet (P-12) and the notifications primer (A-16). */}
-      <Stack.Screen name="trust-checks" options={{ presentation: 'modal' }} />
+      {/* Retired trust checks page: redirects to a profile, no screen of its own. */}
+      <Stack.Screen name="trust-checks" options={{ animation: 'none' }} />
       <Stack.Screen
         name="notification-primer"
         options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}

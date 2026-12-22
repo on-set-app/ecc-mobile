@@ -3,13 +3,14 @@ import type { TFunction } from 'i18next';
 import { formatCalendarDay } from '@/src/lib/calendar-days';
 import { formatMonthYear, type DateLang } from '@/src/lib/date-format';
 import { SLOT_LABELS } from '@/src/lib/freshness';
-import { governorateLabel } from '@/src/lib/location-labels';
+import { governorateLabel, locationLabel } from '@/src/lib/location-labels';
 import type {
+  AppearanceRow,
   AvailabilityRow,
   LabelledShot,
-  LookPart,
   MeasurementRow,
   ProfileAvailability,
+  TrustRow,
 } from '@/src/lib/profile-view-model';
 import { LOOK_KEY } from '@/src/screens/profile-complete/labels';
 import { valueLabelKey } from '@/src/lib/value-lists';
@@ -76,31 +77,30 @@ export function availabilityLabel(t: TFunction, availability: ProfileAvailabilit
   return t(valueLabelKey('availability', status));
 }
 
-export function monthLabel(lang: DateLang) {
-  return (iso: string) => formatMonthYear(iso, lang);
-}
-
-/** One look fact, as the hub writes it ("74 kg", "M", "Black", "Curly"…). */
-export function lookPartLabel(t: TFunction, part: LookPart): string {
-  switch (part.field) {
-    case 'weightKg':
-      return t('profile.spec.kg', { n: part.value });
+/** Label and value of an "Appearance" row ("Hair": "Black · Curly · Short"). */
+export function appearanceRowWords(t: TFunction, row: AppearanceRow): { title: string; value: string } {
+  switch (row.key) {
+    case 'gender':
+      return { title: t('profile.book.gender'), value: t(valueLabelKey('gender', row.value), { defaultValue: row.value }) };
+    case 'eyes':
+      return { title: t('profile.book.eyes'), value: t(valueLabelKey('eyeColor', row.value), { defaultValue: row.value }) };
+    case 'hair':
+      return {
+        title: t('profile.book.hair'),
+        value: row.parts
+          .map((part) =>
+            part.field === 'hairColor'
+              ? t(valueLabelKey('hairColor', part.value), { defaultValue: part.value })
+              : t(`hub.opt.${part.field}.${part.value}`, { defaultValue: part.value }),
+          )
+          .join(' · '),
+      };
+    case 'skin':
+      return { title: t('profile.book.skin'), value: t(`hub.opt.skinTone.${row.value}`, { defaultValue: row.value }) };
     case 'build':
-      return t(valueLabelKey('build', part.value), { defaultValue: part.value });
-    case 'hairColor':
-      return t(valueLabelKey('hairColor', part.value), { defaultValue: part.value });
-    case 'eyeColor':
-      return t(valueLabelKey('eyeColor', part.value), { defaultValue: part.value });
-    case 'clothingSize':
-      return t(valueLabelKey('clothingSize', part.value), { defaultValue: part.value });
-    case 'topSize':
-      return t('profile.look.topShort', {
-        size: t(valueLabelKey('clothingSize', part.value), { defaultValue: part.value }),
-      });
-    case 'shoeSizeEu':
-      return t('profile.spec.shoeEu', { n: part.value });
-    default:
-      return t(`hub.opt.${part.field}.${part.value}`, { defaultValue: part.value });
+      return { title: t('profile.book.build'), value: t(valueLabelKey('build', row.value), { defaultValue: row.value }) };
+    case 'height':
+      return { title: t('profile.spec.height'), value: t('profile.spec.cm', { n: row.cm }) };
   }
 }
 
@@ -120,27 +120,47 @@ export function availabilityRowWords(
   lang: DateLang,
 ): { title: string; value: string } {
   switch (row.key) {
-    case 'status':
-      return { title: t('profile.availability.statusRow'), value: availabilityLabel(t, row.availability, lang) };
+    case 'basedIn':
+      return { title: t('profile.book.basedIn'), value: locationLabel(row.city, row.governorate, lang) };
     case 'travel':
-      return {
-        title: t('profile.stats.travel'),
-        value:
-          row.governorates.length > 0
-            ? row.governorates.map((g) => governorateLabel(g, lang)).join(lang === 'ar' ? '، ' : ', ')
-            : t(valueLabelKey('travel', row.readiness)),
-      };
+      return row.governorates.length > 0
+        ? {
+            title: t('profile.book.workLocations'),
+            value: row.governorates.map((g) => governorateLabel(g, lang)).join(lang === 'ar' ? '، ' : ', '),
+          }
+        : { title: t('profile.book.travel'), value: t(valueLabelKey('travel', row.readiness)) };
     case 'travelOpen':
-      return { title: t('profile.stats.travel'), value: t('profile.stats.travelYes') };
+      return { title: t('profile.book.travel'), value: t('profile.book.openToTravel') };
     case 'passport':
       return {
-        title: t('profile.availability.passport'),
-        value: row.hasPassport ? t('profile.availability.yes') : t('profile.availability.no'),
+        title: t('profile.book.passport'),
+        value: row.hasPassport ? t('profile.book.yes') : t('profile.book.no'),
       };
   }
 }
 
-/** Label of a "Measurements" row. */
+/** Label and value of a "Reviews & trust" row. */
+export function trustRowWords(t: TFunction, row: TrustRow, lang: DateLang): { title: string; value: string } {
+  switch (row.key) {
+    case 'identity':
+      return {
+        title: t('profile.book.identity'),
+        value: row.verified ? t('profile.verified') : t('profile.book.notVerified'),
+      };
+    case 'reviews':
+      return { title: t('profile.book.reviewsRow'), value: t('profile.book.ratingOutOf', { avg: row.average.toFixed(1) }) };
+    case 'photos':
+      return {
+        title: t('profile.book.profilePhotos'),
+        value:
+          row.recent || row.oldest === null
+            ? t('profile.book.recentlyUpdated')
+            : t('profile.book.photosFrom', { month: formatMonthYear(row.oldest, lang) }),
+      };
+  }
+}
+
+/** Label of a "Measurements" cell. */
 export function measurementTitle(t: TFunction, row: MeasurementRow): string {
   switch (row.key) {
     case 'height':
@@ -161,18 +181,22 @@ export function measurementTitle(t: TFunction, row: MeasurementRow): string {
       return t('profile.spec.topSize');
     case 'shoe':
       return t('profile.spec.shoeSize');
+    case 'weight':
+      return t('profile.spec.weight');
   }
 }
 
-/** The filled value of a "Measurements" row, or null for an empty one. */
-export function measurementValue(t: TFunction, row: MeasurementRow): string | null {
+/** The value of a "Measurements" cell. */
+export function measurementValue(t: TFunction, row: MeasurementRow): string {
   switch (row.key) {
     case 'clothing':
     case 'topSize':
-      return row.size !== null ? t(valueLabelKey('clothingSize', row.size), { defaultValue: row.size }) : null;
+      return t(valueLabelKey('clothingSize', row.size), { defaultValue: row.size });
     case 'shoe':
-      return row.eu !== null ? t('profile.spec.shoeEu', { n: row.eu }) : null;
+      return t('profile.spec.shoeEu', { n: row.eu });
+    case 'weight':
+      return t('profile.spec.kg', { n: row.kg });
     default:
-      return row.cm !== null ? t('profile.spec.cm', { n: row.cm }) : null;
+      return t('profile.spec.cm', { n: row.cm });
   }
 }

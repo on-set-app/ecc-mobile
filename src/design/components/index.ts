@@ -23,6 +23,7 @@ export {
   type DateRangeFieldProps,
 } from './DateField';
 export { useGlassAllowed } from '@/components/ui/chrome-material';
+export { Disclosure, type DisclosureProps } from './Disclosure';
 export { DrillInIcon, type DrillInIconProps } from './DrillInIcon';
 export { EmptyState, type EmptyStateAction } from './EmptyState';
 export { EnterView } from './EnterView';

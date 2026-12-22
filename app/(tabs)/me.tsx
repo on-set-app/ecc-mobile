@@ -1,14 +1,12 @@
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
-  HeaderTextButton,
   ListGroup,
   ListRow,
   RoundButton,
@@ -22,7 +20,7 @@ import {
 } from '@/src/design/components';
 import { SettingsGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
-import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
+import { radius, space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -37,10 +35,8 @@ import {
   producerVerificationRow,
   type ProducerVerificationSummary,
 } from '@/src/lib/producer-verification';
-import { PRIVACY_ROUTE } from '@/src/lib/notice-route';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
-import { valueLabelKey } from '@/src/lib/value-lists';
 import {
   parseVerificationChecks,
   verificationSummary,
@@ -69,7 +65,6 @@ import type {
 } from '@/src/shared/dto/producer';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import { Roles } from '@/src/shared/enums';
-import { coerceProfileVisibility } from '@/src/shared/enums/value-mapping';
 import { useProducerAccountTypes } from '@/src/store/producer-account-types';
 import { useSession } from '@/src/store/session';
 
@@ -77,9 +72,8 @@ import { useSession } from '@/src/store/session';
 // Profile tab (talent) and Account tab (producer, R-25).
 // -----------------------------------------------------------------------------
 // The talent's tab is the shared TalentProfileView in owner mode ("My
-// profile" with the round Settings button, talent profile phase M2); while
-// loading or failed it keeps a large title with plain "Edit" text and the
-// settings glyph. The producer's Account tab (UI/UX step 4b) draws its header
+// profile" with the round Settings button); while loading or failed it keeps
+// the same title row. Editing lives in Settings (Profile / account). The producer's Account tab (UI/UX step 4b) draws its header
 // in the page: "Account" and a round Settings button. The company leads,
 // then verification, then Your account (Company profile, View as talent,
 // Saved talent, Settings), what talent see, the private facts, the work so
@@ -119,32 +113,19 @@ export default function ProfileScreen() {
 // Screen chrome
 // =============================================================================
 
-/** Large title + trailing bar items (Edit, settings) on one row. */
-function TitleRow({ title, onEdit }: { title: string; onEdit: () => void }) {
+/** The talent's title row while the profile loads: "My profile" and Settings. */
+function TalentTitleRow() {
   const { t } = useTranslation();
-  const theme = useTheme();
   const router = useRouter();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-      <Text variant="largeTitle" accessibilityRole="header" style={{ flex: 1 }}>
-        {title}
-      </Text>
-      <HeaderTextButton label={t('profile.editShort')} emphasized onPress={onEdit} />
-      <Pressable
-        onPress={() => router.push('/settings' as never)}
-        accessibilityRole="button"
-        accessibilityLabel={t('settings.title')}
-        style={({ pressed }) => ({
-          width: MIN_TOUCH_TARGET,
-          height: MIN_TOUCH_TARGET,
-          alignItems: 'center',
-          justifyContent: 'center',
-          opacity: pressed ? 0.6 : 1,
-        })}
-      >
-        <MaterialIcons name="settings" size={24} color={theme.text.primary} />
-      </Pressable>
-    </View>
+    <ScreenHeader
+      title={t('profile.myProfile')}
+      actions={
+        <RoundButton accessibilityLabel={t('settings.title')} onPress={() => router.push('/settings' as never)}>
+          {({ color }) => <SettingsGlyph size={SETTINGS_GLYPH} color={color} />}
+        </RoundButton>
+      }
+    />
   );
 }
 
@@ -236,7 +217,7 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
   if (load.status !== 'ready') {
     return (
       <TabStateShell
-        header={<TitleRow title={t('profile.myProfile')} onEdit={() => router.push('/profile-edit' as never)} />}
+        header={<TalentTitleRow />}
       >
         {load.status === 'loading' ? (
           <CenteredLoader color={theme.text.secondary} />
@@ -254,7 +235,6 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
   }
 
   const profile = load.profile;
-  const visibility = coerceProfileVisibility(profile.visibility);
 
   return (
     <TalentProfileView
@@ -265,24 +245,12 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
       bottomInset={tabBar.overlap}
       scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
       onEdit={onEdit}
-      // The producer layout of this same profile, with no actions.
+      // "Producer preview": the producer layout of this same profile, with no actions.
       onPreview={() =>
         router.push({
           pathname: TALENT_PROFILE_ROUTE,
           params: { id: profile.id, [PREVIEW_PARAM]: PREVIEW_ON },
         } as never)
-      }
-      ownerSlot={
-        // P-10: who can see the profile, with the current choice trailing
-        // (absent on a server that does not send it yet); set in Privacy &
-        // security. Invite friends and Share my profile are Settings rows.
-        <ListGroup>
-          <ListRow
-            title={t('visibility.rowTitle')}
-            value={visibility ? t(valueLabelKey('visibility', visibility)) : undefined}
-            onPress={() => router.push(PRIVACY_ROUTE as never)}
-          />
-        </ListGroup>
       }
       refreshing={refreshing}
       onRefresh={() => void onRefresh()}

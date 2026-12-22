@@ -14,19 +14,20 @@ import { deleteMedia } from '@/src/lib/media-client';
 import type { MediaAssetView } from '@/src/shared/dto/media';
 
 import { formatDuration } from './MediaBadges';
-import { EmptyPrompt, ProfileCard } from './ProfileBlocks';
 import { useVoiceSampleUpload } from './useVoiceSampleUpload';
 
 // =============================================================================
-// VoiceSampleCard — the talent's voice sample (UX phase B3b, MediaKind
-// AUDIO): a round play / pause button, the title and the length. Every
-// audience that gets the media gets it. Played with expo-video's player,
+// VoiceSampleCard — the talent's own voice sample, managed in Profile /
+// account (UX phase B3b, MediaKind AUDIO). VoiceSamplePlayer is the sample
+// itself — a round play / pause button, the title and the length — which
+// the profile draws inside its Languages & dialects panel for every
+// audience that gets the media. Played with expo-video's player,
 // which plays audio-only sources too. The source loads on the first tap,
 // not on mount, and stays loaded while the asset is the same one (a reload
 // that only signs a new URL does not restart it); after a playback error
 // the next tap loads the current URL again.
 //
-// The owner, on a server with the voice sample, also gets:
+// The card (the owner, on a server with the voice sample) adds:
 //   - "Add audio sample" when there is none, "Replace" when there is one:
 //     the system file chooser for audio, checked and uploaded by
 //     useVoiceSampleUpload (no recording in the app);
@@ -102,9 +103,9 @@ export function VoiceSampleCard({ asset, canManage, onChanged }: Props) {
   }
 
   return (
-    <ProfileCard>
+    <Stack gap={3}>
       {/* A new sample (a replace) gets a fresh player. */}
-      <SamplePlayer key={shown.id} asset={shown} />
+      <VoiceSamplePlayer key={shown.id} asset={shown} />
       {canManage ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
           <Button
@@ -125,33 +126,34 @@ export function VoiceSampleCard({ asset, canManage, onChanged }: Props) {
           />
         </View>
       ) : null}
-    </ProfileCard>
+    </Stack>
   );
 }
 
 /** The owner's prompt with no sample: the line, then Add (busy while uploading). */
 function AddPrompt({ busy, onPress }: { readonly busy: boolean; readonly onPress: () => void }) {
   const { t } = useTranslation();
-  if (!busy) {
-    return (
-      <EmptyPrompt message={t('profile.voiceSample.empty')} actionLabel={t('profile.voiceSample.add')} onPress={onPress} />
-    );
-  }
   return (
-    <ProfileCard>
-      <Stack gap={3}>
-        <Text variant="subhead" tone="secondary">
-          {t('profile.voiceSample.empty')}
-        </Text>
-        <View style={{ alignItems: 'flex-start' }}>
-          <Button label={t('profile.voiceSample.uploading')} variant="secondary" size="sm" loading disabled />
-        </View>
-      </Stack>
-    </ProfileCard>
+    <Stack gap={3}>
+      <Text variant="subhead" tone="secondary">
+        {t('profile.voiceSample.empty')}
+      </Text>
+      <View style={{ alignItems: 'flex-start' }}>
+        <Button
+          label={busy ? t('profile.voiceSample.uploading') : t('profile.voiceSample.add')}
+          variant="secondary"
+          size="sm"
+          loading={busy}
+          disabled={busy}
+          onPress={onPress}
+        />
+      </View>
+    </Stack>
   );
 }
 
-function SamplePlayer({ asset }: { readonly asset: MediaAssetView }) {
+/** The sample's player: play / pause, "Voice sample" and the length. */
+export function VoiceSamplePlayer({ asset }: { readonly asset: MediaAssetView }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const toast = useToast();

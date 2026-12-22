@@ -6,6 +6,7 @@ import {
   RETIRED_TAPES_ROUTE,
   TALENT_APPLICATIONS_ROUTE,
 } from './retired-tape-routes';
+import { retiredTrustChecksRouteLanding } from './retired-profile-routes';
 import { retiredProjectRouteLanding } from './retired-project-routes';
 import { homeHrefForRole } from './route-access';
 import { VERIFICATION_STATUS_ROUTES } from './verification-routes';
@@ -40,6 +41,10 @@ import { VERIFICATION_STATUS_ROUTES } from './verification-routes';
 // Saved searches were removed (talents keep Saved roles). A saved-search
 // notice — SAVED_SEARCH_MATCH, or its /saved?seg=searches route — and any
 // route under /saved-searches open Saved roles.
+//
+// The trust checks page was retired with the profile redesign: /trust-checks
+// opens My profile, and /trust-checks?id=<talent> that talent's profile
+// (retired-profile-routes.ts).
 // =============================================================================
 
 /**
@@ -142,6 +147,7 @@ export function noticeRoute(actionRoute: unknown, type?: unknown): string | null
   return (
     statusRouteFor(actionRoute) ??
     retiredRouteLanding(actionRoute) ??
+    retiredTrustChecksRouteLanding(actionRoute) ??
     retiredProjectRouteLanding(actionRoute) ??
     actionRoute
   );
