@@ -1,6 +1,7 @@
 import type {
   ListNotificationsQuery,
   NotificationListResult,
+  NotificationSettings,
   NotificationView,
   UnreadCountResult,
 } from '../shared/dto/notification';
@@ -46,4 +47,13 @@ export function markAllNotificationsAsRead(): Promise<{ updatedCount: number }> 
     '/notifications/me/read-all',
     { method: 'POST', body: {} },
   );
+}
+
+/** The account's push switch (contract B8). */
+export function getNotificationSettings(): Promise<NotificationSettings> {
+  return apiRequest<NotificationSettings>('/me/notification-settings', { method: 'GET' });
+}
+
+export function updateNotificationSettings(input: NotificationSettings): Promise<NotificationSettings> {
+  return apiRequest<NotificationSettings>('/me/notification-settings', { method: 'PATCH', body: input });
 }

@@ -111,6 +111,21 @@ async function refreshOnce(): Promise<TokenPair | null> {
   return pendingRefresh;
 }
 
+/**
+ * The response body. A failure that is not the API's JSON (a gateway's or
+ * proxy's HTML 404 / 405 page) still becomes an ApiError with its status,
+ * so callers can tell a route this server does not have from no reply.
+ */
+function parseBody(text: string, ok: boolean): unknown {
+  if (!text) return null;
+  if (ok) return JSON.parse(text) as unknown;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestOptions = {},
@@ -143,7 +158,7 @@ export async function apiRequest<T>(
   }
 
   const text = await response.text();
-  const payload = text ? (JSON.parse(text) as unknown) : null;
+  const payload = parseBody(text, response.ok);
 
   if (!response.ok) {
     const env = (payload as ErrorEnvelope | null) ?? {};

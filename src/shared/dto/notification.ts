@@ -80,3 +80,16 @@ export const UnreadCountResult = z.object({
   badge: z.number().int().min(0).optional(),
 });
 export type UnreadCountResult = z.infer<typeof UnreadCountResult>;
+
+// ---------------------------------------------------------------------------
+// The account's push switch (contract B8)
+// ---------------------------------------------------------------------------
+
+// `GET /v1/me/notification-settings` and `PATCH` with the same shape. With
+// push off the server sends no push of any kind to the account; bell rows,
+// the unread count and the badge go on as before, and device tokens stay
+// registered, so switching back on pushes again at once.
+export const NotificationSettingsSchema = z.object({
+  pushEnabled: z.boolean(),
+});
+export type NotificationSettings = z.infer<typeof NotificationSettingsSchema>;
