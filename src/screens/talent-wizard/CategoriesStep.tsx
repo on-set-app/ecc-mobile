@@ -48,8 +48,10 @@ import { useProfileReferral } from './useProfileReferral';
 //
 // Continue creates the profile (POST /talents/me) with the Basics answers
 // and the picks: the server needs a category, and the portfolio's uploads
-// need a profile. Its refusals stay here — a referral code the server asks
-// for shows the Referral code field above Continue (useProfileReferral); a
+// need a profile. Just before it, the code from the basics step's Referral
+// code field goes with POST /auth/account-type (useProfileReferral). The
+// refusals stay here: a refused or asked-for code shows the Referral code
+// field above Continue with the reason under it; a
 // refusal no field on this step owns is the one form message. Errors go
 // through useFormErrors, as on every form: no pick is said under the card.
 // =============================================================================

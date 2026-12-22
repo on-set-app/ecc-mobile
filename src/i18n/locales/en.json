@@ -279,7 +279,6 @@
     },
     "accountType": {
       "title": "Choose your account",
-      "childNote": "For children, a parent or legal guardian creates and manages the account.",
       "TALENT": {
         "title": "Talent",
         "sub": "Actor, model, creator or voice talent"

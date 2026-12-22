@@ -24,6 +24,7 @@ import { LOCATION_PICK_MODES } from '@/src/lib/location-search';
 import { numericInput } from '@/src/lib/numeric-input';
 import type { TalentBasicsDraft } from '@/src/lib/onboarding-progress';
 import { phoneInputToE164 } from '@/src/lib/phone-input';
+import { referralDraftValue } from '@/src/lib/referral-signup';
 import {
   TALENT_BASICS_FIELDS,
   initialDisplayName,
@@ -32,20 +33,28 @@ import {
   type TalentBasicsField,
 } from '@/src/lib/talent-setup-form';
 import { valueLabelKey } from '@/src/lib/value-lists';
+import { ReferralCodeField } from '@/src/screens/auth/ReferralCodeField';
+import { useReferralField } from '@/src/screens/auth/useReferralField';
 import { LocationField } from '@/src/screens/location/LocationField';
 import { SetupFieldSet, SetupScreen } from '@/src/screens/setup/SetupParts';
 import type { Gender } from '@/src/shared/enums';
-import { getFunnel } from '@/src/store/funnel';
+import { getFunnel, patchFunnel } from '@/src/store/funnel';
 
 // =============================================================================
 // Talent setup, step 1 — "Your talent profile" (the design's talentSetup).
 // -----------------------------------------------------------------------------
 // Display name, date of birth (18+), gender, governorate / city, mobile
-// number, height and the playing age range, as the design draws it, then
-// Continue. Every answer is kept in the setup draft as it is typed, so a
+// number, height and the playing age range, as the design draws it, and
+// last Referral code (optional), then Continue. Every answer is kept in the setup draft as it is typed, so a
 // relaunch restores it. Continue checks every field (each error under its
 // own field), saves the mobile number (PUT /me/phone: a taken number must be
 // fixable here), then goes on to the categories, where the profile is made.
+//
+// The referral code starts from the sign-up draft or a pending invite link
+// and is kept in the sign-up draft. This step sends nothing with it: the
+// categories step sends it with POST /auth/account-type just before it
+// creates the profile (useProfileReferral), and a refusal is said under the
+// field there. An empty field sends nothing.
 //
 // Nothing is behind this step (the account and its type exist), so the way
 // out is Sign out, as on Choose your account.
@@ -62,7 +71,8 @@ interface BasicsStepProps {
 }
 
 export function BasicsStep({ draft, onChange, onDone, onSignOut }: BasicsStepProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'ar';
   const toast = useToast();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [saving, setSaving] = useState(false);
@@ -90,6 +100,9 @@ export function BasicsStep({ draft, onChange, onDone, onSignOut }: BasicsStepPro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Talent only, as this whole step is; always shown here.
+  const referral = useReferralField({ isTalent: true, alwaysForTalent: true, lang, persistToDraft: true });
+
   const issues = talentBasicsIssues(draft);
   const errors: FieldErrorMap<TalentBasicsField> = {};
   for (const field of TALENT_BASICS_FIELDS) {
@@ -112,9 +125,15 @@ export function BasicsStep({ draft, onChange, onDone, onSignOut }: BasicsStepPro
   });
 
   const onContinue = async () => {
-    if (saving || !form.validate()) return;
+    if (saving || !referral.ready) return;
+    // Both checked at once, so every error shows; each under its own field.
+    const fieldsOk = form.validate();
+    if (!referral.validateForSubmit() || !fieldsOk) return;
     setSaving(true);
     try {
+      // The field keeps the draft a moment behind typing: the categories
+      // step must read this code, so write it now.
+      await patchFunnel({ referralCode: referralDraftValue(referral.value, referral.edited()) });
       await setPhone({ phone: phoneInputToE164(draft.phone)! });
       onDone();
     } catch (err) {
@@ -239,6 +258,8 @@ export function BasicsStep({ draft, onChange, onDone, onSignOut }: BasicsStepPro
           </View>
         </View>
       </SetupFieldSet>
+
+      <ReferralCodeField field={referral} disabled={saving} />
 
       <FormMessage ref={form.messageRef()} message={form.message} />
       <Button

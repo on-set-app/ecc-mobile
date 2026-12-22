@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo, ActivityIndicator, Platform } from 'react-native';
 
 import type { IconSymbolName } from '@/components/ui/icon-symbol';
-import { FormMessage, HeaderTextButton, ListGroup, ListRow, Tag, Text } from '@/src/design/components';
+import { FormMessage, HeaderTextButton, ListGroup, ListRow, Tag } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { refreshSessionNow } from '@/src/lib/api';
 import { chooseAccountType } from '@/src/lib/auth-client';
@@ -33,14 +33,12 @@ import { markGuardianMinorsOff, refreshPublicFeatures, useGuardianMinors } from 
 //     the switches afresh and says so calmly.
 //   * The answer is a new session, stored at once; then the gate decides
 //     (Verify your email, then the role's setup).
-//   * The Referral code field (optional unless sign-ups need a code) sits
-//     ABOVE the list, so a talent fills it before the tap that goes on. It
-//     starts with the code from the sign-up draft or an invite link. Only a
-//     Talent tap sends it (accountTypeReferralCode); a producer or a
-//     guardian never does. When the server refuses it, the field says why
-//     and the next Talent tap sends it again. The talent's categories step
-//     keeps its own field as the safety net.
-//   * Under the list, the note on child profiles, beside Parent / guardian.
+//   * A talent's referral code from an invite link rides along unseen. The
+//     Referral code field stays hidden here: it appears under the list only
+//     when the server refuses Talent (REFERRAL_CODE_REQUIRED or _INVALID,
+//     with the referral switch on), saying why, and the next Talent tap
+//     sends it. A producer never sends one. Talents type a code as the last
+//     field of their setup's basics step instead.
 //   * 409 ACCOUNT_TYPE_ALREADY_SET (chosen on another device): refresh the
 //     session to read the type and let the gate go on.
 // Sign out is the only way out: there is no Back here.
@@ -64,12 +62,11 @@ export default function ChooseAccountTypeScreen() {
   const [message, setMessage] = useState<string | null>(null);
   const inFlight = useRef(false);
   const referral = useReferralField({
-    // Every row here may be the talent's, so the field always shows; only a
+    // Shown when a code is required or a refusal revealed it; only a
     // Talent tap sends it.
     isTalent: true,
     lang: i18n.language === 'en' ? 'en' : 'ar',
     persistToDraft: true,
-    alwaysForTalent: true,
   });
 
   // VoiceOver does not read a new message by itself (use-form-errors does
@@ -135,7 +132,6 @@ export default function ChooseAccountTypeScreen() {
       title={t('auth.accountType.title')}
       actions={<HeaderTextButton label={t('common.signOut')} onPress={() => void signOutToWelcome(router)} />}
     >
-      <ReferralCodeField field={referral} disabled={submitting} />
       <ListGroup>
         {choices.map(({ type, available }) => {
           const title = t(`auth.accountType.${type}.title`);
@@ -162,9 +158,7 @@ export default function ChooseAccountTypeScreen() {
           );
         })}
       </ListGroup>
-      <Text variant="footnote" tone="secondary">
-        {t('auth.accountType.childNote')}
-      </Text>
+      <ReferralCodeField field={referral} disabled={submitting} />
       <FormMessage message={message} />
     </SetupScreen>
   );
