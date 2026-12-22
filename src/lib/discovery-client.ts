@@ -37,9 +37,14 @@ function buildQuery(query: Partial<DiscoverRolesQuery>): string {
   const search = new URLSearchParams();
   // The shown category (the design's 5): Model goes as MODEL, which the
   // server matches against every modeling type (§1.2).
-  if (query.category) search.set('category', talentCategoryFilterValue(query.category));
+  // Search plan seam: both may be a list (repeated keys) once the server
+  // takes several (RoleSearchCaps).
+  const categories = query.category === undefined ? [] : typeof query.category === 'string' ? [query.category] : query.category;
+  for (const category of categories) search.append('category', talentCategoryFilterValue(category));
   if (query.gender) search.set('gender', query.gender);
-  if (query.governorate) search.set('governorate', query.governorate);
+  const governorates =
+    query.governorate === undefined ? [] : typeof query.governorate === 'string' ? [query.governorate] : query.governorate;
+  for (const governorate of governorates) search.append('governorate', governorate);
   if (query.q) search.set('q', query.q);
   if (query.payStatus) search.set('payStatus', query.payStatus);
   if (query.projectType) search.set('projectType', query.projectType);
@@ -48,6 +53,7 @@ function buildQuery(query: Partial<DiscoverRolesQuery>): string {
   if (query.projectTypeKey) search.set('projectTypeKey', query.projectTypeKey);
   if (query.projectTypeGroup) search.set('projectTypeGroup', query.projectTypeGroup);
   if (query.sort) search.set('sort', query.sort);
+  if (query.fitsMe) search.set('fitsMe', 'true');
   if (query.projectId) search.set('projectId', query.projectId);
   if (query.cursor) search.set('cursor', query.cursor);
   search.set('limit', String(query.limit ?? 20));

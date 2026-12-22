@@ -2649,7 +2649,10 @@
       "noResults": "No matches. Adjust your filters.",
       "clearFilters": "Clear filters",
       "noTalents": "No talent profiles yet.",
-      "noNameMatch": "No one by that name."
+      "noNameMatch": "No one by that name.",
+      "without_one": "Without {{filter}}: {{count}} person",
+      "without_other": "Without {{filter}}: {{count}} people",
+      "noMatches": "No matches"
     },
     "locked": {
       "body": "Talent search opens once your first project is approved and live.",
@@ -2673,23 +2676,39 @@
       "category": "Talent type",
       "gender": "Gender",
       "governorate": "City",
-      "age": "Age",
-      "ageRangeInvalid": "Max must be ≥ Min",
-      "ageFrom": "Age from",
-      "ageTo": "to",
-      "ageFromChip": "From {{age}}",
-      "ageToChip": "Up to {{age}}",
       "resetAll": "Clear filters",
-      "openToTravel": "Open to travel",
-      "openToTravelHint": "Only talents willing to travel for shoots.",
       "apply": "Apply filters",
       "closeA11y": "Close filters",
       "openCountA11y": "Filters, {{count}} applied",
       "sheetTitle": "Filter talent",
-      "appearance": "Appearance & availability"
+      "appearance": "Appearance & availability",
+      "playingAge": "Playing age",
+      "from": "From",
+      "to": "To",
+      "rangeOrder": "Must be at least the first number",
+      "rangeBounds": "Enter a number from {{min}} to {{max}}",
+      "applyWithCount": "Apply filters ({{shown}})",
+      "anyCity": "Any",
+      "citySearch": "Search a governorate or city",
+      "skillsLanguages": "Skills and languages",
+      "skillsSearch": "Search skills and languages",
+      "skillsAllHint": "Results have everything you pick.",
+      "noMatch": "No matches.",
+      "pickedCount": "{{picked}} picked",
+      "groupPicked": "{{group}} · {{picked}}",
+      "languages": "Languages",
+      "dialects": "Dialects",
+      "height": "Height (cm)",
+      "build": "Build",
+      "hairColor": "Hair color",
+      "freeFrom": "Free on my dates",
+      "freeFromHint": "Free from the first shoot day.",
+      "firstShootDay": "First shoot day",
+      "hasReel": "Has a showreel",
+      "sort": "Sort"
     },
     "search": {
-      "placeholder": "Search by name",
+      "placeholder": "Name, skills, city or talent type",
       "clear": "Clear search"
     },
     "types": {
@@ -2697,6 +2716,30 @@
       "ACTOR": "Actor",
       "MODEL": "Model",
       "COMMERCIAL_TALENT": "Commercial"
+    },
+    "sort": {
+      "BEST_FIT": "Best fit",
+      "RECENT": "Recently active"
+    },
+    "chips": {
+      "ageRange": "{{min}}–{{max}}",
+      "ageFrom": "{{min}}+",
+      "ageTo": "Up to {{max}}",
+      "heightRange": "{{min}}–{{max}} cm",
+      "heightFrom": "{{min}}+ cm",
+      "heightTo": "Up to {{max}} cm",
+      "hair": "Hair: {{value}}",
+      "freeFrom": "Free from {{day}}"
+    },
+    "alsoFit": {
+      "title": "Might also fit",
+      "missing": "Missing: {{missing}}"
+    },
+    "missing": {
+      "HEIGHT": "height",
+      "BUILD": "build",
+      "HAIR_COLOR": "hair color",
+      "FREE_FROM": "your dates"
     }
   },
   "report": {
@@ -3263,12 +3306,14 @@
       "showResults": "Show results",
       "applyFilters_one": "Apply 1 filter",
       "applyFilters_other": "Apply {{count}} filters",
-      "category": "Category",
       "projectType": "Project type",
       "anyInGroup": "All {{group}}",
+      "fitsMe": "Only roles that fit my profile",
+      "fitsMeHint": "Leaves out roles that don't match your profile.",
+      "fitsMeChip": "Fits my profile",
+      "city": "City",
+      "talentType": "Talent type",
       "pay": "Compensation",
-      "gender": "Gender",
-      "governorate": "Governorate",
       "sheetTitle": "Filter roles",
       "apply": "Apply filters",
       "sort": "Sort"
@@ -3280,7 +3325,18 @@
       "invited": "Invited",
       "applied": "Applied"
     },
-    "myApplicationsLink": "My applications →"
+    "myApplicationsLink": "My applications →",
+    "suggest": {
+      "kinds": {
+        "skill": "Skill",
+        "language": "Language",
+        "dialect": "Dialect",
+        "city": "City",
+        "category": "Talent type"
+      },
+      "via": "{{kind}} · {{place}}",
+      "addA11y": "Add filter: {{kind}}, {{label}}"
+    }
   },
   "home": {
     "prompts": {
