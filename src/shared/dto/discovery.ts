@@ -32,10 +32,13 @@ import { EgyptGovernorates } from '../taxonomy/egypt';
 
 export const DiscoverRolesQuery = z.object({
   // Accepts legacy values from shipped clients; normalized to canonical.
-  category: TalentCategoryField.optional(),
+  // Search plan seam: `category` and `governorate` become repeatable (any
+  // of them); the app sends one until RoleSearchCaps says the server takes
+  // several.
+  category: z.union([TalentCategoryField, z.array(TalentCategoryField).min(1)]).optional(),
   gender: z.enum(GenderValues).optional(),
   // Q2.9: taxonomy key, localised client-side.
-  governorate: z.enum(EgyptGovernorates).optional(),
+  governorate: z.union([z.enum(EgyptGovernorates), z.array(z.enum(EgyptGovernorates)).min(1)]).optional(),
   // --- ON-SET Phase 7 -------------------------------------------------
   // Free text across role title, role description and project title.
   q: z
@@ -58,6 +61,10 @@ export const DiscoverRolesQuery = z.object({
   projectTypeKey: z.string().min(1).optional(),
   projectTypeGroup: z.string().min(1).optional(),
   sort: z.enum(DiscoverSortValues).default('MATCH'),
+  // Search plan seam: "Only roles that fit my profile" (`true` only): roles
+  // that don't clash with the talent's profile. Today's server does not take
+  // it; the app sends it only once RoleSearchCaps says so.
+  fitsMe: z.literal(true).optional(),
   // One project's open roles (the talent project page). Feed reads only.
   // Unknown, closed or hidden projects answer `items: []`.
   projectId: z.string().min(1).optional(),

@@ -186,14 +186,14 @@ export function useRimWidth(): number {
 }
 
 /**
- * The rim of a surface lifted off the canvas (not on glass). The large
- * neutral tones' light edge is white, which vanishes on the light canvas, so
- * they take the `border` hairline; the others keep their own edge.
+ * The rim of a surface lifted off the canvas (not on glass). A card keeps
+ * its own edge, white in light, as the design draws it: the white fill and
+ * the faint lift set it off the canvas, and a grey hairline round every card
+ * reads as a grey frame. The control, bar and sheet tones, whose light edge
+ * would vanish where they meet the canvas, take the `border` hairline.
  */
 function restingEdge(theme: Theme, tone: GlassTone): string {
-  return tone === 'card' || tone === 'control' || tone === 'bar' || tone === 'sheet'
-    ? theme.border
-    : theme.glass[tone].edge;
+  return tone === 'control' || tone === 'bar' || tone === 'sheet' ? theme.border : theme.glass[tone].edge;
 }
 
 /**

@@ -30,8 +30,8 @@ import { space } from '@/src/design/tokens';
 // These pages hide the native bar (the root stack's default), so Back reads
 // first for screen readers and the edge swipe still pops the stack.
 //
-// `backdrop` draws a moving texture behind the page (Sign out, in the auth
-// glass style); the canvas colour stays under it.
+// `backdrop` draws something behind the page over the canvas colour (unused
+// today: Sign out stands on the still canvas).
 // =============================================================================
 
 export interface SettingsPageProps {
@@ -45,7 +45,7 @@ export interface SettingsPageProps {
   scrollRef?: Ref<ScrollViewInstance>;
   /** Replaces the scrolling body (a loading or error state). */
   state?: ReactNode;
-  /** Drawn behind the whole page, over the canvas (a TextureBackdrop). */
+  /** Drawn behind the whole page, over the canvas. */
   backdrop?: ReactNode;
   children?: ReactNode;
 }

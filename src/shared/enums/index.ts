@@ -1071,3 +1071,48 @@ export type ProjectAction = (typeof ProjectActionValues)[number];
 /** Which side wrote a message (MessageView.fromSide). */
 export const MessageSideValues = ['TALENT', 'PRODUCER'] as const;
 export type MessageSide = (typeof MessageSideValues)[number];
+
+// Talent search (backend PR #73; same names and values as the server's
+// shared enums).
+/** GET /v1/talents `sort`. Absent: the order the search always had. */
+export const TalentSearchSortValues = ['BEST_FIT', 'RECENT'] as const;
+export type TalentSearchSort = (typeof TalentSearchSortValues)[number];
+
+/** The blank details a "Might also fit" row is let in on (TalentSearchRow.missing). */
+export const TalentSearchMissingValues = ['HEIGHT', 'BUILD', 'HAIR_COLOR', 'FREE_FROM'] as const;
+export type TalentSearchMissing = (typeof TalentSearchMissingValues)[number];
+
+/** The languages the search's `languages` filter takes (the English names). */
+export const TalentSearchLanguageValues = [
+  'Arabic',
+  'English',
+  'French',
+  'German',
+  'Italian',
+  'Spanish',
+  'Turkish',
+  'Russian',
+  'Chinese',
+] as const;
+export type TalentSearchLanguage = (typeof TalentSearchLanguageValues)[number];
+
+/**
+ * The filters a zero count can suggest dropping (TalentCountResult.without).
+ * "age" is ageMin with ageMax, "height" heightMin with heightMax; skills,
+ * languages and dialects drop one value, the others the whole filter.
+ */
+export const TalentCountFilterValues = [
+  'governorate',
+  'category',
+  'gender',
+  'age',
+  'skills',
+  'languages',
+  'dialects',
+  'height',
+  'build',
+  'hairColor',
+  'freeFrom',
+  'hasReel',
+] as const;
+export type TalentCountFilter = (typeof TalentCountFilterValues)[number];
