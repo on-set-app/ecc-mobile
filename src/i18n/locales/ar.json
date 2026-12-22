@@ -2809,7 +2809,14 @@
       "noResults": "لا توجد نتائج مطابقة. غيّر الفلاتر.",
       "clearFilters": "مسح الفلاتر",
       "noTalents": "لا توجد ملفات مواهب بعد.",
-      "noNameMatch": "لا يوجد أحد بهذا الاسم."
+      "noNameMatch": "لا يوجد أحد بهذا الاسم.",
+      "without_zero": "دون {{filter}}: لا أحد",
+      "without_one": "دون {{filter}}: شخص واحد",
+      "without_two": "دون {{filter}}: شخصان",
+      "without_few": "دون {{filter}}: {{count}} أشخاص",
+      "without_many": "دون {{filter}}: {{count}} شخصًا",
+      "without_other": "دون {{filter}}: {{count}} شخص",
+      "noMatches": "لا توجد نتائج مطابقة"
     },
     "locked": {
       "body": "يُتاح البحث عن المواهب بعد اعتماد مشروعك الأول ونشره.",
@@ -2833,20 +2840,36 @@
       "category": "نوع الموهبة",
       "gender": "الجنس",
       "governorate": "المدينة",
-      "age": "العمر",
-      "ageRangeInvalid": "لا يمكن أن يقل الحد الأقصى للعمر عن الحد الأدنى",
-      "ageFrom": "العمر من",
-      "ageTo": "إلى",
-      "ageFromChip": "من {{age}}",
-      "ageToChip": "حتى {{age}}",
       "resetAll": "مسح الفلاتر",
-      "openToTravel": "مستعد للسفر",
-      "openToTravelHint": "المواهب المستعدة للسفر للتصوير فقط.",
       "apply": "تطبيق الفلاتر",
       "closeA11y": "إغلاق الفلاتر",
       "openCountA11y": "الفلاتر، {{count}} مطبّقة",
       "sheetTitle": "تصفية المواهب",
-      "appearance": "المظهر والإتاحة"
+      "appearance": "المظهر والإتاحة",
+      "playingAge": "العمر التمثيلي",
+      "from": "من",
+      "to": "إلى",
+      "rangeOrder": "يجب ألا يقل عن الرقم الأول",
+      "rangeBounds": "أدخل رقمًا من {{min}} إلى {{max}}",
+      "applyWithCount": "تطبيق الفلاتر ({{shown}})",
+      "anyCity": "أي مدينة",
+      "citySearch": "ابحث عن محافظة أو مدينة",
+      "skillsLanguages": "المهارات واللغات",
+      "skillsSearch": "ابحث في المهارات واللغات",
+      "skillsAllHint": "تتضمن النتائج كل ما تختاره.",
+      "noMatch": "لا توجد نتائج مطابقة.",
+      "pickedCount": "{{picked}} مختارة",
+      "groupPicked": "{{group}} · {{picked}}",
+      "languages": "اللغات",
+      "dialects": "اللهجات",
+      "height": "الطول (سم)",
+      "build": "البنية",
+      "hairColor": "لون الشعر",
+      "freeFrom": "متاح في مواعيدي",
+      "freeFromHint": "متاح بدءًا من أول يوم تصوير.",
+      "firstShootDay": "أول يوم تصوير",
+      "hasReel": "لديه شريط أعمال",
+      "sort": "الترتيب"
     },
     "search": {
       "placeholder": "ابحث بالاسم",
@@ -2857,6 +2880,30 @@
       "ACTOR": "ممثل",
       "MODEL": "عارض أزياء",
       "COMMERCIAL_TALENT": "إعلانات"
+    },
+    "sort": {
+      "BEST_FIT": "الأنسب",
+      "RECENT": "الأحدث نشاطًا"
+    },
+    "chips": {
+      "ageRange": "{{min}}–{{max}}",
+      "ageFrom": "{{min}}+",
+      "ageTo": "حتى {{max}}",
+      "heightRange": "{{min}}–{{max}} سم",
+      "heightFrom": "{{min}}+ سم",
+      "heightTo": "حتى {{max}} سم",
+      "hair": "الشعر: {{value}}",
+      "freeFrom": "متاح من {{day}}"
+    },
+    "alsoFit": {
+      "title": "قد يناسبون أيضًا",
+      "missing": "ينقصه: {{missing}}"
+    },
+    "missing": {
+      "HEIGHT": "الطول",
+      "BUILD": "البنية",
+      "HAIR_COLOR": "لون الشعر",
+      "FREE_FROM": "مواعيدك"
     }
   },
   "report": {
