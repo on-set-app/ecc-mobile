@@ -9,6 +9,7 @@ import {
 
 import { ConflictInfo } from './availability';
 import { ConsentsInput } from './consent';
+import { SafeMultiLineField } from './safe-text';
 
 // =============================================================================
 // Booking — Sprint 5 aggregate.
@@ -82,6 +83,35 @@ export type CancelBookingInput = z.infer<typeof CancelBookingInput>;
  */
 export const CompleteBookingInput = z.object({}).strict();
 export type CompleteBookingInput = z.infer<typeof CompleteBookingInput>;
+
+/**
+ * Bookings and messages phase: `PATCH /v1/bookings/:id/shoot-plan` — the
+ * producer (or a team member with BOOKING_MANAGE) shares or changes the shoot
+ * plan of an ACCEPTED booking: when to arrive and how to prepare.
+ *
+ * Each key is optional: absent leaves it as it is, null clears it (so does an
+ * empty `prepNotes`). Send at least one. `callTime` is an instant with an
+ * offset or Z; show it in Cairo time. `prepNotes`: invisible characters
+ * stripped, trimmed, at most 1000.
+ *
+ * Errors: 409 BOOKING_INVALID_TRANSITION unless ACCEPTED; 403 BOOKING_CLOSED
+ * while the talent has blocked the producer.
+ */
+export const BOOKING_PREP_NOTES_MAX = 1000;
+
+export const UpdateShootPlanInput = z
+  .object({
+    callTime: z.string().datetime({ offset: true }).nullable().optional(),
+    prepNotes: SafeMultiLineField(0, BOOKING_PREP_NOTES_MAX)
+      .transform((value) => (value === '' ? null : value))
+      .nullable()
+      .optional(),
+  })
+  .strict()
+  .refine((input) => input.callTime !== undefined || input.prepNotes !== undefined, {
+    message: 'Send callTime or prepNotes',
+  });
+export type UpdateShootPlanInput = z.infer<typeof UpdateShootPlanInput>;
 
 // ---------------------------------------------------------------------------
 // Producer-side list query (mirrors ApplicationFolder shape from Sprint 4)
@@ -262,6 +292,21 @@ export const BookingView = z.object({
    * talent's booking screen (see withKeptProducerPhone for the write paths).
    */
   producerPhone: z.string().nullable().optional(),
+  /**
+   * Bookings and messages phase: the shoot plan (PATCH
+   * /v1/bookings/:id/shoot-plan). `callTime` is when to arrive (an instant,
+   * UTC here; show it in Cairo time); `prepNotes` is how to prepare. Null
+   * until the producer shares them. The same for both sides. Optional only
+   * for older servers.
+   */
+  callTime: z.string().datetime().nullable().optional(),
+  prepNotes: z.string().nullable().optional(),
+  /**
+   * Bookings and messages phase: the booking's message thread, for "Message
+   * talent" / "Message producer" (GET /v1/threads/:threadId). Null when the
+   * application has no thread; absent on the thread offer card.
+   */
+  threadId: z.string().nullable().optional(),
 });
 export type BookingView = z.infer<typeof BookingView>;
 
