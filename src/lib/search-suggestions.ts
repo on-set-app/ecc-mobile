@@ -161,7 +161,13 @@ export function skillLanguageSources(
         })),
       ),
     );
-  return [...fromGroups(skillGroups), ...fromGroups(languageGroups)];
+  const languages = fromGroups(languageGroups);
+  // The skill list also names some languages ("French" as a skill); the
+  // language filter is the one to offer, so a skill named as a language
+  // is left out rather than suggested twice.
+  const languageNames = new Set(languages.map((l) => normalizeSearchText(l.label.en)));
+  const skills = fromGroups(skillGroups).filter((s) => !languageNames.has(normalizeSearchText(s.label.en)));
+  return [...skills, ...languages];
 }
 
 const placeLabel = (key: string, kind: 'governorate' | 'city'): LocalizedLabelView =>

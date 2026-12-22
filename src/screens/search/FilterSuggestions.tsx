@@ -33,6 +33,7 @@ export function FilterSuggestions({
             title={label}
             subtitle={suggestion.via ? t('search.suggest.via', { kind, place: suggestion.via[lang] }) : kind}
             icon="plus"
+            chevron={false}
             onPress={() => onPick(suggestion)}
             accessibilityLabel={t('search.suggest.addA11y', { label, kind })}
           />

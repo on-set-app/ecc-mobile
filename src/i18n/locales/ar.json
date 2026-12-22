@@ -2887,10 +2887,10 @@
     },
     "chips": {
       "ageRange": "{{min}}–{{max}}",
-      "ageFrom": "{{min}}+",
+      "ageFrom": "من {{min}}",
       "ageTo": "حتى {{max}}",
       "heightRange": "{{min}}–{{max}} سم",
-      "heightFrom": "{{min}}+ سم",
+      "heightFrom": "من {{min}} سم",
       "heightTo": "حتى {{max}} سم",
       "hair": "الشعر: {{value}}",
       "freeFrom": "متاح من {{day}}"

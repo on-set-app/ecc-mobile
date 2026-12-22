@@ -228,6 +228,9 @@ describe('chips', () => {
     expect(talentChipLabel(chip, from, ctx(tEn, 'en'))).toBe('18+');
     const to = { ...EMPTY_TALENT_FILTERS, ageMax: 40 };
     expect(talentChipLabel(chip, to, ctx(tEn, 'en'))).toBe('Up to 40');
+    // Arabic words, not a sign that RTL would move to the number's other side.
+    expect(talentChipLabel(chip, from, ctx(tAr, 'ar'))).toBe('من 18');
+    expect(talentChipLabel(chip, to, ctx(tAr, 'ar'))).toBe('حتى 40');
   });
 });
 

@@ -75,7 +75,7 @@ describe('suggestFilters', () => {
   });
 
   test('languages, dialects and talent types', () => {
-    expect(keys('french')).toContain('language:French');
+    expect(keys('french')).toEqual(['language:French']);
     expect(keys('الفرنسية')).toEqual(['language:French']);
     expect(keys('saidi')).toEqual(['dialect:SAIDI']);
     expect(keys('actor')).toEqual(['category:ACTOR']);
