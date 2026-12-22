@@ -47,5 +47,7 @@
   "TICK_NO_PAYMENTS": "consents.ticks.OFFER_NO_PAYMENTS_OR_CONTRACTS.2026-12-21",
   "BOOKING_TITLE": "bookings.detailTitle",
   "NAME_TITLE": "auth.name.title",
-  "PROJECT_APPLICANTS": "projects.detail.applicants"
+  "PROJECT_APPLICANTS": "projects.detail.applicants",
+  "PROJECT_MENU": "projects.menu.a11y",
+  "BOARD_MENU": "projects.board.moreA11y"
 }

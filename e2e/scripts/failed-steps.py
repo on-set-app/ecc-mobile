@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Print the last steps of a failed Maestro flow from its --debug-output folder.
+"""Print the last steps of a failed Maestro flow from its output folders.
 
-Usage: failed-steps.py <debug-dir>. Reads every commands-*.json under it and prints, oldest
+Usage: failed-steps.py <dir>... (the flow's --test-output-dir and --debug-output folders; Maestro
+writes the step log to the first). Reads every commands-*.json under them and prints, oldest
 first, the last 15 steps: status, how long each took, the step itself and any error. The run's
 artifacts hold the same files; this puts them in the job log, next to the screen dump.
 """
@@ -30,9 +31,11 @@ def describe(command):
 
 
 def main():
-    root = pathlib.Path(sys.argv[1])
     steps = []
-    for path in sorted(root.rglob("commands-*.json")):
+    paths = sorted(
+        {path for arg in sys.argv[1:] for path in pathlib.Path(arg).rglob("commands-*.json")}
+    )
+    for path in paths:
         try:
             steps.extend(json.loads(path.read_text()))
         except (OSError, ValueError):
