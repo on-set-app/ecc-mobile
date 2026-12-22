@@ -79,7 +79,6 @@ const MAPPING = {
   // Settings, privacy, support and notification rows.
   'bell': 'notifications-none',
   'moon': 'dark-mode',
-  'circle.lefthalf.filled': 'contrast',
   'lock': 'lock-outline',
   'eye': 'visibility',
   'eye.slash': 'visibility-off',

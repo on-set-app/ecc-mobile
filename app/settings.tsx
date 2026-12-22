@@ -16,11 +16,7 @@ import { useTheme, useThemePreference } from '@/src/design/theme';
 import { setAppLocale, type AppLocale } from '@/src/i18n';
 import { ApiError, apiRequest } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
-import {
-  appearanceSwitches,
-  preferenceForDarkMode,
-  preferenceForMatchDevice,
-} from '@/src/lib/appearance-switches';
+import { isDarkModeOn, preferenceForDarkMode } from '@/src/lib/dark-mode-switch';
 import { motionEffectsState, MotionEffectsStates } from '@/src/lib/motion';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
@@ -46,11 +42,10 @@ import { useSession } from '@/src/store/session';
 //                           reload; src/i18n/index.ts). The backend locale
 //                           sync rides the app/_layout.tsx effect on
 //                           i18n.language.
-//   Dark mode             — a switch that pins dark or light; Match device
-//                           follows the phone (src/lib/appearance-switches).
-//                           Applies at once, persists (theme-preference.ts).
-//                           Its switch shows the state, so its second line
-//                           shows only while Match device is on.
+//   Dark mode             — one switch showing the scheme on screen: until
+//                           it is touched the app follows the phone; once
+//                           flipped, light or dark is stored and holds
+//                           (src/lib/dark-mode-switch.ts, theme-preference).
 //   Motion effects        — the switch (src/store/motion-effects.ts): off,
 //                           backgrounds stand still and there is no ripple,
 //                           enter animation or gliding lens. The system
@@ -77,7 +72,7 @@ function SettingsScreen() {
   const router = useRouter();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
-  const { preference, setPreference } = useThemePreference();
+  const { setPreference } = useThemePreference();
   const [deleting, setDeleting] = useState(false);
   const session = useSession();
   const role = session.status === 'signed-in' ? session.pair.user.role : null;
@@ -92,7 +87,7 @@ function SettingsScreen() {
   const languageName = (locale: AppLocale) =>
     t(locale === 'en' ? 'settings.languageEnglish' : 'settings.languageArabic');
 
-  const appearance = appearanceSwitches(preference, theme.scheme);
+  const darkMode = isDarkModeOn(theme.scheme);
 
   // ---------------------------------------------------------------------------
   // Motion effects
@@ -194,17 +189,8 @@ function SettingsScreen() {
           <PrivacySwitchRow
             icon="moon"
             title={t('settings.darkMode')}
-            // While the app follows the phone, say what touching this does.
-            hint={appearance.matchDevice ? t('settings.darkModeStopsMatching') : undefined}
-            value={appearance.dark}
+            value={darkMode}
             onValueChange={(next) => setPreference(preferenceForDarkMode(next))}
-          />
-          <PrivacySwitchRow
-            icon="circle.lefthalf.filled"
-            title={t('settings.matchDevice')}
-            hint={t('settings.matchDeviceHint')}
-            value={appearance.matchDevice}
-            onValueChange={(next) => setPreference(preferenceForMatchDevice(next, theme.scheme))}
           />
           <PrivacySwitchRow
             icon="sparkles"
