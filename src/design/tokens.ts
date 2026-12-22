@@ -111,7 +111,45 @@ const glass = {
       { light: 'rgba(244, 240, 233, 0.95)', dark: 'rgba(34, 33, 31, 0.95)' },
     ],
   },
+  // On a photo (Welcome). The same in every theme and carrying the light
+  // `onMedia` inks; the material draws their glass dark in both themes.
+  /** The frosted panel over a photo. Carries `onMedia.primary` and `onMedia.body`. */
+  mediaPanel: {
+    solid: { light: '#2C221C', dark: '#2C221C' },
+    edge: { light: 'rgba(255, 255, 255, 0.33)', dark: 'rgba(255, 255, 255, 0.33)' },
+    veil: [
+      { light: 'rgba(74, 56, 48, 0.8)', dark: 'rgba(74, 56, 48, 0.8)' },
+      { light: 'rgba(32, 24, 16, 0.82)', dark: 'rgba(32, 24, 16, 0.82)' },
+    ],
+  },
+  /** A secondary button inside the media panel: clear glass with a light rim. */
+  mediaButton: {
+    solid: { light: '#3B302A', dark: '#3B302A' },
+    edge: { light: 'rgba(255, 255, 255, 0.3)', dark: 'rgba(255, 255, 255, 0.3)' },
+    veil: [
+      { light: 'rgba(255, 255, 255, 0.12)', dark: 'rgba(255, 255, 255, 0.12)' },
+      { light: 'rgba(255, 255, 255, 0)', dark: 'rgba(255, 255, 255, 0)' },
+    ],
+  },
+  /** A small pill standing on the photo itself (Skip): smoked, so its label holds on any photo. */
+  mediaPill: {
+    solid: { light: '#2C221C', dark: '#2C221C' },
+    edge: { light: 'rgba(255, 255, 255, 0.33)', dark: 'rgba(255, 255, 255, 0.33)' },
+    veil: [
+      { light: 'rgba(28, 22, 18, 0.62)', dark: 'rgba(28, 22, 18, 0.62)' },
+      { light: 'rgba(28, 22, 18, 0.62)', dark: 'rgba(28, 22, 18, 0.62)' },
+    ],
+  },
 } as const satisfies Record<string, MaterialTone>;
+
+/** The glass tones drawn on a photo: fixed in both themes, light ink, dark glass. */
+export const MEDIA_GLASS_TONES = ['mediaPanel', 'mediaButton', 'mediaPill'] as const;
+export type MediaGlassTone = (typeof MEDIA_GLASS_TONES)[number];
+
+/** Whether a glass tone sits on a photo (see MEDIA_GLASS_TONES). */
+export function isMediaGlassTone(tone: string): tone is MediaGlassTone {
+  return (MEDIA_GLASS_TONES as readonly string[]).includes(tone);
+}
 
 export const color = {
   // ==========================================================================
@@ -226,6 +264,8 @@ export const color = {
     primary: '#FFFFFF',
     secondary: 'rgba(255, 255, 255, 0.86)',
     faint: 'rgba(255, 255, 255, 0.38)',
+    /** Reading text on the media panel: a warm white. */
+    body: 'rgba(243, 236, 224, 0.92)',
   },
   scrim: {
     soft: 'rgba(22, 21, 20, 0.32)',
@@ -417,6 +457,8 @@ export const radius = {
   hero: 25,
   /** Sheets. */
   xl: 30,
+  /** The frosted panel over a photo (Welcome). */
+  panel: 32,
   /** The tab bar and the floating dock. */
   bar: 35,
   pill: 999,

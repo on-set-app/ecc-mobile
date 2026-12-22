@@ -14,7 +14,14 @@ import {
 import { useAccessibilitySettings } from '@/hooks/use-accessibility-settings';
 import { useIsRtl } from '@/src/i18n/layout-direction-context';
 import { useTheme, type Theme } from '@/src/design/theme';
-import { shadows, size, type GlassTone, type ShadowName } from '@/src/design/tokens';
+import {
+  color,
+  isMediaGlassTone,
+  shadows,
+  size,
+  type GlassTone,
+  type ShadowName,
+} from '@/src/design/tokens';
 import {
   glassAllowed,
   materialKind,
@@ -43,6 +50,10 @@ import {
 // AA over a black or a white backdrop with glass set to clear (iOS 27;
 // scripts/check-contrast.ts). Pressed swaps the veil for the opaque
 // `pressedFill`, a cue that needs no motion.
+//
+// The media tones (a panel or a button on a photo, Welcome) do not follow the
+// theme: their glass is drawn dark, their pressed fill is their own solid
+// twin and their Increase Contrast rim is light, in both themes.
 //
 // AccentSurface is the amber primary's gradient fill. It is not glass, but it
 // has a twin too: under Increase Contrast it is the flat `accent` with a
@@ -211,6 +222,7 @@ export function MaterialSurface({
   const rimWidth = useRimWidth();
   const rtl = useIsRtl();
   const spec = theme.glass[tone];
+  const onMedia = isMediaGlassTone(tone);
   const solid = kind === MaterialKinds.Solid;
   const shape: ViewStyle =
     corners === 'top'
@@ -230,12 +242,19 @@ export function MaterialSurface({
     ? {}
     : {
         borderWidth: rimWidth,
-        borderColor: increaseContrast ? theme.borderControl : lifted ? restingEdge(theme, tone) : spec.edge,
+        borderColor: increaseContrast
+          ? onMedia
+            ? color.onMedia.secondary
+            : theme.borderControl
+          : lifted
+            ? restingEdge(theme, tone)
+            : spec.edge,
         ...(openEdges?.top ? { borderTopWidth: 0 } : null),
         ...(openEdges?.bottom ? { borderBottomWidth: 0 } : null),
       };
   // An opaque fill for the solid twin, a pressed surface or a selected one.
-  const flatFill = pressed ? theme.pressedFill : (fill ?? (solid ? spec.solid : undefined));
+  const pressedFill = onMedia ? spec.solid : theme.pressedFill;
+  const flatFill = pressed ? pressedFill : (fill ?? (solid ? spec.solid : undefined));
   const ends = gradientEnds(rtl);
 
   // ONE tree in every material, with a null where a layer is not drawn: a
@@ -254,12 +273,13 @@ export function MaterialSurface({
     >
       {kind === MaterialKinds.Glass ? (
         // Glass is never clipped: it draws its edge highlight from its own
-        // corner radius. Its scheme follows the app's theme, not only the OS.
+        // corner radius. Its scheme follows the app's theme, not only the OS
+        // (dark for a media tone, on a photo).
         <GlassView
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, shape]}
           glassEffectStyle="regular"
-          colorScheme={theme.scheme}
+          colorScheme={onMedia ? 'dark' : theme.scheme}
         />
       ) : null}
       {solid ? null : flatFill || flatVeil ? (
