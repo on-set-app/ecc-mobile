@@ -55,7 +55,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
   {
     id: 't8',
     title: 'User content and intellectual property',
-    body: 'You retain ownership of the photographs, self-tapes and text you upload, and grant us a limited licence to host, display and reproduce that content for the purpose of operating the platform. You may withdraw that licence by deleting the content.',
+    body: 'You retain ownership of the photographs, videos and text you upload, and grant us a limited licence to host, display and reproduce that content for the purpose of operating the platform. You may withdraw that licence by deleting the content.',
   },
   {
     id: 't9',

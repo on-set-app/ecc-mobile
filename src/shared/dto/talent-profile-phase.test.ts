@@ -48,7 +48,7 @@ const ok = (input: unknown) => UpdateTalentProfileInput.safeParse(input).success
 describe('shared vocabulary', () => {
   test('tab order, statuses and brand categories', () => {
     expect(ProfileTabValues).toEqual(['ACTING', 'COMMERCIAL', 'MODELING']);
-    expect(AvailabilityStatusValues).toEqual(['OPEN', 'BUSY', 'NOT_LOOKING']);
+    expect(AvailabilityStatusValues).toEqual(['OPEN', 'LIMITED', 'NOT_AVAILABLE']);
     expect(BrandCategoryValues).toEqual(['FOOD_DRINKS', 'TELECOM', 'BANKING', 'CARS', 'BEAUTY', 'FASHION', 'TECH', 'OTHER']);
   });
 
@@ -221,8 +221,8 @@ describe('B1 write: availability', () => {
     expect(ok({ availabilityStatus: 'NOT_LOOKING', busyUntil: null })).toBe(true);
   });
 
-  test('delta 1: the status and the lists are not nullable; [] clears a list', () => {
-    expect(ok({ availabilityStatus: null })).toBe(false);
+  test('delta 1: the lists are not nullable; [] clears a list (B3a: a null status stores OPEN)', () => {
+    expect(ok({ availabilityStatus: null })).toBe(true);
     expect(ok({ training: null })).toBe(false);
     expect(ok({ recentBrands: null })).toBe(false);
     expect(ok({ notOpenTo: null })).toBe(false);
@@ -343,6 +343,7 @@ describe('TalentPublicView', () => {
     expect(parsed.availabilityStatus).toBeUndefined();
     expect(parsed.readiness).toBeUndefined();
     expect(parsed.saved).toBeUndefined();
+    expect(parsed.shareable).toBeUndefined();
   });
 
   test('B2: a producer payload without the four private keys parses', () => {
@@ -394,6 +395,12 @@ describe('TalentPublicView', () => {
     expect(parsed.recentBrands?.[0]).toEqual({ category: 'TELECOM', month: '2026-08', brand: null });
     expect(parsed.tabReady).toEqual({ ACTING: true });
     expect(parsed.saved).toBe(true);
+  });
+
+  test('the producer view: shareable, true or false; anything else is refused', () => {
+    expect(TalentPublicView.parse({ ...PROFILE, shareable: true }).shareable).toBe(true);
+    expect(TalentPublicView.parse({ ...PROFILE, shareable: false }).shareable).toBe(false);
+    expect(TalentPublicView.safeParse({ ...PROFILE, shareable: 'yes' }).success).toBe(false);
   });
 
   test('an unknown readiness item key does not fail the profile', () => {
@@ -497,5 +504,9 @@ describe('B2 booking allergies', () => {
     expect(BookingView.shape.talentAllergies.safeParse(undefined).success).toBe(true);
     expect(BookingView.shape.talentAllergies.safeParse(null).success).toBe(true);
     expect(BookingView.shape.talentAllergies.safeParse('Peanuts').success).toBe(true);
+    // B3b: the producer's phone, the talent's side, optional and nullable too.
+    expect(BookingView.shape.producerPhone.safeParse(undefined).success).toBe(true);
+    expect(BookingView.shape.producerPhone.safeParse(null).success).toBe(true);
+    expect(BookingView.shape.producerPhone.safeParse('+201001234567').success).toBe(true);
   });
 });

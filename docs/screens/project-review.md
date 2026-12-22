@@ -1,30 +1,27 @@
-# Project review & submit (wizard step 4)
+# Review project (wizard step 4)
 
 **Route:** `/projects/[id]/review` · **File:** `app/projects/[id]/review.tsx`
-**Who sees it:** The owning producer with a complete DRAFT.
+**Who sees it:** The owning producer with a DRAFT, and team members who may edit it (UX phase B6).
 
 ## Purpose
-Read-only confirmation of the whole project (identity / logistics / roles), then a single CTA submits it to moderation.
+Read-only confirmation of the whole project, then Submit for review (UI/UX step 4a).
 
 ## Entry points
-- "Review & submit" footer on `/projects/[id]/roles`; "Submit for review" on the `/projects/[id]` DRAFT checklist (only when all steps complete).
+- Continue on `/projects/[id]/roles`; the floating dock on a complete draft's page.
 
 ## UI structure
-- Header: back ("Back", `safeBack` → `/(tabs)/projects`) + "Step {{REVIEW}} of {{total}}" + ProgressBar.
-- Title "Review & submit" + subtitle "Make sure everything looks right before sending to our moderators."
-- **Project** section: title (h2), type caption, description.
-- **Dates & location** section: key-value rows "Shoot dates" (range or "TBD") and "Location".
-- **Roles ({{count}})** section: per-role summary (title, meta: category · headcount ("{{count}} people") · gender · pay, 3-line description) separated by hairlines; zero roles renders the danger caption "Add at least one role before submitting."
-- CTA: full-width primary "Submit for review" (label flips to "Submitting…"), disabled when no roles or submitting.
-
-## States
-- Loading spinner; error (first load only) + Back; focus refetch keeps last good data.
+- Page header: round Back, "Review project"; the step bar.
+- The project as one card: type tile, title, type, brief.
+- **Dates & location** section: shoot dates, location, application deadline (a missing or invalid one is a danger row leading back to Dates & location), private address; blockers in words under it.
+- **Roles** section, or the missing-role line.
+- **Before publishing**: the go-live note (verification), or the legacy verify banner.
+- Bottom bar: the form message; the stored tick ("I confirm this is a legitimate casting call and all details are accurate.", `ConsentTicks`, contract B5); primary "Submit for review", disabled while submitting and until the tick is ticked; and "Edit details" → `/projects/new?id=`.
+- Project team (B6): Submit and its tick show only with `PROJECT_SUBMIT`; on an archived draft only the owner gets them, and an editor reads "Only the project's owner can publish it again." in their place. Anyone else without `PROJECT_SUBMIT` reads that their role doesn't include submitting. "Edit details" needs `PROJECT_EDIT`. A project without `myPermission` (an older server) is the caller's own.
 
 ## Actions & navigation out
-- Load: `GET /projects/:id` on focus.
-- Submit: `POST /projects/:id/submit` (`submitProject`) → `router.replace('/projects/[id]')` where the detail screen picks up PENDING_REVIEW.
-- Error-code mapping to toasts: `PRODUCER_NOT_VERIFIED` → "Your producer account isn't verified yet."; `PROJECT_INVALID_TRANSITION` → "This project has already been submitted."; `PROJECT_REQUIRES_ROLE` → "Add at least one role before submitting."; else server/generic message.
+- `POST /projects/:id/submit` (`submitProject`, JSON body `{ consents: [PROJECT_LEGITIMATE_CASTING] }`) → `/projects/[id]/submitted`. Blockers scroll to their section (animated only when motion is allowed) and are announced.
 
 ## Notes
-- Shoot dates being unset does NOT block submit here (only ≥1 role gates the CTA), even though the detail checklist requires dates before showing its submit shortcut.
-- Same UTC-safe date formatting + RTL range arrow as the detail screen.
+- A refused tick (`CONSENT_KIND_NOT_ALLOWED` / `CONSENT_VERSION_UNKNOWN`) is said in the form message above Submit and announced: "…isn't accepted… Update the app and try again."
+- `409 PROJECT_INVALID_TRANSITION` re-reads the project: gone from Drafts, the form message says it was already submitted; still a draft (the owner archived it while an editor's submit was in flight), it says the project changed meanwhile and the bar shows what is left.
+- `403 PROJECT_PERMISSION_DENIED` / `PROJECT_OWNER_UNAVAILABLE` say the shared calm line ("Your role on this project doesn't allow that.") in the form message, then re-read the project.

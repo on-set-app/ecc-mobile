@@ -1,32 +1,29 @@
 import type { BlockedProducerView, TalentPublicView } from '../shared/dto/talent';
 import type { LocationPrecision, ProfileVisibility } from '../shared/enums';
 
+import { valueLabelKey } from './value-lists';
+
 // =============================================================================
 // P-10 Share & visibility + N-07 Blocked accounts — pure rules.
 // -----------------------------------------------------------------------------
-// What each visibility means on the server (ecc-backend talent module):
-//   PUBLIC            — in producer search; the profile opens for producers
-//                       and share links.
-//   APPLICATIONS_ONLY — out of search; producers see the talent only through
-//                       an application to their role.
-//   HIDDEN            — out of search, and applying to new roles is refused.
-//                       Applications already sent stay with the producers.
-// Either way (ecc-backend #33) the profile opens for a producer holding a
-// non-withdrawn application from the talent or an ACCEPTED booking; anyone
-// else gets 404 TALENT_PROFILE_UNAVAILABLE (profile-load-error.ts).
+// What each visibility means on the server (UX phase B3a, ecc-backend PR #58):
+//   PUBLIC             — in producer search; the profile opens for producers
+//                        and share links.
+//   VERIFIED_PRODUCERS — like PUBLIC for a producer verified now, like
+//                        HIDDEN for everyone else.
+//   HIDDEN             — out of search; the profile opens only for a
+//                        producer the talent applied to or is booked with.
+//                        Applying stays open.
+// An old build's APPLICATIONS_ONLY reads as HIDDEN (coerceProfileVisibility);
+// a server before B3a is sent it for HIDDEN (legacyProfileVisibility).
+// Otherwise (ecc-backend #33) a producer without an application or booking
+// gets 404 TALENT_PROFILE_UNAVAILABLE (profile-load-error.ts).
 // =============================================================================
 
-/** The order the choices are listed in, most open first. */
-export const PROFILE_VISIBILITY_OPTIONS = [
-  'PUBLIC',
-  'APPLICATIONS_ONLY',
-  'HIDDEN',
-] as const satisfies readonly ProfileVisibility[];
-
-/** i18n leaf under `visibility.options.<key>` for each value. */
-export const PROFILE_VISIBILITY_COPY_KEYS = {
+/** i18n leaf under `visibility.options.<key>` for each value's one-line effect. */
+const PROFILE_VISIBILITY_COPY_KEYS = {
   PUBLIC: 'public',
-  APPLICATIONS_ONLY: 'applicationsOnly',
+  VERIFIED_PRODUCERS: 'verifiedProducers',
   HIDDEN: 'hidden',
 } as const satisfies Record<ProfileVisibility, string>;
 
@@ -35,23 +32,35 @@ export const CONTENT_HIDDEN_BY_MODERATION_CODE = 'CONTENT_HIDDEN_BY_MODERATION';
 
 /** i18n key for a visibility's short name ("Public"). */
 export function visibilityTitleKey(visibility: ProfileVisibility): string {
-  return `visibility.options.${PROFILE_VISIBILITY_COPY_KEYS[visibility]}.title`;
+  return valueLabelKey('visibility', visibility);
 }
 
-/** i18n key for a visibility's one-line effect. */
-export function visibilityBodyKey(visibility: ProfileVisibility): string {
+/**
+ * i18n key for a visibility's one-line effect. `legacyHidden`: the stored
+ * value is the old HIDDEN (see isLegacyHidden), which still stops applying.
+ */
+export function visibilityBodyKey(visibility: ProfileVisibility, legacyHidden = false): string {
+  if (visibility === 'HIDDEN' && legacyHidden) return 'visibility.options.legacyHidden.body';
   return `visibility.options.${PROFILE_VISIBILITY_COPY_KEYS[visibility]}.body`;
 }
 
 /**
- * Hiding stops new applications, so it asks first (story AC: "Choosing
- * Hidden confirms"). Every other change saves on tap.
+ * The stored value is the old HIDDEN on a server before B3a: nobody finds
+ * the talent and applying is off. It reads as Hidden, but picking Hidden
+ * again sends APPLICATIONS_ONLY (the new meaning: applying stays open).
  */
-export function visibilityNeedsConfirm(
-  next: ProfileVisibility,
-  current: ProfileVisibility | null,
-): boolean {
-  return next === 'HIDDEN' && current !== 'HIDDEN';
+export function isLegacyHidden(view: { readonly visibility?: unknown }, knowsNewLists: boolean): boolean {
+  return !knowsNewLists && view.visibility === 'HIDDEN';
+}
+
+/**
+ * The producer's Share on a talent profile: the public web page must be
+ * live and the server must say the link opens now (`shareable`, producer
+ * and admin reads only). The producer's read never carries the visibility,
+ * so canShareProfileLink cannot answer this; an absent flag is "no".
+ */
+export function canProducerShareTalent(shareable: boolean | undefined, isPublicWebLive: boolean): boolean {
+  return isPublicWebLive && shareable === true;
 }
 
 /**

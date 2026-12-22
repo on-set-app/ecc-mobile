@@ -11,6 +11,10 @@ import {
 } from './applicant-compare';
 import type { ApplicationView } from '../shared/dto/application';
 
+// isArchivedDraft comes from ./project-lifecycle, whose permission helpers
+// reach ./api (and expo-constants) at import time. Nothing here needs it.
+jest.mock('./api', () => ({ ApiError: class ApiError extends Error {} }));
+
 const ROLE = {
   title: 'Lead',
   gender: null,

@@ -1,4 +1,5 @@
 import type { BookingView } from '../shared/dto/booking';
+import { isArchivedDraft } from './project-lifecycle';
 import { BOARD_SWIPE, claimsSwipe } from './swipe';
 import type { FunnelCounts, ProjectView } from '../shared/dto/project';
 import {
@@ -22,9 +23,9 @@ import {
 //   Booked     — ACCEPTED and COMPLETED bookings: the only place a project's
 //                bookings appear (the producer Bookings tab is retired)
 //
-// "Not this time" (REJECTED + WITHDRAWN) stays one tap away in "…", as a
-// fifth view without a segment, and so do the project's cancelled and
-// declined bookings (read-only, a sixth). Everything here is pure so the
+// "Not this time" (REJECTED + WITHDRAWN) is the fifth view, the last segment
+// on the board, labelled Rejected (UI/UX step 4b); the project's cancelled and declined
+// bookings stay one tap away in "…" (read-only, a sixth). Everything here is pure so the
 // mapping, the counts and the swipe rules are unit-tested.
 // =============================================================================
 
@@ -39,6 +40,21 @@ export function opensOnBoard(project: Pick<ProjectView, 'status' | 'roles'>): bo
   return hadCall && project.roles.length > 0;
 }
 
+/**
+ * Whether a project has applicants to show on the board: a live or closed
+ * one, and an archived draft (archived from live, its applications keep
+ * their state). An archived draft still opens on its details, where its
+ * next step is; its Roles list opens the board with BOARD_PARAM_ON.
+ */
+export function hasApplicantsBoard(
+  project: Pick<ProjectView, 'status' | 'roles'> & { readonly archivedAt?: string | null },
+): boolean {
+  return opensOnBoard(project) || (isArchivedDraft(project) && project.roles.length > 0);
+}
+
+/** The `board` route param that opens an archived draft on its board. */
+export const BOARD_PARAM_ON = '1';
+
 export const BOARD_SEGMENTS = ['new', 'shortlist', 'offers', 'booked'] as const;
 export type BoardSegment = (typeof BOARD_SEGMENTS)[number];
 
@@ -49,7 +65,7 @@ export const BoardSegments = {
   Booked: 'booked',
 } as const satisfies Record<string, BoardSegment>;
 
-/** The Not this time folder: reached from "…", never a segment. */
+/** The Not this time folder: the board's last segment. */
 export const NOT_THIS_TIME_VIEW = 'no';
 /** Cancelled and declined bookings: reached from "…", read-only. */
 export const CLOSED_OFFERS_VIEW = 'closed';
@@ -164,7 +180,8 @@ export function withoutOffers<T extends { id: string }>(
   return applications.filter((a) => !issued.has(a.id));
 }
 
-export type BoardCounts = Record<BoardSegment, number | null>;
+/** Each segment's count, and the Not this time folder's (the fifth segment). */
+export type BoardCounts = Record<BoardSegment, number | null> & { rejected: number | null };
 
 /**
  * Whether each bookings read reached its end (collectPages' `complete`): the
@@ -222,12 +239,13 @@ export function boardCounts(
     shortlist: funnel && offers !== null ? Math.max(0, funnel.shortlisted - offers) : null,
     offers,
     booked,
+    rejected: funnel ? funnel.rejected : null,
   };
 }
 
 /**
  * Counts after a swipe, before the server answers: the person leaves New,
- * and joins Shortlist when shortlisted. `undo` reverses it when the server
+ * and joins Shortlist when shortlisted, Not this time when not. `undo` reverses it when the server
  * refuses (the rollback), leaving other changes made meanwhile in place.
  */
 export function countsAfterTriage(
@@ -240,6 +258,9 @@ export function countsAfterTriage(
   if (next.new !== null) next.new = Math.max(0, next.new + step);
   if (action === SwipeActions.Shortlist && next.shortlist !== null) {
     next.shortlist = Math.max(0, next.shortlist - step);
+  }
+  if (action === SwipeActions.Reject && next.rejected !== null) {
+    next.rejected = Math.max(0, next.rejected - step);
   }
   return next;
 }
@@ -279,6 +300,18 @@ export function swipeDirectionAction(dx: number, isRtl: boolean): SwipeAction | 
   if (dx === 0) return null;
   const towardEnd = isRtl ? dx < 0 : dx > 0;
   return towardEnd ? SwipeActions.Shortlist : SwipeActions.Reject;
+}
+
+/**
+ * How far the row follows a drag. Toward a direction it can't take (a
+ * reviewer's Not this time) it rubber-bands: it eases toward, and never
+ * passes, BLOCKED_MAX_FRACTION of the row's width.
+ */
+export function swipeTravel(dx: number, isRtl: boolean, width: number, rejects: boolean): number {
+  if (rejects || swipeDirectionAction(dx, isRtl) !== SwipeActions.Reject) return dx;
+  const limit = width * BOARD_SWIPE.BLOCKED_MAX_FRACTION;
+  if (limit <= 0) return 0;
+  return Math.sign(dx) * limit * (1 - Math.exp(-Math.abs(dx) / limit));
 }
 
 /** The action a released drag commits, or null when it springs back. */

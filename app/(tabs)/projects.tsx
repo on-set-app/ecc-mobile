@@ -1,27 +1,29 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
 import {
   Button,
+  ListGroup,
+  ListRow,
   NotificationBell,
-  ProjectStatusBadge,
-  ProjectTypeTile,
+  RoundButton,
+  ScreenHeader,
   ScreenShell,
+  Section,
   Segment,
   Stack,
   Text,
 } from '@/src/design/components';
-import { PlusGlyph } from '@/src/design/icons/glyphs';
+import { PersonGlyph, PlusGlyph } from '@/src/design/icons/glyphs';
 import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { ApiError } from '@/src/lib/api';
 import { loadNeedsYou } from '@/src/screens/producer/load-producer-today';
 import { NeedsYou, type NeedsYouTarget } from '@/src/screens/producer/ProducerToday';
-import { locationLabel } from '@/src/lib/location-labels';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import { buildNeedsYou, type NeedsYouRow } from '@/src/lib/producer-today';
 import type { ProducerVerificationSummary } from '@/src/lib/producer-verification';
@@ -31,37 +33,34 @@ import {
 } from '@/src/lib/producer-verification-state';
 import { listOwnVerifications, loadProducerVerificationSummary } from '@/src/lib/verification-client';
 import { listOwnProjects, listOwnProjectStats } from '@/src/lib/project-client';
+import { listMyProjectInvites } from '@/src/lib/project-team-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import {
   DEFAULT_PROJECT_SEGMENT,
+  parseProjectSegment,
   partitionProjects,
   PROJECT_SEGMENTS,
   type ProjectSegment,
 } from '@/src/lib/project-segments';
 import {
-  hasAnyCount,
   indexStats,
   statsByProjectId,
   toCardCounters,
-  type CardCounters,
   type StatsIndex,
 } from '@/src/lib/project-stats';
-import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
-import { formatProjectWhen } from '@/src/screens/projects/format-date';
+import { ProjectRow } from '@/src/screens/projects/ProjectRow';
 import { VerifyBanner, VerifyPendingNote } from '@/src/screens/projects/VerifyBanner';
 import type { ProjectView } from '@/src/shared/dto/project';
 import { Roles, type ProjectStatus } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
-import { useProjectTypeDisplay } from '@/src/store/project-types';
 
 // =============================================================================
-// R-01 Projects — the producer's tab root and home (simplification step 4,
-// design canvas "ProducerProjects").
+// R-01 Projects — the producer's tab root and home (UI/UX step 4a).
 // -----------------------------------------------------------------------------
-// Large title with the bar items trailing on the same row: the bell (this is
-// the producer's home tab) and a plain ink "+" for a new project. No floating
-// primary on a tab root (DESIGN.md).
+// The page header (ScreenHeader): the large title leading, the bell (this is
+// the producer's home tab) and a round "+" for a new project trailing. No
+// floating primary on a tab root (DESIGN.md).
 //
 // Then "Needs you": one inset group with up to three rows (new applicants on
 // a role, offers waiting for a reply, a shoot coming up or bookings to mark
@@ -72,11 +71,10 @@ import { useProjectTypeDisplay } from '@/src/store/project-types';
 // project's bookings live on its board's Booked segment.
 //
 // Then one segmented control, Live · Drafts · Finished with their counts,
-// and a card per project: the project-type tile (projects have no media),
-// the title with an amber "N new" when unseen applicants wait, one meta line
-// "Type · dates · place", and the funnel as a sentence ("24 applied · 5
-// shortlisted · 2 booked"). A card opens the project's board. Wrapping a
-// project up lives in the project's "…" menu, so cards carry no buttons.
+// and a card per project (ProjectRow); an archived draft says Archived. A
+// card opens the project. Finishing or archiving a project lives in its
+// Project settings, which lands back here on the shelf it moved to
+// (`?segment=drafts|finished`, applied once). Last, "Create a project".
 // Talents who reach this route directly see a quiet "this is for producers"
 // view; the tab bar hides the tab from them.
 // =============================================================================
@@ -96,7 +94,7 @@ const SHELF_STATUS: Partial<Record<ProjectSegment, ProjectStatus>> = {
   finished: 'CLOSED',
 };
 
-const ADD_GLYPH_SIZE = 22;
+const ADD_GLYPH_SIZE = 20;
 /** The slot held for "Needs you" on the first load: its header and one row. */
 const NEEDS_YOU_SLOT_HEIGHT = 104;
 
@@ -138,6 +136,18 @@ function ProjectsList() {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [segment, setSegment] = useState<ProjectSegment>(DEFAULT_PROJECT_SEGMENT);
+  // Project settings lands here on the shelf a project moved to. The param
+  // is applied once and cleared, so the next visit keeps the producer's pick.
+  const params = useLocalSearchParams<{ segment?: string }>();
+  const [seenSegment, setSeenSegment] = useState<string | undefined>(undefined);
+  if (params.segment !== seenSegment) {
+    setSeenSegment(params.segment);
+    const landing = parseProjectSegment(params.segment);
+    if (landing) setSegment(landing);
+  }
+  useEffect(() => {
+    if (params.segment !== undefined) router.setParams({ segment: undefined });
+  }, [router, params.segment]);
   const [stats, setStats] = useState<StatsIndex | null>(null);
   // "Needs you" rows. Best-effort like the stats: a failed read leaves its
   // row out, never the screen or the other rows.
@@ -149,6 +159,9 @@ function ProjectsList() {
   // and `null` (still loading / unknown) intentionally renders no banner
   // rather than flashing an incorrect "verify" prompt.
   const [verification, setVerification] = useState<ProducerVerificationState | null>(null);
+  // UX phase B6: pending invitations onto other producers' projects. A row
+  // above the list while there are any; best-effort, like the stats.
+  const [projectInvites, setProjectInvites] = useState(0);
   const hasLoadedRef = useRef(false);
 
   const onCreate = useCallback(() => router.push('/projects/new' as never), [router]);
@@ -179,15 +192,20 @@ function ProjectsList() {
       // Counts are decoration on a list that must render without them. The
       // list is awaited; the stats settle alongside and a failure there
       // leaves the cards countless rather than taking the screen down.
-      const [projects, statRows, profile, verifications, summary] = await Promise.all([
+      const [projects, statRows, profile, verifications, summary, inviteCount] = await Promise.all([
         listOwnProjects(),
         listOwnProjectStats().catch(() => null),
         getOwnProducerProfile().catch(() => null),
         listOwnVerifications().catch(() => null),
         // Null = a server without the summary (404): the set-1 rules below.
         loadProducerVerificationSummary().catch((): SummaryRead => SUMMARY_FAILED),
+        // Project invitations (B6): a failed read shows no row.
+        listMyProjectInvites()
+          .then((result) => result.items.length)
+          .catch(() => 0),
       ]);
       setLoad({ status: 'ready', projects });
+      setProjectInvites(inviteCount);
       if (statRows) setStats(indexStats(statRows));
       // "Needs you" needs the projects (live ones only) and the stats. Read
       // after the list paints, into its held slot; each row settles on its
@@ -236,20 +254,22 @@ function ProjectsList() {
   const projects = load.status === 'ready' ? load.projects : null;
   const shelves = useMemo(() => partitionProjects(projects ?? []), [projects]);
 
-  // The title row is the screen's bar: large title leading, bell and "+"
-  // trailing. "+" hides on the empty state, whose own button says the same.
+  // The page header: large title leading, bell and "+" trailing. "+" hides
+  // on the empty state, whose own button says the same.
   const titleRow = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-      <Text variant="largeTitle" accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>
-        {t('projects.title')}
-      </Text>
-      <NotificationBell />
-      {projects && projects.length > 0 ? (
-        <BarGlyphButton accessibilityLabel={t('projects.addA11y')} onPress={onCreate}>
-          <PlusGlyph size={ADD_GLYPH_SIZE} color={theme.text.primary} />
-        </BarGlyphButton>
-      ) : null}
-    </View>
+    <ScreenHeader
+      title={t('projects.title')}
+      actions={
+        <>
+          <NotificationBell />
+          {projects && projects.length > 0 ? (
+            <RoundButton accessibilityLabel={t('projects.addA11y')} onPress={onCreate}>
+              {({ color }) => <PlusGlyph size={ADD_GLYPH_SIZE} color={color} />}
+            </RoundButton>
+          ) : null}
+        </>
+      }
+    />
   );
 
   // The shell lets this list run under the floating tab bar, so the two
@@ -320,6 +340,18 @@ function ProjectsList() {
       ) : null}
       {verification === 'pending' ? <VerifyPendingNote /> : null}
 
+      {projectInvites > 0 ? (
+        <ListGroup>
+          <ListRow
+            title={t('projectInvites.row', { count: projectInvites })}
+            subtitle={t('projectInvites.rowSubtitle')}
+            leading={<PersonGlyph size={20} color={theme.text.primary} />}
+            chevron
+            onPress={() => router.push('/project-invites' as never)}
+          />
+        </ListGroup>
+      ) : null}
+
       {needsYou ? (
         <NeedsYou rows={needsYou.rows} capped={needsYou.capped} onOpen={onOpenNeed} />
       ) : (
@@ -356,7 +388,7 @@ function ProjectsList() {
           ) : (
             <Stack gap={3}>
               {shelves[segment].map((p) => (
-                <ProjectCard
+                <ProjectRow
                   key={p.id}
                   project={p}
                   showStatus={SHELF_STATUS[segment] !== p.status}
@@ -368,105 +400,20 @@ function ProjectsList() {
           )}
         </Stack>
       )}
+
+      {load.projects.length > 0 ? (
+        <Section title={t('projects.createSection')}>
+          <Button
+            label={t('projects.createCta')}
+            variant="secondary"
+            size="lg"
+            fullWidth
+            leadingIcon={<PlusGlyph size={16} color={theme.text.primary} />}
+            onPress={onCreate}
+          />
+        </Section>
+      ) : null}
     </ScrollView>
-  );
-}
-
-// One project, tapped as a whole: the project-type tile leading, then the
-// title with an amber "N new" trailing, one meta line "Type · dates · place",
-// and the funnel as a sentence. A status tag only where it tells the producer
-// something the shelf does not.
-function ProjectCard({
-  project,
-  showStatus,
-  counters,
-  onPress,
-}: {
-  project: ProjectView;
-  showStatus: boolean;
-  /** Null while the stats load or when they failed: no counts line. */
-  counters: CardCounters | null;
-  onPress: () => void;
-}) {
-  const { t, i18n } = useTranslation();
-  const describeType = useProjectTypeDisplay();
-  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme();
-
-  const typeDisplay = describeType(project);
-  const when = formatProjectWhen(project, lang, t);
-  // Round 2 (decision 6): a draft may have neither dates nor a place yet;
-  // say so rather than leave the line at the type alone.
-  const place = locationLabel(project.city, project.governorate, lang);
-  const meta = [
-    typeDisplay.label,
-    when,
-    place || (project.status === 'DRAFT' ? t('projects.detail.noLocation') : null),
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
-  // "24 applied · 5 shortlisted · 2 booked" once the call has been out;
-  // a call nobody has answered yet says so. Drafts have no funnel.
-  const hasFunnel = project.status === 'PUBLISHED' || project.status === 'CLOSED';
-  const counts =
-    counters && hasFunnel
-      ? hasAnyCount(counters)
-        ? [
-            t('projects.counts.applied', { count: counters.applied }),
-            t('projects.counts.shortlisted', { count: counters.shortlisted }),
-            t('projects.counts.booked', { count: counters.booked }),
-          ].join(' · ')
-        : t('projects.dashboard.roleApplied', { count: 0 })
-      : null;
-  const fresh =
-    counters && counters.newCount > 0
-      ? t('projects.dashboard.roleNew', { count: counters.newCount })
-      : null;
-  const statusLabel = showStatus ? t(`projects.status.${project.status}`) : null;
-
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={[project.title, statusLabel, fresh, meta, counts].filter(Boolean).join(', ')}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        gap: space[3],
-        padding: space[4],
-        borderRadius: radius.lg,
-        backgroundColor: pressed ? theme.pressedFill : theme.surface,
-      })}
-    >
-      {/* Projects have no photo or video: the type tile stands in for a
-          poster. The type is also written on the meta line. */}
-      <ProjectTypeTile type={typeDisplay.tileType} size="lg" />
-      <View style={{ flex: 1, gap: space[1], justifyContent: 'center' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}>
-          <Text variant="rowTitle" numberOfLines={2} uiDirection style={{ flex: 1 }}>
-            {project.title}
-          </Text>
-          {fresh ? (
-            <Text variant="footnote" weight="600" tone="accent" style={{ paddingTop: 2 }}>
-              {fresh}
-            </Text>
-          ) : null}
-          {showStatus ? (
-            <View style={{ paddingTop: 2 }}>
-              <ProjectStatusBadge status={project.status} />
-            </View>
-          ) : null}
-        </View>
-        <Text variant="subhead" tone="secondary" numberOfLines={2}>
-          {meta}
-        </Text>
-        {counts ? (
-          <Text variant="footnote" tone="secondary" numberOfLines={2}>
-            {counts}
-          </Text>
-        ) : null}
-      </View>
-    </Pressable>
   );
 }
 

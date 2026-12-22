@@ -1,6 +1,6 @@
 import {
   DEFAULT_PROJECT_SEGMENT,
-  isClosable,
+  parseProjectSegment,
   partitionProjects,
   segmentOf,
 } from './project-segments';
@@ -123,12 +123,17 @@ describe('partitionProjects', () => {
   });
 });
 
-describe('isClosable', () => {
-  it('offers close only on a published project', () => {
-    expect(isClosable(makeProject({ status: 'PUBLISHED' }))).toBe(true);
-    for (const status of ['DRAFT', 'PENDING_REVIEW', 'CLOSED', 'REJECTED'] as const) {
-      expect(isClosable(makeProject({ status }))).toBe(false);
-    }
+describe('parseProjectSegment', () => {
+  it('reads a shelf name from a route param', () => {
+    expect(parseProjectSegment('drafts')).toBe('drafts');
+    expect(parseProjectSegment('finished')).toBe('finished');
+    expect(parseProjectSegment('live')).toBe('live');
+  });
+
+  it('ignores anything else', () => {
+    expect(parseProjectSegment(undefined)).toBeNull();
+    expect(parseProjectSegment('archived')).toBeNull();
+    expect(parseProjectSegment(['drafts'])).toBeNull();
   });
 });
 

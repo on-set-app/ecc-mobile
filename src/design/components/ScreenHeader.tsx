@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { space } from '../tokens';
+import { ChevronDownGlyph } from '../icons/glyphs';
+import { MIN_TOUCH_TARGET, radius, space } from '../tokens';
 import { useTheme } from '../theme';
+import { HeaderTextButton } from './HeaderTextButton';
 import { RoundButton } from './RoundButton';
 import { Text } from './Text';
 
@@ -19,6 +21,12 @@ import { Text } from './Text';
 //
 //   <ScreenHeader title={t('tabs.today')} actions={<RoundButton …/>} />
 //   <ScreenHeader title={t('settings.title')} onBack={() => router.back()} />
+//
+// `titleMenu` makes the title a button with a down chevron that opens a menu
+// of what the screen shows (the applicants board's role switcher), at least
+// 44 pt tall. A button cannot also be a header, so a visually hidden header
+// with the same title sits just before it: the screen reader's headings
+// rotor still finds the screen's title, then the button reads as one.
 // =============================================================================
 
 const BACK_GLYPH = 22;
@@ -27,10 +35,29 @@ export interface ScreenHeaderProps {
   title: string;
   /** Shows the round Back button and the compact title. */
   onBack?: () => void;
+  /**
+   * What `onBack` reads as: the round Back button (default), or the word
+   * Cancel, for step 1 of a multi-step flow (DESIGN.md, Modal grammar).
+   */
+  backKind?: 'back' | 'cancel';
   /** Round buttons at the trailing end (RoundButton). */
   actions?: ReactNode;
+  /** The title opens a menu (a down chevron follows it). */
+  titleMenu?: { onPress: () => void; accessibilityHint: string };
   style?: StyleProp<ViewStyle>;
 }
+
+const TITLE_CHEVRON = 18;
+
+const HIDDEN_HEADER = {
+  position: 'absolute',
+  top: 0,
+  start: 0,
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  color: 'transparent',
+} as const;
 
 export function BackGlyph({ color }: { color: string }) {
   return (
@@ -40,7 +67,14 @@ export function BackGlyph({ color }: { color: string }) {
   );
 }
 
-export function ScreenHeader({ title, onBack, actions, style }: ScreenHeaderProps) {
+export function ScreenHeader({
+  title,
+  onBack,
+  backKind = 'back',
+  actions,
+  titleMenu,
+  style,
+}: ScreenHeaderProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const compact = Boolean(onBack);
@@ -57,18 +91,55 @@ export function ScreenHeader({ title, onBack, actions, style }: ScreenHeaderProp
         style,
       ]}
     >
-      {onBack ? (
+      {onBack && backKind === 'cancel' ? (
+        <HeaderTextButton label={t('common.cancel')} onPress={onBack} />
+      ) : onBack ? (
         <RoundButton accessibilityLabel={t('common.back')} onPress={onBack} mirrored>
           {({ color }) => <BackGlyph color={color} />}
         </RoundButton>
       ) : null}
-      <Text
-        variant={compact ? 'title3' : 'largeTitle'}
-        accessibilityRole="header"
-        style={{ flex: 1, color: theme.text.primary }}
-      >
-        {title}
-      </Text>
+      {titleMenu ? (
+        <View style={{ flex: 1, alignItems: 'flex-start' }}>
+          {/* Visually hidden, not hidden from assistive tech: a 1 pt clip
+              with clear text (zero opacity can drop it from the tree). */}
+          <Text accessibilityRole="header" numberOfLines={1} style={HIDDEN_HEADER}>
+            {title}
+          </Text>
+          <Pressable
+            onPress={titleMenu.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={title}
+            accessibilityHint={titleMenu.accessibilityHint}
+            style={({ pressed }) => ({
+              minHeight: MIN_TOUCH_TARGET,
+              maxWidth: '100%',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: space[1],
+              backgroundColor: pressed ? theme.pressedFill : 'transparent',
+              borderRadius: radius.sm,
+            })}
+          >
+            <Text
+              variant={compact ? 'title3' : 'largeTitle'}
+              uiDirection
+              numberOfLines={2}
+              style={{ flexShrink: 1, color: theme.text.primary }}
+            >
+              {title}
+            </Text>
+            <ChevronDownGlyph size={TITLE_CHEVRON} color={theme.text.primary} />
+          </Pressable>
+        </View>
+      ) : (
+        <Text
+          variant={compact ? 'title3' : 'largeTitle'}
+          accessibilityRole="header"
+          style={{ flex: 1, color: theme.text.primary }}
+        >
+          {title}
+        </Text>
+      )}
       {actions ? <View style={{ flexDirection: 'row', gap: space[1] }}>{actions}</View> : null}
     </View>
   );

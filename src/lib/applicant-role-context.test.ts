@@ -6,6 +6,10 @@ import {
   projectAcceptsCastingActions,
 } from './applicant-role-context';
 
+// isArchivedDraft comes from ./project-lifecycle, whose permission helpers
+// reach ./api (and expo-constants) at import time. Nothing here needs it.
+jest.mock('./api', () => ({ ApiError: class ApiError extends Error {} }));
+
 const role = { title: 'Lead', gender: 'MALE', ageMin: 25, ageMax: 35 } as const;
 
 describe('applicantRoleHint', () => {
@@ -49,5 +53,10 @@ describe('projectAcceptsCastingActions', () => {
     expect(projectAcceptsCastingActions({ status: 'CLOSED' })).toBe(false);
     expect(projectAcceptsCastingActions({ status: 'PUBLISHED' })).toBe(true);
     expect(projectAcceptsCastingActions(null)).toBe(true);
+  });
+
+  it('waits on an archived draft', () => {
+    expect(projectAcceptsCastingActions({ status: 'DRAFT', archivedAt: '2026-12-20T10:00:00.000Z' })).toBe(false);
+    expect(projectAcceptsCastingActions({ status: 'DRAFT', archivedAt: null })).toBe(true);
   });
 });

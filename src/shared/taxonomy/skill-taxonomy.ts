@@ -28,11 +28,14 @@ import { SKILL_GROUPS, SKILL_LEVELS, type SkillLevelScale } from './skills';
 // =============================================================================
 
 // Round 4 set 3 (B2, SET3-CONTRACT §2.2): BACKGROUND and LICENCE added.
+// UX phase B3a: STUNT and ACCENT.
 export const SkillLevelScaleValues = [
   'LANG',
   'PRO',
   'BACKGROUND',
   'LICENCE',
+  'STUNT',
+  'ACCENT',
 ] as const satisfies readonly SkillLevelScale[];
 
 /**
@@ -149,10 +152,22 @@ export const SkillLevelView = z.object({
 // stay inside the lint warning baseline (no-redeclare).
 export type SkillLevelEntry = z.infer<typeof SkillLevelView>;
 
+/**
+ * UX phase B3a: a level that left its ladder. It stays in `levels` (right
+ * after the rung it ranks as) so shipped builds keep it; `rankAs` is that
+ * rung's value. A picker offers only the current rungs.
+ */
+export const SkillLegacyLevelView = SkillLevelView.extend({
+  rankAs: z.string().trim().min(1),
+});
+export type SkillLegacyLevelEntry = z.infer<typeof SkillLegacyLevelView>;
+
 /** A level scale and its levels, lowest → highest (SET3-CONTRACT §2.2). */
 export const SkillLevelScaleView = z.object({
   key: z.enum(SkillLevelScaleValues),
   levels: z.array(SkillLevelView),
+  /** B3a, optional: the legacy levels inside `levels`. */
+  legacyLevels: z.array(SkillLegacyLevelView).optional(),
 });
 export type SkillLevelScaleEntry = z.infer<typeof SkillLevelScaleView>;
 

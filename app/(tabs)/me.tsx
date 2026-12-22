@@ -1,7 +1,7 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,13 +11,16 @@ import {
   HeaderTextButton,
   ListGroup,
   ListRow,
+  RoundButton,
+  ScreenHeader,
   ScreenShell,
+  Section,
   Stack,
   Text,
   VerifiedMark,
   pickInitials,
-  useToast,
 } from '@/src/design/components';
+import { SettingsGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
@@ -29,7 +32,6 @@ import { accountTypeLabel } from '@/src/lib/producer-account-types';
 import {
   getOwnProducerProfile,
   getProducerLifetimeStats,
-  getProducerPlan,
 } from '@/src/lib/producer-client';
 import {
   producerVerificationRow,
@@ -40,20 +42,10 @@ import {
   IS_PUBLIC_PROFILE_WEB_LIVE,
   shareTalentProfile,
 } from '@/src/lib/share-profile';
-import {
-  availabilityFieldsOf,
-  availabilityFieldsPatch,
-  choiceFields,
-  sameAvailabilityFields,
-  withAvailability,
-  type AvailabilityChoice,
-  type AvailabilityFields,
-} from '@/src/lib/profile-view-model';
-import { createSingleFlightSync, type SingleFlightSync } from '@/src/lib/single-flight-sync';
-import { visibilityTitleKey } from '@/src/lib/profile-visibility';
 import { INVITE_FRIENDS_ROUTE } from '@/src/lib/referral-routes';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
-import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
+import { getOwnTalentProfile } from '@/src/lib/talent-client';
+import { valueLabelKey } from '@/src/lib/value-lists';
 import {
   parseVerificationChecks,
   verificationSummary,
@@ -66,7 +58,8 @@ import {
 import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import { ProducerLifetimeTiles } from '@/src/screens/producer/ProducerLifetimeTiles';
-import { ProducerPlanCard } from '@/src/screens/producer/ProducerPlanCard';
+import { useSessionPlan } from '@/src/screens/plan/use-account-plan';
+import { planCopyKeys } from '@/src/lib/plan';
 import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
 import { useInviteFriendsRow } from '@/src/screens/referral/useInviteFriendsRow';
 import { ProducerVerificationRow } from '@/src/screens/verification/ProducerVerificationRow';
@@ -81,10 +74,10 @@ import type { CreditView } from '@/src/shared/dto/credits';
 import type {
   ProducerLifetimeStats,
   ProducerOwnView,
-  ProducerPlanView,
 } from '@/src/shared/dto/producer';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import { Roles } from '@/src/shared/enums';
+import { coerceProfileVisibility } from '@/src/shared/enums/value-mapping';
 import { useProducerAccountTypes } from '@/src/store/producer-account-types';
 import { useSession } from '@/src/store/session';
 
@@ -92,10 +85,13 @@ import { useSession } from '@/src/store/session';
 // Profile tab (talent) and Account tab (producer, R-25).
 // -----------------------------------------------------------------------------
 // The talent's tab is the shared TalentProfileView in owner mode ("My
-// profile" with the round Settings button, talent profile phase M2). The
-// producer's Account tab, and both tabs while loading or failed, keep a large
-// title with the bar items trailing on the same row: plain "Edit" text and
-// the settings glyph. Sign out lives in Settings, one tap away.
+// profile" with the round Settings button, talent profile phase M2); while
+// loading or failed it keeps a large title with plain "Edit" text and the
+// settings glyph. The producer's Account tab (UI/UX step 4b) draws its header
+// in the page: "Account" and a round Settings button. The company leads,
+// then verification, then Your account (Company profile, View as talent,
+// Saved talent, Settings), what talent see, the private facts, the work so
+// far as facts (no hero metrics) and the plan. Sign out lives in Settings.
 // =============================================================================
 
 type TalentLoad =
@@ -109,6 +105,7 @@ type ProducerLoad =
   | { status: 'ready'; profile: ProducerOwnView };
 
 const LOGO_SIZE = 72;
+const SETTINGS_GLYPH = 22;
 
 export default function ProfileScreen() {
   const { i18n } = useTranslation();
@@ -159,6 +156,25 @@ function TitleRow({ title, onEdit }: { title: string; onEdit: () => void }) {
   );
 }
 
+/**
+ * The producer's account header, drawn in the page: the large title and a
+ * round Settings button. Editing the company lives in Your account.
+ */
+function ProducerAccountHeader() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  return (
+    <ScreenHeader
+      title={t('profile.accountTitle')}
+      actions={
+        <RoundButton accessibilityLabel={t('settings.title')} onPress={() => router.push('/settings' as never)}>
+          {({ color }) => <SettingsGlyph size={SETTINGS_GLYPH} color={color} />}
+        </RoundButton>
+      }
+    />
+  );
+}
+
 // =============================================================================
 // Talent — My profile (talent profile phase, M2)
 // =============================================================================
@@ -173,13 +189,6 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
   const [credits, setCredits] = useState<OwnCredits | undefined>(undefined);
   const [refreshing, setRefreshing] = useState(false);
   const inviteRow = useInviteFriendsRow();
-  const toast = useToast();
-  // The status pill's writes, one at a time (see single-flight-sync).
-  const availabilitySyncRef = useRef<SingleFlightSync<AvailabilityFields> | null>(null);
-  const copyRef = useRef({ t, toast });
-  useEffect(() => {
-    copyRef.current = { t, toast };
-  }, [t, toast]);
   // Stale-while-revalidate: once fresh data rendered, a failed refetch keeps
   // it on screen instead of flipping to an error state.
   const hasLoadedRef = useRef(false);
@@ -188,15 +197,7 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
 
   const load_ = useCallback(async () => {
     try {
-      // A status write started after this read was sent (or still in
-      // flight) wins over it; otherwise the read is the truth. A sync made
-      // since the read was sent counts from generation 0.
-      const startedAt = availabilitySyncRef.current?.generation;
-      const fresh = await getOwnTalentProfile();
-      const sync = availabilitySyncRef.current;
-      const profile = sync
-        ? withAvailability(fresh, sync.observe(availabilityFieldsOf(fresh), startedAt ?? 0))
-        : fresh;
+      const profile = await getOwnTalentProfile();
       setLoad({ status: 'ready', profile });
       hasLoadedRef.current = true;
       // The ON-SET credits come with the public read of the same profile.
@@ -239,51 +240,13 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
     setRefreshing(false);
   }, [load_]);
 
-  // The status pill's menu: shown at once, written with PATCH /talents/me
-  // one request at a time. A failure puts back the last status the server
-  // confirmed (with a toast); only the status fields change, so a refetch
-  // that landed meanwhile is kept.
-  const readyProfile = load.status === 'ready' ? load.profile : null;
-  useEffect(() => {
-    if (readyProfile === null || availabilitySyncRef.current !== null) return;
-    availabilitySyncRef.current = createSingleFlightSync<AvailabilityFields, TalentPublicView>({
-      initial: availabilityFieldsOf(readyProfile),
-      send: (fields) => updateTalentProfile(availabilityFieldsPatch(fields)),
-      confirmedOf: (saved) => availabilityFieldsOf(saved),
-      equal: sameAvailabilityFields,
-      onShow: (fields) =>
-        setLoad((prev) =>
-          prev.status === 'ready' ? { status: 'ready', profile: withAvailability(prev.profile, fields) } : prev,
-        ),
-      // The saved profile is the freshest read; keep the status the user
-      // still wants on top of it.
-      onReply: (saved) =>
-        setLoad({
-          status: 'ready',
-          profile: withAvailability(saved, availabilitySyncRef.current?.wanted ?? availabilityFieldsOf(saved)),
-        }),
-      onFailure: (err) => {
-        const { t: tr, toast: tst } = copyRef.current;
-        tst.showError(apiErrorCopy(err, tr, { fallbackKey: 'profile.availability.saveFailed' }));
-      },
-    });
-  }, [readyProfile]);
-  useEffect(
-    () => () => {
-      availabilitySyncRef.current?.dispose();
-      availabilitySyncRef.current = null;
-    },
-    [],
-  );
-
-  const onChangeAvailability = useCallback((choice: AvailabilityChoice) => {
-    availabilitySyncRef.current?.set(choiceFields(choice));
-  }, []);
   const onEdit = useMemo(() => profileEditHandler((route) => router.push(route as never)), [router]);
 
   if (load.status !== 'ready') {
     return (
-      <TabStateShell title={t('profile.myProfile')} onEdit={() => router.push('/profile-edit' as never)}>
+      <TabStateShell
+        header={<TitleRow title={t('profile.myProfile')} onEdit={() => router.push('/profile-edit' as never)} />}
+      >
         {load.status === 'loading' ? (
           <CenteredLoader color={theme.text.secondary} />
         ) : (
@@ -300,6 +263,7 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
   }
 
   const profile = load.profile;
+  const visibility = coerceProfileVisibility(profile.visibility);
   const onShare = () =>
     // Slug URL when backfilled (on-set.app/p/{slug}); id URL otherwise. The
     // caption sells the no-signup web page.
@@ -319,7 +283,6 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
       bottomInset={tabBar.overlap}
       scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
       onEdit={onEdit}
-      onChangeAvailability={onChangeAvailability}
       // The producer layout of this same profile, with no actions.
       onPreview={() =>
         router.push({
@@ -334,7 +297,7 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
         <ListGroup>
           <ListRow
             title={t('visibility.rowTitle')}
-            value={profile.visibility ? t(visibilityTitleKey(profile.visibility)) : undefined}
+            value={visibility ? t(valueLabelKey('visibility', visibility)) : undefined}
             onPress={() => router.push('/share-visibility' as never)}
           />
           {/* Talent referral program: only when the server has it. */}
@@ -372,29 +335,29 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
   const router = useRouter();
   const [load, setLoad] = useState<ProducerLoad>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
-  // Independent fetches that fall back to null: a verification, stats or
-  // plan hiccup never blocks rendering the account.
+  // Independent fetches that fall back to null: a verification or stats
+  // hiccup never blocks rendering the account.
   const [checks, setChecks] = useState<VerificationCheckRow[]>([]);
   const [summary, setSummary] = useState<ProducerVerificationSummary | null>(null);
   const [stats, setStats] = useState<ProducerLifetimeStats | null>(null);
-  const [plan, setPlan] = useState<ProducerPlanView | null>(null);
+  // FREE or PRO (contract B4), as the session holds it: no request here;
+  // Plan and Settings check it with the server.
+  const plan = useSessionPlan();
   const hasLoadedRef = useRef(false);
 
   const load_ = useCallback(async () => {
     try {
-      const [profile, verifications, verificationSummary_, lifetime, planView] = await Promise.all([
+      const [profile, verifications, verificationSummary_, lifetime] = await Promise.all([
         getOwnProducerProfile(),
         listOwnVerifications().catch(() => []),
         // Null on a server without the summary: the row reads the checks.
         loadProducerVerificationSummaryQuietly(),
         getProducerLifetimeStats().catch(() => null),
-        getProducerPlan().catch(() => null),
       ]);
       setLoad({ status: 'ready', profile });
       setChecks(parseVerificationChecks(verifications));
       setSummary(verificationSummary_);
       setStats(lifetime);
-      setPlan(planView);
       hasLoadedRef.current = true;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -423,11 +386,11 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
   }, [load_]);
 
   const onEdit = () => router.push('/producer-profile-edit' as never);
-  const title = t('profile.accountTitle');
+  const header = <ProducerAccountHeader />;
 
   if (load.status !== 'ready') {
     return (
-      <TabStateShell title={title} onEdit={onEdit}>
+      <TabStateShell header={header}>
         {load.status === 'loading' ? (
           <CenteredLoader color={theme.text.secondary} />
         ) : (
@@ -461,7 +424,7 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
           }
         >
           <View style={{ gap: space[4] }}>
-            <TitleRow title={title} onEdit={onEdit} />
+            {header}
             <CompanyHeader profile={profile} lang={lang} />
           </View>
 
@@ -479,36 +442,64 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
           {/* How talent see you, then the work that happened, then the plan. */}
           <ProducerTrustCard profile={profile} lang={lang} />
 
-          <ListGroup>
-            <ListRow
-              title={t('profile.producer.viewAsTalent')}
-              subtitle={t('profile.producer.viewAsTalentSub')}
-              onPress={() =>
-                router.push({
-                  pathname: '/profiles/producer/[id]',
-                  params: { id: profile.id },
-                } as never)
-              }
-            />
-            {profile.website ? (
-              <ListRow kind="fact" title={t('profile.producer.website')} value={profile.website} />
-            ) : null}
-            {/* Round 4 set 3: the contact person — the producer's eyes only
-                (and ON-SET's), never on the public page. */}
-            {profile.contactName ? (
+          {/* Where the account's parts live: the company page to edit,
+              how talent see it, the bookmarked talent, the settings. */}
+          <Section title={t('profile.producer.yourAccount')}>
+            <ListGroup>
               <ListRow
-                kind="fact"
-                title={t('profile.producer.contactPerson')}
-                value={[profile.contactName, profile.jobTitle]
-                  .filter((part): part is string => Boolean(part))
-                  .map(isolate)
-                  .join(' · ')}
+                title={t('profile.producer.companyProfile')}
+                subtitle={t('profile.producer.companyProfileSub')}
+                onPress={onEdit}
               />
-            ) : null}
-          </ListGroup>
+              <ListRow
+                title={t('profile.producer.viewAsTalent')}
+                subtitle={t('profile.producer.viewAsTalentSub')}
+                onPress={() =>
+                  router.push({
+                    pathname: '/profiles/producer/[id]',
+                    params: { id: profile.id },
+                  } as never)
+                }
+              />
+              <ListRow
+                title={t('talentSaved.list.title')}
+                onPress={() => router.push('/saved-talent' as never)}
+              />
+              <ListRow title={t('settings.title')} onPress={() => router.push('/settings' as never)} />
+            </ListGroup>
+          </Section>
+
+          {/* The company's own facts, private ones included. The country
+              and portfolio links read on View as talent, the read-only
+              phone on Company profile. */}
+          {profile.website || profile.contactName ? (
+            <ListGroup>
+              {profile.website ? (
+                <ListRow kind="fact" title={t('profile.producer.website')} value={profile.website} />
+              ) : null}
+              {/* Round 4 set 3: the contact person — the producer's eyes only
+                  (and ON-SET's), never on the public page. */}
+              {profile.contactName ? (
+                <ListRow
+                  kind="fact"
+                  title={t('profile.producer.contactPerson')}
+                  value={[profile.contactName, profile.jobTitle]
+                    .filter((part): part is string => Boolean(part))
+                    .map(isolate)
+                    .join(' · ')}
+                />
+              ) : null}
+            </ListGroup>
+          ) : null}
 
           <ProducerLifetimeTiles stats={stats} />
-          <ProducerPlanCard plan={plan} />
+          <ListGroup>
+            <ListRow
+              title={t('plan.title')}
+              value={t(planCopyKeys(plan).name)}
+              onPress={() => router.push('/plan' as never)}
+            />
+          </ListGroup>
         </ScrollView>
       </SafeAreaView>
     </View>
@@ -582,15 +573,7 @@ function CompanyHeader({ profile, lang }: { profile: ProducerOwnView; lang: 'en'
 // =============================================================================
 // Loading / error states keep the tab root's title row.
 // =============================================================================
-function TabStateShell({
-  title,
-  onEdit,
-  children,
-}: {
-  title: string;
-  onEdit: () => void;
-  children: React.ReactNode;
-}) {
+function TabStateShell({ header, children }: { header: React.ReactNode; children: React.ReactNode }) {
   const theme = useTheme();
   // Loading and error states do not scroll: keep them above the tab bar.
   const { overlap } = useTabBarInset();
@@ -598,7 +581,7 @@ function TabStateShell({
     <View style={{ flex: 1, backgroundColor: theme.bg, paddingBottom: overlap }}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <View style={{ paddingHorizontal: space[4], paddingTop: space[2] }}>
-          <TitleRow title={title} onEdit={onEdit} />
+          {header}
         </View>
         {children}
       </SafeAreaView>

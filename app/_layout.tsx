@@ -333,6 +333,7 @@ function RootStack() {
       <Stack.Screen name="profile-brands" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="profile-not-open-to" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="profile-measurements" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="profile-availability" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="profile-intro-video" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="producer-profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       {/* Verification: the status pages are pushed; the producer form is a sheet over its page. */}
@@ -344,6 +345,7 @@ function RootStack() {
       <Stack.Screen name="projects/new" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/index" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/details" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="projects/[id]/settings" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/logistics" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/roles" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/review" options={{ animation: forwardAnimation }} />
@@ -354,8 +356,13 @@ function RootStack() {
       <Stack.Screen name="saved-searches/edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="projects/[id]/client-links/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="projects/[id]/client-links" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="projects/[id]/team" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="project-invites" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="client-links/[id]" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="bookings/[id]" options={{ animation: forwardAnimation }} />
+      {/* Talent: booked after accepting an offer, and reviewing a completed shoot. */}
+      <Stack.Screen name="bookings/[id]/accepted" options={{ animation: 'fade', gestureEnabled: false }} />
+      <Stack.Screen name="bookings/[id]/review" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="threads/[id]" options={{ animation: forwardAnimation }} />
       <Stack.Screen
         name="profiles/talent/[id]/index"
@@ -376,11 +383,23 @@ function RootStack() {
       <Stack.Screen name="profile-complete" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="reminders" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="settings" options={{ animation: forwardAnimation }} />
+      {/* One step in from Settings: privacy and safety, help, a concern, sign out. */}
+      <Stack.Screen name="privacy" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="support" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="report" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="sign-out" options={{ animation: forwardAnimation }} />
+      {/* Plans (FREE / PRO, no charge): the list, the confirmation, and the end. */}
+      <Stack.Screen name="plan/index" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="plan/confirm" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="plan/updated" options={{ animation: 'fade', gestureEnabled: false }} />
+      {/* Your agreements: the stored ticks, read-only. */}
+      <Stack.Screen name="agreements" options={{ animation: forwardAnimation }} />
       {/* Talent referral program: Invite friends, and the invite link (no screen of its own). */}
       <Stack.Screen name="invite-friends" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="i/[code]" options={{ animation: 'none' }} />
-      {/* Talent: My applications (reached from Roles) and one application's status (T-11). */}
+      {/* Talent: My applications and Invitations (reached from Roles and Today), and one application's status. */}
       <Stack.Screen name="my-applications/index" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="invitations" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="my-applications/[id]" options={{ animation: forwardAnimation }} />
       {/* Retired self-tape links: redirects to Applications, no screen of their own. */}
       <Stack.Screen name="tapes/index" options={{ animation: 'none' }} />
@@ -394,6 +413,9 @@ function RootStack() {
         options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
       />
       <Stack.Screen name="roles/[id]" options={{ animation: forwardAnimation }} />
+      {/* Applying to a role, and the confirmation that replaces it. */}
+      <Stack.Screen name="roles/[id]/apply" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="roles/[id]/applied" options={{ animation: 'fade', gestureEnabled: false }} />
       {/* The talent's project page (round 4, "Project page B"). */}
       <Stack.Screen name="roles/project/[id]" options={{ animation: forwardAnimation }} />
       <Stack.Screen

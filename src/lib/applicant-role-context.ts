@@ -1,6 +1,7 @@
 import type { ProjectView, RoleView } from '../shared/dto/project';
 import { ProjectStatuses } from '../shared/enums';
 
+import { isArchivedDraft } from './project-lifecycle';
 import { roleFitMismatches } from './role-fit';
 
 // =============================================================================
@@ -63,11 +64,13 @@ export function findRoleInProjects(
 /**
  * Whether the producer may still move applicants forward (shortlist). A CLOSED call has finished casting; the server refuses these too,
  * so offering the buttons only produced an error toast — and a shortlist
- * opened a thread with a talent on a call that had already wrapped.
+ * opened a thread with a talent on a call that had already wrapped. An
+ * archived draft is off every talent surface: shortlisting and new offers
+ * wait until it is live again (UX B3b).
  */
 export function projectAcceptsCastingActions(
-  project: Pick<ProjectView, 'status'> | null,
+  project: (Pick<ProjectView, 'status'> & { readonly archivedAt?: string | null }) | null,
 ): boolean {
   if (!project) return true;
-  return project.status !== ProjectStatuses.CLOSED;
+  return project.status !== ProjectStatuses.CLOSED && !isArchivedDraft(project);
 }

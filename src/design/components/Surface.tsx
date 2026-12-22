@@ -25,6 +25,8 @@ interface Props extends ViewProps {
   bordered?: boolean;
   /** A single card standing alone on a screen may own glass. Never in a list. */
   glass?: boolean;
+  /** Pressed: the pressed fill (a card tapped as a whole, inside a Pressable). */
+  pressed?: boolean;
 }
 
 export function Surface({
@@ -32,6 +34,7 @@ export function Surface({
   radiusKey,
   bordered = false,
   glass = false,
+  pressed = false,
   style,
   children,
   ...rest
@@ -62,6 +65,7 @@ export function Surface({
       tone="card"
       shadow="card"
       ownGlass={glass}
+      pressed={pressed}
       cornerRadius={corner}
       style={[{ padding: space[padding] }, style]}
     >

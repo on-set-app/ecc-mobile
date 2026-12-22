@@ -158,6 +158,19 @@ describe('apiErrorCopy', () => {
     }
   });
 
+  it('says a refused tick (contract B5) needs an app update, for both sides', () => {
+    for (const [code, key] of [
+      ['CONSENT_KIND_NOT_ALLOWED', 'consents.errors.kindNotAllowed'],
+      ['CONSENT_VERSION_UNKNOWN', 'consents.errors.versionUnknown'],
+    ] as const) {
+      const err = new ApiError(400, code, 'raw');
+      expect(apiErrorCopy(err, t, { lang: 'en', fallbackKey: 'x' })).toBe(`t:${key}`);
+      expect(apiErrorCopy(err, t, { lang: 'ar', fallbackKey: 'x', audience: API_ERROR_AUDIENCES.PRODUCER })).toBe(
+        `t:${key}`,
+      );
+    }
+  });
+
   it('gives each producer-worded code its own key', () => {
     const keys = Object.values(PRODUCER_API_ERROR_CODE_COPY);
     expect(new Set(keys).size).toBe(keys.length);

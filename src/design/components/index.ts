@@ -39,7 +39,15 @@ export { FormSheet, SheetSectionLabel, type FormSheetProps, type FormSheetVerb }
 export { HeaderTextButton } from './HeaderTextButton';
 export { Hero, type HeroProps } from './Hero';
 export { Input } from './Input';
-export { DisclosureChevron, IconBox, ListGroup, ListRow, type ListRowProps } from './ListGroup';
+export {
+  DisclosureChevron,
+  IconBox,
+  ListGroup,
+  ListGroupCell,
+  ListRow,
+  type ListGroupCellProps,
+  type ListRowProps,
+} from './ListGroup';
 export { MotionBackdrop, type MotionBackdropProps } from './MotionBackdrop';
 export { NativeHeader, type HeaderAction } from './NativeHeader';
 export {
@@ -88,7 +96,7 @@ export { Surface } from './Surface';
 export { TabBar, type TabBarItem } from './TabBar';
 export { Tag, type TagProps, type TagSize, type TagTone } from './Tag';
 export { Text } from './Text';
-export { TickBox, type TickBoxProps } from './TickBox';
+export { TICK_BOX_SIZE, TickBox, TickMark, useTickMotion, type TickBoxProps } from './TickBox';
 export { Tile, type TileProps } from './Tile';
 export { Toast, type ToastAction, type ToastSeverity } from './Toast';
 export {

@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 
 import {
   BottomBar,
@@ -9,7 +9,6 @@ import {
   DateRangeField,
   FormMessage,
   KeyboardAvoider,
-  NativeHeader,
   Segment,
   Stack,
   Text,
@@ -18,7 +17,6 @@ import {
 } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { MultiDateField } from '@/src/design/components/MultiDateField';
-import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { ApiError } from '@/src/lib/api';
@@ -47,7 +45,7 @@ import {
   type ProjectLocationForm,
 } from '@/src/lib/project-location-form';
 import { projectSaveFormErrors } from '@/src/lib/project-save-error';
-import { firstPublishedAtOf } from '@/src/lib/role-removal';
+import { mayDeleteDraft } from '@/src/lib/project-lifecycle';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -66,6 +64,7 @@ import {
 import { LocationPreview } from '@/src/screens/location/LocationPreview';
 import { ApplyDeadlineField } from '@/src/screens/projects/ApplyDeadlineField';
 import { useWizardLeaveGuard } from '@/src/screens/projects/useWizardLeaveGuard';
+import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { WizardSteps } from '@/src/screens/projects/WizardSteps';
 import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
 import type { ProjectView } from '@/src/shared/dto/project';
@@ -154,7 +153,6 @@ const EMPTY_SCHEDULE: ShootScheduleForm = {
 function LogisticsScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme();
   const router = useRouter();
   // P-44 / decision G: this screen is wizard step 2 AND the edit form for a
   // live call's schedule. `?mode=edit` is the second: no wizard chrome, and
@@ -223,7 +221,7 @@ function LogisticsScreen() {
     isEditing: isEditMode,
     enabled: loaded !== null,
     deletableProjectId:
-      loaded && loaded.status === 'DRAFT' && !firstPublishedAtOf(loaded) ? loaded.id : null,
+      loaded && loaded.status === 'DRAFT' && mayDeleteDraft(loaded) ? loaded.id : null,
   });
 
   const refresh = useCallback(async () => {
@@ -361,31 +359,18 @@ function LogisticsScreen() {
     ? t('projects.overview.editSchedule')
     : t('projects.navTitles.logistics');
 
+  const onBack = () => safeBack(router, '/(tabs)/projects');
+
   if (load.status !== 'ready') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={navTitle} />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[6] }}>
-          {load.status === 'loading' ? (
-            <ActivityIndicator color={theme.text.secondary} />
-          ) : (
-            <Stack gap={3} style={{ alignItems: 'center' }}>
-              <Text variant="title3" align="center">
-                {t('projects.errors.title')}
-              </Text>
-              <Text variant="callout" tone="secondary" align="center">
-                {load.message}
-              </Text>
-              <Button
-                label={t('common.back')}
-                variant="secondary"
-                size="md"
-                onPress={() => safeBack(router, '/(tabs)/projects')}
-              />
-            </Stack>
-          )}
-        </View>
-      </View>
+      <ProjectPage title={navTitle} onBack={onBack}>
+        <ProjectPageState
+          error={load.status === 'error' ? load.message : null}
+          errorTitle={t('projects.errors.title')}
+          backLabel={t('common.back')}
+          onBack={onBack}
+        />
+      </ProjectPage>
     );
   }
 
@@ -429,17 +414,43 @@ function LogisticsScreen() {
     }
   };
 
+  // Step 2 of the composer, or the live call's schedule editor. Either way
+  // the producer came forward from somewhere: Back leading, never Back and
+  // Cancel together.
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* Step 2 of the composer, or the live call's schedule editor. Either
-          way the producer came forward from somewhere: native Back leading,
-          never Back and Cancel together. */}
-      <NativeHeader title={navTitle} />
-
+    <ProjectPage
+      title={navTitle}
+      onBack={onBack}
+      bottomBar={
+        <BottomBar>
+          <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
+          <Button
+            label={
+              isEditMode
+                ? t('projects.logistics.saveChanges')
+                : t('projects.logistics.saveAndContinue')
+            }
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={submitting}
+            onPress={onSubmit}
+          />
+        </BottomBar>
+      }
+      overlays={
+        <LocationPickerModal
+          visible={pickerOpen}
+          initialPin={pin}
+          governorate={place?.governorate ?? null}
+          onCancel={() => setPickerOpen(false)}
+          onConfirm={onPinPicked}
+        />
+      }
+    >
       <KeyboardAvoider>
         <ScrollView
           ref={scrollRef}
-          contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{
             flexGrow: 1,
             paddingHorizontal: space[4],
@@ -547,30 +558,7 @@ function LogisticsScreen() {
           </Stack>
         </ScrollView>
       </KeyboardAvoider>
-
-      <BottomBar>
-        <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
-        <Button
-          label={
-            isEditMode
-              ? t('projects.logistics.saveChanges')
-              : t('projects.logistics.saveAndContinue')
-          }
-          variant="primary"
-          size="lg"
-          fullWidth
-          loading={submitting}
-          onPress={onSubmit}
-        />
-      </BottomBar>
-      <LocationPickerModal
-        visible={pickerOpen}
-        initialPin={pin}
-        governorate={place?.governorate ?? null}
-        onCancel={() => setPickerOpen(false)}
-        onConfirm={onPinPicked}
-      />
-    </View>
+    </ProjectPage>
   );
 }
 

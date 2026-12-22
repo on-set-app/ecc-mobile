@@ -19,9 +19,12 @@ import {
   View,
 } from 'react-native';
 
+import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
   Button,
   Chip,
+  RoundButton,
+  ScreenHeader,
   ScreenShell,
   SearchField,
   Stack,
@@ -47,7 +50,6 @@ import {
 } from '@/src/screens/TalentSearchFilterSheet';
 import type { TalentSearchRow } from '@/src/shared/dto/talent';
 import { Roles } from '@/src/shared/enums';
-import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
 import { TalentCard } from '@/src/screens/search/TalentCard';
 import { useSession } from '@/src/store/session';
 
@@ -57,7 +59,9 @@ import { useSession } from '@/src/store/session';
 // row (Filters + the applied filters), then a two-column headshot grid.
 // Round 4 E2: the grid uses "Talent card — A" (src/screens/search/
 // TalentCard.tsx) and drops to one column at accessibility text sizes.
-// Talent profile phase (M4): a bookmark in the title row opens Saved talent.
+// UI/UX step 4b: the header is drawn in the page, with round Saved talent
+// and Filters buttons; the applied filters sit under the search field as
+// chips that remove themselves when tapped.
 // -----------------------------------------------------------------------------
 // Producer-only tab. Calls GET /v1/talents (PRODUCER-gated) which returns a
 // cursor-paginated list of compact TalentSearchRow shapes sorted by
@@ -87,8 +91,8 @@ const WINDOW_SIZE = 7;
 /** Side gutter and the gap between grid columns. */
 const GRID_GUTTER = space[4];
 const GRID_GAP = space[3];
-/** The Saved talent bookmark in the title row (the Roles tab's bookmark size). */
-const BOOKMARK_GLYPH_SIZE = 22;
+/** The round header buttons' glyph size. */
+const HEADER_GLYPH_SIZE = 22;
 
 type Load =
   | { status: 'idle' }
@@ -293,7 +297,7 @@ export default function DiscoverScreen() {
   if (load.status === 'loading' || load.status === 'idle') {
     return (
       <ScreenShell>
-        <LargeTitle />
+        <TalentHeader />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.text.secondary} />
         </View>
@@ -304,7 +308,7 @@ export default function DiscoverScreen() {
   if (load.status === 'locked') {
     return (
       <ScreenShell>
-        <LargeTitle />
+        <TalentHeader />
         <CenteredMessage
           title={t('discover.locked.title', {
             defaultValue: 'Talent search opens after your first project',
@@ -328,7 +332,7 @@ export default function DiscoverScreen() {
   if (load.status === 'error') {
     return (
       <ScreenShell>
-        <LargeTitle />
+        <TalentHeader />
         <CenteredMessage
           title={t('discover.errors.load', { defaultValue: 'Could not load talents.' })}
           body={load.message}
@@ -382,34 +386,30 @@ export default function DiscoverScreen() {
         ItemSeparatorComponent={RowGap}
         ListHeaderComponent={
           <Stack gap={3} style={{ marginBottom: space[4] }}>
-            <LargeTitle inset={false} />
+            <TalentHeader
+              inset={false}
+              filterCount={filterCount}
+              onFilters={() => setFilterSheetOpen(true)}
+            />
             <SearchField
               value={searchText}
               onChangeText={setSearchText}
               placeholder={t('discover.search.placeholder')}
               clearLabel={t('discover.search.clear')}
             />
-            {/* One control row: Filters opens the sheet; each applied filter
-                is a selected chip that removes itself when tapped. */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={{ marginHorizontal: -space[4] }}
-              contentContainerStyle={{ paddingHorizontal: space[4], gap: space[2] }}
-            >
-              <Chip
-                label={
-                  filterCount > 0
-                    ? `${t('discover.filters.title', { defaultValue: 'Filters' })} · ${filterCount}`
-                    : t('discover.filters.title', { defaultValue: 'Filters' })
-                }
-                onPress={() => setFilterSheetOpen(true)}
-                accessibilityLabel={t('discover.filters.openA11y', {
-                  defaultValue: 'Open filters',
-                })}
-              />
-              <FilterChips filters={filters} onChange={applyFilters} t={t} />
-            </ScrollView>
+            {/* The applied filters: each is a selected chip that removes
+                itself when tapped. The header's round Filters opens the
+                sheet. */}
+            {filterCount > 0 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={{ marginHorizontal: -space[4] }}
+                contentContainerStyle={{ paddingHorizontal: space[4], gap: space[2] }}
+              >
+                <FilterChips filters={filters} onChange={applyFilters} t={t} />
+              </ScrollView>
+            ) : null}
             {load.items.length > 0 ? (
               <Text variant="footnote" tone="secondary">
                 {t('discover.orderNote', { defaultValue: 'Recently active first' })}
@@ -566,36 +566,52 @@ function FilterChips({
 // =============================================================================
 
 /**
- * Tab-root large title. No bell: it lives on Projects only. The bookmark at
- * the row's end opens Saved talent (app/saved-talent.tsx), where the talent's
- * Roles tab keeps its Saved; it shows in every state, since a producer can
+ * The tab's header drawn in the page: the large title leading, then round
+ * Saved talent and, once results can be filtered, round Filters. No bell: it
+ * lives on Projects only. Saved shows in every state, since a producer can
  * save from any profile they open, not only from this grid.
  */
-function LargeTitle({ inset = true }: { inset?: boolean }) {
+function TalentHeader({
+  inset = true,
+  filterCount = 0,
+  onFilters,
+}: {
+  inset?: boolean;
+  filterCount?: number;
+  onFilters?: () => void;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
-  const theme = useTheme();
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: space[3],
-        paddingHorizontal: inset ? space[4] : 0,
-        paddingTop: space[2],
-      }}
-    >
-      <Text variant="largeTitle" accessibilityRole="header" style={{ flex: 1 }}>
-        {t('discover.title', { defaultValue: 'Talent' })}
-      </Text>
-      {/* A bar item that opens a screen, not a toggle: no selected state. */}
-      <BarGlyphButton
-        accessibilityLabel={t('talentSaved.list.title')}
-        onPress={() => router.push('/saved-talent' as never)}
-      >
-        <BookmarkGlyph size={BOOKMARK_GLYPH_SIZE} color={theme.text.secondary} />
-      </BarGlyphButton>
-    </View>
+    <ScreenHeader
+      title={t('discover.title', { defaultValue: 'Talent' })}
+      style={{ paddingHorizontal: inset ? space[4] : 0, paddingTop: space[2] }}
+      actions={
+        <>
+          {/* Opens a screen, not a toggle: no selected state. */}
+          <RoundButton
+            accessibilityLabel={t('talentSaved.list.title')}
+            onPress={() => router.push('/saved-talent' as never)}
+          >
+            {({ color }) => <BookmarkGlyph size={HEADER_GLYPH_SIZE} color={color} />}
+          </RoundButton>
+          {onFilters ? (
+            <RoundButton
+              accessibilityLabel={
+                filterCount > 0
+                  ? t('discover.filters.openCountA11y', { count: filterCount })
+                  : t('discover.filters.openA11y')
+              }
+              onPress={onFilters}
+            >
+              {({ color }) => (
+                <IconSymbol name="line.3.horizontal.decrease" size={HEADER_GLYPH_SIZE} color={color} />
+              )}
+            </RoundButton>
+          ) : null}
+        </>
+      }
+    />
   );
 }
 

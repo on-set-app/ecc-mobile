@@ -2,6 +2,7 @@ import {
   canAddNote,
   firstName,
   noteCountLabel,
+  noteDeleteWasGone,
   noteTime,
   noteTimeLabel,
   sortNotesNewestFirst,
@@ -26,6 +27,15 @@ const NOW = new Date(2026, 10, 10, 15, 0); // Tue 10 Nov 2026, 15:00 local
 function note(id: string, createdAt: string, body = `note ${id}`): ApplicationNoteView {
   return { id, applicationId: 'a1', body, createdAt, updatedAt: createdAt };
 }
+
+describe('noteDeleteWasGone', () => {
+  it('treats a 404 (deleted, or a note the reader cannot see) as already gone', () => {
+    expect(noteDeleteWasGone({ status: 404, code: 'NOT_FOUND' })).toBe(true);
+    expect(noteDeleteWasGone({ status: 403, code: 'PROJECT_PERMISSION_DENIED' })).toBe(false);
+    expect(noteDeleteWasGone(new Error('offline'))).toBe(false);
+    expect(noteDeleteWasGone(null)).toBe(false);
+  });
+});
 
 describe('noteCountLabel', () => {
   it('counts notes', () => {

@@ -5,8 +5,8 @@ import { MediaKindValues, ShotTypeValues, type ShotType } from '../enums';
 // backend tightens limits — the values here drive client-side validation
 // and the wire-format DTOs we send/receive.
 
-// Gallery cap counts every active asset: IMAGE + VIDEO are the only kinds a
-// talent can upload (AUDIO voice samples were retired in production round 3).
+// Gallery cap counts every active IMAGE and VIDEO asset. The voice sample
+// (AUDIO, UX phase B3b) is never in the gallery and the cap does not apply.
 export const MEDIA_MAX_GALLERY_ASSETS_PER_TALENT = 15;
 export const MEDIA_MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
 export const MEDIA_MAX_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB
@@ -14,6 +14,13 @@ export const MEDIA_MAX_VIDEO_DURATION_MS = 60_000;
 
 export const MEDIA_ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const MEDIA_ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/quicktime'] as const;
+
+// UX phase B3b: the voice sample. One live sample per talent; a new one
+// replaces it. Another content type is 415 MEDIA_CONTENT_TYPE_UNSUPPORTED,
+// a bigger file 413 MEDIA_TOO_LARGE.
+export const MEDIA_ALLOWED_AUDIO_TYPES = ['audio/mp4', 'audio/x-m4a', 'audio/mpeg', 'audio/aac'] as const;
+export const MEDIA_MAX_AUDIO_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MEDIA_MAX_AUDIO_DURATION_MS = 60_000;
 
 // Video poster thumbnails: client-generated JPEG uploaded alongside the
 // video. Never becomes a MediaAsset row (doesn't count toward the gallery
@@ -138,6 +145,18 @@ export const RegisterMediaInput = z
     addToSlot: z.boolean().optional(),
   })
   .superRefine((data, ctx) => {
+    // B3b: a voice sample is never the cover and has no poster, shot type,
+    // capture date or intro flag.
+    if (data.kind === 'AUDIO') {
+      for (const key of ['thumbKey', 'shotType', 'capturedAt', 'isIntro'] as const) {
+        if (data[key] !== undefined) {
+          ctx.addIssue({ code: 'custom', path: [key], message: `${key} does not apply to AUDIO assets` });
+        }
+      }
+      if (data.isPrimary) {
+        ctx.addIssue({ code: 'custom', path: ['isPrimary'], message: 'an AUDIO asset is never primary' });
+      }
+    }
     if (data.kind !== 'VIDEO' && data.isIntro) {
       ctx.addIssue({
         code: 'custom',

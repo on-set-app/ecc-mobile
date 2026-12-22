@@ -38,16 +38,33 @@ import type { ProducerAccountTypeTaxonomyView } from '@/src/shared/taxonomy/prod
 // still change within the group.
 // =============================================================================
 
+/** One field per portfolio link box (B3b), so an error sits under its own link. */
+export const PORTFOLIO_LINK_FIELDS = [
+  'portfolioLink0',
+  'portfolioLink1',
+  'portfolioLink2',
+  'portfolioLink3',
+  'portfolioLink4',
+] as const;
+
+export type PortfolioLinkField = (typeof PORTFOLIO_LINK_FIELDS)[number];
+
+/** The form's fields in screen order, so the first error is the topmost. */
 export const PRODUCER_EDIT_FIELDS = [
   'companyName',
+  'accountType',
+  'website',
   'contactName',
   'jobTitle',
   'foundedYear',
-  'website',
+  'portfolioLinks',
+  ...PORTFOLIO_LINK_FIELDS,
+  // EG: the governorate and city picker. Elsewhere (B3b): two text fields.
   'location',
+  'governorate',
+  'city',
   'about',
   'socialLinks',
-  'accountType',
 ] as const;
 
 export type ProducerEditField = (typeof PRODUCER_EDIT_FIELDS)[number];

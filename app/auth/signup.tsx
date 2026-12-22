@@ -3,8 +3,8 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ScrollViewInstance } from 'react-native';
 
-import { CheckboxRow, ConsentCheckbox } from '@/src/components/ConsentCheckbox';
-import { Button, FormMessage, Input, Stack, Text } from '@/src/design/components';
+import { ConsentCheckbox } from '@/src/components/ConsentCheckbox';
+import { Button, FormMessage, Input, Stack, Text, TickBox } from '@/src/design/components';
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { passwordSignUp } from '@/src/lib/auth-client';
 import { AUTH_NOTICES, AUTH_ROUTES, SIGNED_OUT_ENTRY_ROUTE } from '@/src/lib/auth-routes';
@@ -279,7 +279,7 @@ export default function CreateAccountScreen() {
           onOpenTerms={() => openLegal('terms')}
           onOpenPrivacy={() => openLegal('privacy')}
         />
-        <CheckboxRow checked={adult} onToggle={() => setAdult((on) => !on)} label={t('auth.signUp.adult')} />
+        <TickBox checked={adult} onToggle={() => setAdult((on) => !on)} label={t('auth.signUp.adult')} />
         <Text variant="footnote" tone="secondary">
           {t('auth.signUp.childNote')}
         </Text>

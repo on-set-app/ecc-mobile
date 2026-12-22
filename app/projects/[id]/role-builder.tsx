@@ -16,9 +16,9 @@ import {
   Input,
   ListGroup,
   ListRow,
+  Section,
   SheetHeader,
   Segment,
-  Stack,
   Text,
   useConfirmSheet,
   useToast,
@@ -65,7 +65,7 @@ import {
   RoleSkillPicker,
   type RoleSkillSlot,
 } from '@/src/screens/projects/RoleSkillPicker';
-import { AgeGroupField, FieldBlock, RangeField, SectionTitle } from '@/src/screens/projects/RoleFormFields';
+import { AgeGroupField, FieldBlock, RangeField } from '@/src/screens/projects/RoleFormFields';
 import type { AddRoleInput, UpdateRoleInput } from '@/src/shared/dto/project';
 import {
   ProjectStatuses,
@@ -88,8 +88,8 @@ import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 //   /projects/[id]/role-builder                      → create
 //   /projects/[id]/role-builder?roleId=<id>          → edit
 //
-// Five eyebrow-grouped sections: basics / specs / skills+dialects / pay /
-// description. payAmountEgp Input only mounts when payStatus === 'PAID'
+// Five titled sections (Section), in the order of UI/UX step 4a:
+// basics / specs / skills+dialects / description / pay. payAmountEgp Input only mounts when payStatus === 'PAID'
 // (the conditional render is the source of truth — no animation needed
 // for Sprint 2; the explicit-null patch on submit guarantees the merged
 // invariant is never violated).
@@ -476,57 +476,55 @@ function RoleBuilderScreen() {
           />
 
           {/* Basics ---------------------------------------------------- */}
-          <Stack gap={4}>
-            <WithPageIllustration kind="costume-tag" visible={inWizard}>
-              <SectionTitle label={t('projects.role.section.basics')} />
-            </WithPageIllustration>
-            {isLive ? (
-              <Text variant="footnote" tone="secondary">
-                {t('projects.role.liveEdit.note')}
-              </Text>
-            ) : null}
-            <Input
-              label={t('projects.role.titleLabel')}
-              placeholder={t('projects.role.titlePlaceholder')}
-              value={form.title}
-              onChangeText={(v) => setField('title', v)}
-              ref={formErrors.inputRef('title')}
-              onBlur={() => formErrors.blur('title')}
-              maxLength={120}
-              error={formErrors.errorFor('title')}
-            />
-            <FieldBlock
-              label={t('projects.role.categoryLabel')}
-              error={formErrors.errorFor('category')}
-              fieldRef={formErrors.fieldRef('category')}
-              errorRef={formErrors.errorRef('category')}
-            >
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-                {offeredCategories('unknown', heldCategory ? [heldCategory] : []).map((c) => (
-                  <Chip
-                    key={c}
-                    label={t(`projects.role.categoryOptions.${c}`, { defaultValue: c })}
-                    selected={form.category === c}
-                    onPress={() => setField('category', c)}
-                  />
-                ))}
-              </View>
-            </FieldBlock>
-            <Input
-              label={t('projects.role.headcountLabel')}
-              value={form.headcount}
-              onChangeText={(v) => setField('headcount', numericInput(v, 2))}
-              keyboardType="numeric"
-              helper={t('projects.role.headcountHelper')}
-              ref={formErrors.inputRef('headcount')}
-              onBlur={() => formErrors.blur('headcount')}
-              error={formErrors.errorFor('headcount')}
-            />
-          </Stack>
+          <WithPageIllustration kind="costume-tag" visible={inWizard}>
+            <Section title={t('projects.role.section.basics')}>
+              {isLive ? (
+                <Text variant="footnote" tone="secondary">
+                  {t('projects.role.liveEdit.note')}
+                </Text>
+              ) : null}
+              <Input
+                label={t('projects.role.titleLabel')}
+                placeholder={t('projects.role.titlePlaceholder')}
+                value={form.title}
+                onChangeText={(v) => setField('title', v)}
+                ref={formErrors.inputRef('title')}
+                onBlur={() => formErrors.blur('title')}
+                maxLength={120}
+                error={formErrors.errorFor('title')}
+              />
+              <FieldBlock
+                label={t('projects.role.categoryLabel')}
+                error={formErrors.errorFor('category')}
+                fieldRef={formErrors.fieldRef('category')}
+                errorRef={formErrors.errorRef('category')}
+              >
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+                  {offeredCategories('unknown', heldCategory ? [heldCategory] : []).map((c) => (
+                    <Chip
+                      key={c}
+                      label={t(`projects.role.categoryOptions.${c}`, { defaultValue: c })}
+                      selected={form.category === c}
+                      onPress={() => setField('category', c)}
+                    />
+                  ))}
+                </View>
+              </FieldBlock>
+              <Input
+                label={t('projects.role.headcountLabel')}
+                value={form.headcount}
+                onChangeText={(v) => setField('headcount', numericInput(v, 2))}
+                keyboardType="numeric"
+                helper={t('projects.role.headcountHelper')}
+                ref={formErrors.inputRef('headcount')}
+                onBlur={() => formErrors.blur('headcount')}
+                error={formErrors.errorFor('headcount')}
+              />
+            </Section>
+          </WithPageIllustration>
 
           {/* Who ------------------------------------------------------- */}
-          <Stack gap={4}>
-            <SectionTitle label={t('projects.role.section.specs')} />
+          <Section title={t('projects.role.section.specs')}>
             {/* Men or women: two views of one answer, so a segmented
                 control (pilot R-07). Unset until the producer picks. */}
             <FieldBlock
@@ -602,11 +600,10 @@ function RoleBuilderScreen() {
               onChangeMin={(v) => setField('weightMin', digitsOnly(v))}
               onChangeMax={(v) => setField('weightMax', digitsOnly(v))}
             />
-          </Stack>
+          </Section>
 
           {/* Skills + dialects ----------------------------------------- */}
-          <Stack gap={4}>
-            <SectionTitle label={t('projects.role.section.skillsDialects')} />
+          <Section title={t('projects.role.section.skillsDialects')}>
             {/* Skills are facts, not chips (HIG audit S14): one row per slot
                 with the chosen skills as its subtitle; the picker sheet does
                 the adding and removing. */}
@@ -651,11 +648,25 @@ function RoleBuilderScreen() {
                 max={ROLE_MAX_DIALECTS}
               />
             </View>
-          </Stack>
+          </Section>
+
+          {/* Description ----------------------------------------------- */}
+          <Section title={t('projects.role.section.description')}>
+            <Input
+              accessibilityLabel={t('projects.role.descriptionLabel')}
+              placeholder={t('projects.role.descriptionPlaceholder')}
+              value={form.description}
+              onChangeText={(v) => setField('description', v.slice(0, 5000))}
+              multiline
+              style={{ minHeight: 120 }}
+              ref={formErrors.inputRef('description')}
+              onBlur={() => formErrors.blur('description')}
+              error={formErrors.errorFor('description')}
+            />
+          </Section>
 
           {/* Pay ------------------------------------------------------- */}
-          <Stack gap={4}>
-            <SectionTitle label={t('projects.role.section.pay')} />
+          <Section title={t('projects.role.section.pay')}>
             <FieldBlock
               error={formErrors.errorFor('payStatus')}
               fieldRef={formErrors.fieldRef('payStatus')}
@@ -686,23 +697,7 @@ function RoleBuilderScreen() {
                 error={formErrors.errorFor('payAmountEgp')}
               />
             ) : null}
-          </Stack>
-
-          {/* Description ----------------------------------------------- */}
-          <Stack gap={4}>
-            <SectionTitle label={t('projects.role.section.description')} />
-            <Input
-              accessibilityLabel={t('projects.role.descriptionLabel')}
-              placeholder={t('projects.role.descriptionPlaceholder')}
-              value={form.description}
-              onChangeText={(v) => setField('description', v.slice(0, 5000))}
-              multiline
-              style={{ minHeight: 120 }}
-              ref={formErrors.inputRef('description')}
-              onBlur={() => formErrors.blur('description')}
-              error={formErrors.errorFor('description')}
-            />
-          </Stack>
+          </Section>
         </ScrollView>
       </KeyboardAvoidingView>
 

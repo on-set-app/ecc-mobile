@@ -22,6 +22,11 @@ import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOf
 // leave the wizard stack behind: home pops back to the tabs, and "View
 // project" pops back first and then opens the project, so Back from there
 // lands on home rather than on a wizard step for a call that is now locked.
+//
+// UI/UX step 4a: the confirmation layout — the art, the title, what
+// happens next, and "View project" as the one primary. The art is the film
+// reel, not a check (decision 11): the project is sent for review, not yet
+// live, and the check stays with a confirmed booking.
 // =============================================================================
 
 const HOME_HREF = '/(tabs)/projects';
@@ -71,12 +76,10 @@ function SubmittedScreen() {
             paddingHorizontal: space[6],
           }}
         >
-          {/* The film reel, "in the can": sent for review, not a celebration.
-              The green check stays reserved for a confirmed booking. The
-              art settles in once: this screen is the success moment. */}
+          {/* The art settles in once: this screen is the success moment. */}
           <WithPageIllustration kind="film-reel" align="center" entrance>
             <Stack gap={3} style={{ alignItems: 'center', maxWidth: CONTENT_MAX_WIDTH }}>
-              <Text variant="title2" align="center" accessibilityRole="header">
+              <Text variant="title1" align="center" accessibilityRole="header">
                 {t('projects.submitted.title')}
               </Text>
               <Text variant="callout" tone="secondary" align="center">

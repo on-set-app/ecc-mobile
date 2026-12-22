@@ -1,15 +1,14 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { RefreshControl } from 'react-native';
 
-import { Button, ListGroup, ListRow, NativeHeader, Stack, Text } from '@/src/design/components';
+import { Button, ListGroup, ListRow, Stack, Text } from '@/src/design/components';
 import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
 import { verificationStateMeta } from '@/src/design/verification-state';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { safeBack } from '@/src/lib/safe-back';
 import { isNativeVerificationAvailable } from '@/src/lib/identity-verification';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import {
@@ -44,6 +43,8 @@ import {
 } from '@/src/lib/verification-routes';
 import { ProducerIdMethods, isVerificationTalentKind, type ProducerIdMethod } from '@/src/shared/enums';
 
+import { SettingsPage, SettingsPageState } from '../settings/SettingsPage';
+
 import { ProducerChecklist } from './ProducerChecklist';
 import { VerificationCheckRow } from './VerificationCheckRow';
 import { VerificationStateIcon } from './VerificationStateIcon';
@@ -59,6 +60,8 @@ import { VerificationStateIcon } from './VerificationStateIcon';
 // land here, so the answer is on screen before any form is.
 //
 // The model — which rows, which action — is src/lib/verification-checks.
+// The frame is the Settings page frame (Settings → Identity verification):
+// the header drawn in the page with the round Back.
 //
 // Round 4 set 2: a producer on a server with the verification summary gets
 // the CHECKLIST instead (./ProducerChecklist): the account's state, and the
@@ -118,7 +121,6 @@ export function VerificationStatusScreen({ audience }: { audience: VerificationA
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const hasLoadedRef = useRef(false);
@@ -191,66 +193,51 @@ export function VerificationStatusScreen({ audience }: { audience: VerificationA
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <NativeHeader title={t('verification.status.title')} />
-      {load.status === 'loading' ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.text.secondary} />
-        </View>
-      ) : load.status === 'error' ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[4] }}>
-          <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="callout" tone="secondary" align="center">
-              {load.message}
-            </Text>
-            <Button
-              label={t('common.retry')}
-              variant="secondary"
-              size="md"
-              onPress={() => {
-                setLoad({ status: 'loading' });
-                void reload();
-              }}
-            />
-          </Stack>
-        </View>
+    <SettingsPage
+      title={t('verification.status.title')}
+      onBack={() => safeBack(router, '/(tabs)')}
+      state={
+        load.status === 'loading' ? (
+          <SettingsPageState message={null} />
+        ) : load.status === 'error' ? (
+          <SettingsPageState
+            message={load.message}
+            retryLabel={t('common.retry')}
+            onRetry={() => {
+              setLoad({ status: 'loading' });
+              void reload();
+            }}
+          />
+        ) : undefined
+      }
+      scrollProps={{
+        refreshControl: (
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void onRefresh()}
+            tintColor={theme.text.secondary}
+            colors={[theme.text.secondary]}
+          />
+        ),
+      }}
+    >
+      {load.status !== 'ready' ? null : load.checklist ? (
+        <ProducerChecklist
+          checklist={load.checklist}
+          lang={lang}
+          onAction={(item) => onItemAction(item, load.idMethod)}
+          identityResumable={load.idMethod === ProducerIdMethods.DIDIT}
+        />
       ) : (
-        <ScrollView
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={{
-            paddingHorizontal: space[4],
-            paddingTop: space[4],
-            paddingBottom: insets.bottom + space[8],
-            gap: space[6],
-          }}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => void onRefresh()}
-              tintColor={theme.text.secondary}
-              colors={[theme.text.secondary]}
-            />
-          }
-        >
-          {load.checklist ? (
-            <ProducerChecklist
-              checklist={load.checklist}
-              lang={lang}
-              onAction={(item) => onItemAction(item, load.idMethod)}
-              identityResumable={load.idMethod === ProducerIdMethods.DIDIT}
-            />
-          ) : (
-            <StatusBody
-              audience={audience}
-              rows={load.rows}
-              verified={load.verified}
-              lang={lang}
-              onAction={onAction}
-            />
-          )}
-        </ScrollView>
+        <StatusBody
+          audience={audience}
+          rows={load.rows}
+          verified={load.verified}
+          lang={lang}
+          onAction={onAction}
+        />
       )}
-    </View>
+    </SettingsPage>
   );
 }
 

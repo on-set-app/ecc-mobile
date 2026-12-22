@@ -39,21 +39,20 @@ import { numericInput } from '@/src/lib/numeric-input';
 import { safeBack } from '@/src/lib/safe-back';
 import { redactedFields } from '@/src/lib/redaction-notice';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
+import { offeredValues, valueLabelKey } from '@/src/lib/value-lists';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import { UpdateTalentProfileInput } from '@/src/shared/dto/talent';
 import {
   BloodTypeValues,
+  BodyBuildValues,
   ClothingSizeValues,
   EducationLevelValues,
-  EyeColorValues,
   EyewearValues,
-  HairColorValues,
   HairLengthValues,
   HairTextureValues,
   MaritalStatusValues,
   SkinToneValues,
-  TravelReadinessValues,
 } from '@/src/shared/enums';
 import {
   FEAR_CHIPS,
@@ -92,16 +91,13 @@ import {
   BLOOD_TYPE_LABELS,
   EDUCATION_LEVEL_LABELS_EN,
   EVENT_CHIPS,
-  EYE_COLOR_LABELS_EN,
   EYEWEAR_LABELS_EN,
   FEAR_KEY,
-  HAIR_COLOR_LABELS_EN,
   HAIR_LENGTH_LABELS_EN,
   HAIR_TEXTURE_LABELS_EN,
   LOOK_KEY,
   MARITAL_STATUS_LABELS_EN,
   SKIN_TONE_LABELS_EN,
-  TRAVEL_READINESS_LABELS_EN,
 } from './labels';
 
 // =============================================================================
@@ -192,7 +188,7 @@ export function ProfileCompleteScreen() {
   // Applicability drives BOTH what renders and what the denominator counts —
   // one predicate, so a non-actor sees "21 of 21" and not "21 of 22".
   const applies = useMemo(
-    () => (profile ? hubApplicability(profile) : { unionMember: false }),
+    () => (profile ? hubApplicability(profile) : { unionMember: false, newValueLists: false }),
     [profile],
   );
 
@@ -523,10 +519,10 @@ export function ProfileCompleteScreen() {
                 />
                 <EnumChipRow
                   label={t('hub.field.hairColor', { defaultValue: 'Hair colour' })}
-                  values={HairColorValues}
+                  values={offeredValues('hairColor', applies.newValueLists)}
                   value={form.hairColor}
                   onSelect={(v) => set('hairColor', v)}
-                  labelFor={(v) => opt('hairColor', v, HAIR_COLOR_LABELS_EN[v])}
+                  labelFor={(v) => t(valueLabelKey('hairColor', v))}
                 />
                 <EnumChipRow
                   label={t('hub.field.hairTexture', { defaultValue: 'Hair type' })}
@@ -544,11 +540,20 @@ export function ProfileCompleteScreen() {
                 />
                 <EnumChipRow
                   label={t('hub.field.eyeColor', { defaultValue: 'Eye colour' })}
-                  values={EyeColorValues}
+                  values={offeredValues('eyeColor', applies.newValueLists)}
                   value={form.eyeColor}
                   onSelect={(v) => set('eyeColor', v)}
-                  labelFor={(v) => opt('eyeColor', v, EYE_COLOR_LABELS_EN[v])}
+                  labelFor={(v) => t(valueLabelKey('eyeColor', v))}
                 />
+                {applies.newValueLists ? (
+                  <EnumChipRow
+                    label={t('hub.field.build')}
+                    values={BodyBuildValues}
+                    value={form.build}
+                    onSelect={(v) => set('build', v)}
+                    labelFor={(v) => t(valueLabelKey('build', v))}
+                  />
+                ) : null}
                 <Stack gap={3}>
                   <ToggleRow
                     label={t('hub.field.tattoo', { defaultValue: 'Tattoo' })}
@@ -579,13 +584,6 @@ export function ProfileCompleteScreen() {
                     }))
                   }
                   labelFor={lookLabel}
-                />
-                <EnumSegmentRow
-                  label={t('hub.field.travelReadiness', { defaultValue: 'Travel readiness' })}
-                  values={TravelReadinessValues}
-                  value={form.travelReadiness}
-                  onChange={(v) => set('travelReadiness', v)}
-                  labelFor={(v) => opt('travelReadiness', v, TRAVEL_READINESS_LABELS_EN[v])}
                 />
                 <Input
                   label={t('hub.field.allergies', {

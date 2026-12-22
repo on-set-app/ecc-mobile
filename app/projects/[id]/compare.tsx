@@ -1,17 +1,9 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 
-import {
-  Button,
-  NativeHeader,
-  Stack,
-  Text,
-  useConfirmSheet,
-  useToast,
-} from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
+import { Stack, Text, useConfirmSheet, useToast } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
 import {
@@ -32,8 +24,11 @@ import {
 import { isolate } from '@/src/lib/bidi';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
 import { getProject } from '@/src/lib/project-client';
+import { isProjectTeamRefusal, projectAllows } from '@/src/lib/project-team';
 import { withProducerRoute } from '@/src/lib/route-guard';
+import { safeBack } from '@/src/lib/safe-back';
 import { CompareTable } from '@/src/screens/compare/CompareTable';
+import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import type { ApplicationView } from '@/src/shared/dto/application';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 
@@ -47,6 +42,15 @@ import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 // the applicant screen offers, per column. No new backend: the producer's
 // application read and the talent's public comp card (height, dialects,
 // languages), calls the applicant screen makes.
+//
+// UI/UX step 4b: the header is drawn in the page (round Back, "Compare
+// talent"); the role and project the columns are measured against lead, and
+// a line under the table says the comparison uses only professional
+// profile information.
+//
+// UX phase B6: Shortlist needs APPLICANT_SHORTLIST and Not this time
+// APPLICANT_DECIDE on the project (read with the columns; a project without
+// myPermission is the owner's). A team refusal reads everything again.
 // =============================================================================
 
 type Load =
@@ -78,7 +82,6 @@ async function loadSource(applicationId: string): Promise<CompareSource | null> 
 function ApplicantCompareScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme(lang);
   const router = useRouter();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
@@ -168,8 +171,9 @@ function ApplicantCompareScreen() {
       replaceApp(await shortlistApplication(column.applicationId));
       toast.showSuccess(t('applications.shortlistSuccess'));
     } catch (err) {
-      // A block closed it: "This application is closed.", then re-read.
-      if (isApplicationClosedError(err)) setAttempt((n) => n + 1);
+      // A block closed it: "This application is closed.", then re-read; a
+      // changed permission (B6) re-reads the project too.
+      if (isApplicationClosedError(err) || isProjectTeamRefusal(err)) setAttempt((n) => n + 1);
       toast.showServerError(
         apiErrorCopy(err, t, {
           fallbackKey: 'applications.errors.shortlistFailed',
@@ -188,7 +192,7 @@ function ApplicantCompareScreen() {
       replaceApp(await rejectApplication(column.applicationId));
       toast.showInfo(t('applications.rejectSuccess'));
     } catch (err) {
-      if (isApplicationClosedError(err)) setAttempt((n) => n + 1);
+      if (isApplicationClosedError(err) || isProjectTeamRefusal(err)) setAttempt((n) => n + 1);
       toast.showServerError(
         apiErrorCopy(err, t, {
           fallbackKey: 'applications.errors.rejectFailed',
@@ -223,74 +227,67 @@ function ApplicantCompareScreen() {
       params: { id: column.applicationId },
     } as never);
 
-  const header = <NativeHeader title={t('applications.producer.compare.title')} />;
+  const title = t('applications.producer.compare.title');
+  const onBack = () => safeBack(router, projectId ? `/projects/${projectId}` : '/(tabs)/projects');
 
   if (load.status !== 'ready') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        {header}
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: space[6],
-          }}
-        >
-          {load.status === 'loading' ? (
-            <ActivityIndicator color={theme.text.secondary} />
-          ) : (
-            <Stack gap={4} style={{ alignItems: 'center' }}>
-              <Text variant="callout" tone="secondary" align="center">
-                {load.message}
-              </Text>
-              <Button label={t('common.retry')} variant="secondary" size="md" onPress={retry} />
-            </Stack>
-          )}
-        </View>
-      </View>
+      <ProjectPage title={title} onBack={onBack}>
+        <ProjectPageState
+          error={load.status === 'error' ? load.message : null}
+          errorTitle={t('applications.producer.compare.loadError')}
+          retryLabel={t('common.retry')}
+          onRetry={retry}
+        />
+      </ProjectPage>
     );
   }
 
   const castingOpen = projectAcceptsCastingActions(load.project);
+  const mayShortlist = projectAllows(load.project, 'APPLICANT_SHORTLIST');
+  const mayDecide = projectAllows(load.project, 'APPLICANT_DECIDE');
   const columns = load.sources
     .map((source) => compareColumn(source, load.role, castingOpen))
-    .filter((c): c is CompareColumn => c !== null);
+    .filter((c): c is CompareColumn => c !== null)
+    .map((c) => ({ ...c, canShortlist: c.canShortlist && mayShortlist, canReject: c.canReject && mayDecide }));
   const requirements = compareRequirements(load.role, load.project.governorate);
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {header}
+    <ProjectPage title={title} onBack={onBack}>
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
           paddingHorizontal: space[4],
-          paddingTop: space[3],
-          paddingBottom: space[10],
+          paddingTop: space[2],
+          paddingBottom: space[12],
           gap: space[4],
         }}
       >
         {/* Which brief the columns are measured against, said once. */}
         <Text variant="subhead" tone="secondary" uiDirection numberOfLines={2}>
-          {load.role.title}
+          {[load.role.title, load.project.title].join(' · ')}
         </Text>
         {columns.length < COMPARE_MIN ? (
           <Text variant="callout" tone="secondary" align="center" style={{ paddingVertical: space[8] }}>
             {t('applications.producer.compare.tooFew')}
           </Text>
         ) : (
-          <CompareTable
-            lang={lang}
-            requirements={requirements}
-            columns={columns}
-            busyId={busyId}
-            onShortlist={(c) => void onShortlist(c)}
-            onReject={onReject}
-            onOpen={onOpen}
-          />
+          <Stack gap={3}>
+            <CompareTable
+              lang={lang}
+              requirements={requirements}
+              columns={columns}
+              busyId={busyId}
+              onShortlist={(c) => void onShortlist(c)}
+              onReject={onReject}
+              onOpen={onOpen}
+            />
+            <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
+              {t('applications.producer.compare.note')}
+            </Text>
+          </Stack>
         )}
       </ScrollView>
-    </View>
+    </ProjectPage>
   );
 }
 

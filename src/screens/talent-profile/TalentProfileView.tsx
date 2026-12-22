@@ -28,13 +28,13 @@ import {
 import {
   heroPhotos,
   isProducerLayout,
+  ProfileEditTargets,
   ProfileModes,
   showreelOf,
   NO_PROFILE_EDITOR,
   statCells,
   tabSections,
   visibleTabs,
-  type AvailabilityChoice,
   type HeroPhoto,
   type ProfileEditHandler,
   type ProfileMode,
@@ -100,8 +100,6 @@ export interface TalentProfileViewProps {
   readonly onPreview?: () => void;
   /** Owner: every "Edit" / "Add" of the tabs. */
   readonly onEdit?: ProfileEditHandler;
-  /** Owner: the status pill's menu choice (the screen writes it). */
-  readonly onChangeAvailability?: (choice: AvailabilityChoice) => void;
   /** Producer layout: the round back button. */
   readonly onBack?: () => void;
   /** Producer: the round "more" button (report). Absent in the preview. */
@@ -121,7 +119,6 @@ export function TalentProfileView({
   ownerSlot,
   onPreview,
   onEdit = NO_PROFILE_EDITOR,
-  onChangeAvailability,
   onBack,
   onMore,
   bottomInset = 0,
@@ -171,6 +168,7 @@ export function TalentProfileView({
             credits={credits}
             onOpenShowreel={() => setShowreelOpen(true)}
             onEdit={onEdit}
+            onChanged={onRefresh}
           />
         );
       case ProfileTabs.Acting:
@@ -246,7 +244,7 @@ export function TalentProfileView({
       <ProfileIdentity
         profile={profile}
         photos={photos}
-        onChangeAvailability={owner ? onChangeAvailability : undefined}
+        onEditAvailability={onEdit(ProfileEditTargets.Availability)}
         guardianMark={guardianMark}
       />
 

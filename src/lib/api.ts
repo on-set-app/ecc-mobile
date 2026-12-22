@@ -74,6 +74,13 @@ type RequestOptions = {
   anonymous?: boolean;
   /** Extra request headers (e.g. the referral reads' X-Device-Id). */
   headers?: Record<string, string>;
+  /**
+   * Opt-in for the contract B8 calls, which tell a server without their
+   * route by its status: a failure whose body is not JSON (a gateway's or
+   * proxy's HTML 404 / 405 page) becomes an ApiError with that status.
+   * Every other caller keeps the parse error such a body has always thrown.
+   */
+  nonJsonErrorAsApiError?: boolean;
   /** Internal: prevents infinite refresh loops. */
   _retried?: boolean;
 };
@@ -150,6 +157,20 @@ async function recoverFrom401(usedToken: string | null): Promise<'retry' | 'fail
   return 'fail';
 }
 
+/**
+ * The response body. Not JSON throws, unless `tolerate` (a failure the
+ * caller opted in for, see nonJsonErrorAsApiError): then it reads as none.
+ */
+function parseBody(text: string, tolerate: boolean): unknown {
+  if (!text) return null;
+  if (!tolerate) return JSON.parse(text) as unknown;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestOptions = {},
@@ -181,7 +202,7 @@ export async function apiRequest<T>(
   }
 
   const text = await response.text();
-  const payload = text ? (JSON.parse(text) as unknown) : null;
+  const payload = parseBody(text, !response.ok && options.nonJsonErrorAsApiError === true);
 
   if (!response.ok) {
     const env = (payload as ErrorEnvelope | null) ?? {};
