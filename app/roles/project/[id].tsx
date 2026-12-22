@@ -32,7 +32,7 @@ import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import { useProjectTypeDisplay } from '@/src/store/project-types';
 
 // =============================================================================
-// Talent project page, round 4 (design canvas "Project page B, picked, no
+// Talent project page, round 4 (design reference "Project page B, picked, no
 // media").
 // -----------------------------------------------------------------------------
 // UI pass (RoleDetail board shape): round Back floating on top, then one

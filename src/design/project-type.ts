@@ -3,7 +3,7 @@ import type { ProjectType } from '../shared/enums';
 import { radius } from './tokens';
 
 // =============================================================================
-// Project type → colour group (round 4, design canvas "Project type colours").
+// Project type → colour group (round 4, design reference "Project type colours").
 // -----------------------------------------------------------------------------
 // Roles and projects have no photo or video. Where a cover would have been,
 // ProjectTypeTile shows the project's type group: a muted tint with the

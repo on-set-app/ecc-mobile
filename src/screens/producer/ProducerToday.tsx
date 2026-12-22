@@ -25,7 +25,7 @@ import type { ApplicantsNeedWithFaces } from './load-producer-today';
 
 // =============================================================================
 // "Needs you" — the top of the producer's Projects tab (simplification step
-// 4, design canvas "ProducerProjects").
+// 4, design reference "ProducerProjects").
 // -----------------------------------------------------------------------------
 // One white inset group, at most three rows: new applicants on a role (with
 // up to three faces, the last a "+N" disc), offers waiting for a reply, and a

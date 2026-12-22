@@ -47,7 +47,7 @@ const HEADSHOT_RATIO = 4 / 5;
 const PLACEHOLDER_AVATAR_SIZE = 72;
 /** Card padding around the photo: concentric with radius lg (16) − md (12). */
 const CARD_PADDING = 1 as const;
-/** Gap above the name (mockup 10pt): between space[2] and space[3]. */
+/** Gap above the name (design 10pt): between space[2] and space[3]. */
 const NAME_TOP_GAP = 10;
 /** Gap between the name and the two meta lines. */
 const LINE_GAP = 2;

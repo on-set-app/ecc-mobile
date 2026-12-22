@@ -31,7 +31,7 @@ import {
 // -----------------------------------------------------------------------------
 // Up to 22 counted fields — G1: bio + Instagram + TikTok + Other profile (4);
 // G2: 14 selects/texts + up to 4 toggles. fears / lookChanges chips and
-// tattooLocation render but are NOT counted (prototype parity).
+// tattooLocation render but are NOT counted (design parity).
 //
 // Some rows only render for some talents (union membership is actors-only),
 // so the denominator is DERIVED from the same applicability predicate the

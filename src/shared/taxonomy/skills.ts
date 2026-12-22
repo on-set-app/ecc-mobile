@@ -10,7 +10,7 @@ import type { Dialect, LegacyTalentCategory } from '../enums/index';
 // first-launch/offline fallback. Never edit it to change the live taxonomy.
 // SKILL_LEVELS (the level ladders) stays the static source of truth.
 //
-// Phase 2 transcribed it from the ON-SET prototype
+// Phase 2 transcribed it from the ON-SET design reference
 // (.planning/onset-analysis/dc-source.jsx: SKILL_EN, L_LANG, L_PRO, SKILLS).
 // The ARABIC value is the canonical stored value in TalentProfile.skills /
 // skillsDetailed and Role.requiredSkills / preferredSkills — NEVER change an
@@ -82,7 +82,7 @@ export const SKILL_LEVELS: Record<
 };
 
 export interface SkillItem {
-  /** Canonical stored value (Arabic, exactly as in the prototype). */
+  /** Canonical stored value (Arabic, exactly as in the design reference). */
   value: string;
   /** English display label. */
   en: string;
@@ -108,7 +108,7 @@ export interface SkillGroup {
 
 export const SKILL_GROUPS: readonly SkillGroup[] = [
   // Production round 2 (decision 13): performance skills a casting call asks
-  // for that had no home in the prototype's groups.
+  // for that had no home in the design's groups.
   {
     id: 'perform',
     icon: '🎭',

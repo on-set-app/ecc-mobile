@@ -10,15 +10,15 @@ import type { SkillGroupIcon } from './skill-taxonomy';
 // stored value is shown. Every picker and chip row renders in THIS order.
 //
 // The tile art is either `iconPath`, a 24x24 stroke SVG path from the ON-SET
-// prototype's CATS array (.planning/onset-analysis/dc-source.jsx), or
+// design reference's CATS array (.planning/onset-analysis/dc-source.jsx), or
 // `symbol`, a name from the design system's icon allow-list
 // (SKILL_GROUP_ICON_OPTIONS: an SF Symbol on iOS, its Material mapping on
-// Android) for the round-4 types the prototype has no art for.
+// Android) for the round-4 types the design has no art for.
 // =============================================================================
 
 export interface CategoryMeta {
   value: TalentCategory;
-  /** Prototype stroke path; exactly one of iconPath / symbol is set. */
+  /** Design reference stroke path; exactly one of iconPath / symbol is set. */
   iconPath?: string;
   /** A SKILL_GROUP_ICON_OPTIONS name. */
   symbol?: SkillGroupIcon;
@@ -26,7 +26,7 @@ export interface CategoryMeta {
   blurb: { ar: string; en: string };
 }
 
-/** The prototype's camera, shared by MODEL and Fashion/Editorial. */
+/** The design's camera, shared by MODEL and Fashion/Editorial. */
 const CAMERA_PATH =
   'M14.5 4h-5L7.9 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.9zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z';
 
@@ -82,7 +82,7 @@ export const CATEGORY_META: readonly CategoryMeta[] = [
     },
   },
   {
-    // The prototype's microphone, back with the type (round 4 set 3).
+    // The design's microphone, back with the type (round 4 set 3).
     value: 'VOICE_OVER',
     iconPath:
       'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3',
