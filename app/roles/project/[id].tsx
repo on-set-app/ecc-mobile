@@ -4,8 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Stack, Tag, Text } from '@/src/design/components';
-import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
+import { EmptyState, Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -144,32 +143,18 @@ function ProjectPageScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <DetailTopBar onBack={goBack} />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[5] }}>
-          <Stack gap={4} style={{ alignItems: 'center' }}>
-            <StateIllustration kind="quiet-on-set" />
-            <Text variant="title3" align="center">
-              {t('roles.errors.title')}
-            </Text>
-            <Text variant="callout" tone="secondary" align="center">
-              {load.message}
-            </Text>
-            <Button
-              label={t('common.retry')}
-              variant="secondary"
-              size="md"
-              onPress={() => {
-                setLoad({ status: 'loading' });
-                void refresh();
-              }}
-            />
-            <Button
-              label={t('common.back')}
-              variant="ghost"
-              size="md"
-              onPress={goBack}
-            />
-          </Stack>
-        </View>
+        {/* Back is the top bar's; the card offers the other way on. */}
+        <EmptyState
+          message={load.message}
+          action={{
+            label: t('common.retry'),
+            onPress: () => {
+              setLoad({ status: 'loading' });
+              void refresh();
+            },
+          }}
+          style={{ marginHorizontal: space[4], marginTop: space[2] }}
+        />
       </View>
     );
   }

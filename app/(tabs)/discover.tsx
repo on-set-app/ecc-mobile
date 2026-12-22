@@ -23,6 +23,7 @@ import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
   Button,
   Chip,
+  EmptyState,
   RoundButton,
   ScreenHeader,
   ScreenShell,
@@ -32,7 +33,6 @@ import {
   useToast,
 } from '@/src/design/components';
 import { BookmarkGlyph } from '@/src/design/icons/glyphs';
-import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
@@ -333,20 +333,17 @@ export default function DiscoverScreen() {
     return (
       <ScreenShell>
         <TalentHeader />
-        <CenteredMessage
-          title={t('discover.errors.load', { defaultValue: 'Could not load talents.' })}
-          body={load.message}
-        >
-          <Button
-            label={t('discover.errors.retry', { defaultValue: 'Try again' })}
-            variant="secondary"
-            size="md"
-            onPress={() => {
+        <EmptyState
+          message={load.message}
+          action={{
+            label: t('discover.errors.retry'),
+            onPress: () => {
               setLoad({ status: 'loading' });
               void refresh();
-            }}
-          />
-        </CenteredMessage>
+            },
+          }}
+          style={{ marginHorizontal: space[4] }}
+        />
       </ScreenShell>
     );
   }
@@ -419,47 +416,17 @@ export default function DiscoverScreen() {
         }
         ListEmptyComponent={
           nameQuery ? (
-            <CenteredMessage illustrated
-              title={t('discover.empty.noNameMatch')}
-              body={t('discover.empty.noNameMatchHint')}
-            >
-              <Button
-                label={t('discover.search.clear')}
-                variant="secondary"
-                size="sm"
-                onPress={() => setSearchText('')}
-              />
-            </CenteredMessage>
+            <EmptyState
+              message={t('discover.empty.noNameMatch')}
+              action={{ label: t('discover.search.clear'), onPress: () => setSearchText('') }}
+            />
+          ) : filterCount > 0 ? (
+            <EmptyState
+              message={t('discover.empty.noResults')}
+              action={{ label: t('discover.empty.clearFilters'), onPress: () => applyFilters({}) }}
+            />
           ) : (
-          <CenteredMessage illustrated
-            title={
-              filterCount > 0
-                ? t('discover.empty.noResults', {
-                    defaultValue: 'No talents match these filters.',
-                  })
-                : t('discover.empty.noTalents', {
-                    defaultValue: 'No talent profiles yet.',
-                  })
-            }
-            body={
-              filterCount > 0
-                ? t('discover.empty.hint', {
-                    defaultValue: 'Try removing one to widen the pool.',
-                  })
-                : t('discover.empty.checkBack', {
-                    defaultValue: 'Check back as new talents join ON-SET.',
-                  })
-            }
-          >
-            {filterCount > 0 ? (
-              <Button
-                label={t('discover.empty.clearFilters', { defaultValue: 'Clear filters' })}
-                variant="secondary"
-                size="sm"
-                onPress={() => applyFilters({})}
-              />
-            ) : null}
-          </CenteredMessage>
+            <EmptyState message={t('discover.empty.noTalents')} />
           )
         }
         ListFooterComponent={
@@ -615,18 +582,8 @@ function TalentHeader({
   );
 }
 
-/** Empty, locked and error states: plain text on the canvas, no box. */
-function CenteredMessage({
-  title,
-  body,
-  children,
-  illustrated = false,
-}: {
-  title: string;
-  body: string;
-  children?: ReactNode;
-  illustrated?: boolean;
-}) {
+/** The locked state: plain text on the canvas, no box, and the way to unlock it. */
+function CenteredMessage({ title, body, children }: { title: string; body: string; children?: ReactNode }) {
   return (
     <View
       style={{
@@ -638,7 +595,6 @@ function CenteredMessage({
       }}
     >
       <Stack gap={4} style={{ alignItems: 'center' }}>
-        {illustrated ? <StateIllustration kind="next-scene" /> : null}
         <Stack gap={1} style={{ alignItems: 'center' }}>
           <Text variant="headline" align="center">
             {title}

@@ -5,6 +5,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-nativ
 
 import {
   Button,
+  EmptyState,
   ListGroup,
   ListRow,
   NotificationBell,
@@ -17,7 +18,6 @@ import {
   Text,
 } from '@/src/design/components';
 import { PersonGlyph, PlusGlyph } from '@/src/design/icons/glyphs';
-import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
@@ -365,7 +365,7 @@ function ProjectsList() {
       )}
 
       {load.projects.length === 0 ? (
-        <EmptyState onCreate={onCreate} />
+        <EmptyState message={t('projects.empty')} />
       ) : (
         <Stack gap={3}>
           {/* Counts live on the segments so an empty shelf reads as "nothing
@@ -379,12 +379,7 @@ function ProjectsList() {
             }))}
           />
           {shelves[segment].length === 0 ? (
-            <Stack gap={3} style={{ alignItems: 'center', paddingVertical: space[8], paddingHorizontal: space[4] }}>
-              <StateIllustration kind="next-scene" />
-              <Text variant="callout" tone="secondary" align="center">
-                {t(`projects.segmentEmpty.${segment}`)}
-              </Text>
-            </Stack>
+            <EmptyState message={t(`projects.segmentEmpty.${segment}`)} />
           ) : (
             <Stack gap={3}>
               {shelves[segment].map((p) => (
@@ -401,37 +396,18 @@ function ProjectsList() {
         </Stack>
       )}
 
-      {load.projects.length > 0 ? (
-        <Section title={t('projects.createSection')}>
-          <Button
-            label={t('projects.createCta')}
-            variant="secondary"
-            size="lg"
-            fullWidth
-            leadingIcon={<PlusGlyph size={16} color={theme.text.primary} />}
-            onPress={onCreate}
-          />
-        </Section>
-      ) : null}
+      {/* The way to a first project, and to every next one. */}
+      <Section title={t('projects.createSection')}>
+        <Button
+          label={t('projects.createCta')}
+          variant="secondary"
+          size="lg"
+          fullWidth
+          leadingIcon={<PlusGlyph size={16} color={theme.text.primary} />}
+          onPress={onCreate}
+        />
+      </Section>
     </ScrollView>
-  );
-}
-
-function EmptyState({ onCreate }: { onCreate: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <Stack gap={3} style={{ alignItems: 'center', paddingTop: space[10], paddingHorizontal: space[4] }}>
-      <StateIllustration kind="next-scene" />
-      <Text variant="title3" align="center">
-        {t('projects.empty.title')}
-      </Text>
-      <Text variant="callout" tone="secondary" align="center">
-        {t('projects.empty.subtitle')}
-      </Text>
-      <View style={{ paddingTop: space[2] }}>
-        <Button label={t('projects.addA11y')} variant="primary" size="md" onPress={onCreate} />
-      </View>
-    </Stack>
   );
 }
 
