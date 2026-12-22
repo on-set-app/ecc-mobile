@@ -2,9 +2,9 @@ import ar from '../i18n/locales/ar.json';
 import en from '../i18n/locales/en.json';
 
 import {
-  ACCOUNT_TYPE_CHOICES,
   ACCOUNT_TYPE_UNAVAILABLE_KEY,
   VERIFY_EMAIL_KEYS,
+  accountTypeChoices,
   accountTypeOutcome,
   verifyCheckPlacement,
   verifySendOutcome,
@@ -90,12 +90,19 @@ describe('checking the verification code', () => {
 });
 
 describe('Choose your account', () => {
-  it('lists Talent, Producer and Parent / guardian, the last not open yet', () => {
-    expect(ACCOUNT_TYPE_CHOICES).toEqual([
+  it('lists Talent, Producer and Parent / guardian, the last not open while the switch is off', () => {
+    expect(accountTypeChoices(false)).toEqual([
       { type: 'TALENT', available: true },
       { type: 'PRODUCER', available: true },
       { type: 'GUARDIAN', available: false },
     ]);
+  });
+
+  it('opens Parent / guardian while the switch is on', () => {
+    expect(accountTypeChoices(true).find((row) => row.type === 'GUARDIAN')).toEqual({
+      type: 'GUARDIAN',
+      available: true,
+    });
   });
 
   it('reads the account-type refusals', () => {
@@ -103,7 +110,7 @@ describe('Choose your account', () => {
       kind: 'alreadySet',
     });
     expect(accountTypeOutcome(err(403, 'ACCOUNT_TYPE_UNAVAILABLE', { type: 'GUARDIAN' }), 'GUARDIAN')).toEqual({
-      kind: 'message',
+      kind: 'unavailable',
       key: ACCOUNT_TYPE_UNAVAILABLE_KEY,
     });
   });
