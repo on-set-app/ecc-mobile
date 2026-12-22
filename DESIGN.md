@@ -121,7 +121,6 @@ The system tab bar has no lens, makes hidden tabs unreachable (`NativeTabs.Trigg
 Decorative motion is the **press ripple** (glass controls and the gold primary), the **screen enter** (`EnterView`, inside every `ScreenShell`: a short rise and a hair of scale), the **moving background** (`MotionBackdrop`: a slow drift on a photo; `TextureBackdrop`: the ivory or amber texture, which moves in its own frames), the **success mark** (the circle pops in and its check draws itself) and the **lens** gliding between tabs with the glass spring. Durations and curves are `motion` tokens.
 
 - It runs only when the system **Reduce Motion** setting is off (`motionAllowed`, `src/lib/motion.ts`; `useMotionAllowed`, `hooks/use-motion-allowed.ts`). There is no in-app switch. Otherwise backgrounds stand still (a still frame when one is given), there is no ripple and no enter animation, and the lens jumps.
-- The Settings subtitle says which applies: on (naming Liquid Glass only where glass is really drawn), reduced by the switch, or reduced by the device.
 - Feedback that does not move (the pressed fill, haptics) stays either way.
 
 ## House rules

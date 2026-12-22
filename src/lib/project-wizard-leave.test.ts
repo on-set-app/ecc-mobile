@@ -96,14 +96,14 @@ describe('previousRouteName', () => {
   const state = {
     routes: [
       { key: 'tabs-1', name: TABS_ROUTE },
-      { key: 'logistics-1', name: 'projects/[id]/logistics' },
-      { key: 'roles-1', name: 'projects/[id]/roles' },
+      { key: 'edit-1', name: 'projects/[id]/edit' },
+      { key: 'review-1', name: 'projects/[id]/review' },
     ],
   };
 
   it('names the route below this one', () => {
-    expect(previousRouteName(state, 'roles-1')).toBe('projects/[id]/logistics');
-    expect(previousRouteName(state, 'logistics-1')).toBe(TABS_ROUTE);
+    expect(previousRouteName(state, 'review-1')).toBe('projects/[id]/edit');
+    expect(previousRouteName(state, 'edit-1')).toBe(TABS_ROUTE);
   });
 
   it('is null at the bottom of the stack, for an unknown key, or without state', () => {

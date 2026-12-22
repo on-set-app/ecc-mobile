@@ -74,7 +74,7 @@ describe('invite links (onset://i/<code>, https://on-set.app/i/<code>)', () => {
 
 describe('the Invite friends row on the profile', () => {
   it('shows once GET /me/referrals answered', () => {
-    expect(inviteFriendsRowFrom({ ok: true, value: OWN })).toEqual({ visible: true, seatsLeft: 3 });
+    expect(inviteFriendsRowFrom({ ok: true, value: OWN })).toEqual({ visible: true, seatsLeft: 3, founding: OWN.foundingTalent });
   });
 
   it.each([
@@ -82,7 +82,7 @@ describe('the Invite friends row on the profile', () => {
     { status: 403, code: 'FORBIDDEN_ROLE' },
     new Error('offline'),
   ])('stays hidden when the server does not have it (%j)', (error) => {
-    expect(inviteFriendsRowFrom({ ok: false, error })).toEqual({ visible: false, seatsLeft: 0 });
+    expect(inviteFriendsRowFrom({ ok: false, error })).toEqual({ visible: false, seatsLeft: 0, founding: false });
   });
 });
 

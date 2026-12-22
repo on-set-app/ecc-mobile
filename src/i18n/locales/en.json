@@ -1383,23 +1383,14 @@
     "title": "Projects",
     "newCta": "New",
     "addA11y": "New project",
-    "steps": {
-      "basics": "Basics",
-      "dates": "Dates & place",
-      "roles": "Roles",
-      "review": "Review"
-    },
     "navTitles": {
       "new": "New project",
-      "logistics": "Dates & location",
-      "roles": "Roles",
       "review": "Review project"
     },
     "overview": {
       "closesOn": "Applications close {{date}}",
       "details": "Details",
       "noDeadline": "None",
-      "editSchedule": "Edit dates & location",
       "continue": "Continue",
       "casting": "Casting"
     },
@@ -1458,7 +1449,6 @@
       "menu": {
         "backToNew": "Back to New",
         "closedOffers": "Cancelled and declined",
-        "schedule": "Dates, deadline and address",
         "details": "Project details"
       },
       "empty": {
@@ -1521,16 +1511,15 @@
     },
     "new": {
       "subtitle": "You can refine this anytime before submitting.",
-      "stepLabel": "Step {{current}} of {{total}}",
-      "titleLabel": "Project title",
+      "titleLabel": "Project name",
       "titlePlaceholder": "e.g. Ramadan series 2027",
       "typeLabel": "Project type",
       "descriptionLabel": "Project brief",
       "descriptionPlaceholder": "Brief description, concept, shooting style…",
-      "saveAndContinue": "Next: dates and location",
+      "saveAndContinue": "Next: create role",
       "saveChanges": "Save changes",
       "editTitle": "Edit project",
-      "editSubtitle": "Change the title, type or description. The rest of the call stays as it is.",
+      "editSubtitle": "Changing the name, type, brief or location sends this call back to review. Dates, the deadline and the map pin apply straight away.",
       "backToReview": "Your call went back to review. It's hidden from talent until a moderator approves it again — usually within a few hours.",
       "errors": {
         "type": "Pick a project type.",
@@ -1541,8 +1530,7 @@
       "liveEditConfirmBody": "You changed the title, type, description or location. The whole call is hidden from talent until a moderator approves it again — usually within a few hours.",
       "liveEditConfirmCta": "Save and send to review",
       "saveDraft": "Save as draft",
-      "draftSaved": "Draft saved.",
-      "title": "Tell us about your project"
+      "draftSaved": "Draft saved."
     },
     "leave": {
       "discardTitle": "Discard this project?",
@@ -1562,21 +1550,17 @@
       "shootEndLabel": "Shoot ends",
       "datesHint": "Pick the first and last shoot day.",
       "endBeforeStart": "End date is before start. We'll flag this on save.",
-      "locationHeader": "Location",
+      "locationHeader": "Shoot location",
       "changeLocation": "Change",
       "placeLabel": "Governorate & city",
       "placePlaceholder": "Choose",
       "addressLabel": "Shoot address",
       "addressHint": "Only shared with talent once you confirm their booking.",
-      "locationReviewBody": "Moving a live call to another governorate or city sends it back to review. It's hidden from talent until a moderator approves it again — usually within a few hours.",
-      "saveChanges": "Save changes",
       "savedChanges": "Changes saved.",
-      "saveAndContinue": "Save & continue",
       "dateFormatHint": "Format YYYY-MM-DD",
       "errors": {
         "shootDates": "Shoot end must be on or after shoot start.",
         "dateFormat": "Date format must be YYYY-MM-DD.",
-        "save": "Couldn't save the schedule. Try again.",
         "notEditable": "This call can't be edited right now — it's either in review or closed.",
         "deadlineAfterShoot": "The application deadline has to be on or before the first shoot day.",
         "deadlineRequired": "Pick an application deadline.",
@@ -1599,11 +1583,7 @@
     "roles": {
       "title": "Who are you casting?",
       "subtitle": "Add the roles you need for this project.",
-      "header": "Roles ({{count}})",
       "addCta": "Add role",
-      "addFirstCta": "Add the first role",
-      "empty": "No roles yet.",
-      "reviewCta": "Review & submit",
       "reviewSoon": "Review and submit lands in the next update.",
       "delete": {
         "title": "Delete the role \"{{name}}\"?",
@@ -1711,10 +1691,8 @@
       "descriptionPlaceholder": "What you're looking for: appearance, experience, anything that matters.",
       "unpaidPill": "Unpaid",
       "deferredPill": "Deferred",
-      "ageInline": "{{range}} yrs",
       "ageInlineMinOnly": "{{min}}+ yrs",
       "ageInlineMaxOnly": "up to {{max}} yrs",
-      "ageInlineUnset": "Any age",
       "heightLabel": "Height (cm)",
       "weightLabel": "Weight (kg)",
       "lookHelper": "Optional, like age. Leave a box empty for no limit.",
@@ -1759,8 +1737,6 @@
         "added": "Role added to your live call.",
         "confirmBodyAdd": "Adding a role to a live call sends it back to review. The whole call is hidden from talent until it's approved again — usually within a few hours."
       },
-      "headcountInline_one": "{{count}} person",
-      "headcountInline_other": "{{count}} people",
       "ageGroupLabel": "Age eligibility",
       "ageGroupOptions": {
         "ADULT": "Adults 18+",
@@ -1779,10 +1755,8 @@
       "shootDatesLabel": "Shoot dates",
       "tbd": "TBD",
       "noLocation": "No location yet",
-      "rolesLabel": "Roles ({{count}})",
       "noRolesTitle": "No roles yet",
       "noRolesHint": "Add the roles you need before sending for review.",
-      "draftProgressLabel": "Draft — keep going",
       "draftCompletion": "{{completed}}/{{total}} done",
       "submitCta": "Submit for review",
       "resubmitCta": "Try again",
@@ -1790,10 +1764,6 @@
       "pendingReviewBody": "Your project is in review. It's usually reviewed within a few hours.",
       "publishedLabel": "Casting is live",
       "publishedBody": "Your project is published and visible to talent. You can now browse the talent directory.",
-      "draftReentry": {
-        "editLogistics": "Shoot dates & location",
-        "manageRoles": "Manage roles"
-      },
       "editLive": {
         "label": "Edit this call",
         "details": "Title, type, description & location",
@@ -1820,7 +1790,11 @@
       "archivedBodyTeam": "Archived: talent can't see it. Only the project's owner can publish it again.",
       "briefLabel": "Project brief",
       "manage": "Manage project",
-      "settingsSubtitle": "Edit, finish or archive"
+      "rolesTitle": "Roles",
+      "applicants": "Applicants",
+      "team": "Team & collaborators",
+      "bookings": "Bookings",
+      "bookingsSubtitle": "Offers and shoot logistics"
     },
     "review": {
       "title": "Review & submit",
@@ -1828,7 +1802,6 @@
       "submitCta": "Submit for review",
       "submitting": "Submitting…",
       "teamCannotSubmit": "Your role on this project doesn't include submitting it for review.",
-      "sectionIdentity": "Project",
       "sectionLogistics": "Dates & location",
       "sectionRoles": "Roles ({{count}})",
       "headcountInline_one": "{{count}} person",
@@ -1887,7 +1860,6 @@
       "blockerMore_other": "· and {{count}} more"
     },
     "counts": {
-      "applied": "{{count}} applied",
       "toReview": "{{count}} to review",
       "shortlisted": "{{count}} shortlisted",
       "booked": "{{count}} booked",
@@ -1896,12 +1868,9 @@
     },
     "dashboard": {
       "title": "Casting",
-      "viewAll": "All applicants",
       "applied": "Applied",
       "shortlisted": "Shortlisted",
       "booked": "Booked",
-      "roleNew_one": "1 new",
-      "roleNew_other": "{{count}} new",
       "roleApplied_zero": "No applicants",
       "roleApplied_one": "1 applicant",
       "roleApplied_other": "{{count}} applicants",
@@ -1925,36 +1894,6 @@
     },
     "sharedBy": "Shared by {{owner}} · {{permission}}",
     "createSection": "Create a project",
-    "settings": {
-      "title": "Project settings",
-      "project": "Project",
-      "status": "Status",
-      "actions": "Actions",
-      "edit": {
-        "title": "Edit project",
-        "subtitle": "Change project information"
-      },
-      "schedule": {
-        "title": "Dates and location",
-        "subtitle": "Shoot dates, deadline and address"
-      },
-      "addRole": {
-        "title": "Add a role",
-        "subtitle": "Create another casting role"
-      },
-      "roles": {
-        "title": "Edit roles"
-      },
-      "statusHeader": "Project status",
-      "finish": {
-        "title": "Finish project",
-        "subtitle": "Move to Finished"
-      },
-      "archive": {
-        "title": "Archive project",
-        "subtitle": "Move to Drafts and stop discovery"
-      }
-    },
     "archive": {
       "confirmTitle": "Archive this project?",
       "confirmBody": "“{{title}}” moves to Drafts and stops showing to talent. Applications and chats stay as they are. Submit it for review to publish it again.",
@@ -1969,7 +1908,16 @@
       "cannotArchiveYet": "This project can't be archived yet.",
       "notFound": "This isn't available for this project right now."
     },
-    "createCta": "New project"
+    "createCta": "New project",
+    "menu": {
+      "a11y": "Project actions",
+      "edit": "Edit project",
+      "finish": "Finish project",
+      "archive": "Archive project"
+    },
+    "edit": {
+      "saveFailed": "Couldn't save the project. Try again."
+    }
   },
   "applications": {
     "tabTitle": "Applications",
@@ -3025,13 +2973,18 @@
     "deleteConfirmProducer": "Closing your account also removes your project teams and your memberships on other producers' projects, and turns off the client links you made. Memberships don't come back if the account is restored.",
     "profileAccount": "Profile / account",
     "profileAccountHint": "Edit account information",
+    "availability": "Availability",
+    "availabilityHint": "Work status, dates and travel",
+    "portfolio": "Portfolio",
+    "portfolioHint": "Photos and video",
     "on": "On",
     "off": "Off",
     "languageHint": "Switches the app to {{language}}",
     "darkMode": "Dark mode",
     "privacySecurity": "Privacy & security",
     "privacySecurityHint": "Control profile visibility",
-    "privacySecurityHintProducer": "Safety and reporting",
+    "privacySecurityHintProducer": "Password, reporting and your account",
+    "blockedHint": "Producers you blocked",
     "verification": "Identity verification",
     "verificationHint": "Confirm your identity",
     "verified": "Verified",
@@ -3040,6 +2993,7 @@
     "supportHint": "FAQs and contact",
     "termsPrivacy": "Terms & privacy",
     "termsPrivacyHint": "Platform rules",
+    "agreementsHint": "Terms and ticks you agreed to",
     "signOutHint": "End session"
   },
   "reminders": {
@@ -3506,12 +3460,9 @@
     "moreRuns_other": "+{{count}} more"
   },
   "visibility": {
-    "title": "Share & visibility",
     "rowTitle": "Visibility",
-    "groupHeader": "Who can see your profile",
     "footer": "Producers you blocked never see your profile, whatever you choose.",
     "shareFooter": "The link opens your comp card without signing up.",
-    "selectedA11y": "Selected",
     "seeGroupHeader": "What producers see",
     "hideAge": {
       "title": "Hide my age",
@@ -3537,7 +3488,6 @@
       }
     },
     "errors": {
-      "save": "Couldn't change who can see your profile. Try again.",
       "savePrivacy": "Couldn't save that change. Try again.",
       "moderation": "ON-SET hid your profile, so only support can change this. Contact support@on-set.app."
     }
@@ -3546,8 +3496,7 @@
     "title": "Blocked accounts",
     "footer": "They can't find you in search or invite you, and they aren't told you blocked them.",
     "capped": "Showing your {{count}} most recent blocks.",
-    "emptyTitle": "You haven't blocked anyone",
-    "emptyBody": "If you block a producer from their profile or a chat, they show up here.",
+    "empty": "You haven't blocked anyone. If you block a producer from their profile or a chat, they show up here.",
     "rowA11y": "{{name}}, blocked. Double-tap to unblock.",
     "errors": {
       "load": "Couldn't load your blocked accounts. Try again."
@@ -3921,8 +3870,13 @@
   "privacyPage": {
     "visibility": "Profile visibility",
     "visibilityHint": "Who can find and open your profile",
-    "blockedHint": "Producers you blocked",
-    "safety": "Safety"
+    "safety": "Safety",
+    "visibilityPick": "Choose who can see your profile",
+    "save": "Save preferences",
+    "saved": "Preferences saved",
+    "changePassword": "Change password",
+    "changePasswordHint": "Get a reset code by email",
+    "deleteFooter": "Closes your account. You will be asked to confirm first."
   },
   "signOutPage": {
     "question": "Sign out of ON-SET?",

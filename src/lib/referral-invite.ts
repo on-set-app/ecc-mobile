@@ -40,17 +40,22 @@ export function inviteLinkAction(input: {
 
 export type Settled<T> = { ok: true; value: T } | { ok: false; error: unknown };
 
+/** The Settings "Invite friends" row. */
+export interface InviteFriendsRow {
+  visible: boolean;
+  seatsLeft: number;
+  /** The talent earned the Founding Talent tag (referral contract). */
+  founding: boolean;
+}
+
 /**
  * The row shows only once GET /me/referrals answered: an old server (404),
  * another role (403) or no connection keeps it hidden.
  */
-export function inviteFriendsRowFrom(result: Settled<OwnReferrals>): {
-  visible: boolean;
-  seatsLeft: number;
-} {
+export function inviteFriendsRowFrom(result: Settled<OwnReferrals>): InviteFriendsRow {
   return result.ok
-    ? { visible: true, seatsLeft: result.value.seatsLeft }
-    : { visible: false, seatsLeft: 0 };
+    ? { visible: true, seatsLeft: result.value.seatsLeft, founding: result.value.foundingTalent }
+    : { visible: false, seatsLeft: 0, founding: false };
 }
 
 // --- Seat earned --------------------------------------------------------------

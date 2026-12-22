@@ -14,32 +14,28 @@ import { radius, space } from '@/src/design/tokens';
 import { isolate } from '@/src/lib/bidi';
 import { locationLabel } from '@/src/lib/location-labels';
 import { projectStatusKey } from '@/src/lib/project-lifecycle';
-import { hasAnyCount, type CardCounters } from '@/src/lib/project-stats';
 import { projectPermissionOf } from '@/src/lib/project-team';
 import { formatProjectWhen } from '@/src/screens/projects/format-date';
 import type { ProjectView } from '@/src/shared/dto/project';
 import { useProjectTypeDisplay } from '@/src/store/project-types';
 
 // =============================================================================
-// ProjectRow — one project on the Projects tab (UI/UX step 4a): a card
-// tapped as a whole. The project-type tile stands where a poster would
-// (projects carry no media), then the title with an amber "N new" when
-// unseen applicants wait, one meta line "Type · dates · place", the funnel
-// as a sentence once the call has been out, the status tag where the shelf
-// does not already say it (an archived draft always says Archived), and the
-// drill-in chevron. A project the producer joined (UX phase B6) also says
-// whose it is and their role on it. A card in a list: it never owns glass.
+// ProjectRow — one project on the Projects tab: a card tapped as a whole.
+// The project-type tile stands where a poster would (projects carry no media
+// yet), then the title, one meta line "Type · dates · place", the status
+// chip (always: Live, Draft, In review, Finished, Archived…) and the
+// drill-in chevron. No counts: what needs the producer is in Needs you, and
+// the project page has the applicants. A project the producer joined (UX
+// phase B6) also says whose it is and their role on it. A card in a list: it
+// never owns glass.
 // =============================================================================
 
 export interface ProjectRowProps {
   project: ProjectView;
-  showStatus: boolean;
-  /** Null while the stats load or when they failed: no counts line. */
-  counters: CardCounters | null;
   onPress: () => void;
 }
 
-export function ProjectRow({ project, showStatus, counters, onPress }: ProjectRowProps) {
+export function ProjectRow({ project, onPress }: ProjectRowProps) {
   const { t, i18n } = useTranslation();
   const describeType = useProjectTypeDisplay();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -58,25 +54,8 @@ export function ProjectRow({ project, showStatus, counters, onPress }: ProjectRo
     .filter(Boolean)
     .join(' · ');
 
-  // "24 applied · 5 shortlisted · 2 booked" once the call has been out;
-  // a call nobody has answered yet says so. Drafts have no funnel.
-  const hasFunnel = project.status === 'PUBLISHED' || project.status === 'CLOSED';
-  const counts =
-    counters && hasFunnel
-      ? hasAnyCount(counters)
-        ? [
-            t('projects.counts.applied', { count: counters.applied }),
-            t('projects.counts.shortlisted', { count: counters.shortlisted }),
-            t('projects.counts.booked', { count: counters.booked }),
-          ].join(' · ')
-        : t('projects.dashboard.roleApplied', { count: 0 })
-      : null;
-  const fresh =
-    counters && counters.newCount > 0
-      ? t('projects.dashboard.roleNew', { count: counters.newCount })
-      : null;
   const statusKey = projectStatusKey(project);
-  const statusLabel = showStatus ? t(`projects.status.${statusKey}`) : null;
+  const statusLabel = t(`projects.status.${statusKey}`);
   // B6: a project the producer joined says whose it is and their role.
   const permission = projectPermissionOf(project);
   const shared =
@@ -94,7 +73,7 @@ export function ProjectRow({ project, showStatus, counters, onPress }: ProjectRo
         onPressIn={press.onPressIn}
         onPressOut={press.onPressOut}
         accessibilityRole="button"
-        accessibilityLabel={[project.title, statusLabel, fresh, meta, shared, counts].filter(Boolean).join(', ')}
+        accessibilityLabel={[project.title, statusLabel, meta, shared].filter(Boolean).join(', ')}
       >
         {({ pressed }) => (
           <Surface
@@ -105,16 +84,9 @@ export function ProjectRow({ project, showStatus, counters, onPress }: ProjectRo
             {/* Decorative: the meta line names the type. */}
             <ProjectTypeTile type={typeDisplay.tileType} size="lg" />
             <View style={{ flex: 1, gap: space[1] }}>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}>
-                <Text variant="rowTitle" numberOfLines={2} uiDirection style={{ flex: 1 }}>
-                  {project.title}
-                </Text>
-                {fresh ? (
-                  <Text variant="footnote" weight="600" tone="accent" style={{ paddingTop: 2 }}>
-                    {fresh}
-                  </Text>
-                ) : null}
-              </View>
+              <Text variant="rowTitle" numberOfLines={2} uiDirection>
+                {project.title}
+              </Text>
               <Text variant="subhead" tone="secondary" numberOfLines={2}>
                 {meta}
               </Text>
@@ -123,16 +95,9 @@ export function ProjectRow({ project, showStatus, counters, onPress }: ProjectRo
                   {shared}
                 </Text>
               ) : null}
-              {counts ? (
-                <Text variant="footnote" tone="secondary" numberOfLines={2}>
-                  {counts}
-                </Text>
-              ) : null}
-              {showStatus ? (
-                <View style={{ paddingTop: space[1] }}>
-                  <ProjectStatusBadge status={statusKey} />
-                </View>
-              ) : null}
+              <View style={{ paddingTop: space[1] }}>
+                <ProjectStatusBadge status={statusKey} />
+              </View>
             </View>
             <DisclosureChevron />
             {press.layer}
