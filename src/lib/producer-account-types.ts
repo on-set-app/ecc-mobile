@@ -1,4 +1,5 @@
 import {
+  PRODUCER_GROUP_COMPANY_TYPE,
   ProducerAccountGroupValues,
   producerAccountGroupForCompanyType,
   producerEntityTypeForAccountGroup,
@@ -116,4 +117,12 @@ export function editableAccountGroups(input: {
 }): ProducerAccountGroup[] {
   if (input.verified) return [input.current];
   return producerAccountGroupOrder(input.taxonomy);
+}
+
+/**
+ * The copy key base of a group's title and subtitle: the set-2 group copy,
+ * keyed by the group's `companyType` (the same four, contract §5.2).
+ */
+export function producerGroupCopyKey(group: ProducerAccountGroup): string {
+  return `producerWizard.role.options.${PRODUCER_GROUP_COMPANY_TYPE[group]}`;
 }

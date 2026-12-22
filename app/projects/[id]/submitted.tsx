@@ -1,15 +1,11 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BackHandler, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { BackHandler } from 'react-native';
 
-import { Button, Stack, Text } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
-import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
 import { TipPlacements } from '@/src/lib/notification-tip';
 import { withProducerRoute } from '@/src/lib/route-guard';
+import { SuccessScreen } from '@/src/screens/detail/SuccessScreen';
 import { GoLiveNote, useProjectGoLiveNote } from '@/src/screens/projects/GoLiveNote';
 import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOffTip';
 
@@ -18,24 +14,17 @@ import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOf
 // -----------------------------------------------------------------------------
 // Submitting used to replace the review step with the project detail, which
 // left the producer four wizard screens deep with no obvious way home. This
-// screen says what happens next and offers the two places worth going. Both
-// leave the wizard stack behind: home pops back to the tabs, and "View
-// project" pops back first and then opens the project, so Back from there
-// lands on home rather than on a wizard step for a call that is now locked.
-//
-// UI/UX step 4a: the confirmation layout — the art, the title, what
-// happens next, and "View project" as the one primary. The art is the film
-// reel, not a check (decision 11): the project is sent for review, not yet
-// live, and the check stays with a confirmed booking.
+// screen is the shared success moment: it says what happens next, and "View
+// project" is the one way on. It leaves the wizard stack behind: it pops
+// back first and then opens the project, so Back from there lands on the
+// projects list rather than on a wizard step for a call that is now locked.
+// The Android back button goes to the list directly.
 // =============================================================================
 
 const HOME_HREF = '/(tabs)/projects';
-const CONTENT_MAX_WIDTH = 360;
 
 function SubmittedScreen() {
-  const { t, i18n } = useTranslation();
-  const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme(lang);
+  const { t } = useTranslation();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const goLive = useProjectGoLiveNote();
@@ -66,56 +55,21 @@ function SubmittedScreen() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }}>
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: space[6],
-          }}
-        >
-          {/* The art settles in once: this screen is the success moment. */}
-          <WithPageIllustration kind="film-reel" align="center" entrance>
-            <Stack gap={3} style={{ alignItems: 'center', maxWidth: CONTENT_MAX_WIDTH }}>
-              <Text variant="title1" align="center" accessibilityRole="header">
-                {t('projects.submitted.title')}
-              </Text>
-              <Text variant="callout" tone="secondary" align="center">
-                {t('projects.submitted.body')}
-              </Text>
-            </Stack>
-          </WithPageIllustration>
-        </View>
-        <Stack
-          gap={2}
-          style={{ paddingHorizontal: space[4], paddingBottom: space[3], paddingTop: space[3] }}
-        >
+    <SuccessScreen
+      heading={t('projects.submitted.heading')}
+      title={t('projects.submitted.title')}
+      body={t('projects.submitted.body')}
+      action={{ label: t('projects.submitted.viewProject'), onPress: viewProject }}
+      notes={
+        <>
           {/* Round 4 set 2: it won't go live until the producer's own
               verification is approved; say so, with the way there. */}
-          {goLive.note ? <GoLiveNote note={goLive.note} style={{ marginBottom: space[2] }} /> : null}
+          {goLive.note ? <GoLiveNote note={goLive.note} /> : null}
           {/* C2: applicants arrive as notifications; say so if they're off. */}
-          <NotificationsOffTip placement={TipPlacements.ProjectSubmitted} style={{ marginBottom: space[2] }} />
-          {/* Pilot R-10: the project is the next place worth going; the list
-              is the quiet way out. */}
-          <Button
-            label={t('projects.submitted.viewProject')}
-            variant="primary"
-            size="lg"
-            fullWidth
-            onPress={viewProject}
-          />
-          <Button
-            label={t('projects.submitted.home')}
-            variant="ghost"
-            size="lg"
-            fullWidth
-            onPress={goHome}
-          />
-        </Stack>
-      </SafeAreaView>
-    </View>
+          <NotificationsOffTip placement={TipPlacements.ProjectSubmitted} />
+        </>
+      }
+    />
   );
 }
 

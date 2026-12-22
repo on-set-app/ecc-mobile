@@ -1,13 +1,20 @@
 import type { ReactNode, Ref } from 'react';
 import {
   ActivityIndicator,
-  ScrollView,
   View,
   type ScrollViewInstance,
   type ScrollViewProps,
 } from 'react-native';
 
-import { Button, KeyboardAvoider, ScreenHeader, ScreenShell, Stack, Text } from '@/src/design/components';
+import {
+  Button,
+  KeyboardAvoider,
+  KeyboardScrollView,
+  ScreenHeader,
+  ScreenShell,
+  Stack,
+  Text,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 
@@ -57,9 +64,8 @@ export function SettingsPage({
       />
       {state ?? (
         <KeyboardAvoider>
-          <ScrollView
+          <KeyboardScrollView
             ref={scrollRef}
-            keyboardShouldPersistTaps="handled"
             {...scrollProps}
             contentContainerStyle={{
               paddingHorizontal: space[4],
@@ -69,7 +75,7 @@ export function SettingsPage({
             }}
           >
             {children}
-          </ScrollView>
+          </KeyboardScrollView>
         </KeyboardAvoider>
       )}
     </ScreenShell>

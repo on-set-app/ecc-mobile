@@ -15,14 +15,14 @@ import { REFERRAL_ERROR_CODES } from './referral-error-codes';
 
 // =============================================================================
 // The Referral code field — the pure half (docs/referral/CONTRACT.md §2–§4;
-// B1). No React, no expo modules: the screens (app/auth/signup.tsx,
-// app/role.tsx) carry it out.
+// B1). No React, no expo modules: the screens (app/role.tsx and the
+// sign-up wizard) carry it out.
 // -----------------------------------------------------------------------------
-//   * Create account always shows it, optional (the type is not chosen
-//     yet); the code travels in the sign-up draft. Choose your account sends
-//     it with Talent and shows the field there when the server switch is on,
-//     or once POST /auth/account-type refused the code. Producers never send
-//     one.
+//   * Choose your account always shows it for Talent, optional unless the
+//     server switch is on, pre-filled from the sign-up draft or an invite
+//     link, and sends it with Talent; a refusal from POST
+//     /auth/account-type shows why under it. Producers never send one.
+//     (Create account has no code field since 2026-12-22.)
 //   * A debounced GET /referrals/:code says who invited them, or why the code
 //     can't be used, under the field. The server's answer at POST
 //     /auth/account-type is what counts; a check that could not run blocks
@@ -84,8 +84,8 @@ export function referralFieldVisible(input: {
   /** POST /auth/account-type answered with a referral refusal. */
   revealed: boolean;
   /**
-   * Create account (B1) always shows the field, optional unless the server
-   * switch requires it (referralFieldRequired).
+   * Choose your account always shows the field to a talent, optional
+   * unless the server switch requires it (referralFieldRequired).
    */
   alwaysForTalent?: boolean;
 }): boolean {
@@ -227,7 +227,7 @@ export function checkStateNote(state: ReferralCheckState, lang: AppLanguage): Fi
   }
 }
 
-/** What stops "Create account" before the account is made, if anything. */
+/** What stops the form's submit (Continue) while the field is shown, if anything. */
 export function referralSubmitIssue(
   input: {
     visible: boolean;
@@ -329,8 +329,8 @@ export function referralFailureFieldNote(
 
 /**
  * The code POST /auth/account-type carries (B1): the referral field, which
- * starts with the code typed on Create account (the sign-up draft) or kept
- * from an invite link, and nothing else, so a code the person deleted is
+ * starts with the code in the sign-up draft or kept from an invite
+ * link, and nothing else, so a code the person deleted is
  * not sent. Talent only: a producer's call is the type alone.
  */
 export function accountTypeReferralCode(input: {

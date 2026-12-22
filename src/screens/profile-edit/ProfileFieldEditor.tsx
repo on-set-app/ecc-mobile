@@ -4,14 +4,20 @@ import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   View,
   type ScrollViewInstance,
 } from 'react-native';
 
-import { Button, SheetHeader, Stack, Text, useConfirmSheet, useToast } from '@/src/design/components';
+import {
+  Button,
+  KeyboardAvoider,
+  KeyboardScrollView,
+  SheetHeader,
+  Stack,
+  Text,
+  useConfirmSheet,
+  useToast,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -40,7 +46,6 @@ import type { TalentPublicView } from '@/src/shared/dto/talent';
 
 /** Where Cancel and Save go back to when the stack has no previous screen. */
 const BACK_FALLBACK = '/(tabs)';
-const KEYBOARD_OFFSET_IOS = 12;
 
 type Load<S> =
   | { readonly status: 'loading' }
@@ -276,12 +281,8 @@ export function ProfileFieldEditorFrame<D, S>({
           </Stack>
         </View>
       ) : (
-        <KeyboardAvoidingView
-          style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          keyboardVerticalOffset={Platform.OS === 'ios' ? KEYBOARD_OFFSET_IOS : 0}
-        >
-          <ScrollView
+        <KeyboardAvoider>
+          <KeyboardScrollView
             ref={scrollRef}
             contentInsetAdjustmentBehavior="automatic"
             contentContainerStyle={{ padding: space[4], paddingBottom: space[16] }}
@@ -295,8 +296,8 @@ export function ProfileFieldEditorFrame<D, S>({
               ) : null}
               {children(draft)}
             </Stack>
-          </ScrollView>
-        </KeyboardAvoidingView>
+          </KeyboardScrollView>
+        </KeyboardAvoider>
       )}
     </View>
   );

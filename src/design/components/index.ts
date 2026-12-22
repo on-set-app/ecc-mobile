@@ -24,6 +24,7 @@ export {
 } from './DateField';
 export { useGlassAllowed } from '@/components/ui/chrome-material';
 export { DrillInIcon, type DrillInIconProps } from './DrillInIcon';
+export { EmptyState, type EmptyStateAction } from './EmptyState';
 export { EnterView } from './EnterView';
 export {
   FloatingActionBar,
@@ -35,6 +36,7 @@ export {
   type FloatingActionSecondary,
 } from './FloatingActionBar';
 export { FieldError, FieldFootnote, FormMessage } from './FormErrors';
+export { FormCard, FormCardInput } from './FormCard';
 export { FormSheet, SheetSectionLabel, type FormSheetProps, type FormSheetVerb } from './FormSheet';
 export { HeaderTextButton } from './HeaderTextButton';
 export { Hero, type HeroProps } from './Hero';
@@ -48,10 +50,13 @@ export {
   type ListGroupCellProps,
   type ListRowProps,
 } from './ListGroup';
-export { MotionBackdrop, type MotionBackdropProps } from './MotionBackdrop';
+export { DriftView, MotionBackdrop, type MotionBackdropProps } from './MotionBackdrop';
+export { MediaPanel } from './MediaPanel';
 export { NativeHeader, type HeaderAction } from './NativeHeader';
 export {
   KeyboardAvoider,
+  KeyboardScrollView,
+  type KeyboardScrollViewProps,
   useKeyboardVisible,
   useSheetBottomPadding,
 } from './KeyboardAvoider';
@@ -91,11 +96,13 @@ export {
   type SkillProficiencyLevel,
 } from './SkillProficiencyChip';
 export { StatusBarBackdrop } from './StatusBarBackdrop';
+export { SuccessMark } from './SuccessMark';
 export { Stack } from './Stack';
 export { Surface } from './Surface';
 export { TabBar, type TabBarItem } from './TabBar';
 export { Tag, type TagProps, type TagSize, type TagTone } from './Tag';
 export { Text } from './Text';
+export { TextureBackdrop } from './TextureBackdrop';
 export { TICK_BOX_SIZE, TickBox, TickMark, useTickMotion, type TickBoxProps } from './TickBox';
 export { Tile, type TileProps } from './Tile';
 export { Toast, type ToastAction, type ToastSeverity } from './Toast';

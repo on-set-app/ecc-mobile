@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import { ListGroup, ListRow, Stack, Text } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { space } from '@/src/design/tokens';
 import { verificationStateMeta } from '@/src/design/verification-state';
 import { formatDayYear } from '@/src/lib/date-format';
@@ -82,19 +81,17 @@ export function ProducerChecklist({ checklist, lang, onAction, identityResumable
 
   return (
     <>
-      <WithPageIllustration kind="production-papers">
-        <Stack gap={2}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <VerificationStateIcon state={state} playOnSuccess />
-            <Text variant="title3" accessibilityRole="header" style={{ flexShrink: 1 }}>
-              {headline}
-            </Text>
-          </View>
-          <Text variant="callout" tone="secondary">
-            {meaning}
+      <Stack gap={2}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+          <VerificationStateIcon state={state} playOnSuccess />
+          <Text variant="title3" accessibilityRole="header" style={{ flexShrink: 1 }}>
+            {headline}
           </Text>
-        </Stack>
-      </WithPageIllustration>
+        </View>
+        <Text variant="callout" tone="secondary">
+          {meaning}
+        </Text>
+      </Stack>
 
       {renewal === 'due' && expiry ? (
         <Stack gap={1}>

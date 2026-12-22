@@ -43,7 +43,7 @@ import {
 import { ReplyGlyph } from '@/src/design/icons/glyphs';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { applicationStatusTone } from '@/src/design/status-tones';
-import { useMotionAllowed } from '@/hooks/use-motion-effects';
+import { useMotionAllowed } from '@/hooks/use-motion-allowed';
 import { useTheme } from '@/src/design/theme';
 import {
   fontFamilyFor,
@@ -847,10 +847,10 @@ function ThreadDetailScreen() {
       />
       <ThreadContextBar thread={thread} lang={lang} viewerRole={viewerRole} onPress={openContext} />
 
-      {/* One keyboard strategy for both platforms — see KeyboardAvoider.
-          The offset is measured, not guessed; the SafeAreaView's bottom
-          inset sits under the keyboard while it is open, so there is no
-          double gap above the composer. */}
+      {/* The keyboard rule (DESIGN.md, Keyboard): the list shrinks above
+          the keyboard and the composer, pinned under it, rides on it. The
+          SafeAreaView's bottom inset sits under the keyboard while it is
+          open, so there is no double gap above the composer. */}
       <KeyboardAvoider>
         <Animated.FlatList
           data={entries}
@@ -1282,8 +1282,7 @@ function ThreadContextBar({
 // SYSTEM events (applied, shortlisted, booked) read as centred footnote text,
 // not pills; the day separator above carries their date.
 //
-// New bubbles fade and rise in (Reduce Motion or Motion effects off: they
-// simply appear).
+// New bubbles fade and rise in (with Reduce Motion on they simply appear).
 // Initial-render bubbles skip the animation (tracked by `animateOnMount`).
 //
 // UX B2: a reply draws its quote above its text (the excerpt on the chip
@@ -1322,7 +1321,7 @@ function MessageBubble({
   onReply?: () => void;
 }) {
   const { t } = useTranslation();
-  // Reduce Motion and the in-app Motion effects switch both still it.
+  // The system Reduce Motion setting stills it.
   const motionAllowed = useMotionAllowed();
   // Only bubbles added after first paint animate; the history never
   // "rains in" when the screen mounts.
@@ -1712,7 +1711,9 @@ function Composer({
             fontSize: type.size,
             lineHeight: locale === 'en' ? type.lineHeight : type.arLineHeight,
             textAlign: inputTextAlign(direction),
-            textAlignVertical: 'center',
+            // Multiline: text from the top (Android); the pill centres the
+            // field itself while it is one line tall.
+            textAlignVertical: 'top',
           }}
         />
       </View>

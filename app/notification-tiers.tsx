@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { ListGroup, ListRow, Stack, Text } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { space } from '@/src/design/tokens';
 import { TipPlacements } from '@/src/lib/notification-tip';
 import { withAuthRoute } from '@/src/lib/route-guard';
@@ -64,14 +63,12 @@ function NotificationTiersScreen() {
 
   return (
     <SettingsPage title={t('notifTiers.title')} onBack={() => safeBack(router, '/settings')}>
-      <WithPageIllustration kind="walkie">
-        <Stack gap={6}>
-          {deviceRow ? <ListGroup>{deviceRow}</ListGroup> : null}
-          <Text variant="callout" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-            {t('notifTiers.intro')}
-          </Text>
-        </Stack>
-      </WithPageIllustration>
+      <Stack gap={6}>
+        {deviceRow ? <ListGroup>{deviceRow}</ListGroup> : null}
+        <Text variant="callout" tone="secondary" style={{ paddingHorizontal: space[4] }}>
+          {t('notifTiers.intro')}
+        </Text>
+      </Stack>
 
       <ListGroup footer={t('notifTiers.footer')}>
         {TIERS.map((tier) => (

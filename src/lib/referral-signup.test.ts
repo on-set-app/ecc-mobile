@@ -173,7 +173,7 @@ describe('check results under the field', () => {
   });
 });
 
-describe('Create account with the field', () => {
+describe('submitting with the field shown', () => {
   const visible = true;
 
   it('needs a code when the field is shown', () => {
@@ -216,7 +216,7 @@ describe('Create account with the field', () => {
   });
 });
 
-describe('Create account (B1)', () => {
+describe('Choose your account (B1)', () => {
   it('always shows the field to a talent, never to a producer', () => {
     const base = { config: DEFAULT_SIGNUP_CONFIG, revealed: false, alwaysForTalent: true };
     expect(referralFieldVisible({ ...base, isTalent: true })).toBe(true);
@@ -340,6 +340,11 @@ describe('the line a refusal leaves under the field', () => {
 });
 
 describe('the code sent with POST /auth/account-type', () => {
+  it('carries an invite link\'s code, pre-filled into the field, with no sign-up draft', () => {
+    const prefill = referralPrefill({ edited: false, draftCode: undefined, pendingInvite: '7KQ4M2XA' });
+    expect(accountTypeReferralCode({ type: Roles.TALENT, fieldCode: prefill })).toBe('7KQ4M2XA');
+  });
+
   it('sends the field, normalised, with Talent', () => {
     expect(accountTypeReferralCode({ type: Roles.TALENT, fieldCode: 'onset-7kq4 m2xa' })).toBe('7KQ4M2XA');
   });

@@ -23,6 +23,8 @@ import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
   Button,
   Chip,
+  EmptyState,
+  KeyboardAvoider,
   RoundButton,
   ScreenHeader,
   ScreenShell,
@@ -32,7 +34,6 @@ import {
   useToast,
 } from '@/src/design/components';
 import { BookmarkGlyph } from '@/src/design/icons/glyphs';
-import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
@@ -44,6 +45,7 @@ import { PROFILE_LOAD_ERROR_CODES } from '@/src/lib/profile-load-error';
 import { talentNameQuery } from '@/src/lib/talent-name-query';
 import { talentProfileHref } from '@/src/lib/talent-profile-route';
 import { useDebouncedValue } from '@/src/lib/use-debounced-value';
+import { verificationGateRoute } from '@/src/lib/verification-gate';
 import {
   TalentSearchFilterSheet,
   type TalentSearchFilters,
@@ -98,6 +100,8 @@ type Load =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'locked' }
+  /** A verification gate (src/lib/verification-gate): where it leads. */
+  | { status: 'gated'; route: string }
   | { status: 'error'; message: string }
   | { status: 'ready'; items: TalentSearchRow[]; nextCursor: string | null };
 
@@ -164,6 +168,14 @@ export default function DiscoverScreen() {
       // Locked state — surface explanation, not error toast.
       if (err instanceof ApiError && err.code === ERR_NOT_APPROVED) {
         setLoad({ status: 'locked' });
+        hasLoadedRef.current = true;
+        return;
+      }
+      // Verification is not part of sign-up: a producer can meet the gate
+      // here, and is led to verification instead of an error.
+      const gate = verificationGateRoute(err);
+      if (gate) {
+        setLoad({ status: 'gated', route: gate });
         hasLoadedRef.current = true;
         return;
       }
@@ -329,30 +341,46 @@ export default function DiscoverScreen() {
     );
   }
 
-  if (load.status === 'error') {
+  if (load.status === 'gated') {
+    const route = load.route;
     return (
       <ScreenShell>
         <TalentHeader />
-        <CenteredMessage
-          title={t('discover.errors.load', { defaultValue: 'Could not load talents.' })}
-          body={load.message}
-        >
+        <CenteredMessage title={t('setup.gate.title')} body={t('setup.gate.discoverBody')}>
           <Button
-            label={t('discover.errors.retry', { defaultValue: 'Try again' })}
-            variant="secondary"
+            label={t('setup.gate.cta')}
+            variant="primary"
             size="md"
-            onPress={() => {
-              setLoad({ status: 'loading' });
-              void refresh();
-            }}
+            onPress={() => router.push(route as never)}
           />
         </CenteredMessage>
       </ScreenShell>
     );
   }
 
+  if (load.status === 'error') {
+    return (
+      <ScreenShell>
+        <TalentHeader />
+        <EmptyState
+          message={load.message}
+          action={{
+            label: t('discover.errors.retry'),
+            onPress: () => {
+              setLoad({ status: 'loading' });
+              void refresh();
+            },
+          }}
+          style={{ marginHorizontal: space[4] }}
+        />
+      </ScreenShell>
+    );
+  }
+
   return (
     <ScreenShell underTabBar>
+      {/* The keyboard rule (DESIGN.md, Keyboard): the list stays scrollable above the keyboard. */}
+      <KeyboardAvoider>
       <FlatList
         // numColumns cannot change on a mounted list; the key remounts it
         // when the text size moves the grid between one and two columns.
@@ -365,6 +393,7 @@ export default function DiscoverScreen() {
         data={load.items}
         keyExtractor={(item) => item.id}
         renderItem={renderTalentCard}
+        keyboardShouldPersistTaps="handled"
         numColumns={columns}
         columnWrapperStyle={columns > 1 ? { gap: GRID_GAP } : undefined}
         scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
@@ -419,47 +448,17 @@ export default function DiscoverScreen() {
         }
         ListEmptyComponent={
           nameQuery ? (
-            <CenteredMessage illustrated
-              title={t('discover.empty.noNameMatch')}
-              body={t('discover.empty.noNameMatchHint')}
-            >
-              <Button
-                label={t('discover.search.clear')}
-                variant="secondary"
-                size="sm"
-                onPress={() => setSearchText('')}
-              />
-            </CenteredMessage>
+            <EmptyState
+              message={t('discover.empty.noNameMatch')}
+              action={{ label: t('discover.search.clear'), onPress: () => setSearchText('') }}
+            />
+          ) : filterCount > 0 ? (
+            <EmptyState
+              message={t('discover.empty.noResults')}
+              action={{ label: t('discover.empty.clearFilters'), onPress: () => applyFilters({}) }}
+            />
           ) : (
-          <CenteredMessage illustrated
-            title={
-              filterCount > 0
-                ? t('discover.empty.noResults', {
-                    defaultValue: 'No talents match these filters.',
-                  })
-                : t('discover.empty.noTalents', {
-                    defaultValue: 'No talent profiles yet.',
-                  })
-            }
-            body={
-              filterCount > 0
-                ? t('discover.empty.hint', {
-                    defaultValue: 'Try removing one to widen the pool.',
-                  })
-                : t('discover.empty.checkBack', {
-                    defaultValue: 'Check back as new talents join ON-SET.',
-                  })
-            }
-          >
-            {filterCount > 0 ? (
-              <Button
-                label={t('discover.empty.clearFilters', { defaultValue: 'Clear filters' })}
-                variant="secondary"
-                size="sm"
-                onPress={() => applyFilters({})}
-              />
-            ) : null}
-          </CenteredMessage>
+            <EmptyState message={t('discover.empty.noTalents')} />
           )
         }
         ListFooterComponent={
@@ -470,6 +469,7 @@ export default function DiscoverScreen() {
           ) : undefined
         }
       />
+      </KeyboardAvoider>
       <TalentSearchFilterSheet
         visible={filterSheetOpen}
         initial={filters}
@@ -615,18 +615,8 @@ function TalentHeader({
   );
 }
 
-/** Empty, locked and error states: plain text on the canvas, no box. */
-function CenteredMessage({
-  title,
-  body,
-  children,
-  illustrated = false,
-}: {
-  title: string;
-  body: string;
-  children?: ReactNode;
-  illustrated?: boolean;
-}) {
+/** The locked state: plain text on the canvas, no box, and the way to unlock it. */
+function CenteredMessage({ title, body, children }: { title: string; body: string; children?: ReactNode }) {
   return (
     <View
       style={{
@@ -638,7 +628,6 @@ function CenteredMessage({
       }}
     >
       <Stack gap={4} style={{ alignItems: 'center' }}>
-        {illustrated ? <StateIllustration kind="next-scene" /> : null}
         <Stack gap={1} style={{ alignItems: 'center' }}>
           <Text variant="headline" align="center">
             {title}

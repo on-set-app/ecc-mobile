@@ -1,21 +1,20 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { View, type ScrollViewInstance } from 'react-native';
 
 import {
   BottomBar,
   Button,
   DateRangeField,
   FormMessage,
-  KeyboardAvoider,
+  KeyboardScrollView,
   Segment,
   Stack,
   Text,
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { MultiDateField } from '@/src/design/components/MultiDateField';
 import { space } from '@/src/design/tokens';
 import { useFormErrors } from '@/src/design/use-form-errors';
@@ -448,27 +447,23 @@ function LogisticsScreen() {
         />
       }
     >
-      <KeyboardAvoider>
-        <ScrollView
-          ref={scrollRef}
-          contentContainerStyle={{
-            flexGrow: 1,
-            paddingHorizontal: space[4],
-            paddingTop: space[2],
-            paddingBottom: space[8],
-            gap: space[8],
-          }}
-          keyboardShouldPersistTaps="handled"
-        >
+      <KeyboardScrollView
+        ref={scrollRef}
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingHorizontal: space[4],
+          paddingTop: space[2],
+          paddingBottom: space[8],
+          gap: space[8],
+        }}
+      >
           {isEditMode ? null : <WizardSteps current={PROJECT_WIZARD_STEPS.LOGISTICS} />}
 
           {/* Shoot days — Continuous (every day start..end) or Separate days
               (an explicit list). Flipping carries the selection over — see
               switchShootMode. The pickers enforce valid dates. */}
           <Stack gap={3} ref={formErrors.fieldRef(SCHEDULE_FIELDS.SHOOT_DATES)} collapsable={false}>
-            <WithPageIllustration kind="call-sheet">
-              <SectionTitle label={t('projects.logistics.datesHeader')} required />
-            </WithPageIllustration>
+            <SectionTitle label={t('projects.logistics.datesHeader')} required />
             <Segment<ShootMode>
               value={form.schedule.mode}
               onChange={onModeChange}
@@ -556,8 +551,7 @@ function LogisticsScreen() {
               />
             )}
           </Stack>
-        </ScrollView>
-      </KeyboardAvoider>
+      </KeyboardScrollView>
     </ProjectPage>
   );
 }

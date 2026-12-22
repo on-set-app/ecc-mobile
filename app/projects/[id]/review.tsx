@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo, ScrollView, View, type ScrollViewInstance } from 'react-native';
 
-import { useMotionAllowed } from '@/hooks/use-motion-effects';
+import { useMotionAllowed } from '@/hooks/use-motion-allowed';
 import {
   BottomBar,
   Button,
@@ -20,7 +20,6 @@ import {
   useToast,
 } from '@/src/design/components';
 import { usePayLabel } from '@/src/design/components/PayBadge';
-import { PageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { FIELDS_NEED_ATTENTION_KEY } from '@/src/lib/form-errors';
@@ -54,6 +53,7 @@ import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { CONSENT_TICKS_FOR, isConsentRefusal } from '@/src/lib/consent-ticks';
 import { ConsentTicks, useConsentTicks } from '@/src/screens/consents/ConsentTicks';
 import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
+import { verificationGateRoute } from '@/src/lib/verification-gate';
 import { formatProjectDate, formatProjectWhen } from '@/src/screens/projects/format-date';
 import { useWizardLeaveGuard } from '@/src/screens/projects/useWizardLeaveGuard';
 import { GoLiveNote, useProjectGoLiveNote } from '@/src/screens/projects/GoLiveNote';
@@ -247,10 +247,8 @@ function ReviewScreen() {
       } else if (err instanceof ApiError) {
         // Map known server-side error codes to localized copy. Unknown codes
         // fall through to the generic submit error.
-        if (
-          err.code === PROJECT_ERROR_CODES.ProducerNotVerified ||
-          err.code === PROJECT_ERROR_CODES.ProducerVerificationRequired
-        ) {
+        const gate = verificationGateRoute(err);
+        if (gate) {
           // Q2.2 (P-17): a toast alone left the producer stuck on this
           // screen with no path forward. Offer the CTA to /verify-producer
           // right in the refusal.
@@ -263,7 +261,7 @@ function ReviewScreen() {
               {
                 label: t('projects.review.errors.notVerifiedCta'),
                 variant: 'primary',
-                onPress: () => router.push(VERIFY_PRODUCER_ROUTE as never),
+                onPress: () => router.push(gate as never),
               },
             ],
           });
@@ -429,9 +427,6 @@ function ReviewScreen() {
       >
         <WizardSteps current={PROJECT_WIZARD_STEPS.REVIEW} />
 
-        {/* The open slate holds the hero slot (decision 11): projects carry
-            no cover photo. */}
-        <PageIllustration kind="slate-open" />
         {/* The project as one card, as the talent will meet it: the type
             tile (decorative: the line under the title names the type), the
             title, and the brief. A lone card: it may own glass. */}

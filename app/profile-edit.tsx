@@ -8,11 +8,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   StyleSheet,
-  TextInput,
   View,
   type ScrollViewInstance,
 } from 'react-native';
@@ -24,6 +20,8 @@ import {
   FieldError,
   FormMessage,
   Input,
+  KeyboardAvoider,
+  KeyboardScrollView,
   ListGroup,
   SheetHeader,
   OptionRow,
@@ -34,10 +32,8 @@ import {
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { fontFamilyFor, radius, space, typography } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { useFormErrors } from '@/src/design/use-form-errors';
-import { inputTextAlign } from '@/src/i18n/direction';
-import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import {
@@ -444,12 +440,8 @@ function ProfileEditScreen() {
           onPress: () => void onSave(),
         }}
       />
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
-      >
-        <ScrollView
+      <KeyboardAvoider>
+        <KeyboardScrollView
           ref={scrollRef}
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{ paddingHorizontal: space[4], paddingTop: space[4], paddingBottom: space[16] }}
@@ -711,36 +703,27 @@ function ProfileEditScreen() {
             </ListGroup>
 
           </Stack>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardScrollView>
+      </KeyboardAvoider>
     </View>
   );
 }
 
+/** The box stays 120 tall: 96 of text plus the field's 12 above and below. */
+const BIO_INPUT_MIN_HEIGHT = 96;
+
 function BioInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const { t, i18n } = useTranslation();
-  const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
-  const direction = useLayoutDirection();
+  const { t } = useTranslation();
+  // The shared field, multiline: its border, focus ring, Arabic line height
+  // and top-aligned text (DESIGN.md, Keyboard and fields).
   return (
-    <TextInput
+    <Input
       value={value}
       onChangeText={onChange}
       placeholder={t('wizard.bio.placeholder')}
-      placeholderTextColor={theme.text.tertiary}
       multiline
       textAlignVertical="top"
-      style={{
-        minHeight: 120,
-        borderWidth: 1,
-        borderColor: theme.borderControl,
-        borderRadius: radius.md,
-        padding: space[3],
-        color: theme.text.primary,
-        fontFamily: fontFamilyFor(i18n.language === 'en' ? 'en' : 'ar'),
-        fontSize: typography.scale.callout.size,
-        lineHeight: typography.scale.callout.lineHeight,
-        textAlign: inputTextAlign(direction),
-      }}
+      style={{ minHeight: BIO_INPUT_MIN_HEIGHT }}
     />
   );
 }

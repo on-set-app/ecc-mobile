@@ -16,16 +16,12 @@ function AcceptedScreen() {
   const router = useRouter();
   return (
     <SuccessScreen
-      art="booked"
+      heading={t('bookings.accepted.heading')}
       title={t('bookings.accepted.title')}
       body={t('bookings.accepted.body')}
-      primary={{
+      action={{
         label: t('bookings.accepted.viewShoot'),
         onPress: () => safeBack(router, '/my-applications'),
-      }}
-      secondary={{
-        label: t('applications.myTitle'),
-        onPress: () => router.replace('/my-applications' as never),
       }}
     />
   );

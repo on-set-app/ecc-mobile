@@ -3,7 +3,14 @@ import Animated from 'react-native-reanimated';
 
 import { AccentSurface, MaterialSurface } from '@/components/ui/chrome-material';
 
-import { MIN_TOUCH_TARGET, radius, size as controlSize, space, type GlassTone } from '../tokens';
+import {
+  MIN_TOUCH_TARGET,
+  color,
+  radius,
+  size as controlSize,
+  space,
+  type GlassTone,
+} from '../tokens';
 import { useTheme } from '../theme';
 import { usePressFeedback } from './Ripple';
 import { Text } from './Text';
@@ -20,6 +27,10 @@ import { Text } from './Text';
 //   ghost       — a text button: amber ink, no fill, never underlined.
 //   destructive — the soft danger fill with the danger label.
 //   success     — the success morph ("Saved"): green soft fill and ink.
+//   media       — on a photo, inside the media panel (Welcome's Sign in):
+//                 clear glass, a light rim and a white label, in every theme.
+//   mediaPill   — on the photo itself (Welcome's Skip): smoked glass and a
+//                 white label that holds on any photo, in every theme.
 //
 // Buttons sit in rows and cards (an Apply in every role row), so a button
 // never mounts its own glass view: it draws the tone's veil where glass is
@@ -38,7 +49,9 @@ type Variant =
   | 'outline'
   | 'ghost'
   | 'destructive'
-  | 'success';
+  | 'success'
+  | 'media'
+  | 'mediaPill';
 type Size = 'sm' | 'md' | 'lg';
 
 interface Props extends Omit<PressableProps, 'style' | 'children'> {
@@ -64,6 +77,8 @@ const GLASS_VARIANTS: Partial<Record<Variant, GlassTone>> = {
   secondary: 'button',
   outline: 'button',
   tinted: 'chipAccent',
+  media: 'mediaButton',
+  mediaPill: 'mediaPill',
 };
 
 export function Button({
@@ -95,7 +110,9 @@ export function Button({
           ? theme.danger
           : variant === 'success'
             ? theme.successInk
-            : theme.text.primary;
+            : variant === 'media' || variant === 'mediaPill'
+              ? color.onMedia.primary
+              : theme.text.primary;
 
   const box = {
     minHeight: h,

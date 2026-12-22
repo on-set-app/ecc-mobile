@@ -9,6 +9,7 @@ import {
   Button,
   FloatingActionBar,
   Input,
+  KeyboardScrollView,
   ListGroup,
   ListRow,
   RatingInput,
@@ -23,8 +24,6 @@ import {
   useToast,
   type FloatingActionPrimary,
 } from '@/src/design/components';
-import { bookingAcceptedWhileOpen } from '@/src/design/booking-status';
-import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -212,13 +211,6 @@ function BookingDetailScreen() {
   // Producer: whether the caller may manage this booking (B6). False until
   // the booking's project is read.
   const [mayManage, setMayManage] = useState(false);
-  // The status the page first loaded with: the "booked" art plays its
-  // entrance only when the booking is accepted while the page is open. Once
-  // the art has been shown the page has seen the acceptance, so the art
-  // stays still if it remounts (an error view, then a reload).
-  const [firstSeenStatus, setFirstSeenStatus] = useState<BookingView['status'] | null>(null);
-  if (load.status === 'ready' && firstSeenStatus === null) setFirstSeenStatus(load.booking.status);
-  const onBookedArtShown = useCallback(() => setFirstSeenStatus(BookingStatuses.ACCEPTED), []);
 
   // Double-blind ratings block for COMPLETED bookings. Non-fatal on error:
   // the block simply doesn't render, and the focus effect refetches on the
@@ -675,7 +667,7 @@ function BookingDetailScreen() {
         />
       }
     >
-      <ScrollView
+      <KeyboardScrollView
         scrollIndicatorInsets={primary ? barInset.scrollIndicatorInsets : undefined}
         contentContainerStyle={{
           paddingHorizontal: space[4],
@@ -686,14 +678,6 @@ function BookingDetailScreen() {
       >
         {/* Lead with the answer: one sentence says where this booking
             stands; the ticket below carries the terms and the one status. */}
-        {!closed && booking.status === 'ACCEPTED' ? (
-          <StateIllustration
-            kind="booked"
-            size={120}
-            entrance={bookingAcceptedWhileOpen({ firstSeen: firstSeenStatus, current: booking.status })}
-            onShown={onBookedArtShown}
-          />
-        ) : null}
         <Text variant="title2" accessibilityRole="header" uiDirection>
           {t(bookingHeadlineKey(booking, viewer), {
             name: isolate(counterpartyName),
@@ -792,7 +776,7 @@ function BookingDetailScreen() {
             / Mandy / StarNow) all ship verified work history on the
             profile instead. The new entry points are the View Profile
             chips on the role / application detail. */}
-      </ScrollView>
+      </KeyboardScrollView>
     </ProjectPage>
   );
 }

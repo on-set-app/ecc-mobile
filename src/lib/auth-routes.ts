@@ -73,13 +73,7 @@ export const AUTH_NOTICES = {
 
 export type AuthNotice = (typeof AUTH_NOTICES)[keyof typeof AUTH_NOTICES];
 
-/** The talent's categories and skills steps, now run after the account exists. */
-export const TALENT_FUNNEL_ROUTES = {
-  Cats: '/funnel/cats',
-  Skills: '/funnel/skills',
-} as const;
-
 export const TALENT_ONBOARDING_ROUTE = '/talent-onboarding';
 
-/** B7: a guardian account's profile setup (the child's profile), instead of the wizard. */
+/** B7: a guardian account's profile setup (the child's profile), instead of the talent setup. */
 export const GUARDIAN_SETUP_ROUTE = '/guardian-setup';

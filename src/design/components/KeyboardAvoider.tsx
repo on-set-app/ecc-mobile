@@ -1,85 +1,209 @@
-import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
   Keyboard,
-  KeyboardAvoidingView,
   Platform,
-  View,
+  ScrollView,
+  TextInput,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ScrollViewInstance,
+  type ScrollViewProps,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  useKeyboardHandler,
+  useReanimatedFocusedInput,
+} from 'react-native-keyboard-controller';
+import { runOnJS, useAnimatedReaction } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
-  keyboardOffsetFromWindowTop,
+  FIELD_REVEAL_MARGIN,
+  FIELD_REVEAL_SETTLE_MS,
+  revealScrollOffset,
   sheetBottomPadding,
 } from '../../lib/keyboard-layout';
 
 // =============================================================================
-// KeyboardAvoider — one keyboard strategy for both platforms.
+// The keyboard rule (DESIGN.md, Keyboard): one behaviour on both platforms.
 // -----------------------------------------------------------------------------
-// React Native 0.86 runs Android edge-to-edge unconditionally, and under
-// edge-to-edge the window is NOT resized for the soft keyboard any more
-// (adjustResize stops having a visible effect — the IME arrives as an inset
-// instead). So Android needs the same `behavior="padding"` iOS always used;
-// the old `behavior={undefined}` / `'height'` left composers and sheet CTAs
-// under the keys. react-native-keyboard-controller would be the other answer,
-// but it is a native module and would break Expo Go testing.
+// Every screen and sheet with a text field is built from these two parts:
 //
-// KeyboardAvoidingView measures its frame relative to its PARENT but the
-// keyboard relative to the SCREEN; the gap between the two is what
-// `keyboardVerticalOffset` is for. Rather than a magic number, the outer
-// View measures its own window position and feeds that in, so the same
-// component is correct under a custom header, inside a SafeAreaView, or
-// inside a full-screen Modal.
+//   <KeyboardAvoider>                          the area above the keyboard
+//     <KeyboardScrollView>…fields…</KeyboardScrollView>
+//     <BottomBar>…main button…</BottomBar>     optional, the LAST child
+//   </KeyboardAvoider>
 //
-// Usage:
-//   screen   <KeyboardAvoider>{list}{composer}</KeyboardAvoider>
-//   sheet    <KeyboardAvoider style={{ justifyContent: 'flex-end' }}>
-//              <Sheet style={{ paddingBottom: useSheetBottomPadding() }} />
-//            </KeyboardAvoider>
+// 1. KeyboardAvoider shrinks to the space above the keyboard, in step with
+//    the keyboard animation. It is react-native-keyboard-controller's
+//    KeyboardAvoidingView (`padding`, `automaticOffset`): it measures its own
+//    place in the window natively, so it is right under a header, inside a
+//    SafeAreaView and inside a full-screen sheet Modal, and it keeps working
+//    under Android edge-to-edge, where the window is no longer resized for
+//    the keyboard. (React Native's own KeyboardAvoidingView needed a
+//    hand-tuned offset and did nothing on Android without a `behavior`:
+//    the "sometimes lifted, sometimes not" button.)
+// 2. Whatever is pinned under the scroll view (a BottomBar, an AuthScreen
+//    footer, a sheet's footer, the chat composer) therefore rides on the
+//    keyboard. Buttons inside the scroll view scroll with the content.
+// 3. KeyboardScrollView brings the focused field into view, FIELD_REVEAL_MARGIN
+//    clear of the keyboard or of the bar riding on it, when the keyboard
+//    opens, when focus moves, when the visible area shrinks and when a
+//    multiline field grows. The content stays scrollable while the keyboard
+//    is open, and taps on buttons land on the first touch.
+//
+// Nothing else imports React Native's KeyboardAvoidingView: the guard test
+// (src/design/keyboard-usage.test.ts) fails if a file does.
 // =============================================================================
 
 interface KeyboardAvoiderProps {
   children: React.ReactNode;
-  /** Style of the inner (padded) container — flex: 1 is always applied. */
+  /** Style of the (padded) container — flex: 1 is always applied. */
   style?: StyleProp<ViewStyle>;
   /** Disable avoidance (e.g. while a nested modal owns the keyboard). */
   enabled?: boolean;
 }
 
 export function KeyboardAvoider({ children, style, enabled = true }: KeyboardAvoiderProps) {
-  const ref = useRef<ComponentRef<typeof View>>(null);
-  const [offset, setOffset] = useState(0);
-
-  const measure = useCallback(() => {
-    ref.current?.measureInWindow((_x, y) => {
-      const next = keyboardOffsetFromWindowTop(y);
-      setOffset((prev) => (prev === next ? prev : next));
-    });
-  }, []);
-
   return (
-    // box-none on both layers: inside a sheet Modal the avoider covers the
-    // whole screen, and the scrim BEHIND it must still receive taps.
-    <View
-      ref={ref}
-      style={{ flex: 1 }}
-      onLayout={measure}
-      collapsable={false}
+    // box-none: inside a sheet Modal the avoider covers the whole screen, and
+    // the scrim BEHIND it must still receive taps.
+    <KeyboardAvoidingView
       pointerEvents="box-none"
+      behavior="padding"
+      automaticOffset
+      enabled={enabled}
+      style={[{ flex: 1 }, style]}
     >
-      <KeyboardAvoidingView
-        pointerEvents="box-none"
-        behavior="padding"
-        enabled={enabled}
-        keyboardVerticalOffset={offset}
-        style={[{ flex: 1 }, style]}
-      >
-        {children}
-      </KeyboardAvoidingView>
-    </View>
+      {children}
+    </KeyboardAvoidingView>
   );
 }
+
+export interface KeyboardScrollViewProps extends ScrollViewProps {
+  /** Room kept between the focused field and the keyboard (or the bar on it). */
+  revealMargin?: number;
+}
+
+/**
+ * The scroll view of every form, on a screen or in a sheet: a ScrollView that
+ * keeps taps while the keyboard is up and scrolls the focused field into
+ * view. Put it inside a KeyboardAvoider.
+ */
+export const KeyboardScrollView = forwardRef<ScrollViewInstance, KeyboardScrollViewProps>(
+  function KeyboardScrollView(
+    {
+      revealMargin = FIELD_REVEAL_MARGIN,
+      onLayout,
+      onScroll,
+      onContentSizeChange,
+      scrollEventThrottle = 16,
+      keyboardShouldPersistTaps = 'handled',
+      children,
+      ...rest
+    },
+    ref,
+  ) {
+    const scrollRef = useRef<ScrollViewInstance>(null);
+    useImperativeHandle(ref, () => scrollRef.current as ScrollViewInstance, []);
+    const scrollY = useRef(0);
+    const viewportHeight = useRef(0);
+    const contentHeight = useRef(0);
+    const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const reveal = useCallback(() => {
+      const scroll = scrollRef.current;
+      const content = scroll?.getInnerViewRef();
+      const input = TextInput.State.currentlyFocusedInput();
+      if (!scroll || !content || !input || viewportHeight.current <= 0) return;
+      // Measured in the scroll content's own coordinates, so the answer does
+      // not depend on where the scroll view sits on screen. A field outside
+      // this scroll view (a search field in a sheet's header) does not
+      // measure against it and is left alone.
+      input.measureLayout(
+        content,
+        (_x, y, _width, height) => {
+          // Belt and braces: a field on another screen of the stack is not
+          // inside this content.
+          if (y < 0 || y > contentHeight.current) return;
+          const next = revealScrollOffset({
+            fieldTop: y,
+            fieldHeight: height,
+            scrollY: scrollY.current,
+            viewportHeight: viewportHeight.current,
+            margin: revealMargin,
+          });
+          if (next !== null) scroll.scrollTo({ y: next, animated: true });
+        },
+        () => {},
+      );
+    }, [revealMargin]);
+
+    // Reveal once the visible area holds still: the avoider resizes the
+    // scroll view frame by frame while the keyboard moves.
+    const revealSoon = useCallback(() => {
+      if (settleTimer.current) clearTimeout(settleTimer.current);
+      settleTimer.current = setTimeout(reveal, FIELD_REVEAL_SETTLE_MS);
+    }, [reveal]);
+    useEffect(
+      () => () => {
+        if (settleTimer.current) clearTimeout(settleTimer.current);
+      },
+      [],
+    );
+
+    // The keyboard finished opening or changed size.
+    useKeyboardHandler(
+      {
+        onEnd: (event) => {
+          'worklet';
+          if (event.height > 0) runOnJS(revealSoon)();
+        },
+      },
+      [revealSoon],
+    );
+    // Focus moved to another field (the keyboard may not move at all).
+    const { input } = useReanimatedFocusedInput();
+    useAnimatedReaction(
+      () => input.value?.target ?? -1,
+      (current, previous) => {
+        if (current !== -1 && current !== previous) runOnJS(revealSoon)();
+      },
+      [revealSoon],
+    );
+
+    return (
+      <ScrollView
+        ref={scrollRef}
+        keyboardShouldPersistTaps={keyboardShouldPersistTaps}
+        scrollEventThrottle={scrollEventThrottle}
+        {...rest}
+        onLayout={(event: LayoutChangeEvent) => {
+          const next = event.nativeEvent.layout.height;
+          const shrank = next < viewportHeight.current;
+          viewportHeight.current = next;
+          if (shrank) revealSoon();
+          onLayout?.(event);
+        }}
+        onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
+          scrollY.current = event.nativeEvent.contentOffset.y;
+          onScroll?.(event);
+        }}
+        onContentSizeChange={(width: number, height: number) => {
+          contentHeight.current = height;
+          // A multiline field grew under the caret.
+          revealSoon();
+          onContentSizeChange?.(width, height);
+        }}
+      >
+        {children}
+      </ScrollView>
+    );
+  },
+);
 
 /**
  * True while the soft keyboard is on screen. iOS gets the `will` events so

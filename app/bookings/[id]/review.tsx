@@ -1,11 +1,12 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 
 import {
   Button,
   Input,
+  KeyboardAvoider,
+  KeyboardScrollView,
   RatingInput,
   ScreenHeader,
   Section,
@@ -87,8 +88,8 @@ function ReviewScreen() {
 
   return (
     <DetailShell>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView
+      <KeyboardAvoider>
+        <KeyboardScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             paddingHorizontal: space[4],
@@ -141,8 +142,8 @@ function ReviewScreen() {
             disabled={busy || score < RATING_MIN_SCORE}
             onPress={() => void onSubmit()}
           />
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardScrollView>
+      </KeyboardAvoider>
     </DetailShell>
   );
 }

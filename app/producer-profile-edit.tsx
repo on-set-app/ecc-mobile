@@ -3,9 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   View,
   type ScrollViewInstance,
 } from 'react-native';
@@ -14,6 +11,8 @@ import {
   Button,
   FormMessage,
   Input,
+  KeyboardAvoider,
+  KeyboardScrollView,
   SheetHeader,
   Stack,
   Text,
@@ -444,12 +443,8 @@ function ProducerProfileEditScreen() {
           onPress: () => void onSave(),
         }}
       />
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
-      >
-        <ScrollView
+      <KeyboardAvoider>
+        <KeyboardScrollView
           ref={scrollRef}
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{ paddingHorizontal: space[4], paddingTop: space[4], paddingBottom: space[16] }}
@@ -609,8 +604,8 @@ function ProducerProfileEditScreen() {
               />
             ) : null}
           </Stack>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardScrollView>
+      </KeyboardAvoider>
     </View>
   );
 }

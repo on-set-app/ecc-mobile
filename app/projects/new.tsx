@@ -1,20 +1,19 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, View, type ScrollViewInstance } from 'react-native';
 
 import {
   BottomBar,
   Button,
   FormMessage,
   Input,
-  KeyboardAvoider,
+  KeyboardScrollView,
   Stack,
   Text,
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { useFormErrors } from '@/src/design/use-form-errors';
@@ -363,36 +362,29 @@ function NewProjectScreen() {
           <ActivityIndicator color={theme.text.secondary} />
         </View>
       ) : (
-        <KeyboardAvoider>
-          <ScrollView
-            ref={scrollRef}
-            contentContainerStyle={{
-              flexGrow: 1,
-              paddingHorizontal: space[4],
-              paddingTop: space[2],
-              paddingBottom: space[8],
-              gap: space[6],
-            }}
-            keyboardShouldPersistTaps="handled"
-          >
+        <KeyboardScrollView
+          ref={scrollRef}
+          contentContainerStyle={{
+            flexGrow: 1,
+            paddingHorizontal: space[4],
+            paddingTop: space[2],
+            paddingBottom: space[8],
+            gap: space[6],
+          }}
+        >
             {/* Editing a saved project's identity is not "step 1 of 4" —
                 the producer came sideways, not forward through the
-                composer — so it gets a line of context and no step bar.
-                The page art (decision 11) leads either way. */}
+                composer — so it gets a line of context and no step bar. */}
             {editingId ? (
-              <WithPageIllustration kind="script">
-                <Text variant="subhead" tone="secondary">
-                  {t('projects.new.editSubtitle')}
-                </Text>
-              </WithPageIllustration>
+              <Text variant="subhead" tone="secondary">
+                {t('projects.new.editSubtitle')}
+              </Text>
             ) : (
               <Stack gap={5}>
                 <WizardSteps current={PROJECT_WIZARD_STEPS.IDENTITY} />
-                <WithPageIllustration kind="script">
-                  <Text variant="title2" accessibilityRole="header">
-                    {t('projects.new.title')}
-                  </Text>
-                </WithPageIllustration>
+                <Text variant="title2" accessibilityRole="header">
+                  {t('projects.new.title')}
+                </Text>
               </Stack>
             )}
 
@@ -431,8 +423,7 @@ function NewProjectScreen() {
               multiline
               maxLength={5000}
             />
-          </ScrollView>
-        </KeyboardAvoider>
+        </KeyboardScrollView>
       )}
     </ProjectPage>
   );

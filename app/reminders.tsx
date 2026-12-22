@@ -13,7 +13,6 @@ import {
   Stack,
   Text,
 } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -189,13 +188,11 @@ function RemindersBody({
         }}
         showsVerticalScrollIndicator={false}
       >
-        <WithPageIllustration kind="stopwatch">
-          <Text variant="callout" tone="secondary">
-            {t('reminders.sub', {
-              defaultValue: 'Up-to-date profiles rank higher in search results',
-            })}
-          </Text>
-        </WithPageIllustration>
+        <Text variant="callout" tone="secondary">
+          {t('reminders.sub', {
+            defaultValue: 'Up-to-date profiles rank higher in search results',
+          })}
+        </Text>
 
         {now.length > 0 ? (
           <ReminderSection
