@@ -1217,10 +1217,7 @@ function ThreadContextBar({
   const theme = useTheme();
   const { context } = thread;
   return (
-    <Surface
-      padding={0}
-      style={{ marginHorizontal: CONTEXT_BAR_INSET, borderRadius: CONTEXT_BAR_RADIUS }}
-    >
+    <Surface padding={0} cornerRadius={CONTEXT_BAR_RADIUS} style={{ marginHorizontal: CONTEXT_BAR_INSET }}>
       <Pressable
         onPress={onPress}
         disabled={!onPress}
@@ -1675,7 +1672,7 @@ function Composer({
         pointerEvents: 'box-none',
       }}
     >
-      <Surface padding={0} style={{ borderRadius: COMPOSER_RADIUS, padding: COMPOSER_PADDING }}>
+      <Surface padding={0} cornerRadius={COMPOSER_RADIUS} style={{ padding: COMPOSER_PADDING }}>
         {quoting}
         <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
           <TextInput

@@ -16,10 +16,10 @@ import { motion } from '../tokens';
 
 // =============================================================================
 // MotionBackdrop — a moving background image behind a calm, low-content
-// screen (welcome, sign-in, success; DESIGN.md, Motion). The photo drifts
+// screen (Welcome; DESIGN.md, Motion). The photo drifts
 // slowly — scale 1.01 → 1.09 and a 7 pt rise over 13 s, there and back —
-// and an animated image (GIF / animated WebP) plays. A texture that moves
-// by itself (TextureBackdrop) turns the drift off. Under the system Reduce
+// and an animated image (GIF / animated WebP) plays. `drift={false}` turns the
+// drift off for an image that moves by itself. Under the system Reduce
 // Motion setting it is still: `stillSource` (or the first frame) with no
 // drift.
 //
