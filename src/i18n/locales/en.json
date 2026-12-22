@@ -1367,7 +1367,8 @@
       },
       "updateNeeded": "This version of the app can't show everything we need from you. Update ON-SET to see the full list.",
       "contactSupport": "We still need a document the app can't take. Contact ON-SET support.",
-      "optionalRenewNote": "Renewing the required document is enough. The others are optional."
+      "optionalRenewNote": "Renewing the required document is enough. The others are optional.",
+      "cardTitle": "Account verification"
     },
     "row": {
       "notSubmitted": "Your first project can't go live until you're verified.",
@@ -3201,7 +3202,9 @@
       "loadError": "Could not check your latest status. Tap Check status to try again.",
       "unavailable": "Camera verification is temporarily unavailable.",
       "sandboxRetention": "Sandbox sessions are retained by Didit for up to one month.",
-      "requiresBuild": "Install the latest ON-SET app to verify your identity with the camera."
+      "requiresBuild": "Install the latest ON-SET app to verify your identity with the camera.",
+      "cardTitle": "Confirm your identity",
+      "checkTitle": "Identity check"
     }
   },
   "trust": {
