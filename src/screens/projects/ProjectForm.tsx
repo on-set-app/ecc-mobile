@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, View, type ScrollViewInstance } from 'react-native';
 
 import {
   BottomBar,
@@ -9,7 +9,7 @@ import {
   DateRangeField,
   FormMessage,
   Input,
-  KeyboardAvoider,
+  KeyboardScrollView,
   Segment,
   Stack,
   Text,
@@ -358,8 +358,7 @@ export function ProjectForm({ projectId }: ProjectFormProps) {
           <ActivityIndicator color={theme.text.secondary} />
         </View>
       ) : (
-        <KeyboardAvoider>
-          <ScrollView
+        <KeyboardScrollView
             ref={scrollRef}
             contentContainerStyle={{
               flexGrow: 1,
@@ -497,8 +496,7 @@ export function ProjectForm({ projectId }: ProjectFormProps) {
               multiline
               maxLength={5000}
             />
-          </ScrollView>
-        </KeyboardAvoider>
+          </KeyboardScrollView>
       )}
     </ProjectPage>
   );

@@ -5,6 +5,7 @@ import { MaterialSurface } from '@/components/ui/chrome-material';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 
 import { inputTextAlign } from '../../i18n/direction';
+import { INPUT_MAX_FONT_SCALE, inputTextLayout } from '../input-text';
 import { useLayoutDirection } from '../../i18n/layout-direction-context';
 import { fontFamilyFor, MIN_TOUCH_TARGET, radius, space, typography } from '../tokens';
 import { useTheme } from '../theme';
@@ -66,9 +67,12 @@ export function SearchField({
         autoCapitalize="none"
         clearButtonMode="never"
         enterKeyHint="search"
-        maxFontSizeMultiplier={1.6}
+        maxFontSizeMultiplier={INPUT_MAX_FONT_SCALE}
         style={{
           flex: 1,
+          // One line, no line height: the input fills the field and the
+          // platform centres the text in it (src/design/input-text.ts).
+          ...inputTextLayout(false, lang),
           // Let the input shrink below its intrinsic width (a web <input>
           // otherwise pushes the clear button out of the field).
           minWidth: 0,

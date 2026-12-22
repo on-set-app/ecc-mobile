@@ -1,11 +1,13 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import {
   Button,
   Input,
+  KeyboardAvoider,
+  KeyboardScrollView,
   ScreenHeader,
   Section,
   Surface,
@@ -127,8 +129,8 @@ function ApplyScreen() {
 
   return (
     <DetailShell>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView
+      <KeyboardAvoider>
+        <KeyboardScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             paddingHorizontal: space[4],
@@ -211,8 +213,8 @@ function ApplyScreen() {
               />
             </>
           )}
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardScrollView>
+      </KeyboardAvoider>
     </DetailShell>
   );
 }

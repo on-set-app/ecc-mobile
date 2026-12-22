@@ -1,5 +1,6 @@
 // =============================================================================
-// keyboard-layout — the pure arithmetic behind KeyboardAvoider.
+// keyboard-layout — the pure arithmetic behind KeyboardAvoider and
+// KeyboardScrollView.
 // -----------------------------------------------------------------------------
 // Kept free of React Native imports so it is unit-testable under the plain
 // ts-jest runner. The component (src/design/components/KeyboardAvoider.tsx)
@@ -26,16 +27,52 @@ export function sheetBottomPadding(
   return Math.max(safeAreaBottom, minGap);
 }
 
+/** Room kept between the focused field and the keyboard (or the bar on it), in dp. */
+export const FIELD_REVEAL_MARGIN = 24;
+
+/** How long the visible area holds still before the focused field is revealed, in ms. */
+export const FIELD_REVEAL_SETTLE_MS = 60;
+
+export interface RevealInput {
+  /** The focused field's top, in the scroll content's coordinates. */
+  readonly fieldTop: number;
+  readonly fieldHeight: number;
+  /** The current scroll offset. */
+  readonly scrollY: number;
+  /** The scroll view's visible height (already shrunk above the keyboard). */
+  readonly viewportHeight: number;
+  /** Room to keep above and below the field. */
+  readonly margin: number;
+}
+
 /**
- * `keyboardVerticalOffset` for React Native's KeyboardAvoidingView.
+ * The scroll offset that brings the focused field into view with `margin`
+ * room around it, or null when it is already in view (never scroll a field
+ * that can be seen: that is the jumpy form).
  *
- * KAV compares its own frame (relative to its PARENT) with the keyboard's
- * top edge (relative to the SCREEN). The offset it needs is therefore the
- * parent's distance from the top of the window — which KeyboardAvoider
- * measures instead of hard-coding (the old magic `80`). Negative or
- * non-finite measurements (unmounted view, first frame) clamp to 0.
+ * Below the visible area, the field's bottom lands `margin` above the
+ * viewport's bottom edge (the keyboard, or the bar riding on it). Above it,
+ * the field's top lands `margin` under the viewport's top. A field taller
+ * than the viewport (a long multiline note) shows its bottom, where the
+ * caret is while typing. Offsets never go below 0.
  */
-export function keyboardOffsetFromWindowTop(windowY: number | undefined): number {
-  if (windowY === undefined || !Number.isFinite(windowY) || windowY < 0) return 0;
-  return Math.round(windowY);
+export function revealScrollOffset({
+  fieldTop,
+  fieldHeight,
+  scrollY,
+  viewportHeight,
+  margin,
+}: RevealInput): number | null {
+  if (![fieldTop, fieldHeight, scrollY, viewportHeight, margin].every(Number.isFinite)) return null;
+  if (viewportHeight <= 0) return null;
+  const fieldBottom = fieldTop + fieldHeight;
+  const visibleTop = scrollY + margin;
+  const visibleBottom = scrollY + viewportHeight - margin;
+  if (fieldBottom > visibleBottom) {
+    return Math.max(0, Math.round(fieldBottom + margin - viewportHeight));
+  }
+  if (fieldTop < visibleTop) {
+    return Math.max(0, Math.round(fieldTop - margin));
+  }
+  return null;
 }
