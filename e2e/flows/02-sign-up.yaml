@@ -37,8 +37,8 @@ name: 02-sign-up
     visible: "${ACCOUNT_TYPE_TITLE}"
     timeout: 20000
 - takeScreenshot: ${LANG}-02-choose-account
+# A tap on a row chooses that type and goes on; there is no separate Continue (app/role.tsx).
 - tapOn: "${TYPE_TALENT}.*"
-- tapOn: "${CONTINUE}"
 - extendedWaitUntil:
     visible: "${VERIFY_TITLE}"
     timeout: 20000

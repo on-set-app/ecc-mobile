@@ -66,12 +66,14 @@ Three controls have no text of their own to select by, so they carry a `testID`:
 
 Keep these IDs when redesigning those screens.
 
-Two app behaviours the flows follow:
+What the flows meet after a sign-in or a saved reset (`flows/common/after-sign-in.yaml`):
 
-- **Your name:** an account with no name is asked for one right after it signs in (`app/auth/name.tsx`). The seeded demo accounts have none, so the first sign-in of each in a run meets this step and fills it (`flows/common/name-if-asked.yaml`).
-- **Keyboard:** the simulator keeps an English keyboard in both languages. Maestro types through the keyboard, and an Arabic keyboard drops Latin letters from passwords.
+- **Your name:** an account with no name is asked for one first (`app/auth/name.tsx`). The seeded demo accounts have none, so the first sign-in of each in a run fills it.
+- **The notification primer:** a full screen on the first arrival at home while the OS permission is undetermined (`app/notification-primer.tsx`). The flows choose "Not now".
 
-When a run fails, the job log lists each failed step with the elements that were on screen at that moment (`scripts/failure-screens.py`), so a failure can be read without opening the uploaded screenshots.
+The simulator keeps an English keyboard in both languages: Maestro types through the keyboard, and an Arabic keyboard drops Latin letters. For the same reason the flows type only Latin text (the role search uses the seeded projects' "[E2E]" tag).
+
+Each flow is its own Maestro run (`scripts/run.sh`). When one fails, the job log shows the screen it stopped on, so a failure can be read without the uploaded screenshots.
 
 ## Running it on a Mac
 

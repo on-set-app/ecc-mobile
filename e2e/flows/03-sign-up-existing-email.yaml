@@ -37,6 +37,14 @@ name: 03-sign-up-existing-email
     direction: UP
     timeout: 20000
 - takeScreenshot: ${LANG}-03-email-in-use
+# The refused Email field takes focus, so its keyboard covers the bottom of the page. A tap on
+# the page title (plain text in the scroll view) closes it.
+- scrollUntilVisible:
+    element: "${SIGNUP_TITLE}"
+    direction: UP
+- tapOn: "${SIGNUP_TITLE}"
+- waitForAnimationToEnd:
+    timeout: 3000
 - scrollUntilVisible:
     element: "${HAVE_ACCOUNT} ${SIGN_IN}"
     direction: DOWN

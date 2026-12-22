@@ -19,31 +19,26 @@ name: 05-talent-signs-in-and-applies
 - tapOn:
     text: "${SIGN_IN}"
     below: "${FORGOT}"
-- extendedWaitUntil:
-    notVisible: "${SIGN_IN_LEAD}"
-    timeout: 30000
 - runFlow:
-    file: common/name-if-asked.yaml
+    file: common/after-sign-in.yaml
     env:
-      SHOT: "05"
-- extendedWaitUntil:
-    visible: "${TAB_TODAY}"
-    timeout: 30000
-- runFlow:
-    file: common/dismiss-primer.yaml
-    env:
+      TAB: ${TAB_TODAY}
       SHOT: "05"
 - tapOn: "${TAB_ROLES}"
 - extendedWaitUntil:
     visible: "${SEARCH_PH}"
     timeout: 20000
 - takeScreenshot: ${LANG}-05-roles
+# The seeded test projects' titles start with "[E2E]", and the role search matches project
+# titles too. Arabic can't be typed: the simulator's keyboard is English (scripts/run.sh).
 - tapOn: "${SEARCH_PH}"
-- inputText: كومبارس
-- hideKeyboard
-- extendedWaitUntil:
-    visible: ".*كومبارس مشاهد السوق.*"
-    timeout: 20000
+- inputText: E2E
+# Return closes the search field's keyboard.
+- pressKey: Enter
+- scrollUntilVisible:
+    element: ".*كومبارس مشاهد السوق.*"
+    direction: DOWN
+    timeout: 30000
 - takeScreenshot: ${LANG}-05-roles-search
 - tapOn: ".*كومبارس مشاهد السوق.*"
 - extendedWaitUntil:

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Run the Maestro flows once per language on the booted simulator ($UDID) with the app ($APP).
-# Each language gets its own folder in $OUT: screenshots, a video, the JUnit report and Maestro's
-# debug output. A failing language prints what was on screen, and the next language still runs.
+# Each language gets its own folder in $OUT: screenshots, a video, JUnit reports and Maestro's
+# debug output. Each flow is its own Maestro run, in the order flows/config.yaml gives, so a
+# failed flow prints the screen it stopped on (the job log can be read without the artifacts),
+# and the next flow and the next language still run.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 flows="$here/../flows"
@@ -70,23 +72,30 @@ for lang in $E2E_LANGUAGES; do
   video=$!
   sleep 2
 
-  (cd "$dir/screens" && maestro --device "$UDID" test "$flows" \
-    --config "$flows/config.yaml" \
-    -e APP_ID="$APP_ID" -e LANG="$lang" -e CODE="$E2E_CODE" -e RUN="${GITHUB_RUN_ID:-local}${lang}" \
-    -e TALENT_EMAIL="$talent_email" -e TALENT_NAME="$talent_name" \
-    -e PRODUCER_EMAIL=studio@demo.on-set.app -e PASSWORD_VALUE="$E2E_PASSWORD" \
-    "${strings[@]}" \
-    --format junit --output "$dir/report.xml" \
-    --test-output-dir "$dir/maestro" --debug-output "$dir/debug")
-  result=$?
+  # 05 needs 04's password and 06 needs 05's application, so their failures cascade.
+  failed=()
+  while IFS= read -r flow; do
+    (cd "$dir/screens" && maestro --device "$UDID" test "$flows/$flow.yaml" \
+      -e APP_ID="$APP_ID" -e LANG="$lang" -e CODE="$E2E_CODE" -e RUN="${GITHUB_RUN_ID:-local}${lang}" \
+      -e TALENT_EMAIL="$talent_email" -e TALENT_NAME="$talent_name" \
+      -e PRODUCER_EMAIL=studio@demo.on-set.app -e PASSWORD_VALUE="$E2E_PASSWORD" \
+      "${strings[@]}" \
+      --format junit --output "$dir/report-$flow.xml" \
+      --test-output-dir "$dir/maestro/$flow" --debug-output "$dir/debug/$flow") </dev/null
+    if [ $? -ne 0 ]; then
+      failed+=("$flow")
+      echo "::error::$flow failed in $lang"
+      echo "The screen $flow stopped on:"
+      maestro --device "$UDID" hierarchy 2>/dev/null </dev/null | python3 "$here/visible-text.py" || true
+    fi
+  done < <(sed -n '/flowsOrder:/,$p' "$flows/config.yaml" | sed -n 's/^ *- *//p')
 
   kill -INT "$video" 2>/dev/null; wait "$video" 2>/dev/null
-  if [ "$result" -ne 0 ]; then
+  if [ "${#failed[@]}" -gt 0 ]; then
     status=1
-    echo "::error::Flows failed in $lang"
-    # Each failed step, with what was on screen when it failed (from Maestro's debug output).
-    python3 "$here/failure-screens.py" "$dir/debug" "$dir/maestro" || true
-    maestro --device "$UDID" hierarchy 2>/dev/null | python3 "$here/visible-text.py" || true
+    echo "::error::Failed in $lang: ${failed[*]}"
+  else
+    echo "All flows passed in $lang."
   fi
   echo "::endgroup::"
 done
