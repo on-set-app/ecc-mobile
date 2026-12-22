@@ -1053,7 +1053,7 @@
       "summarySet": "مُضافة",
       "summaryNone": "غير مُضافة"
     },
-    "talentProfileTitle": "بروفايل الموهبة",
+    "talentProfileTitle": "ملف الموهبة",
     "shareTalentA11y": "مشاركة بروفايل {{name}}",
     "modelingKind": {
       "MODEL": "أي نوع",
@@ -1062,8 +1062,6 @@
       "FITNESS_MODEL": "لياقة / رياضة",
       "PARTS_MODEL": "أجزاء الجسم"
     },
-    "talentProfileTitle": "ملف الموهبة",
-    "shareTalentA11y": "مشاركة بروفايل {{name}}",
     "book": {
       "meet": "تعرّف على {{name}}.",
       "introVideo": "فيديو تعريفي",
@@ -2533,7 +2531,7 @@
     "producerLabel": "المنتج",
     "termsLabel": "شروط العقد",
     "payLabel": "الأجر",
-    "issuedAtLabel": "اتبعت",
+    "issuedAtLabel": "أُرسل",
     "acceptedAtLabel": "اتقبل",
     "completedAtLabel": "خلص",
     "noteFromProducer": "ملاحظة من المنتج",
@@ -3561,7 +3559,7 @@
       "itemBooked": "{{title}} · {{when}}",
       "uncheckedTitle": "ماقدرناش نراجع مواعيدك",
       "uncheckedBody": "مواعيد تصوير المشروع لسه ماتنشرتش، فمانقدرش نقارنها بمواعيدك.",
-      "clearBody": "مفيش تعارض مع أي حاجة في مواعيدك."
+      "clearBody": "لا يتعارض مع أي موعد في جدولك."
     }
   },
   "notifTiers": {
