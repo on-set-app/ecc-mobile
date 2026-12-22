@@ -88,6 +88,11 @@ export const ThreadParticipantPreview = z.object({
   // until the server sends it; the talent's thread menu needs it to block
   // the producer, and hides Block without it.
   profileId: z.string().optional(),
+  // B7, the producer's side only: the talent is a guardian-managed child's
+  // profile, and the guardian (who reads and writes this thread) is named.
+  // Optional: absent everywhere else.
+  guardianManaged: z.boolean().optional(),
+  guardianName: z.string().nullable().optional(),
 });
 export type ThreadParticipantPreview = z.infer<typeof ThreadParticipantPreview>;
 

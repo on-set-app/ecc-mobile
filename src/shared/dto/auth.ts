@@ -221,6 +221,10 @@ export const TokenPair = z.object({
     // refuses an unverified account nothing; the app offers the check once,
     // after a password sign-up (src/lib/post-auth.ts).
     emailVerified: z.boolean().optional(),
+    // B7: true on a guardian account (a parent or legal guardian who manages
+    // a child's profile) while the server's guardian switch is on; absent
+    // otherwise, so it disappears from the session when the switch goes off.
+    guardian: z.boolean().optional(),
   }),
   // True only when THIS call created the account: password/signup,
   // password/login, apple, google and password/reset send it. An Apple or
@@ -247,7 +251,9 @@ export type VerifyEmailResult = z.infer<typeof VerifyEmailResult>;
 // second referral seat; a TALENT with no redemption and no profile who sends
 // a referralCode takes the seat then), another
 // type is 409 ACCOUNT_TYPE_ALREADY_SET `params { type }`. GUARDIAN is 403
-// ACCOUNT_TYPE_UNAVAILABLE until the guardian flow opens. Talent only: the
+// ACCOUNT_TYPE_UNAVAILABLE `params { type: "GUARDIAN" }` while the server's
+// guardian switch is off (B7); with it on, the answer has `user.guardian:
+// true` and any referralCode is ignored. Talent only: the
 // referral refusals (REFERRAL_CODE_REQUIRED, REFERRAL_CODE_INVALID
 // `{ reason, pausedMessage? }`, EMAIL_NOT_ALLOWED) and the 429 limit, as
 // the old POST /auth/role answered them; a producer's code is ignored.

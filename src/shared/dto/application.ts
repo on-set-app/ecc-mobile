@@ -68,6 +68,8 @@ export const ApplicationTalentPreview = z.object({
   highlightSkills: z.array(z.string()),
   isMinor: z.boolean(),
   verifiedAt: z.string().datetime().nullable(),
+  // B7: a guardian-managed child's profile (switch on). Optional.
+  guardianManaged: z.boolean().optional(),
 });
 export type ApplicationTalentPreview = z.infer<typeof ApplicationTalentPreview>;
 

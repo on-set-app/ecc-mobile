@@ -847,9 +847,8 @@ export const RoleAgeGroupValues = ['ADULT', 'KID'] as const;
 export type RoleAgeGroup = (typeof RoleAgeGroupValues)[number];
 
 /**
- * KID is in the database and is deliberately NOT writable through any input
- * schema until kid accounts ship (Phase 10). A casting call for minors that
- * nothing downstream is built to protect is worse than none.
+ * KID ("guardian-managed minors only") is writable only while the server's
+ * guardian switch is on (B7); the app offers it only then.
  */
 export const RoleAgeGroups = {
   ADULT: 'ADULT',

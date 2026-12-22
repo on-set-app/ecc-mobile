@@ -32,6 +32,7 @@ import { EgyptGovernorates } from '../taxonomy/egypt';
 import { FEAR_CHIPS, LOOK_CHANGE_CHIPS } from '../taxonomy/attributes';
 import { NOT_OPEN_TO_CHIPS } from '../taxonomy/profile';
 import { TalentCategoryField } from './category';
+import { GuardianConsentStatusValues } from './guardian';
 import { MediaAssetView } from './media';
 import { SafeNameField } from './name';
 
@@ -657,6 +658,9 @@ export const TalentSearchRow = z.object({
   // Talent profile phase (B4): ready per tab, the talent's tabs only.
   // Optional: older servers don't send it.
   tabReady: TabReadyMap.optional(),
+  // B7: a guardian-managed child's profile (switch on). Never the guardian's
+  // name on this side. Optional: absent everywhere else.
+  guardianManaged: z.boolean().optional(),
 });
 export type TalentSearchRow = z.infer<typeof TalentSearchRow>;
 
@@ -832,5 +836,11 @@ export const TalentPublicView = z.object({
   tabReady: TabReadyMap.optional(),
   // B5, producer viewers only: whether this producer saved the talent.
   saved: z.boolean().optional(),
+  // B7, guardian-managed profiles (switch on). Every audience gets
+  // `guardianManaged`; only the owner (the guardian) gets the guardian's
+  // name and the consent status. Optional: older servers send none.
+  guardianManaged: z.boolean().optional(),
+  guardianName: z.string().nullable().optional(),
+  guardianConsentStatus: z.enum(GuardianConsentStatusValues).optional(),
 });
 export type TalentPublicView = z.infer<typeof TalentPublicView>;
