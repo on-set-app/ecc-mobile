@@ -34,3 +34,6 @@ Full talent preview + cover note for a single application; the producer drives t
 
 ## Notes
 - Reject is one tap with no confirmation — only booking gets a confirm sheet (fat-finger guard on the gold CTA).
+
+## Guardian-managed minors (B7)
+- While the guardian switch is on, a guardian-managed child leads the age line with "Guardian-managed" instead of the danger "Minor". The applicants board's rows do the same (see [project-detail](project-detail.md)). Off, the "Minor" warning shows as before.

@@ -28,3 +28,6 @@ Three-step wizard that creates the talent profile with the essentials (bio, extr
 - Defaults not asked in the wizard: `languages: ['Arabic']`, `dialects: ['EGYPTIAN']` (dialects still editable in step 2); editable later in profile-edit.
 - DOB stored as `YYYY-MM-DD` (sliced from the DateField ISO value); payload sends `dob` as `<date>T00:00:00.000Z`. The picker's maxDate makes the underage check a UI invariant.
 - Unlike the producer wizard, a 409 here just shows a toast — no auto-recovery to `(tabs)`.
+
+## Guardian-managed minors (B7)
+- A guardian account never sees this wizard while the guardian switch is on: the root gate sends it to [guardian-setup](guardian-setup.md). If the first step's create still answers 409 `GUARDIAN_SETUP_REQUIRED`, the app re-reads the switches and goes there.

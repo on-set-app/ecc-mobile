@@ -33,3 +33,6 @@ Read view + DRAFT re-entry hub for one project: status banners, draft completion
 - Draft completion = identity (always true) + logistics (both shoot dates set) + roles (≥1). Submit gating is client-side pre-emption; server still enforces.
 - Dates render from the raw `YYYY-MM-DD` slice at UTC to avoid timezone drift (documented in-file).
 - Identity checklist row is intentionally disabled — identity re-edit was deferred.
+
+## Guardian-managed minors (B7)
+- While the guardian switch is on, an applicant row for a guardian-managed child leads its meta line with "Guardian-managed" instead of the danger "Minor" warning.

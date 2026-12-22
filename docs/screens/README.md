@@ -60,6 +60,7 @@ flowchart TD
 | [auth-signin-signup](auth-signin-signup.md) | `/auth/*`, `/verify-email` | signed-out (name step, Verify email: new account) |
 | [entry-role-select](entry-role-select.md) | `/role` | new account (type not chosen) |
 | [wizard-talent-onboarding](wizard-talent-onboarding.md) | `/talent-onboarding` | new talent |
+| [guardian-setup](guardian-setup.md) | `/guardian-setup` | new guardian account (switch on only) |
 | [wizard-producer-onboarding](wizard-producer-onboarding.md) | `/producer-onboarding` | new producer |
 
 ### Tabs
@@ -106,6 +107,15 @@ flowchart TD
 | [profile-field-editors](profile-field-editors.md) | `/profile-playing-age`, `/profile-training`, `/profile-brands`, `/profile-not-open-to`, `/profile-measurements`, `/profile-intro-video` | talent |
 | [edit-producer-profile](edit-producer-profile.md) | `/producer-profile-edit` | producer |
 | [verify-producer](verify-producer.md) | `/verify-producer` | producer |
+
+## Guardian-managed minors: the switch
+
+Everything for guardian-managed minors (B7) is **off** until the safety and legal check is done, and the server decides when it opens.
+
+- The app reads `GET /v1/public/features` → `{ guardianMinors }` at launch and on sign-in (an answer under 60 s old is reused). Until a clear `true` arrives, and after any failed read, the switch is off (`src/lib/public-features.ts`, `src/store/public-features.ts`).
+- Off, the app behaves exactly as before: "Parent / guardian" stays "Coming soon" and is never sent, the guardian setup screen sends nothing, the Guardian-managed marks never draw (even if a payload carries them), and the role editor asks nothing new and saves ADULT. `src/lib/guardian-minors.test.ts` proves it.
+- On: Choose your account offers Parent / guardian; a guardian account sets up its child at [guardian-setup](guardian-setup.md); the child's profile, search card, applicant rows and the producer's thread carry "Guardian-managed" (the thread adds "via" the guardian's name, the only place a producer reads it); the role editor offers "Guardian-managed minors only".
+- A 403 `ACCOUNT_TYPE_UNAVAILABLE` turns the switch off on this device at once and re-reads it.
 
 ## Shared surfaces (not routes, but user-visible)
 

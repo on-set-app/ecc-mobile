@@ -45,3 +45,6 @@ The producer layout never renders bloodType, maritalStatus, educationLevel or al
 - Profile-phase fields (all optional on the read side, shared schemas in `src/shared/dto/talent.ts`): `playingAgeMin/Max`, `training`, `notOpenTo`, `recentBrands`, `chestCm/waistCm/hipsCm`, `availabilityStatus`, `busyUntil`, `readiness`, `sectionsSavedAt`, `tabReady`, `saved`; media `isIntro` and the `NATURAL` shot type. `availabilityStatus` being present is how the app knows the server has the profile phase (`knowsProfilePhase`).
 - Intro video: `setIntroVideo` / `clearIntroVideo` (`POST`/`DELETE /media/:id/intro`, 200 with the asset); shot labels: `relabelMedia` (`PATCH /media/:id`). A full photo slot answers 409 `MEDIA_SLOT_FULL {shotType, max}`, from the upload URL request too, before any upload.
 - Writes use `CreateTalentProfileInput` / `UpdateTalentProfileInput`, refined schemas built from the unrefined `TalentProfileFields` (use that one for `.shape`, `.pick`, `.extend`, `.partial`).
+
+## Guardian-managed minors (B7)
+- While the guardian switch is on, a guardian-managed child's profile carries the "Guardian-managed" mark under the name. A producer never reads the guardian's name here.

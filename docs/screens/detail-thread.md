@@ -36,3 +36,7 @@
 - "Is this my bubble?" uses a display-name heuristic (`fromDisplayName !== counterparty.displayName`) — acknowledged edge case for identical names.
 - Poll detects SYSTEM messages starting `booking.` and refetches the thread so a fresh offer becomes an interactive card without reopening.
 - Only arriving bubbles animate (spring slide/scale); initial history renders static.
+
+## Guardian-managed minors (B7)
+- While the guardian switch is on, the producer's context bar adds "Guardian-managed · via {guardian}" when the other side is a guardian-managed child: the producer is writing to the guardian. This is the one place a producer reads the guardian's name.
+- An offer refused for who the role is for (`BOOKING_NOT_ALLOWED` with `ROLE_FOR_MINORS` / `ROLE_FOR_ADULTS`) or for missing guardian consent (`TALENT_MINOR_CONSENT_REQUIRED`) says so calmly.

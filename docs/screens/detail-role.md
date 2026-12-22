@@ -34,3 +34,6 @@ Layout from the RoleDetail board (UI pass). The navigation bar is hidden; the ed
 - Submit apply: `POST /roles/:id/applications` (`applyToRole`) → toast → `router.replace('/my-applications')`. `PRODUCER_BLOCKED` → error toast with a "Blocked accounts" action; `ROLE_NOT_OPEN` closes the sheet and re-reads.
 - Withdraw: confirm sheet → `withdrawApplication` → back to the applications list.
 - Back → `safeBack` to `/(tabs)/explore`.
+
+## Guardian-managed minors (B7)
+- Apply refused with `APPLICATION_NOT_ALLOWED` says who the role is for when the server gives the reason (`ROLE_FOR_MINORS`: only guardian-managed minors, through their guardian; `ROLE_FOR_ADULTS`: adults 18+); any other reason keeps the old line. `TALENT_MINOR_CONSENT_REQUIRED` says the guardian's consent is needed first.
