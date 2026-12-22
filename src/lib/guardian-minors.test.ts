@@ -85,7 +85,7 @@ describe('with the guardian switch off, nothing new renders or is called', () =>
     expect(showsGuardianMark(childProfile, OFF)).toBe(false);
     expect(counterpartyGuardianName(childProfile, OFF)).toBeNull();
     // A minor applicant keeps the "Minor" warning it had before.
-    expect(applicantMarks(childProfile, OFF)).toEqual({ minorWarning: true, guardianMark: false });
+    expect(applicantMarks(childProfile, 'KID', OFF)).toEqual({ minorWarning: true, guardianMark: false });
   });
 });
 
@@ -116,10 +116,23 @@ describe('with the guardian switch on', () => {
     expect(counterpartyGuardianName({ guardianName: 'Mona' }, ON)).toBeNull();
   });
 
-  it('marks a guardian-managed applicant calmly instead of the "Minor" warning', () => {
-    expect(applicantMarks(childProfile, ON)).toEqual({ minorWarning: false, guardianMark: true });
-    expect(applicantMarks({ isMinor: true }, ON)).toEqual({ minorWarning: true, guardianMark: false });
-    expect(applicantMarks({ isMinor: false, ageYears: 30 }, ON)).toEqual({ minorWarning: false, guardianMark: false });
+  it('marks a guardian-managed applicant calmly instead of the "Minor" warning on a role for minors', () => {
+    expect(applicantMarks(childProfile, 'KID', ON)).toEqual({ minorWarning: false, guardianMark: true });
+  });
+
+  it('keeps the "Minor" warning beside the mark on an adult role, or a role not known yet', () => {
+    expect(applicantMarks(childProfile, 'ADULT', ON)).toEqual({ minorWarning: true, guardianMark: true });
+    expect(applicantMarks(childProfile, null, ON)).toEqual({ minorWarning: true, guardianMark: true });
+    expect(applicantMarks(childProfile, undefined, ON)).toEqual({ minorWarning: true, guardianMark: true });
+  });
+
+  it('keeps the warning for any other minor, and marks no adult', () => {
+    expect(applicantMarks({ isMinor: true }, 'KID', ON)).toEqual({ minorWarning: true, guardianMark: false });
+    expect(applicantMarks({ isMinor: true }, 'ADULT', ON)).toEqual({ minorWarning: true, guardianMark: false });
+    expect(applicantMarks({ isMinor: false, ageYears: 30 }, 'ADULT', ON)).toEqual({
+      minorWarning: false,
+      guardianMark: false,
+    });
   });
 
   it('offers Adults 18+ and Guardian-managed minors only', () => {

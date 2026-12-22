@@ -92,15 +92,18 @@ export function counterpartyGuardianName(
 
 /**
  * An applicant row's marks. A guardian-managed child carries the calm
- * "Guardian-managed" mark instead of the "Minor" warning (it could only
- * apply to a role for minors); any other minor keeps the warning.
+ * "Guardian-managed" mark. It stands in for the "Minor" warning only on a
+ * role for minors (`ageGroup` KID); on an adult role, or a role not known
+ * yet, the warning stays beside it. Any other minor keeps the warning.
  */
 export function applicantMarks(
   talent: { readonly isMinor?: boolean; readonly ageYears?: number | null; readonly guardianManaged?: boolean },
+  roleAgeGroup: RoleAgeGroup | null | undefined,
   guardianMinors: boolean,
 ): { readonly minorWarning: boolean; readonly guardianMark: boolean } {
   const guardianMark = showsGuardianMark(talent, guardianMinors);
-  return { minorWarning: !guardianMark && isMinorApplicant(talent), guardianMark };
+  const calmOnly = guardianMark && roleAgeGroup === RoleAgeGroups.KID;
+  return { minorWarning: !calmOnly && isMinorApplicant(talent), guardianMark };
 }
 
 /**

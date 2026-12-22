@@ -493,7 +493,7 @@ function ProducerApplicationDetailScreen() {
     );
   }
   const { talent } = app;
-  const marks = applicantMarks(talent, guardianMinors);
+  const marks = applicantMarks(talent, context?.role.ageGroup, guardianMinors);
 
   const castingOpen = projectAcceptsCastingActions(context?.project ?? null);
   const roleHint = context ? applicantRoleHint(talent, context.role) : null;
@@ -705,7 +705,8 @@ function ProducerApplicationDetailScreen() {
             </View>
             <Text variant="subhead" tone="secondary">
               {/* Q1 (P-27): a minor is flagged where the age is read; B7
-                  (switch on): a guardian-managed child, calmly. */}
+                  (switch on): a guardian-managed child, calmly on a role
+                  for minors, beside the warning on any other role. */}
               {marks.minorWarning ? (
                 <Text variant="subhead" tone="danger">
                   {`${t('applications.minor', { defaultValue: 'Minor' })} · `}

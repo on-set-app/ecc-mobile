@@ -732,9 +732,10 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     const hint: ApplicantRoleHint | null = role ? applicantRoleHint(talent, role) : null;
     // Q1 (P-27): a minor in an adult role's inbox leads the meta line in the
     // danger tone; an age outside the role's range is advisory, plain words.
-    // B7 (switch on): a guardian-managed child leads it calmly instead.
+    // B7 (switch on): a guardian-managed child leads it calmly instead on a
+    // role for minors; on any other role the warning stays beside the mark.
     const outsideAge = hint?.ageFit === 'below' || hint?.ageFit === 'above';
-    const marks = applicantMarks(talent, guardianMinors);
+    const marks = applicantMarks(talent, role?.ageGroup, guardianMinors);
     const warnings = marks.minorWarning ? [t('applications.minor')] : [];
     const meta = metaLine([
       marks.guardianMark ? t('guardian.mark') : null,

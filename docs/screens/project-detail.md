@@ -35,4 +35,4 @@ Read view + DRAFT re-entry hub for one project: status banners, draft completion
 - Identity checklist row is intentionally disabled — identity re-edit was deferred.
 
 ## Guardian-managed minors (B7)
-- While the guardian switch is on, an applicant row for a guardian-managed child leads its meta line with "Guardian-managed" instead of the danger "Minor" warning.
+- While the guardian switch is on, an applicant row for a guardian-managed child leads its meta line with "Guardian-managed". On a role for guardian-managed minors that replaces the danger "Minor" warning; on any other role the warning stays beside it.
