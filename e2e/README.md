@@ -36,8 +36,8 @@ touches production.
 | Flow | What it checks |
 |---|---|
 | 01-welcome | The three welcome slides, then Get started opens Create account |
-| 02-sign-up | A new talent: Create account → Choose your account → Verify your email (code) → profile wizard |
-| 03-sign-up-existing-email | Create account with a taken address: the error, then Sign in with this email |
+| 02-sign-up | A new talent: Create account (with the consent tick) → Choose your account → Verify your email (code) → the talent setup's first step |
+| 03-sign-up-existing-email | Create account with a taken address: the one error under Email, then "Already have an account? Sign in" |
 | 04-reset-password | The seeded talent sets a password with a reset code and lands on Today |
 | 05-talent-signs-in-and-applies | That talent signs in, finds the seeded extras role and applies with both ticks |
 | 06-producer-reviews-and-offers | The seeded producer (reset code) opens the project, shortlists the applicant and sends an offer |
@@ -56,14 +56,15 @@ The flows select by the app's own copy:
 - So one flow serves both languages, and a copy change moves the test with it.
 - A renamed or removed key fails the run at the start, with the key's name.
 
-Two fields have no text to select by, so they carry a `testID`:
+Three controls have no text of their own to select by, so they carry a `testID`:
 
 | testID | Field |
 |---|---|
 | `auth-code-input` | The 6-digit code field (`src/screens/auth/CodeInput.tsx`) |
 | `signup-full-name` | Full name on Create account (`app/auth/signup.tsx`) |
+| `signup-consent` | The consent tick's box on Create account (`src/components/ConsentCheckbox.tsx`); its sentence holds the Terms and Privacy links |
 
-Keep both IDs when redesigning those screens.
+Keep these IDs when redesigning those screens.
 
 ## Running it on a Mac
 

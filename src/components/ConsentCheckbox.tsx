@@ -55,6 +55,8 @@ export function ConsentCheckbox({ checked, onToggle, sentence, onOpen, error, er
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[1] }}>
         <Pressable
           onPress={toggle}
+          // E2E (e2e/flows): the box's name is the whole sentence, which its text shares.
+          testID="signup-consent"
           accessibilityRole="checkbox"
           accessibilityLabel={consentPlainSentence(sentence)}
           accessibilityState={{ checked }}

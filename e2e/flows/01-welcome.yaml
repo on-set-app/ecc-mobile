@@ -19,6 +19,7 @@ name: 01-welcome
 - takeScreenshot: ${LANG}-01-welcome-slide-3
 - tapOn: "${GET_STARTED}"
 - extendedWaitUntil:
-    visible: "${ADULT_TICK}"
+    visible:
+      id: signup-full-name
     timeout: 15000
 - takeScreenshot: ${LANG}-01-create-account

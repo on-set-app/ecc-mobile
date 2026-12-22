@@ -1,5 +1,5 @@
-# A new talent: Create account (name, email, password, both ticks) → Choose your account →
-# Verify your email with the 6-digit code → the profile wizard's first step.
+# A new talent: Create account (name, email, password, the consent tick) → Choose your account →
+# Verify your email with the 6-digit code → the talent setup's first step (basics).
 appId: ${APP_ID}
 name: 02-sign-up
 ---
@@ -9,29 +9,29 @@ name: 02-sign-up
     timeout: 60000
 - tapOn: "${SKIP_A11Y}"
 - extendedWaitUntil:
-    visible: "${ADULT_TICK}"
+    visible:
+      id: signup-full-name
     timeout: 15000
 - tapOn:
     id: signup-full-name
 - inputText: E2E Talent
 - tapOn: "${EMAIL_PH}"
 - inputText: new-${RUN}@demo.on-set.app
-- tapOn:
-    text: "${PASSWORD}"
-    index: 1
+- tapOn: "${PASSWORD_PH}"
 - inputText: ${PASSWORD_VALUE}
 - hideKeyboard
+# The one consent tick: the box by its id (its sentence's Terms and Privacy words are links).
 - scrollUntilVisible:
-    element: "${ADULT_TICK}"
+    element:
+      id: signup-consent
     direction: DOWN
 - tapOn:
-    text: "${TERMS_LEAD}.*"
-    index: 0
-- tapOn: "${ADULT_TICK}"
+    id: signup-consent
 - takeScreenshot: ${LANG}-02-create-account-filled
 - tapOn:
-    text: "${CREATE_ACCOUNT}"
-    below: "${ADULT_TICK}"
+    text: "${CONTINUE}"
+    below:
+      id: signup-consent
 - extendedWaitUntil:
     visible: "${ACCOUNT_TYPE_TITLE}"
     timeout: 20000
@@ -47,6 +47,6 @@ name: 02-sign-up
 - takeScreenshot: ${LANG}-02-verify-email
 - tapOn: "${VERIFY}"
 - extendedWaitUntil:
-    visible: "${FUNNEL_CATS_TITLE}"
+    visible: "${SETUP_BASICS_TITLE}"
     timeout: 20000
-- takeScreenshot: ${LANG}-02-profile-wizard
+- takeScreenshot: ${LANG}-02-talent-setup

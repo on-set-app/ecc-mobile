@@ -1,5 +1,5 @@
-# Create account with an address that already has an account: the error under Email, then
-# "Sign in with this email" opens Sign in.
+# Create account with an address that already has an account: the one error under Email, then
+# "Already have an account? Sign in" opens Sign in.
 appId: ${APP_ID}
 name: 03-sign-up-existing-email
 ---
@@ -9,35 +9,38 @@ name: 03-sign-up-existing-email
     timeout: 60000
 - tapOn: "${SKIP_A11Y}"
 - extendedWaitUntil:
-    visible: "${ADULT_TICK}"
+    visible:
+      id: signup-full-name
     timeout: 15000
 - tapOn:
     id: signup-full-name
 - inputText: E2E Existing
 - tapOn: "${EMAIL_PH}"
 - inputText: ${TALENT_EMAIL}
-- tapOn:
-    text: "${PASSWORD}"
-    index: 1
+- tapOn: "${PASSWORD_PH}"
 - inputText: ${PASSWORD_VALUE}
 - hideKeyboard
+# The one consent tick: the box by its id (its sentence's Terms and Privacy words are links).
 - scrollUntilVisible:
-    element: "${ADULT_TICK}"
+    element:
+      id: signup-consent
     direction: DOWN
 - tapOn:
-    text: "${TERMS_LEAD}.*"
-    index: 0
-- tapOn: "${ADULT_TICK}"
+    id: signup-consent
 - tapOn:
-    text: "${CREATE_ACCOUNT}"
-    below: "${ADULT_TICK}"
+    text: "${CONTINUE}"
+    below:
+      id: signup-consent
 - scrollUntilVisible:
     element: "${EMAIL_IN_USE}"
     direction: UP
     timeout: 20000
 - takeScreenshot: ${LANG}-03-email-in-use
-- tapOn: "${SIGN_IN_INSTEAD}"
+- scrollUntilVisible:
+    element: "${HAVE_ACCOUNT} ${SIGN_IN}"
+    direction: DOWN
+- tapOn: "${HAVE_ACCOUNT} ${SIGN_IN}"
 - extendedWaitUntil:
     visible: "${SIGN_IN_LEAD}"
     timeout: 15000
-- takeScreenshot: ${LANG}-03-sign-in-prefilled
+- takeScreenshot: ${LANG}-03-sign-in

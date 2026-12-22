@@ -13,9 +13,7 @@ name: 05-talent-signs-in-and-applies
     timeout: 15000
 - tapOn: "${EMAIL_PH}"
 - inputText: ${TALENT_EMAIL}
-- tapOn:
-    text: "${PASSWORD}"
-    index: 1
+- tapOn: "${PASSWORD_PH}"
 - inputText: ${PASSWORD_VALUE}
 - takeScreenshot: ${LANG}-05-sign-in
 - tapOn:
