@@ -4071,7 +4071,7 @@
     "editors": {
       "clearHint": "Tap a chosen answer again to clear it.",
       "look": {
-        "title": "Nationality & facial hair",
+        "title": "Nationality & look",
         "intro": "Producers and admins see your nationality. It never shows on a public link.",
         "nationality": "Nationality",
         "nationalityNone": "Not set",
@@ -4082,7 +4082,7 @@
         "facialHair": "Facial hair"
       },
       "work": {
-        "title": "Remote work & schedule",
+        "title": "Work preferences",
         "intro": "Shown under Availability & travel on your profile.",
         "remoteWork": "Remote work",
         "remoteYes": "Available for remote work",
