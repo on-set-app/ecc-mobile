@@ -1,9 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
 
-import { ListGroup, ListRow, Stack, Text } from '@/src/design/components';
-import { space } from '@/src/design/tokens';
-import { verificationStateMeta } from '@/src/design/verification-state';
+import { ListGroup, ListRow, Notice, Stack, Surface, Tag, Text } from '@/src/design/components';
+import { verificationStateTagTone, verificationStateMeta } from '@/src/design/verification-state';
 import { formatDayYear } from '@/src/lib/date-format';
 import {
   IDENTITY_REQUIREMENT_ID,
@@ -29,6 +27,11 @@ import { VerificationStateIcon } from './VerificationStateIcon';
 // is tappable only when it has an action; the action is named in words at
 // its trailing edge, and read out with the row.
 //
+// The account's state is the design's verification card: the state as a
+// tag, the headline, what it means, and the renewal prompt inside it. A note
+// the app cannot act on (update the app, contact support) is the closing
+// amber note.
+//
 // The model — which rows, which action — is src/lib/producer-verification.
 // =============================================================================
 
@@ -48,10 +51,12 @@ export function ProducerChecklist({ checklist, lang, onAction, identityResumable
   const { t } = useTranslation();
   const { state, expiresAt, renewal } = checklist;
   const expiry = expiresAt ? formatDayYear(expiresAt, lang) : null;
+  // The tag carries the state; the headline says what it is about, or how
+  // long an approval lasts.
   const headline =
     state === 'approved' && expiry
       ? t('verification.status.approvedUntil', { date: expiry })
-      : t(verificationStateMeta(state).labelKey);
+      : t('verification.status.cardTitle');
   const meaning =
     state === 'expired' && expiry
       ? t('verification.status.summary.expiredOn', { date: expiry })
@@ -81,49 +86,36 @@ export function ProducerChecklist({ checklist, lang, onAction, identityResumable
 
   return (
     <>
-      <Stack gap={2}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-          <VerificationStateIcon state={state} playOnSuccess />
-          <Text variant="title3" accessibilityRole="header" style={{ flexShrink: 1 }}>
+      <Surface padding={4}>
+        <Stack gap={2}>
+          <Tag label={t(verificationStateMeta(state).labelKey)} tone={verificationStateTagTone(state)} alignSelf="flex-start" />
+          <Text variant="headline" accessibilityRole="header">
             {headline}
           </Text>
-        </View>
-        <Text variant="callout" tone="secondary">
-          {meaning}
-        </Text>
-      </Stack>
-
-      {renewal === 'due' && expiry ? (
-        <Stack gap={1}>
-          <Text variant="headline" accessibilityRole="header">
-            {t('verification.status.renewal.title')}
-          </Text>
           <Text variant="subhead" tone="secondary">
-            {t('verification.status.renewal.body', { date: expiry })}
+            {meaning}
           </Text>
+          {renewal === 'due' && expiry ? (
+            <Stack gap={1} style={{ paddingTop: 4 }}>
+              <Text variant="label" accessibilityRole="header">
+                {t('verification.status.renewal.title')}
+              </Text>
+              <Text variant="subhead" tone="secondary">
+                {t('verification.status.renewal.body', { date: expiry })}
+              </Text>
+            </Stack>
+          ) : null}
+          {/* Renewals sent and waiting: nothing to prompt for. */}
+          {renewal === 'inReview' ? (
+            <Text variant="subhead" tone="secondary">
+              {t('verification.status.inReviewNote')}
+            </Text>
+          ) : null}
         </Stack>
-      ) : null}
-      {/* Renewals sent and waiting: nothing to prompt for. */}
-      {renewal === 'inReview' ? (
-        <Text variant="subhead" tone="secondary">
-          {t('verification.status.inReviewNote')}
-        </Text>
-      ) : null}
+      </Surface>
 
       {section('required', checklist.required)}
       {section('optional', checklist.optional, optionalNote)}
-
-      {checklist.updateNeeded ? (
-        <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-          {t('verification.status.updateNeeded')}
-        </Text>
-      ) : null}
-      {/* The server still asks for something this account can't file, and nothing here can move it on. */}
-      {checklist.contactSupport ? (
-        <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-          {t('verification.status.contactSupport')}
-        </Text>
-      ) : null}
 
       {checklist.earlier.length > 0 ? (
         <ListGroup header={t('verification.status.sections.earlier')}>
@@ -131,6 +123,13 @@ export function ProducerChecklist({ checklist, lang, onAction, identityResumable
             <VerificationCheckRow key={row.id} row={row} lang={lang} />
           ))}
         </ListGroup>
+      ) : null}
+
+      {/* The server still asks for something this app can't show or file: one note says what to do. */}
+      {checklist.updateNeeded || checklist.contactSupport ? (
+        <Notice
+          message={t(checklist.updateNeeded ? 'verification.status.updateNeeded' : 'verification.status.contactSupport')}
+        />
       ) : null}
     </>
   );

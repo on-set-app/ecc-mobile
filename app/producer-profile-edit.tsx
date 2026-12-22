@@ -1,25 +1,15 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  View,
-  type ScrollViewInstance,
-} from 'react-native';
+import { View, type ScrollViewInstance } from 'react-native';
 
 import {
   Button,
   FormMessage,
   Input,
-  KeyboardAvoider,
-  KeyboardScrollView,
-  SheetHeader,
   Stack,
-  Text,
   useToast,
 } from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -94,11 +84,11 @@ import {
   PortfolioLinksInputs,
   ProducerPhoneRow,
 } from '@/src/screens/producer/ProducerPresenceFields';
+import { SettingsPage, SettingsPageState } from '@/src/screens/settings/SettingsPage';
 
 // =============================================================================
-// Company profile (R-26) — a form sheet: Cancel leading, Save trailing in
-// the sheet header (modal grammar), every field flat on the canvas in one
-// column. UI/UX step 4b order: who the company is first, as talent read it
+// Company profile (R-26) — the design's pushed page: the round Back, every
+// field flat on the canvas in one column, then the one gold Save. UI/UX step 4b order: who the company is first, as talent read it
 // (logo, name, type, website), then the contact person, the year founded,
 // the location, and the about and social links. The logo changes here too; it saves on its own as soon as it
 // uploads, like the talent gallery.
@@ -174,7 +164,6 @@ const COMPANY_NAME_MIN = 2;
 function ProducerProfileEditScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme(lang);
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);
@@ -390,35 +379,22 @@ function ProducerProfileEditScreen() {
     }
   };
 
-  const cancelAction = { label: t('common.cancel'), onPress: () => safeBack(router, '/(tabs)') };
+  // The design's Company profile: a pushed page with the round Back, the
+  // fields, then the one gold Save under them.
+  const onBack = () => safeBack(router, '/(tabs)');
 
-  if (loading) {
+  if (loading || loadError || !form) {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <SheetHeader title={t('profile.producer.companyProfile')} leftAction={cancelAction} />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.text.secondary} />
-        </View>
-      </View>
-    );
-  }
-
-  if (loadError || !form) {
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <SheetHeader title={t('profile.producer.companyProfile')} leftAction={cancelAction} />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[4] }}>
-          <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="headline" align="center">
-              {t('profile.errors.title')}
-            </Text>
-            <Text variant="callout" tone="secondary" align="center">
-              {loadError}
-            </Text>
-            <Button label={t('common.back')} variant="secondary" size="md" onPress={() => safeBack(router, '/(tabs)')} />
-          </Stack>
-        </View>
-      </View>
+      <SettingsPage
+        title={t('profile.producer.companyProfile')}
+        onBack={onBack}
+        state={
+          <SettingsPageState
+            title={loading ? undefined : t('profile.errors.title')}
+            message={loading ? null : (loadError ?? '')}
+          />
+        }
+      />
     );
   }
 
@@ -431,182 +407,176 @@ function ProducerProfileEditScreen() {
     : t('producerWizard.identity.companyName');
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* Save stays tappable while not saving — onSave marks the reasons under their fields. */}
-      <SheetHeader
-        title={t('profile.producer.companyProfile')}
-        leftAction={cancelAction}
-        rightAction={{
-          label: t('profile.saveShort'),
-          emphasized: true,
-          disabled: saving,
-          onPress: () => void onSave(),
-        }}
-      />
-      <KeyboardAvoider>
-        <KeyboardScrollView
-          ref={scrollRef}
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={{ paddingHorizontal: space[4], paddingTop: space[4], paddingBottom: space[16] }}
-          keyboardShouldPersistTaps="handled"
-        >
-          <Stack gap={6}>
-            {/* A refusal tied to no field, under the Save it answers. */}
-            <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
-            {/* The Account tab re-reads the profile on focus, so the new
-                logo shows there as soon as this sheet closes. */}
-            <ProducerLogoRow name={form.companyName} logoUrl={logoUrl} onChanged={(updated) => setLogoUrl(updated.logoUrl)} />
+    <SettingsPage title={t('profile.producer.companyProfile')} onBack={onBack} scrollRef={scrollRef}>
+      <Stack gap={6}>
+        {/* The Account tab re-reads the profile on focus, so the new
+            logo shows there as soon as this page closes. */}
+        <ProducerLogoRow name={form.companyName} logoUrl={logoUrl} onChanged={(updated) => setLogoUrl(updated.logoUrl)} />
 
-            <Stack gap={4}>
-              <Input
-                label={nameLabel}
-                value={form.companyName}
-                onChangeText={(v) => setForm((p) => (p ? { ...p, companyName: v } : p))}
-                ref={formErrors.inputRef('companyName')}
-                onBlur={() => formErrors.blur('companyName')}
-                error={formErrors.errorFor('companyName')}
-                maxLength={120}
-                autoCapitalize="words"
-              />
-              {/* What kind of company: the type sits under the name, as
-                  talent read it on the company page. */}
-              {mode === 'current' ? (
-                <AccountGroupAndType
-                  taxonomy={taxonomy}
-                  lang={lang}
-                  group={form.group}
-                  originalGroup={original?.group ?? form.group}
-                  accountTypeKey={form.accountTypeKey}
-                  verified={verified}
-                  onGroup={pickGroup}
-                  onType={(accountTypeKey) => update({ accountTypeKey })}
-                  formErrors={formErrors}
-                />
-              ) : (
-                <LegacyGroupPicker
-                  entityType={entityType}
-                  companyType={form.companyType}
-                  onPick={(ct) =>
-                    update({ companyType: ct, group: producerAccountGroupForCompanyType(ct) })
-                  }
-                />
-              )}
-              <Input
-                label={t('producerWizard.presence.website')}
-                value={form.website}
-                onChangeText={(v) => setForm((p) => (p ? { ...p, website: v } : p))}
-                ref={formErrors.inputRef('website')}
-                onBlur={() => formErrors.blur('website')}
-                error={formErrors.errorFor('website')}
-                placeholder={t('producerWizard.presence.websitePlaceholder')}
-                autoCapitalize="none"
-                keyboardType="url"
-              />
-            </Stack>
+        <Stack gap={4}>
+          <Input
+            label={nameLabel}
+            value={form.companyName}
+            onChangeText={(v) => setForm((p) => (p ? { ...p, companyName: v } : p))}
+            ref={formErrors.inputRef('companyName')}
+            onBlur={() => formErrors.blur('companyName')}
+            error={formErrors.errorFor('companyName')}
+            maxLength={120}
+            autoCapitalize="words"
+          />
+          {/* What kind of company: the type sits under the name, as
+              talent read it on the company page. */}
+          {mode === 'current' ? (
+            <AccountGroupAndType
+              taxonomy={taxonomy}
+              lang={lang}
+              group={form.group}
+              originalGroup={original?.group ?? form.group}
+              accountTypeKey={form.accountTypeKey}
+              verified={verified}
+              onGroup={pickGroup}
+              onType={(accountTypeKey) => update({ accountTypeKey })}
+              formErrors={formErrors}
+            />
+          ) : (
+            <LegacyGroupPicker
+              entityType={entityType}
+              companyType={form.companyType}
+              onPick={(ct) =>
+                update({ companyType: ct, group: producerAccountGroupForCompanyType(ct) })
+              }
+            />
+          )}
+          <Input
+            label={t('producerWizard.presence.website')}
+            value={form.website}
+            onChangeText={(v) => setForm((p) => (p ? { ...p, website: v } : p))}
+            ref={formErrors.inputRef('website')}
+            onBlur={() => formErrors.blur('website')}
+            error={formErrors.errorFor('website')}
+            placeholder={t('producerWizard.presence.websitePlaceholder')}
+            autoCapitalize="none"
+            keyboardType="url"
+          />
+        </Stack>
 
-            <Stack gap={4}>
-              {contactPerson ? (
-                <ContactPersonInputs
-                  contactName={form.contactName}
-                  jobTitle={form.jobTitle}
-                  onChange={update}
-                  formErrors={formErrors}
-                />
-              ) : null}
-              <Input
-                label={t('profile.producer.foundedYearLabel')}
-                value={form.foundedYear}
-                onChangeText={(v) =>
-                  setForm((p) =>
-                    p ? { ...p, foundedYear: numericInput(v, 4) } : p,
-                  )
-                }
-                keyboardType="numeric"
-                ref={formErrors.inputRef('foundedYear')}
-                onBlur={() => formErrors.blur('foundedYear')}
-                error={formErrors.errorFor('foundedYear')}
-                placeholder={t('profile.producer.foundedYearPlaceholder')}
-                helper={t('profile.producer.foundedYearHelper')}
-              />
-            </Stack>
+        <Stack gap={4}>
+          {contactPerson ? (
+            <ContactPersonInputs
+              contactName={form.contactName}
+              jobTitle={form.jobTitle}
+              onChange={update}
+              formErrors={formErrors}
+            />
+          ) : null}
+          <Input
+            label={t('profile.producer.foundedYearLabel')}
+            value={form.foundedYear}
+            onChangeText={(v) =>
+              setForm((p) =>
+                p ? { ...p, foundedYear: numericInput(v, 4) } : p,
+              )
+            }
+            keyboardType="numeric"
+            ref={formErrors.inputRef('foundedYear')}
+            onBlur={() => formErrors.blur('foundedYear')}
+            error={formErrors.errorFor('foundedYear')}
+            placeholder={t('profile.producer.foundedYearPlaceholder')}
+            helper={t('profile.producer.foundedYearHelper')}
+          />
+        </Stack>
 
-            {form.country !== null ? (
-              <>
-                <PortfolioLinksInputs
-                  links={form.portfolioLinks}
-                  onChange={(portfolioLinks) => update({ portfolioLinks })}
-                  formErrors={formErrors}
-                />
-                <CountryField
-                  value={form.country}
-                  onChange={(country) =>
-                    setForm((p) =>
-                      p && original
-                        ? withEditCountry(p, original, country, {
-                            governorate: (key) => governorateLabel(key, lang),
-                            city: (value) => cityLabel(value, lang),
-                          })
-                        : p,
-                    )
-                  }
-                />
-              </>
-            ) : null}
+        {form.country !== null ? (
+          <>
+            <PortfolioLinksInputs
+              links={form.portfolioLinks}
+              onChange={(portfolioLinks) => update({ portfolioLinks })}
+              formErrors={formErrors}
+            />
+            <CountryField
+              value={form.country}
+              onChange={(country) =>
+                setForm((p) =>
+                  p && original
+                    ? withEditCountry(p, original, country, {
+                        governorate: (key) => governorateLabel(key, lang),
+                        city: (value) => cityLabel(value, lang),
+                      })
+                    : p,
+                )
+              }
+            />
+          </>
+        ) : null}
 
-            {freeTextPlace ? (
-              // B3b: outside Egypt, the governorate (or region) and city as text.
-              <Stack gap={4}>
-                <Input
-                  label={t('profile.producer.region')}
-                  value={form.governorate}
-                  onChangeText={(governorate) => update({ governorate })}
-                  ref={formErrors.inputRef('governorate')}
-                  onBlur={() => formErrors.blur('governorate')}
-                  error={formErrors.errorFor('governorate')}
-                  maxLength={PRODUCER_PLACE_MAX_LENGTH}
-                />
-                <Input
-                  label={t('wizard.location.city')}
-                  value={form.city}
-                  onChangeText={(city) => update({ city })}
-                  ref={formErrors.inputRef('city')}
-                  onBlur={() => formErrors.blur('city')}
-                  error={formErrors.errorFor('city')}
-                  maxLength={PRODUCER_PLACE_MAX_LENGTH}
-                />
-              </Stack>
-            ) : (
-              // Round 2 (decision 5): governorate, then city, in one sheet.
-              <View ref={formErrors.fieldRef('location')} collapsable={false}>
-                <LocationField
-                  mode={LOCATION_PICK_MODES.CITY}
-                  label={t('producerWizard.profile.location')}
-                  value={toLocationValue(form.governorate, form.city)}
-                  onChange={(picked) =>
-                    setForm((p) =>
-                      p ? { ...p, governorate: picked.governorate, city: picked.city ?? '' } : p,
-                    )
-                  }
-                  error={formErrors.errorFor('location')}
-                />
-              </View>
-            )}
-
-            {phone ? <ProducerPhoneRow phone={phone} /> : null}
-
-            {mode === 'current' ? (
-              <AboutAndSocialInputs
-                about={form.about}
-                socialRaw={form.socialRaw}
-                onAbout={(about) => update({ about })}
-                onSocial={(socialRaw) => update({ socialRaw })}
-                formErrors={formErrors}
-              />
-            ) : null}
+        {freeTextPlace ? (
+          // B3b: outside Egypt, the governorate (or region) and city as text.
+          <Stack gap={4}>
+            <Input
+              label={t('profile.producer.region')}
+              value={form.governorate}
+              onChangeText={(governorate) => update({ governorate })}
+              ref={formErrors.inputRef('governorate')}
+              onBlur={() => formErrors.blur('governorate')}
+              error={formErrors.errorFor('governorate')}
+              maxLength={PRODUCER_PLACE_MAX_LENGTH}
+            />
+            <Input
+              label={t('wizard.location.city')}
+              value={form.city}
+              onChangeText={(city) => update({ city })}
+              ref={formErrors.inputRef('city')}
+              onBlur={() => formErrors.blur('city')}
+              error={formErrors.errorFor('city')}
+              maxLength={PRODUCER_PLACE_MAX_LENGTH}
+            />
           </Stack>
-        </KeyboardScrollView>
-      </KeyboardAvoider>
-    </View>
+        ) : (
+          // Round 2 (decision 5): governorate, then city, in one sheet.
+          <View ref={formErrors.fieldRef('location')} collapsable={false}>
+            <LocationField
+              mode={LOCATION_PICK_MODES.CITY}
+              label={t('producerWizard.profile.location')}
+              value={toLocationValue(form.governorate, form.city)}
+              onChange={(picked) =>
+                setForm((p) =>
+                  p ? { ...p, governorate: picked.governorate, city: picked.city ?? '' } : p,
+                )
+              }
+              error={formErrors.errorFor('location')}
+            />
+          </View>
+        )}
+
+        {phone ? <ProducerPhoneRow phone={phone} /> : null}
+
+        {mode === 'current' ? (
+          <AboutAndSocialInputs
+            about={form.about}
+            socialRaw={form.socialRaw}
+            onAbout={(about) => update({ about })}
+            onSocial={(socialRaw) => update({ socialRaw })}
+            formErrors={formErrors}
+          />
+        ) : null}
+      </Stack>
+
+      {/* Save stays tappable while not saving: onSave marks the reasons
+          under their fields. A refusal tied to no field shows right under
+          the Save it answers. */}
+      <Stack gap={3}>
+        <Button
+          label={t('profile.saveShort')}
+          variant="primary"
+          size="lg"
+          fullWidth
+          loading={saving}
+          disabled={saving}
+          onPress={() => void onSave()}
+        />
+        <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
+      </Stack>
+    </SettingsPage>
   );
 }
 

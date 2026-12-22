@@ -53,3 +53,13 @@ export function verificationSuccessTrigger(
 ): VerificationSummaryState | null {
   return SUCCESS_STATES.has(state) ? state : null;
 }
+
+/**
+ * The state as a status tag (DESIGN.md: three status tones): green once
+ * approved, gold while in review, neutral otherwise. A rejection says so in
+ * words and in the row's icon, never in red on the tag.
+ */
+export function verificationStateTagTone(state: VerificationSummaryState): 'neutral' | 'accent' | 'success' {
+  if (state === 'approved') return 'success';
+  return state === 'inReview' ? 'accent' : 'neutral';
+}

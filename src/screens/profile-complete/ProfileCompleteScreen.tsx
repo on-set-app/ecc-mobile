@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  ActivityIndicator,
   StyleSheet,
   View,
   type ScrollViewInstance,
@@ -13,16 +12,12 @@ import {
   Chip,
   FormMessage,
   Input,
-  KeyboardAvoider,
-  KeyboardScrollView,
-  NativeHeader,
   ProgressBar,
   Stack,
   Surface,
   Text,
   useToast,
 } from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { ApiError } from '@/src/lib/api';
@@ -60,6 +55,7 @@ import {
   type FearChip,
   type LookChangeChip,
 } from '@/src/shared/taxonomy/attributes';
+import { SettingsPage, SettingsPageState } from '@/src/screens/settings/SettingsPage';
 
 import {
   EnumChipRow,
@@ -101,7 +97,8 @@ import {
 // =============================================================================
 // /profile-complete — the "Complete your profile" hub (ON-SET Phase 4 §1.1).
 // -----------------------------------------------------------------------------
-// ON-SET 2: native bar (Back, title, Save trailing as text). Content leads
+// The Settings frame (round Back, compact title drawn in the page), the one
+// gold Save at the end of the form. Content leads
 // with the completeness line + bar + the "all optional" footnote, then the
 // look-change card (the user acts on it), then two accordions (G1 contact &
 // bio, G2 appearance & details) with a plain "n of N" per group.
@@ -127,7 +124,6 @@ const BIO_MIN_HEIGHT = 120;
 export function ProfileCompleteScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme(lang);
   const router = useRouter();
   const toast = useToast();
 
@@ -308,366 +304,338 @@ export function ProfileCompleteScreen() {
     }
   };
 
-  if (loading) {
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={t('hub.title', { defaultValue: 'Complete your profile' })} />
-        <View style={styles.center}>
-          <ActivityIndicator color={theme.text.secondary} />
-        </View>
-      </View>
-    );
-  }
+  const title = t('hub.title', { defaultValue: 'Complete your profile' });
+  const onBack = () => safeBack(router, '/');
 
-  if (loadError || !form || !profile) {
+  if (loading || loadError || !form || !profile) {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={t('hub.title', { defaultValue: 'Complete your profile' })} />
-        <View style={[styles.center, { paddingHorizontal: space[4] }]}>
-          <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="headline" align="center">
-              {t('profile.errors.title')}
-            </Text>
-            <Text variant="callout" tone="secondary" align="center">
-              {loadError}
-            </Text>
-            <Button
-              label={t('common.back')}
-              variant="secondary"
-              size="md"
-              onPress={() => safeBack(router, '/')}
-            />
-          </Stack>
-        </View>
-      </View>
+      <SettingsPage
+        title={title}
+        onBack={onBack}
+        state={
+          <SettingsPageState
+            title={loading ? undefined : t('profile.errors.title')}
+            message={loading ? null : (loadError ?? '')}
+          />
+        }
+      />
     );
   }
 
   const g2Total = hubG2Total(applies);
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* Pushed form: native bar with Back and the verb trailing (plain
-          text, not a filled button in the bar). */}
-      <NativeHeader
-        title={t('hub.title', { defaultValue: 'Complete your profile' })}
-        rightAction={{
-          label: t('hub.save', { defaultValue: 'Save' }),
-          emphasized: true,
-          disabled: saving,
-          onPress: () => void onSave(),
-        }}
-      />
-      <KeyboardAvoider>
-        <KeyboardScrollView
-          ref={scrollRef}
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={{
-            paddingHorizontal: space[4],
-            paddingTop: space[4],
-            paddingBottom: space[16],
-          }}
-          keyboardShouldPersistTaps="handled"
-        >
-          <Stack gap={6}>
-            {/* A refusal tied to no field, under the Save it answers. */}
-            <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
-            {/* Lead with the answer: one number for "how complete" — the
-                server's score, the same one the profile card and ring show —
-                and the promise as a footnote under it (no boxed note). */}
-            <Stack gap={2}>
+    <SettingsPage title={title} onBack={onBack} scrollRef={scrollRef}>
+      <Stack gap={6}>
+        {/* Lead with the answer: one number for "how complete" — the
+            server's score, the same one the profile card and ring show —
+            and the promise as a footnote under it (no boxed note). */}
+        <Stack gap={2}>
+          <Text variant="headline">
+            {t('profile.complete.headline', {
+              defaultValue: 'Portfolio is {{n}}% complete',
+              n: profile.completeness,
+            })}
+          </Text>
+          <ProgressBar value={profile.completeness} max={100} height={6} />
+          <Text variant="footnote" tone="secondary">
+            {t('hub.note', {
+              defaultValue:
+                'All optional — the more you complete, the more opportunities you appear in',
+            })}
+          </Text>
+        </Stack>
+
+        {/* Look-change prompt — a card because the user acts on it:
+            every chip routes to the gallery. */}
+        <Surface padding={4}>
+          <Stack gap={3}>
+            <Stack gap={1}>
               <Text variant="headline">
-                {t('profile.complete.headline', {
-                  defaultValue: 'Portfolio is {{n}}% complete',
-                  n: profile.completeness,
-                })}
+                {t('hub.event.title', { defaultValue: 'Has your look changed?' })}
               </Text>
-              <ProgressBar value={profile.completeness} max={100} height={6} />
               <Text variant="footnote" tone="secondary">
-                {t('hub.note', {
-                  defaultValue:
-                    'All optional — the more you complete, the more opportunities you appear in',
+                {t('hub.event.body', {
+                  defaultValue: 'If any of these happened, update your photos now',
                 })}
               </Text>
             </Stack>
-
-            {/* Look-change prompt — a card because the user acts on it:
-                every chip routes to the gallery. */}
-            <Surface padding={4}>
-              <Stack gap={3}>
-                <Stack gap={1}>
-                  <Text variant="headline">
-                    {t('hub.event.title', { defaultValue: 'Has your look changed?' })}
-                  </Text>
-                  <Text variant="footnote" tone="secondary">
-                    {t('hub.event.body', {
-                      defaultValue: 'If any of these happened, update your photos now',
-                    })}
-                  </Text>
-                </Stack>
-                <View style={styles.chipWrap}>
-                  {EVENT_CHIPS.map((chip) => (
-                    <Chip
-                      key={chip.key}
-                      label={t(chip.key, { defaultValue: chip.defaultEn })}
-                      size="sm"
-                      onPress={goGallery}
-                    />
-                  ))}
-                </View>
-              </Stack>
-            </Surface>
-
-              {/* G1 — contact & bio. */}
-              <HubAccordion
-                title={t('hub.g1', { defaultValue: 'Contact & bio' })}
-                filled={counts.g1}
-                total={HUB_G1_TOTAL}
-                initiallyOpen
-                reveals={formErrors.reveals}
-                errorInside={Boolean(
-                  formErrors.errorFor('instagram') ||
-                    formErrors.errorFor('tiktok') ||
-                    formErrors.errorFor('other'),
-                )}
-              >
-                <BioField value={form.bio} onChange={(v) => set('bio', v)} />
-                <Text variant="footnote" tone="secondary">
-                  {t('profile.social.hiddenUntilBooking')}
-                </Text>
-                <Input
-                  label={t('hub.field.instagram', { defaultValue: 'Instagram' })}
-                  value={form.instagram}
-                  onChangeText={(v) => set('instagram', v)}
-                  ref={formErrors.inputRef('instagram')}
-                  onBlur={() => formErrors.blur('instagram')}
-                  error={formErrors.errorFor('instagram')}
-                  placeholder="@username"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  style={styles.ltrInput}
+            <View style={styles.chipWrap}>
+              {EVENT_CHIPS.map((chip) => (
+                <Chip
+                  key={chip.key}
+                  label={t(chip.key, { defaultValue: chip.defaultEn })}
+                  size="sm"
+                  onPress={goGallery}
                 />
-                <Input
-                  label={t('hub.field.tiktok', { defaultValue: 'TikTok' })}
-                  value={form.tiktok}
-                  onChangeText={(v) => set('tiktok', v)}
-                  ref={formErrors.inputRef('tiktok')}
-                  onBlur={() => formErrors.blur('tiktok')}
-                  error={formErrors.errorFor('tiktok')}
-                  placeholder="@username"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  style={styles.ltrInput}
-                />
-                <Input
-                  label={t('hub.field.other', { defaultValue: 'Other profile' })}
-                  value={form.other}
-                  onChangeText={(v) => set('other', v)}
-                  ref={formErrors.inputRef('other')}
-                  onBlur={() => formErrors.blur('other')}
-                  error={formErrors.errorFor('other')}
-                  placeholder="https://…"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="url"
-                  style={styles.ltrInput}
-                />
-              </HubAccordion>
-
-              {/* G2 — appearance & details, plan §4 order. */}
-              <HubAccordion
-                title={t('hub.g2', { defaultValue: 'Appearance & details' })}
-                filled={counts.g2}
-                total={g2Total}
-                reveals={formErrors.reveals}
-                errorInside={Boolean(formErrors.errorFor('shoeSizeEu'))}
-              >
-                <EnumChipRow
-                  label={t('hub.field.skinTone', { defaultValue: 'Skin tone' })}
-                  values={SkinToneValues}
-                  value={form.skinTone}
-                  onSelect={(v) => set('skinTone', v)}
-                  labelFor={(v) => opt('skinTone', v, SKIN_TONE_LABELS_EN[v])}
-                />
-                <EnumChipRow
-                  label={t('hub.field.clothingSize', { defaultValue: 'Clothing size' })}
-                  values={ClothingSizeValues}
-                  value={form.clothingSize}
-                  onSelect={(v) => set('clothingSize', v)}
-                  // XS…XXL are universal LTR labels — never localized.
-                  labelFor={(v) => v}
-                  ltrLabels
-                />
-                <Input
-                  label={t('hub.field.shoeSizeEu', { defaultValue: 'Shoe size (EU)' })}
-                  value={form.shoeSizeEu}
-                  onChangeText={(v) => set('shoeSizeEu', numericInput(v))}
-                  keyboardType="number-pad"
-                  maxLength={2}
-                  ref={formErrors.inputRef('shoeSizeEu')}
-                  onBlur={() => formErrors.blur('shoeSizeEu')}
-                  error={formErrors.errorFor('shoeSizeEu')}
-                  style={styles.ltrInput}
-                />
-                <EnumChipRow
-                  label={t('hub.field.hairColor', { defaultValue: 'Hair colour' })}
-                  values={offeredValues('hairColor', applies.newValueLists)}
-                  value={form.hairColor}
-                  onSelect={(v) => set('hairColor', v)}
-                  labelFor={(v) => t(valueLabelKey('hairColor', v))}
-                />
-                <EnumChipRow
-                  label={t('hub.field.hairTexture', { defaultValue: 'Hair type' })}
-                  values={HairTextureValues}
-                  value={form.hairTexture}
-                  onSelect={(v) => set('hairTexture', v)}
-                  labelFor={(v) => opt('hairTexture', v, HAIR_TEXTURE_LABELS_EN[v])}
-                />
-                <EnumSegmentRow
-                  label={t('hub.field.hairLength', { defaultValue: 'Hair length' })}
-                  values={HairLengthValues}
-                  value={form.hairLength}
-                  onChange={(v) => set('hairLength', v)}
-                  labelFor={(v) => opt('hairLength', v, HAIR_LENGTH_LABELS_EN[v])}
-                />
-                <EnumChipRow
-                  label={t('hub.field.eyeColor', { defaultValue: 'Eye colour' })}
-                  values={offeredValues('eyeColor', applies.newValueLists)}
-                  value={form.eyeColor}
-                  onSelect={(v) => set('eyeColor', v)}
-                  labelFor={(v) => t(valueLabelKey('eyeColor', v))}
-                />
-                {applies.newValueLists ? (
-                  <EnumChipRow
-                    label={t('hub.field.build')}
-                    values={BodyBuildValues}
-                    value={form.build}
-                    onSelect={(v) => set('build', v)}
-                    labelFor={(v) => t(valueLabelKey('build', v))}
-                  />
-                ) : null}
-                <Stack gap={3}>
-                  <ToggleRow
-                    label={t('hub.field.tattoo', { defaultValue: 'Tattoo' })}
-                    value={form.hasTattoo}
-                    onChange={(v) => set('hasTattoo', v)}
-                    yesLabel={yesLabel}
-                    noLabel={noLabel}
-                  />
-                  {form.hasTattoo === true ? (
-                    <Input
-                      label={t('hub.field.tattooLocation', { defaultValue: 'Location on body' })}
-                      value={form.tattooLocation}
-                      onChangeText={(v) => set('tattooLocation', v)}
-                      maxLength={80}
-                    />
-                  ) : null}
-                </Stack>
-                <MultiChipRow
-                  label={t('hub.field.lookChanges', {
-                    defaultValue: 'Open to changing my look?',
-                  })}
-                  values={LOOK_CHANGE_CHIPS}
-                  selected={form.lookChanges}
-                  onToggle={(chip) =>
-                    update((prev) => ({
-                      ...prev,
-                      lookChanges: toggleChip(LOOK_CHANGE_CHIPS, prev.lookChanges, chip),
-                    }))
-                  }
-                  labelFor={lookLabel}
-                />
-                <Input
-                  label={t('hub.field.allergies', {
-                    defaultValue: 'Allergies or health limits',
-                  })}
-                  value={form.allergies}
-                  onChangeText={(v) => set('allergies', v)}
-                  maxLength={200}
-                />
-                <ToggleRow
-                  label={t('hub.field.braces', { defaultValue: 'Dental braces' })}
-                  value={form.hasBraces}
-                  onChange={(v) => set('hasBraces', v)}
-                  yesLabel={yesLabel}
-                  noLabel={noLabel}
-                />
-                <EnumSegmentRow
-                  label={t('hub.field.eyewear', { defaultValue: 'Glasses or lenses' })}
-                  values={EyewearValues}
-                  value={form.eyewear}
-                  onChange={(v) => set('eyewear', v)}
-                  labelFor={(v) => opt('eyewear', v, EYEWEAR_LABELS_EN[v])}
-                />
-                {/* Union membership only makes sense for actors (plan §1.1) —
-                    `applies` is the same predicate the counts use. */}
-                {applies.unionMember ? (
-                  <ToggleRow
-                    label={t('hub.field.union', { defaultValue: "Actors' union member" })}
-                    value={form.isUnionMember}
-                    onChange={(v) => set('isUnionMember', v)}
-                    yesLabel={yesLabel}
-                    noLabel={noLabel}
-                  />
-                ) : null}
-                <ToggleRow
-                  label={t('hub.field.passport', { defaultValue: 'Valid passport' })}
-                  value={form.hasPassport}
-                  onChange={(v) => set('hasPassport', v)}
-                  yesLabel={yesLabel}
-                  noLabel={noLabel}
-                />
-                <MultiChipRow
-                  label={t('hub.field.fears', { defaultValue: 'Fears' })}
-                  helper={t('hub.field.fearsHelper', {
-                    defaultValue: 'Helps us match you safely',
-                  })}
-                  values={FEAR_CHIPS}
-                  selected={form.fears}
-                  onToggle={(chip) =>
-                    update((prev) => ({
-                      ...prev,
-                      fears: toggleChip(FEAR_CHIPS, prev.fears, chip),
-                    }))
-                  }
-                  labelFor={fearLabel}
-                />
-                <Input
-                  label={t('hub.field.scars', {
-                    defaultValue: 'Scars or distinctive marks',
-                  })}
-                  value={form.scars}
-                  onChangeText={(v) => set('scars', v)}
-                  maxLength={200}
-                />
-                <EnumChipRow
-                  label={t('hub.field.bloodType', { defaultValue: 'Blood type' })}
-                  values={BloodTypeValues}
-                  value={form.bloodType}
-                  onSelect={(v) => set('bloodType', v)}
-                  // Verbatim LTR in both languages (plan §4).
-                  labelFor={(v) => BLOOD_TYPE_LABELS[v]}
-                  ltrLabels
-                />
-                <EnumSegmentRow
-                  label={t('hub.field.maritalStatus', { defaultValue: 'Marital status' })}
-                  values={MaritalStatusValues}
-                  value={form.maritalStatus}
-                  onChange={(v) => set('maritalStatus', v)}
-                  labelFor={(v) => opt('maritalStatus', v, MARITAL_STATUS_LABELS_EN[v])}
-                />
-                <EnumChipRow
-                  label={t('hub.field.educationLevel', { defaultValue: 'Education' })}
-                  values={EducationLevelValues}
-                  value={form.educationLevel}
-                  onSelect={(v) => set('educationLevel', v)}
-                  labelFor={(v) => opt('educationLevel', v, EDUCATION_LEVEL_LABELS_EN[v])}
-                />
-              </HubAccordion>
+              ))}
+            </View>
           </Stack>
-        </KeyboardScrollView>
-      </KeyboardAvoider>
-    </View>
+        </Surface>
+
+          {/* G1 — contact & bio. */}
+          <HubAccordion
+            title={t('hub.g1', { defaultValue: 'Contact & bio' })}
+            filled={counts.g1}
+            total={HUB_G1_TOTAL}
+            initiallyOpen
+            reveals={formErrors.reveals}
+            errorInside={Boolean(
+              formErrors.errorFor('instagram') ||
+                formErrors.errorFor('tiktok') ||
+                formErrors.errorFor('other'),
+            )}
+          >
+            <BioField value={form.bio} onChange={(v) => set('bio', v)} />
+            <Text variant="footnote" tone="secondary">
+              {t('profile.social.hiddenUntilBooking')}
+            </Text>
+            <Input
+              label={t('hub.field.instagram', { defaultValue: 'Instagram' })}
+              value={form.instagram}
+              onChangeText={(v) => set('instagram', v)}
+              ref={formErrors.inputRef('instagram')}
+              onBlur={() => formErrors.blur('instagram')}
+              error={formErrors.errorFor('instagram')}
+              placeholder="@username"
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={styles.ltrInput}
+            />
+            <Input
+              label={t('hub.field.tiktok', { defaultValue: 'TikTok' })}
+              value={form.tiktok}
+              onChangeText={(v) => set('tiktok', v)}
+              ref={formErrors.inputRef('tiktok')}
+              onBlur={() => formErrors.blur('tiktok')}
+              error={formErrors.errorFor('tiktok')}
+              placeholder="@username"
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={styles.ltrInput}
+            />
+            <Input
+              label={t('hub.field.other', { defaultValue: 'Other profile' })}
+              value={form.other}
+              onChangeText={(v) => set('other', v)}
+              ref={formErrors.inputRef('other')}
+              onBlur={() => formErrors.blur('other')}
+              error={formErrors.errorFor('other')}
+              placeholder="https://…"
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              style={styles.ltrInput}
+            />
+          </HubAccordion>
+
+          {/* G2 — appearance & details, plan §4 order. */}
+          <HubAccordion
+            title={t('hub.g2', { defaultValue: 'Appearance & details' })}
+            filled={counts.g2}
+            total={g2Total}
+            reveals={formErrors.reveals}
+            errorInside={Boolean(formErrors.errorFor('shoeSizeEu'))}
+          >
+            <EnumChipRow
+              label={t('hub.field.skinTone', { defaultValue: 'Skin tone' })}
+              values={SkinToneValues}
+              value={form.skinTone}
+              onSelect={(v) => set('skinTone', v)}
+              labelFor={(v) => opt('skinTone', v, SKIN_TONE_LABELS_EN[v])}
+            />
+            <EnumChipRow
+              label={t('hub.field.clothingSize', { defaultValue: 'Clothing size' })}
+              values={ClothingSizeValues}
+              value={form.clothingSize}
+              onSelect={(v) => set('clothingSize', v)}
+              // XS…XXL are universal LTR labels — never localized.
+              labelFor={(v) => v}
+              ltrLabels
+            />
+            <Input
+              label={t('hub.field.shoeSizeEu', { defaultValue: 'Shoe size (EU)' })}
+              value={form.shoeSizeEu}
+              onChangeText={(v) => set('shoeSizeEu', numericInput(v))}
+              keyboardType="number-pad"
+              maxLength={2}
+              ref={formErrors.inputRef('shoeSizeEu')}
+              onBlur={() => formErrors.blur('shoeSizeEu')}
+              error={formErrors.errorFor('shoeSizeEu')}
+              style={styles.ltrInput}
+            />
+            <EnumChipRow
+              label={t('hub.field.hairColor', { defaultValue: 'Hair colour' })}
+              values={offeredValues('hairColor', applies.newValueLists)}
+              value={form.hairColor}
+              onSelect={(v) => set('hairColor', v)}
+              labelFor={(v) => t(valueLabelKey('hairColor', v))}
+            />
+            <EnumChipRow
+              label={t('hub.field.hairTexture', { defaultValue: 'Hair type' })}
+              values={HairTextureValues}
+              value={form.hairTexture}
+              onSelect={(v) => set('hairTexture', v)}
+              labelFor={(v) => opt('hairTexture', v, HAIR_TEXTURE_LABELS_EN[v])}
+            />
+            <EnumSegmentRow
+              label={t('hub.field.hairLength', { defaultValue: 'Hair length' })}
+              values={HairLengthValues}
+              value={form.hairLength}
+              onChange={(v) => set('hairLength', v)}
+              labelFor={(v) => opt('hairLength', v, HAIR_LENGTH_LABELS_EN[v])}
+            />
+            <EnumChipRow
+              label={t('hub.field.eyeColor', { defaultValue: 'Eye colour' })}
+              values={offeredValues('eyeColor', applies.newValueLists)}
+              value={form.eyeColor}
+              onSelect={(v) => set('eyeColor', v)}
+              labelFor={(v) => t(valueLabelKey('eyeColor', v))}
+            />
+            {applies.newValueLists ? (
+              <EnumChipRow
+                label={t('hub.field.build')}
+                values={BodyBuildValues}
+                value={form.build}
+                onSelect={(v) => set('build', v)}
+                labelFor={(v) => t(valueLabelKey('build', v))}
+              />
+            ) : null}
+            <Stack gap={3}>
+              <ToggleRow
+                label={t('hub.field.tattoo', { defaultValue: 'Tattoo' })}
+                value={form.hasTattoo}
+                onChange={(v) => set('hasTattoo', v)}
+                yesLabel={yesLabel}
+                noLabel={noLabel}
+              />
+              {form.hasTattoo === true ? (
+                <Input
+                  label={t('hub.field.tattooLocation', { defaultValue: 'Location on body' })}
+                  value={form.tattooLocation}
+                  onChangeText={(v) => set('tattooLocation', v)}
+                  maxLength={80}
+                />
+              ) : null}
+            </Stack>
+            <MultiChipRow
+              label={t('hub.field.lookChanges', {
+                defaultValue: 'Open to changing my look?',
+              })}
+              values={LOOK_CHANGE_CHIPS}
+              selected={form.lookChanges}
+              onToggle={(chip) =>
+                update((prev) => ({
+                  ...prev,
+                  lookChanges: toggleChip(LOOK_CHANGE_CHIPS, prev.lookChanges, chip),
+                }))
+              }
+              labelFor={lookLabel}
+            />
+            <Input
+              label={t('hub.field.allergies', {
+                defaultValue: 'Allergies or health limits',
+              })}
+              value={form.allergies}
+              onChangeText={(v) => set('allergies', v)}
+              maxLength={200}
+            />
+            <ToggleRow
+              label={t('hub.field.braces', { defaultValue: 'Dental braces' })}
+              value={form.hasBraces}
+              onChange={(v) => set('hasBraces', v)}
+              yesLabel={yesLabel}
+              noLabel={noLabel}
+            />
+            <EnumSegmentRow
+              label={t('hub.field.eyewear', { defaultValue: 'Glasses or lenses' })}
+              values={EyewearValues}
+              value={form.eyewear}
+              onChange={(v) => set('eyewear', v)}
+              labelFor={(v) => opt('eyewear', v, EYEWEAR_LABELS_EN[v])}
+            />
+            {/* Union membership only makes sense for actors (plan §1.1) —
+                `applies` is the same predicate the counts use. */}
+            {applies.unionMember ? (
+              <ToggleRow
+                label={t('hub.field.union', { defaultValue: "Actors' union member" })}
+                value={form.isUnionMember}
+                onChange={(v) => set('isUnionMember', v)}
+                yesLabel={yesLabel}
+                noLabel={noLabel}
+              />
+            ) : null}
+            <ToggleRow
+              label={t('hub.field.passport', { defaultValue: 'Valid passport' })}
+              value={form.hasPassport}
+              onChange={(v) => set('hasPassport', v)}
+              yesLabel={yesLabel}
+              noLabel={noLabel}
+            />
+            <MultiChipRow
+              label={t('hub.field.fears', { defaultValue: 'Fears' })}
+              helper={t('hub.field.fearsHelper', {
+                defaultValue: 'Helps us match you safely',
+              })}
+              values={FEAR_CHIPS}
+              selected={form.fears}
+              onToggle={(chip) =>
+                update((prev) => ({
+                  ...prev,
+                  fears: toggleChip(FEAR_CHIPS, prev.fears, chip),
+                }))
+              }
+              labelFor={fearLabel}
+            />
+            <Input
+              label={t('hub.field.scars', {
+                defaultValue: 'Scars or distinctive marks',
+              })}
+              value={form.scars}
+              onChangeText={(v) => set('scars', v)}
+              maxLength={200}
+            />
+            <EnumChipRow
+              label={t('hub.field.bloodType', { defaultValue: 'Blood type' })}
+              values={BloodTypeValues}
+              value={form.bloodType}
+              onSelect={(v) => set('bloodType', v)}
+              // Verbatim LTR in both languages (plan §4).
+              labelFor={(v) => BLOOD_TYPE_LABELS[v]}
+              ltrLabels
+            />
+            <EnumSegmentRow
+              label={t('hub.field.maritalStatus', { defaultValue: 'Marital status' })}
+              values={MaritalStatusValues}
+              value={form.maritalStatus}
+              onChange={(v) => set('maritalStatus', v)}
+              labelFor={(v) => opt('maritalStatus', v, MARITAL_STATUS_LABELS_EN[v])}
+            />
+            <EnumChipRow
+              label={t('hub.field.educationLevel', { defaultValue: 'Education' })}
+              values={EducationLevelValues}
+              value={form.educationLevel}
+              onSelect={(v) => set('educationLevel', v)}
+              labelFor={(v) => opt('educationLevel', v, EDUCATION_LEVEL_LABELS_EN[v])}
+            />
+          </HubAccordion>
+      </Stack>
+
+      {/* The one gold Save under the form; a refusal tied to no field
+          shows right under it. */}
+      <Stack gap={3}>
+        <Button
+          label={t('hub.save', { defaultValue: 'Save' })}
+          variant="primary"
+          size="lg"
+          fullWidth
+          loading={saving}
+          disabled={saving}
+          onPress={() => void onSave()}
+        />
+        <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
+      </Stack>
+    </SettingsPage>
   );
 }
 
@@ -716,7 +684,6 @@ function BioField({ value, onChange }: { value: string; onChange: (v: string) =>
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   // `writingDirection` alone makes the LTR island (same as the shared Input
   // "+20" prefix). A physical `textAlign: 'left'` would be rewritten to

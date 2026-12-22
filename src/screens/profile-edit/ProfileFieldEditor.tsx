@@ -1,47 +1,31 @@
 import { usePreventRemove, useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  View,
-  type ScrollViewInstance,
-} from 'react-native';
+import { AccessibilityInfo, type ScrollViewInstance } from 'react-native';
 
-import {
-  Button,
-  KeyboardAvoider,
-  KeyboardScrollView,
-  SheetHeader,
-  Stack,
-  Text,
-  useConfirmSheet,
-  useToast,
-} from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import { Button, Stack, Text, useConfirmSheet, useToast } from '@/src/design/components';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import type { ProfilePatch } from '@/src/lib/profile-field-forms';
 import { safeBack } from '@/src/lib/safe-back';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
+import { SettingsPage, SettingsPageState } from '@/src/screens/settings/SettingsPage';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 
 // =============================================================================
 // The talent profile phase's field editors (M3): work types, playing age,
 // training, recent brands, "not open to", chest / waist / hips and the intro
-// video. Each is a modal
-// form sheet over the owner's profile, like Edit profile: Cancel leading
-// (asks before throwing edits away), Save trailing (the one amber verb),
-// solid content. The editor loads GET /talents/me, keeps a draft, and Save
+// video. Each is a page pushed over the owner's profile, like Edit profile:
+// the round Back (asks before throwing edits away), the fields, then the one
+// gold Save at the end of the form. The editor loads GET /talents/me, keeps a draft, and Save
 // sends only its own keys with PATCH /talents/me, then goes back.
 // Save stays tappable on an untouched draft: writing a section, even
 // unchanged or empty, stamps sectionsSavedAt, which readiness counts
 // (delta 2, B4).
-// With unsaved edits, Cancel and the swipe-down both ask before discarding
+// With unsaved edits, Back and the edge swipe both ask before discarding
 // (usePreventRemove). One Save at a time: a second tap while the first is in
-// flight does nothing, so the sheet never pops twice.
+// flight does nothing, so the page never pops twice.
 // =============================================================================
 
 /** Where Cancel and Save go back to when the stack has no previous screen. */
@@ -130,7 +114,7 @@ export function useProfileFieldEditor<D, S = TalentPublicView>(
 
   const dirty =
     load.status === 'ready' && draft !== null && (extraDirty || JSON.stringify(draft) !== load.initial);
-  // The swipe-down asks too (usePreventRemove, below); lifted before every
+  // The edge swipe asks too (usePreventRemove, below); lifted before every
   // deliberate exit. The hook's release function reaches `leave` via a ref.
   const allowDismissRef = useRef<() => void>(() => undefined);
 
@@ -148,7 +132,7 @@ export function useProfileFieldEditor<D, S = TalentPublicView>(
     });
   };
 
-  // Blocked while saving too: a swipe-down then would pop the sheet, and the
+  // Blocked while saving too: a swipe then would pop the page, and the
   // successful save's leave() would pop the profile behind it. During a save
   // the blocked swipe does nothing; otherwise it asks, and Discard pops once
   // (leave lifts the block, the blocked action is not repeated).
@@ -175,7 +159,7 @@ export function useProfileFieldEditor<D, S = TalentPublicView>(
     try {
       const result = await write();
       onSaved(result);
-      // Saving stays on: the sheet is leaving (no flicker, no update after unmount).
+      // Saving stays on: the page is leaving (no flicker, no update after unmount).
       leave();
       return;
     } catch (err) {
@@ -229,7 +213,12 @@ interface FrameProps<D, S> {
   readonly scrollRef?: RefObject<ScrollViewInstance | null>;
 }
 
-/** The sheet around an editor: header, loading and error states, scrolling form. */
+/**
+ * The page around an editor, as the design draws Availability and the other
+ * profile editors: the round Back and the compact title (SettingsPage), the
+ * fields, then the one gold Save at the end of the form. Back asks before
+ * throwing edits away; loading and a failed read replace the body.
+ */
 export function ProfileFieldEditorFrame<D, S>({
   title,
   editor,
@@ -240,66 +229,47 @@ export function ProfileFieldEditorFrame<D, S>({
   scrollRef,
 }: FrameProps<D, S>) {
   const { t } = useTranslation();
-  const theme = useTheme();
-  const router = useRouter();
   const { load, draft, saving, cancel } = editor;
-  const cancelAction = { label: t('common.cancel'), onPress: cancel };
   const ready = load.status === 'ready' && draft !== null;
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SheetHeader
-        title={title}
-        leftAction={cancelAction}
-        rightAction={
-          ready && canSave
-            ? { label: t('profile.saveShort'), emphasized: true, busy: saving, disabled: saving, onPress: onSave }
-            : undefined
-        }
-      />
-      {load.status === 'loading' ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
-        </View>
-      ) : load.status === 'error' || draft === null ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[4] }}>
-          <Stack gap={4} style={{ alignItems: 'center' }}>
-            <Text variant="headline" align="center" accessibilityRole="header">
-              {t('profile.errors.title')}
-            </Text>
-            {load.status === 'error' ? (
-              <Text variant="callout" tone="secondary" align="center">
-                {load.message}
+    <SettingsPage
+      title={title}
+      onBack={cancel}
+      scrollRef={scrollRef}
+      state={
+        ready ? undefined : (
+          <SettingsPageState
+            title={load.status === 'error' ? t('profile.errors.title') : undefined}
+            message={load.status === 'error' ? load.message : load.status === 'loading' ? null : ''}
+          />
+        )
+      }
+    >
+      {ready ? (
+        <>
+          <Stack gap={5}>
+            {intro ? (
+              <Text variant="callout" tone="secondary">
+                {intro}
               </Text>
             ) : null}
-            <Button
-              label={t('common.back')}
-              variant="secondary"
-              size="md"
-              onPress={() => safeBack(router, BACK_FALLBACK)}
-            />
+            {children(draft)}
           </Stack>
-        </View>
-      ) : (
-        <KeyboardAvoider>
-          <KeyboardScrollView
-            ref={scrollRef}
-            contentInsetAdjustmentBehavior="automatic"
-            contentContainerStyle={{ padding: space[4], paddingBottom: space[16] }}
-            keyboardShouldPersistTaps="handled"
-          >
-            <Stack gap={5}>
-              {intro ? (
-                <Text variant="callout" tone="secondary">
-                  {intro}
-                </Text>
-              ) : null}
-              {children(draft)}
-            </Stack>
-          </KeyboardScrollView>
-        </KeyboardAvoider>
-      )}
-    </View>
+          {canSave ? (
+            <Button
+              label={t('profile.saveShort')}
+              variant="primary"
+              size="lg"
+              fullWidth
+              loading={saving}
+              disabled={saving}
+              onPress={onSave}
+            />
+          ) : null}
+        </>
+      ) : null}
+    </SettingsPage>
   );
 }
 

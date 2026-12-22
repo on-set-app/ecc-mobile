@@ -335,19 +335,19 @@ function RootStack() {
       <Stack.Screen name="guardian-setup" options={{ animation: forwardAnimation, gestureEnabled: false }} />
       <Stack.Screen name="producer-onboarding" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="setup-done" options={{ animation: 'fade', gestureEnabled: false }} />
-      <Stack.Screen name="profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-work-types" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-playing-age" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-training" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-brands" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-not-open-to" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-measurements" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-availability" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-intro-video" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="producer-profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      {/* Verification: the status pages are pushed; the producer form is a sheet over its page. */}
+      <Stack.Screen name="profile-edit" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-work-types" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-playing-age" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-training" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-brands" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-not-open-to" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-measurements" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-availability" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-intro-video" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="producer-profile-edit" options={{ animation: forwardAnimation }} />
+      {/* Verification: the status pages and the producer form are pushed pages. */}
       <Stack.Screen name="verify-producer/index" options={{ animation: forwardAnimation }} />
-      <Stack.Screen name="verify-producer/submit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="verify-producer/submit" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="verify-producer/identity" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="verify-identity/index" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="verify-identity/start" options={{ animation: forwardAnimation }} />
