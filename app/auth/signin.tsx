@@ -45,7 +45,7 @@ import { useSocialSignIn } from '@/src/screens/auth/useSocialSignIn';
 // keep here.
 // =============================================================================
 
-const SIGN_IN_NOTICES = [AUTH_NOTICES.SocialEmailUnverified] as const;
+const SIGN_IN_NOTICES = [AUTH_NOTICES.SocialEmailUnverified, AUTH_NOTICES.SocialEmailInUse] as const;
 
 export default function SignInScreen() {
   const { t } = useTranslation();

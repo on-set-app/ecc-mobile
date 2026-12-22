@@ -31,6 +31,8 @@ export const AUTH_ERROR_CODES = {
    * account whose hd matches the domain), or the token carries none.
    */
   SocialEmailUnverified: 'SOCIAL_EMAIL_UNVERIFIED',
+  /** 401 — POST /auth/apple or /auth/google: the provider's token failed the server's checks. */
+  SocialTokenInvalid: 'SOCIAL_TOKEN_INVALID',
   /** 503 — the password endpoints (signup, login, forgot, reset) are overloaded: retry soon. */
   AuthBusy: 'AUTH_BUSY',
   /** 404 — POST /auth/apple or /auth/google, sign-in: no account for that Apple ID / Google account. */

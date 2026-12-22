@@ -20,6 +20,7 @@ import {
   signedInStep,
   failureReference,
   socialAuthOutcome,
+  SOCIAL_TOKEN_INVALID_KEY,
   socialFailureLine,
 } from './post-auth';
 
@@ -295,5 +296,36 @@ describe('social sign-in failure reference', () => {
       'Something went wrong. Try again. (401 · X)',
     );
     expect(socialFailureLine('Message', undefined)).toBe('Message');
+  });
+});
+
+describe('Apple / Google: email in use and a refused token', () => {
+  it('sends a sign-up whose email another account uses to Sign in, with its notice', () => {
+    expect(socialAuthOutcome(err(409, 'EMAIL_IN_USE'))).toEqual({ kind: 'emailInUse' });
+    const { key, tone } = AUTH_NOTICE_COPY[AUTH_NOTICES.SocialEmailInUse];
+    expect(tone).toBe('notice');
+    expect(typeof lookUp(en, key)).toBe('string');
+    expect(typeof lookUp(ar, key)).toBe('string');
+  });
+
+  it('does not promise a password sign-in in the email-in-use notice', () => {
+    const { key } = AUTH_NOTICE_COPY[AUTH_NOTICES.SocialEmailInUse];
+    expect(String(lookUp(en, key)).toLowerCase()).not.toContain('password');
+  });
+
+  it('reads the email-in-use notice param on Sign in', () => {
+    expect(authNoticeFromParam(AUTH_NOTICES.SocialEmailInUse, [AUTH_NOTICES.SocialEmailInUse])).toBe(
+      AUTH_NOTICES.SocialEmailInUse,
+    );
+  });
+
+  it('gives a refused provider token its own message, with its reference', () => {
+    expect(socialAuthOutcome(err(401, 'SOCIAL_TOKEN_INVALID'))).toEqual({
+      kind: 'message',
+      key: SOCIAL_TOKEN_INVALID_KEY,
+      reference: '401 · SOCIAL_TOKEN_INVALID',
+    });
+    expect(typeof lookUp(en, SOCIAL_TOKEN_INVALID_KEY)).toBe('string');
+    expect(typeof lookUp(ar, SOCIAL_TOKEN_INVALID_KEY)).toBe('string');
   });
 });
