@@ -1855,7 +1855,9 @@
         "heightBounds": "Must be {{range}} cm",
         "weightBounds": "Must be {{range}} kg",
         "rangeOrder": "Can't be below “From”",
-        "deadlinePassed": "This call's deadline has passed. Move the deadline to add roles."
+        "deadlinePassed": "This call's deadline has passed. Move the deadline to add roles.",
+        "kidAgeRange": "A role for minors needs an upper age, and both ages 17 or under.",
+        "kidNotVerified": "Roles for minors need a verified producer account. Verify your account, then save again."
       },
       "liveEdit": {
         "note": "This call is live. Adding a role, or changing a role's title, description, pay, gender or age, sends the whole call back to review. Everything else applies straight away.",
@@ -1868,7 +1870,16 @@
         "confirmBodyAdd": "Adding a role to a live call sends it back to review. The whole call is hidden from talent until it's approved again — usually within a few hours."
       },
       "headcountInline_one": "{{count}} person",
-      "headcountInline_other": "{{count}} people"
+      "headcountInline_other": "{{count}} people",
+      "ageGroupLabel": "Age eligibility",
+      "ageGroupOptions": {
+        "ADULT": "Adults 18+",
+        "KID": "Guardian-managed minors only"
+      },
+      "ageGroupKidNote": "Minors can only apply through their legal guardian; no direct messaging with minors.",
+      "verifyCta": "Verify your account",
+      "ageHelperAdult": "A role for adults is 18+. Leave a box empty for no limit.",
+      "ageHelperKid": "Ages 17 and under. Set the upper age."
     },
     "cover": {
       "uploadFailed": "Couldn't upload that image. Try again."
@@ -2985,7 +2996,8 @@
     "refused": {
       "alreadyApplied": "{{name}} already applied to this role.",
       "roleNotOpen": "This role isn't open for invites anymore.",
-      "notAllowed": "You can't invite {{name}} to this role."
+      "notAllowed": "You can't invite {{name}} to this role.",
+      "ageGroupMismatch": "You can't invite {{name}} to this role: it's for a different age group."
     },
     "title": "Invitations"
   },
@@ -3864,6 +3876,62 @@
       "browse": "Browse talent",
       "remove": "Remove from saved",
       "removed": "Removed {{name}} from saved"
+    }
+  },
+  "guardian": {
+    "mark": "Guardian-managed",
+    "via": "via {{name}}",
+    "setup": {
+      "title": "Guardian-managed profile",
+      "note": "Only a verified adult manages the child's profile, applications and messages. The child never receives direct contact.",
+      "guardianName": "Guardian full name",
+      "childName": "Child display name",
+      "dob": "Child's date of birth",
+      "consent": "I am the parent / legal guardian and consent to manage this profile.",
+      "closed": "Guardian-managed profiles aren't open right now. Nothing was saved. You can try again later.",
+      "done": "Your child's profile is ready.",
+      "exists": "This account already has a profile.",
+      "errors": {
+        "guardianName": "Enter your full name (2 to 120 characters).",
+        "childName": "Enter the child's display name (2 to 80 characters).",
+        "dob": "The child must be under 18, and the date of birth can't be in the future.",
+        "governorate": "Select a governorate.",
+        "consent": "Tick the box to confirm you're the parent or legal guardian.",
+        "consentVersion": "This version of the app has older consent wording. Update the app, then try again.",
+        "notGuardian": "This account isn't a parent / guardian account, so it can't set up a child's profile.",
+        "submit": "Couldn't set up the profile. Try again."
+      }
+    },
+    "owner": {
+      "managedBy": "Managed by {{name}}",
+      "note": "Applications and messages go through you. Nobody contacts your child directly."
+    },
+    "consent": {
+      "verifyCta": "Verify your ID",
+      "PENDING": {
+        "title": "Consent pending",
+        "body": "Your consent follows your own ID verification. Until it's approved, your child's profile can't apply to roles or show to producers."
+      },
+      "APPROVED": {
+        "title": "Consent approved",
+        "body": "Your ID is verified, so your child's profile can apply to roles for minors and show to verified producers."
+      },
+      "REJECTED": {
+        "title": "Consent not approved",
+        "body": "Your consent follows your own ID verification, which wasn't approved. Verify your ID again to give it."
+      },
+      "EXPIRED": {
+        "title": "Consent expired",
+        "body": "Your consent follows your own ID verification, which has expired. Verify your ID again to keep your child's profile active."
+      }
+    },
+    "errors": {
+      "consentRequired": "Your child's profile can apply once your ID verification is approved.",
+      "offerConsentRequired": "This profile's guardian hasn't finished ID verification yet, so it can't take an offer.",
+      "roleForMinors": "This role is for guardian-managed minors only.",
+      "roleForAdults": "This role is for adults 18+ only.",
+      "offerRoleForMinors": "This role is for guardian-managed minors only, so this talent can't get an offer for it.",
+      "offerRoleForAdults": "This role is for adults 18+, so a guardian-managed profile can't get an offer for it."
     }
   },
   "consents": {

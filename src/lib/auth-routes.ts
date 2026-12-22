@@ -80,3 +80,6 @@ export const TALENT_FUNNEL_ROUTES = {
 } as const;
 
 export const TALENT_ONBOARDING_ROUTE = '/talent-onboarding';
+
+/** B7: a guardian account's profile setup (the child's profile), instead of the wizard. */
+export const GUARDIAN_SETUP_ROUTE = '/guardian-setup';

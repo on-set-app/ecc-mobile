@@ -32,3 +32,6 @@ Read view and DRAFT re-entry hub for one project (UI/UX step 4a).
 ## Actions & navigation out
 - Load: `GET /projects/:id` and `/stats` on focus; client links for live or closed projects.
 - Role rows → the board on that role (or the role builder on a draft that was never out; an archived draft's rows open its board, and its roles stay editable from Project settings → Roles); Add role → role builder; steps → their screens; Project settings → `/projects/[id]/settings`.
+
+## Guardian-managed minors (B7)
+- While the guardian switch is on, an applicant row for a guardian-managed child leads its meta line with "Guardian-managed". On a role for guardian-managed minors that replaces the danger "Minor" warning; on any other role the warning stays beside it.

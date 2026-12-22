@@ -6,6 +6,7 @@ import {
   makeInitialRoleForm,
   roleCreateBody,
   roleSaveFailureToFormErrors,
+  roleSaveNeedsVerification,
   roleUpdateBody,
   type RoleFormState,
   type RoleRawPatch,
@@ -218,5 +219,71 @@ describe('roleSaveFailureToFormErrors', () => {
       false,
     );
     expect(placed.fields).toEqual({ ageMin: 'projects.role.errors.adultAgeFloor' });
+  });
+});
+
+// B7: the guardian switch on, a role for guardian-managed minors (KID).
+describe('roles for guardian-managed minors', () => {
+  const kid = (overrides: Partial<RoleFormState> = {}) =>
+    filledRole({ ageGroup: 'KID', ageMin: '8', ageMax: '12', ...overrides });
+
+  it('sends KID with the switch on, and its body passes the schema both ways', () => {
+    const check = checkRoleForm(kid(), t, true);
+    expect(check.ok && check.patch.ageGroup).toBe('KID');
+    if (!check.ok) return;
+    expect(roleCreateBody(check.patch, t).ok).toBe(true);
+    expect(roleUpdateBody(check.patch, t).ok).toBe(true);
+  });
+
+  it('needs an upper age, and both ages 17 or under', () => {
+    const noMax = checkRoleForm(kid({ ageMax: '' }), t, true);
+    expect(!noMax.ok && noMax.errors).toEqual({ ageMax: 'projects.role.errors.kidAgeRange' });
+    const tooOld = checkRoleForm(kid({ ageMin: '18', ageMax: '19' }), t, true);
+    expect(!tooOld.ok && tooOld.errors).toEqual({
+      ageMin: 'projects.role.errors.kidAgeRange',
+      ageMax: 'projects.role.errors.kidAgeRange',
+    });
+    expect(checkRoleForm(kid({ ageMin: '', ageMax: '17' }), t, true).ok).toBe(true);
+  });
+
+  it('keeps the adult floor for a role for adults', () => {
+    const adult = checkRoleForm(filledRole({ ageGroup: 'ADULT', ageMin: '16' }), t, true);
+    expect(!adult.ok && adult.errors.ageMin).toBe('projects.role.errors.adultAgeFloor');
+  });
+
+  it('places 400 ROLE_KID_AGE_RANGE under the age the server names', () => {
+    const at = (field?: string) =>
+      roleSaveFailureToFormErrors(
+        { status: 400, code: 'ROLE_KID_AGE_RANGE', message: 'kid range', params: field ? { field } : undefined },
+        t,
+        false,
+      );
+    expect(at('ageMin')).toEqual({ fields: { ageMin: 'projects.role.errors.kidAgeRange' }, message: null });
+    expect(at('ageMax')).toEqual({ fields: { ageMax: 'projects.role.errors.kidAgeRange' }, message: null });
+    expect(at()).toEqual({ fields: { ageMax: 'projects.role.errors.kidAgeRange' }, message: null });
+  });
+
+  it('starts a new role for adults', () => {
+    expect(makeInitialRoleForm().ageGroup).toBe('ADULT');
+  });
+});
+
+describe('a role for minors from an unverified producer', () => {
+  const refusal = { status: 403, code: 'PRODUCER_NOT_VERIFIED', message: 'not verified' };
+
+  it('says calmly that roles for minors need a verified account', () => {
+    expect(roleSaveNeedsVerification(refusal, true)).toBe(true);
+    expect(roleSaveFailureToFormErrors(refusal, t, false, true)).toEqual({
+      fields: {},
+      message: 'projects.role.errors.kidNotVerified',
+    });
+  });
+
+  it('keeps the line it had before for any other role', () => {
+    expect(roleSaveNeedsVerification(refusal, false)).toBe(false);
+    expect(roleSaveFailureToFormErrors(refusal, t, false)).toEqual({
+      fields: {},
+      message: 'projects.review.errors.notVerified',
+    });
   });
 });

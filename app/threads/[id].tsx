@@ -72,6 +72,7 @@ import {
 } from '@/src/lib/chat-time';
 import { caretAtEnd } from '@/src/lib/chat-quick-actions';
 import { formatDayYear, formatTime } from '@/src/lib/date-format';
+import { counterpartyGuardianName } from '@/src/lib/guardian-minors';
 import { ChatActionsButton } from '@/src/screens/messaging/ChatActionsButton';
 import { ChatQuickBar } from '@/src/screens/messaging/ChatQuickBar';
 import { COMPOSER_FIELD_LIFT, COMPOSER_MIN_HEIGHT } from '@/src/screens/messaging/composer-metrics';
@@ -113,6 +114,7 @@ import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { getProject } from '@/src/lib/project-client';
 import { cityLabel } from '@/src/lib/location-labels';
 import { BookingStatuses, type ProjectPermission } from '@/src/shared/enums';
+import { useGuardianMinors } from '@/src/store/public-features';
 import { useSession } from '@/src/store/session';
 import type {
   MessageQuote,
@@ -838,6 +840,7 @@ function ThreadDetailScreen() {
       <ChatHeader
         onBack={goBack}
         thread={thread}
+        viewerRole={viewerRole}
         onOpenCounterparty={openCounterparty}
         // A teammate has nothing in the sheet (no pin, no block): no button.
         onOptions={pinAllowed || blockableProducerId ? openThreadMenu : undefined}
@@ -1068,7 +1071,9 @@ function ThreadDetailScreen() {
 // name (the screen's header, never inside a button, so screen readers find
 // it by heading) and the round options button trailing. When their page can
 // be opened, the avatar is that button (a 48 pt box, announced on its own).
-// While the thread loads only Back shows.
+// While the thread loads only Back shows. B7 (guardian switch on): with a
+// guardian-managed child, the producer reads under the name who they are
+// writing to: "Guardian-managed · via Mona". The child is never contacted.
 // =============================================================================
 
 const HEADER_AVATAR_SIZE = 40;
@@ -1076,17 +1081,25 @@ const HEADER_AVATAR_SIZE = 40;
 function ChatHeader({
   onBack,
   thread,
+  viewerRole,
   onOpenCounterparty,
   onOptions,
 }: {
   onBack: () => void;
   thread?: ThreadDetailView;
+  viewerRole?: 'TALENT' | 'PRODUCER';
   onOpenCounterparty?: () => void;
   onOptions?: () => void;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const name = thread ? isolate(thread.counterparty.displayName) : '';
+  const guardianMinors = useGuardianMinors();
+  const guardianName =
+    thread && viewerRole === 'PRODUCER' ? counterpartyGuardianName(thread.counterparty, guardianMinors) : null;
+  const guardianLine = guardianName
+    ? `${t('guardian.mark')} · ${t('guardian.via', { name: isolate(guardianName) })}`
+    : null;
   const avatar = thread ? (
     <Avatar
       photoUrl={thread.counterparty.avatarUrl}
@@ -1116,7 +1129,7 @@ function ChatHeader({
           accessibilityRole="button"
           accessibilityLabel={
             thread.counterparty.role === 'TALENT'
-              ? t('messaging.openApplicantA11y', { name })
+              ? [t('messaging.openApplicantA11y', { name }), guardianLine].filter(Boolean).join(', ')
               : t('messaging.openProducerA11y', { name })
           }
           style={({ pressed }) => ({
@@ -1135,14 +1148,21 @@ function ChatHeader({
           {avatar}
         </View>
       )}
-      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-        {thread ? (
-          <>
-            <Text variant="title3" numberOfLines={1} accessibilityRole="header" style={{ flexShrink: 1 }}>
-              {name}
-            </Text>
-            {thread.counterparty.verified ? <VerifiedMark label={t('explore.verified')} /> : null}
-          </>
+      <View style={{ flex: 1 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+          {thread ? (
+            <>
+              <Text variant="title3" numberOfLines={1} accessibilityRole="header" style={{ flexShrink: 1 }}>
+                {name}
+              </Text>
+              {thread.counterparty.verified ? <VerifiedMark label={t('explore.verified')} /> : null}
+            </>
+          ) : null}
+        </View>
+        {guardianLine ? (
+          <Text variant="footnote" tone="secondary" numberOfLines={1}>
+            {guardianLine}
+          </Text>
         ) : null}
       </View>
       {onOptions ? (

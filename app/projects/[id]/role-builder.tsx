@@ -30,6 +30,7 @@ import { space } from '@/src/design/tokens';
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { ApiError } from '@/src/lib/api';
 import { numericInput } from '@/src/lib/numeric-input';
+import { roleAgeGroupOptions } from '@/src/lib/guardian-minors';
 import { getProject } from '@/src/lib/project-client';
 import { addRole, updateRole } from '@/src/lib/role-client';
 import { roleEditNeedsReview, type RoleReviewedFields } from '@/src/lib/live-edit-review';
@@ -39,7 +40,9 @@ import {
   checkRoleForm,
   makeInitialRoleForm,
   roleCreateBody,
+  roleIsForMinors,
   roleSaveFailureToFormErrors,
+  roleSaveNeedsVerification,
   roleUpdateBody,
   roleViewToForm,
   type RoleFormState,
@@ -57,11 +60,12 @@ import {
   ROLE_ADD_REFUSED_COPY,
 } from '@/src/lib/role-add-window';
 import { safeBack } from '@/src/lib/safe-back';
+import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import {
   RoleSkillPicker,
   type RoleSkillSlot,
 } from '@/src/screens/projects/RoleSkillPicker';
-import { FieldBlock, RangeField } from '@/src/screens/projects/RoleFormFields';
+import { AgeGroupField, FieldBlock, RangeField } from '@/src/screens/projects/RoleFormFields';
 import type { AddRoleInput, UpdateRoleInput } from '@/src/shared/dto/project';
 import {
   ProjectStatuses,
@@ -75,6 +79,7 @@ import {
 } from '@/src/shared/enums';
 import { skillLabels } from '@/src/lib/skill-labels';
 import { offeredCategories } from '@/src/lib/talent-types';
+import { useGuardianMinors } from '@/src/store/public-features';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 
 // =============================================================================
@@ -95,7 +100,13 @@ import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 //   anything tied to no field (409, offline, 5xx, a field not on screen)
 //     → the one form message at the top, under Add.
 // Never a toast: this is an iOS modal sheet and the toast host is drawn in
-// the app root, under it. Its confirm sheet is hosted inside the sheet too
+// the app root, under it.
+//
+// B7: while the guardian switch is on, the producer says who the role is
+// for (Adults 18+ | Guardian-managed minors only). A role for minors needs
+// an upper age and both ages 17 or under, and a verified account (the form
+// message then offers verification). Off, nothing is asked and every save
+// says ADULT, as before. Its confirm sheet is hosted inside the sheet too
 // (withScreenConfirmSheet), for the same reason.
 // =============================================================================
 
@@ -139,15 +150,20 @@ function RoleBuilderScreen() {
   // Opened to add a role after the call's deadline day (a deep link, or a
   // list loaded before midnight): say so in place of the form.
   const [addClosed, setAddClosed] = useState(false);
+  // The last refusal was a role for minors from an unverified account.
+  const [offerVerify, setOfferVerify] = useState(false);
   // State lags a render behind: a double tap on Add would send twice.
   const submittingRef = useRef(false);
   const seededRef = useRef(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
+  const guardianMinors = useGuardianMinors();
+  const ageGroupOptions = roleAgeGroupOptions(guardianMinors);
+  const forMinors = roleIsForMinors(form, guardianMinors);
   // Round 4 (F): every field checked when it is left, all on Add; each
   // line clears as soon as its field is fixed.
-  const built = checkRoleForm(form, t);
+  const built = checkRoleForm(form, t, guardianMinors);
   const formErrors = useFormErrors({
     order: ROLE_FORM_FIELDS,
     errors: built.ok ? {} : built.errors,
@@ -337,6 +353,7 @@ function RoleBuilderScreen() {
     if (!id || submittingRef.current) return;
     submittingRef.current = true;
     setSubmitting(true);
+    setOfferVerify(false);
     try {
       if (isEdit && roleId) await updateRole(roleId, body as UpdateRoleInput);
       else await addRole(id, body as AddRoleInput);
@@ -373,7 +390,8 @@ function RoleBuilderScreen() {
       }
       // Round 4 (F): a refusal about a field goes under it; anything else,
       // a failed request included, is the form message under Add.
-      formErrors.showServerErrors(roleSaveFailureToFormErrors(refusal, t, isEdit));
+      setOfferVerify(roleSaveNeedsVerification(refusal, forMinors));
+      formErrors.showServerErrors(roleSaveFailureToFormErrors(refusal, t, isEdit, forMinors));
     } finally {
       setSubmitting(false);
     }
@@ -448,7 +466,13 @@ function RoleBuilderScreen() {
           <FormMessage
             ref={formErrors.messageRef()}
             message={formErrors.message}
-            action={loadFailed ? { label: t('common.retry'), onPress: retryLoad } : undefined}
+            action={
+              loadFailed
+                ? { label: t('common.retry'), onPress: retryLoad }
+                : offerVerify
+                  ? { label: t('projects.role.verifyCta'), onPress: () => router.push(VERIFY_PRODUCER_ROUTE as never) }
+                  : undefined
+            }
           />
 
           {/* Basics ---------------------------------------------------- */}
@@ -518,9 +542,25 @@ function RoleBuilderScreen() {
                 }))}
               />
             </FieldBlock>
+            <AgeGroupField
+              options={ageGroupOptions}
+              value={form.ageGroup}
+              onChange={(group) => {
+                // The verify offer was for the other choice.
+                setOfferVerify(false);
+                setField('ageGroup', group);
+              }}
+              disabled={submitting}
+            />
             <RangeField
               label={t('projects.role.ageLabel')}
-              helper={t('projects.role.ageHelper')}
+              helper={t(
+                ageGroupOptions.length === 0
+                  ? 'projects.role.ageHelper'
+                  : forMinors
+                    ? 'projects.role.ageHelperKid'
+                    : 'projects.role.ageHelperAdult',
+              )}
               min={form.ageMin}
               max={form.ageMax}
               minError={formErrors.errorFor('ageMin')}

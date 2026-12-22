@@ -42,3 +42,6 @@ The user's own profile. Talent gets `TalentProfileView` in owner mode (see `prof
 
 ## Notes
 - Arrow glyphs are RTL-aware (`forwardArrow`: '→' EN, '←' AR); language toggle logic exists but its UI is commented out pending a Settings screen.
+
+## Guardian-managed minors (B7)
+- While the guardian switch is on, a guardian-managed child's own profile (the guardian's view) shows the "Guardian-managed" mark under the name and a guardian card: "Managed by {name}", a note that nobody contacts the child directly, and the consent status (Pending, Approved, Rejected, Expired) said calmly. Until consent is approved the card offers "Verify your ID" (`/verify-identity`).

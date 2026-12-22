@@ -66,23 +66,35 @@ export function verifyCheckPlacement(error: unknown): VerifyCheckPlacement {
 // Choose your account.
 // -----------------------------------------------------------------------------
 
+export interface AccountTypeChoiceRow {
+  readonly type: AccountTypeChoice;
+  readonly available: boolean;
+}
+
 /**
- * The three types, in the order they are offered. Parent / guardian is shown but
- * not open yet (the server answers 403 ACCOUNT_TYPE_UNAVAILABLE until the
- * guardian flow ships behind its switch), so it is drawn disabled with
- * "Coming soon" and never sent.
+ * The three types, in the order they are offered. Parent / guardian opens
+ * only while the server's guardian switch is on (B7, GET /public/features);
+ * with it off (production until a safety and legal check) the row is drawn
+ * disabled with "Coming soon" and never sent, as before.
  */
-export const ACCOUNT_TYPE_CHOICES: readonly { type: AccountTypeChoice; available: boolean }[] = [
-  { type: 'TALENT', available: true },
-  { type: 'PRODUCER', available: true },
-  { type: 'GUARDIAN', available: false },
-];
+export function accountTypeChoices(guardianMinors: boolean): readonly AccountTypeChoiceRow[] {
+  return [
+    { type: 'TALENT', available: true },
+    { type: 'PRODUCER', available: true },
+    { type: 'GUARDIAN', available: guardianMinors },
+  ];
+}
 
 export const ACCOUNT_TYPE_UNAVAILABLE_KEY = 'auth.accountType.errors.unavailable';
 
 export type AccountTypeOutcome =
   /** 409 ACCOUNT_TYPE_ALREADY_SET: the account has a type; refresh the session to read it. */
   | { kind: 'alreadySet' }
+  /**
+   * 403 ACCOUNT_TYPE_UNAVAILABLE: the guardian switch went off. The option
+   * closes, the switches are read again, and a calm line says so.
+   */
+  | { kind: 'unavailable'; key: string }
   /** A talent's referral code was refused: the field shows (and says why). */
   | { kind: 'referral'; failure: ReferralFailure }
   | { kind: 'message'; key: string };
@@ -91,7 +103,7 @@ export type AccountTypeOutcome =
 export function accountTypeOutcome(error: unknown, type: AccountTypeChoice): AccountTypeOutcome {
   if (isAuthError(error, AUTH_ERROR_CODES.AccountTypeAlreadySet)) return { kind: 'alreadySet' };
   if (isAuthError(error, AUTH_ERROR_CODES.AccountTypeUnavailable)) {
-    return { kind: 'message', key: ACCOUNT_TYPE_UNAVAILABLE_KEY };
+    return { kind: 'unavailable', key: ACCOUNT_TYPE_UNAVAILABLE_KEY };
   }
   const failure = type === 'TALENT' ? referralFailureFromError(error) : null;
   if (failure) return { kind: 'referral', failure };

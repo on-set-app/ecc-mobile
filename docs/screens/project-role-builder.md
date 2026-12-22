@@ -32,3 +32,9 @@ Full-screen role form in two modes: create (no `roleId`) or edit (seeded from th
 - Form initial state is a factory (`makeInitialForm`) so the `Set`/array references are never shared across mounts.
 - Numeric inputs strip non-digits inline; skills dedupe silently.
 - Editing a field clears its own error immediately.
+
+## Guardian-managed minors (B7)
+- Only while the guardian switch is on: an "Age eligibility" choice in the Who section, above the ages: "Adults 18+" or "Guardian-managed minors only" (`ageGroup: "KID"`), with a note that minors apply only through their guardian. Off, nothing is asked and every save sends ADULT, as before.
+- A role for minors needs an upper age and both ages 17 or under; the age helper says so. `ROLE_KID_AGE_RANGE` goes under the age the server names, `ROLE_AGE_BELOW_ADULT` under the lower age.
+- `PRODUCER_NOT_VERIFIED` on a role for minors → a calm form message with "Verify your account" (`/verify-producer`).
+- Decisions: `src/lib/role-form.ts` (`roleIsForMinors`, `checkRoleForm`, `roleSaveNeedsVerification`).

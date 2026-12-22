@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View, type HostInstance, type TextInputInstance } from 'react-native';
 
-import { FieldFootnote, Input, Stack, Text } from '@/src/design/components';
+import { FieldFootnote, Input, OptionRow, Stack, Text } from '@/src/design/components';
+import type { RoleAgeGroup } from '@/src/shared/enums';
 
 // =============================================================================
 // Role builder form pieces — the label anatomy for a non-text field, and the
@@ -107,5 +108,43 @@ export function FieldBlock({
       {children}
       <FieldFootnote error={error} helper={helper} errorRef={errorRef} />
     </View>
+  );
+}
+
+/**
+ * B7: who a role is for, while the guardian switch is on (the editor passes
+ * no options otherwise and this draws nothing). A role for minors adds the
+ * note that minors apply only through their guardian.
+ */
+export function AgeGroupField({
+  options,
+  value,
+  onChange,
+  disabled,
+}: {
+  options: readonly RoleAgeGroup[];
+  value: RoleAgeGroup;
+  onChange: (group: RoleAgeGroup) => void;
+  disabled?: boolean;
+}) {
+  const { t } = useTranslation();
+  if (options.length === 0) return null;
+  return (
+    <FieldBlock
+      label={t('projects.role.ageGroupLabel')}
+      helper={value === 'KID' ? t('projects.role.ageGroupKidNote') : undefined}
+    >
+      <Stack gap={2} accessibilityRole="radiogroup">
+        {options.map((group) => (
+          <OptionRow
+            key={group}
+            title={t(`projects.role.ageGroupOptions.${group}`)}
+            selected={value === group}
+            disabled={disabled}
+            onPress={() => onChange(group)}
+          />
+        ))}
+      </Stack>
+    </FieldBlock>
   );
 }

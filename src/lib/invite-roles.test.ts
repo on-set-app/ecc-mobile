@@ -127,6 +127,7 @@ describe('invitationRefusalKey', () => {
     expect(invitationRefusalKey(refused('ALREADY_APPLIED'))).toBe('invitations.refused.alreadyApplied');
     expect(invitationRefusalKey(refused('ALREADY_INVITED'))).toBe('invitations.alreadyInvited');
     expect(invitationRefusalKey(refused('ROLE_NOT_OPEN'))).toBe('invitations.refused.roleNotOpen');
+    expect(invitationRefusalKey(refused('AGE_GROUP_MISMATCH'))).toBe('invitations.refused.ageGroupMismatch');
   });
 
   it('reads the old 409 INVITATION_EXISTS as already invited', () => {

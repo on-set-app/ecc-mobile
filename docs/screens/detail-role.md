@@ -44,3 +44,6 @@ Shows one open role with its project so a talent can decide whether to apply, th
 - Apply: the fit check (gender / age / height / weight) asks first when the brief does not match, then pushes `/roles/[id]/apply` (once per visit: a double tap does not stack two). `intent=apply` (from the project page) starts this once per visit.
 - Submit: `POST /roles/:id/applications` (`applyToRole`, with `consents` APPLY_AVAILABLE_FOR_DATES and APPLY_SHARE_PROFILE at their current version) → `/roles/[id]/applied`. A note whose contact details were hidden shows an info toast. `PRODUCER_BLOCKED` → error toast with a "Blocked accounts" action; `NOT_ALLOWED` → error toast; `ROLE_NOT_OPEN` → error toast and back to the role, which re-reads.
 - Withdraw: confirm sheet → `withdrawApplication` → back to the applications list.
+
+## Guardian-managed minors (B7)
+- On the apply screen (`/roles/[id]/apply`), a submit refused with `APPLICATION_NOT_ALLOWED` says who the role is for when the server gives the reason (`ROLE_FOR_MINORS`: only guardian-managed minors, through their guardian; `ROLE_FOR_ADULTS`: adults 18+); any other reason keeps the old line. `TALENT_MINOR_CONSENT_REQUIRED` says the guardian's consent is needed first.

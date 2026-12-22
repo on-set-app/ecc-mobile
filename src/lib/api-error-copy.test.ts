@@ -4,8 +4,12 @@ import {
   API_ERROR_AUDIENCES,
   API_ERROR_CODE_COPY,
   API_ERROR_COPY_KEYS,
+  API_ERROR_REASON_COPY,
   PRODUCER_API_ERROR_CODE_COPY,
+  apiErrorReasonKey,
 } from './api-error-copy';
+import ar from '../i18n/locales/ar.json';
+import en from '../i18n/locales/en.json';
 
 jest.mock('./api', () => ({
   ApiError: class ApiError extends Error {
@@ -229,5 +233,45 @@ describe('talent profile phase codes', () => {
   it('codes without params never pass the server params to t', () => {
     const err = new ApiError(409, 'SAVED_TALENT_LIMIT', 'Limit', undefined, { count: 2 });
     expect(apiErrorCopy(err, tWithParams, { lang: 'ar', fallbackKey: 'x' })).toBe('t:talentSaved.errors.limit');
+  });
+});
+
+describe('guardian-managed minors (B7) refusals', () => {
+  const lookup = (dict: unknown, key: string): unknown =>
+    key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], dict);
+
+  it('says who the role is for, from params.reason, on each side', () => {
+    const apply = new ApiError(403, 'APPLICATION_NOT_ALLOWED', 'Not allowed', undefined, { reason: 'ROLE_FOR_MINORS' });
+    expect(apiErrorCopy(apply, t, { lang: 'en', fallbackKey: 'x' })).toBe('t:guardian.errors.roleForMinors');
+    const offer = new ApiError(403, 'BOOKING_NOT_ALLOWED', 'Not allowed', undefined, { reason: 'ROLE_FOR_ADULTS' });
+    expect(
+      apiErrorCopy(offer, t, { lang: 'en', fallbackKey: 'x', audience: API_ERROR_AUDIENCES.PRODUCER }),
+    ).toBe('t:guardian.errors.offerRoleForAdults');
+  });
+
+  it('leaves a reason it does not know to the code, and the code to the screen', () => {
+    expect(apiErrorReasonKey({ code: 'APPLICATION_NOT_ALLOWED', params: { reason: 'PRODUCER_BLOCKED' } })).toBeNull();
+    expect(apiErrorReasonKey({ code: 'APPLICATION_NOT_ALLOWED', params: { reason: 'toString' } })).toBeNull();
+    expect(apiErrorReasonKey({ code: 'APPLICATION_NOT_ALLOWED' })).toBeNull();
+  });
+
+  it("says a child's consent waits for the guardian's ID check, in each side's words", () => {
+    const err = new ApiError(403, 'TALENT_MINOR_CONSENT_REQUIRED', 'Consent required');
+    expect(apiErrorCopy(err, t, { lang: 'en', fallbackKey: 'x' })).toBe('t:guardian.errors.consentRequired');
+    expect(
+      apiErrorCopy(err, t, { lang: 'en', fallbackKey: 'x', audience: API_ERROR_AUDIENCES.PRODUCER }),
+    ).toBe('t:guardian.errors.offerConsentRequired');
+  });
+
+  it('has every line in English and Arabic', () => {
+    const keys = [
+      ...Object.values(API_ERROR_REASON_COPY).flatMap((byReason) => Object.values(byReason)),
+      API_ERROR_CODE_COPY.TALENT_MINOR_CONSENT_REQUIRED,
+      PRODUCER_API_ERROR_CODE_COPY.TALENT_MINOR_CONSENT_REQUIRED,
+    ];
+    for (const key of keys) {
+      expect(typeof lookup(en, key)).toBe('string');
+      expect(typeof lookup(ar, key)).toBe('string');
+    }
   });
 });

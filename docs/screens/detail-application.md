@@ -32,3 +32,6 @@ One applicant against one role: their media, the deciding facts and the cover no
 
 ## Notes
 - Shortlisting waits while the project is closed or archived; Make an offer waits while it is archived. The closing note says which.
+
+## Guardian-managed minors (B7)
+- While the guardian switch is on, a guardian-managed child leads the age line with "Guardian-managed" instead of the danger "Minor" when the role is for guardian-managed minors; on an adult role, or while the role is not loaded, the "Minor" warning stays beside the mark. The applicants board's rows do the same (see [project-detail](project-detail.md)). Off, the "Minor" warning shows as before.

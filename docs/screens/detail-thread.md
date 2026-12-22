@@ -52,3 +52,7 @@ A 1:1 chat around an application, with the live booking offer as an interactive 
 - "Is this my bubble?" is `message.fromId === session user id`, never a name comparison.
 - A polled SYSTEM line starting `booking.` refetches the thread so a fresh offer becomes the card without reopening.
 - Only arriving bubbles animate (fade and rise), and only with motion allowed (`useMotionAllowed`: Reduce Motion off and the Motion effects switch on). A long press gives a selection haptic.
+
+## Guardian-managed minors (B7)
+- While the guardian switch is on, the producer's ChatHeader adds "Guardian-managed · via {guardian}" under the name (and in the avatar button's spoken label) when the other side is a guardian-managed child: the producer is writing to the guardian. This is the one place a producer reads the guardian's name.
+- An offer refused for who the role is for (`BOOKING_NOT_ALLOWED` with `ROLE_FOR_MINORS` / `ROLE_FOR_ADULTS`) or for missing guardian consent (`TALENT_MINOR_CONSENT_REQUIRED`) says so calmly.

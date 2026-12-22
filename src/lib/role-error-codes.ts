@@ -17,8 +17,13 @@ export const ROLE_ERROR_CODES = {
    * or holds an application, so it can only be closed.
    */
   NotDeletable: 'ROLE_NOT_DELETABLE',
-  /** 400 — a role whose age bounds go below 18 (every role is 18+). */
+  /** 400 — a role for adults whose age bounds go below 18. */
   AgeBelowAdult: 'ROLE_AGE_BELOW_ADULT',
+  /**
+   * 400 (B7, switch on) — a role for guardian-managed minors with no upper
+   * age, or a bound above 17. `params.field` is "ageMin" or "ageMax".
+   */
+  KidAgeRange: 'ROLE_KID_AGE_RANGE',
 } as const satisfies Record<string, string>;
 
 export type RoleErrorCode = (typeof ROLE_ERROR_CODES)[keyof typeof ROLE_ERROR_CODES];
@@ -67,6 +72,18 @@ export function isRoleAgeBelowAdult(err: {
     const params = (issue as { params?: Record<string, unknown> } | null)?.params;
     return params?.[ISSUE_APP_CODE_PARAM] === ROLE_ERROR_CODES.AgeBelowAdult;
   });
+}
+
+/**
+ * The age box a 400 ROLE_KID_AGE_RANGE is about (`params.field`; the upper
+ * age when the server names neither), or null for any other refusal.
+ */
+export function roleKidAgeRangeField(err: {
+  readonly code?: string;
+  readonly params?: Record<string, unknown>;
+}): 'ageMin' | 'ageMax' | null {
+  if (err.code !== ROLE_ERROR_CODES.KidAgeRange) return null;
+  return err.params?.field === 'ageMin' ? 'ageMin' : 'ageMax';
 }
 
 /** Each role range as [min, max] field names; the server reports an inverted pair on max. */

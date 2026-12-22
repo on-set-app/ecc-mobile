@@ -15,7 +15,7 @@ import {
 import { useTheme } from '@/src/design/theme';
 import { size, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { apiErrorCopy, apiErrorReasonKey } from '@/src/lib/api-error-copy';
 import { applyToRole } from '@/src/lib/application-client';
 import { CONSENT_TICKS_FOR } from '@/src/lib/consent-ticks';
 import {
@@ -108,7 +108,9 @@ function ApplyScreen() {
           },
         });
       } else if (err instanceof ApiError && err.code === APPLICATION_ERROR_CODES.NotAllowed) {
-        toast.showError(t('applications.errors.notAllowed'));
+        // B7: a role for guardian-managed minors (or for adults) says who
+        // it is for; any other refusal keeps the line it had.
+        toast.showError(t(apiErrorReasonKey(err) ?? 'applications.errors.notAllowed'));
       } else {
         // APPLICATION_EXISTS, ROLE_NOT_OPEN (deadline passed, call closed,
         // producer gone) and the rest map to localized copy.

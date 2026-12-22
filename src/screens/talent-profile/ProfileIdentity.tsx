@@ -27,7 +27,10 @@ import { categoryLabel } from './profile-words';
 // the type line, the place with the work-status pill at its end (Open to
 // work / Limited availability / Not available, with the available-from day;
 // the owner's opens the availability editor), and "Photos
-// from Nov 2026". A server without the status shows no pill.
+// from Nov 2026". A server without the status shows no pill. B7: a
+// guardian-managed child's profile carries the "Guardian-managed" mark
+// (while the guardian switch is on; the screen decides), never the
+// guardian's name.
 // =============================================================================
 
 const PIN_SIZE = 18;
@@ -37,9 +40,11 @@ interface Props {
   readonly photos: readonly HeroPhoto[];
   /** Owner: the pill opens the availability editor. */
   readonly onEditAvailability?: () => void;
+  /** B7: draw the "Guardian-managed" mark. */
+  readonly guardianMark?: boolean;
 }
 
-export function ProfileIdentity({ profile, photos, onEditAvailability }: Props) {
+export function ProfileIdentity({ profile, photos, onEditAvailability, guardianMark = false }: Props) {
   const { t, i18n } = useTranslation();
   const lang = toLocaleChoice(i18n.language);
   const theme = useTheme(lang);
@@ -60,6 +65,7 @@ export function ProfileIdentity({ profile, photos, onEditAvailability }: Props) 
         {/* Phase 6: only an ID check earns the mark; `verified` does not. */}
         {profile.idVerifiedAt ? <VerifiedMark size={24} /> : null}
       </View>
+      {guardianMark ? <Tag label={t('guardian.mark')} alignSelf="flex-start" /> : null}
       {profile.foundingTalent ? (
         <Tag label={t('referral.foundingTalent')} alignSelf="flex-start" />
       ) : null}

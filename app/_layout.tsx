@@ -17,7 +17,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, View } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
 import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -47,6 +47,7 @@ import {
 } from '@/src/store/producer-account-types';
 import { hydrateMotionEffects } from '@/src/store/motion-effects';
 import { hydrateProjectTypes, refreshProjectTypes } from '@/src/store/project-types';
+import { refreshPublicFeatures } from '@/src/store/public-features';
 import { hydrateSkillTaxonomy, refreshSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { hydrateLocale } from '@/src/i18n';
 import { forwardAnimationFor } from '@/src/i18n/direction';
@@ -125,6 +126,8 @@ function RootLayoutInner() {
     void refreshSkillTaxonomy();
     void refreshProducerAccountTypes();
     void refreshProjectTypes();
+    // B7: the guardian switch, off until the server says on.
+    void refreshPublicFeatures();
   }, []);
 
   // Every later status feeds the intro gate's launch latch too: a sign-in
@@ -132,6 +135,22 @@ function RootLayoutInner() {
   useEffect(() => {
     noteSessionStatus(session.status);
   }, [session.status]);
+
+  // B7: a sign-in reads the switches again (an answer under a minute old
+  // serves, as the server caches it): the account type picker and the
+  // guardian setup follow them.
+  const signedInUserId = session.status === 'signed-in' ? session.pair.user.id : null;
+  useEffect(() => {
+    if (signedInUserId) void refreshPublicFeatures();
+  }, [signedInUserId]);
+
+  // B7: and so does coming back to the app, on the same one-minute cache.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshPublicFeatures();
+    });
+    return () => subscription.remove();
+  }, []);
 
   // Old builds left recorded self-tape takes on the device. Delete them once
   // per launch, after the first frame so startup never waits on the disk.
@@ -305,6 +324,7 @@ function RootStack() {
       <Stack.Screen name="role" options={{ animation: 'fade', gestureEnabled: false }} />
       <Stack.Screen name="verify-email" options={{ animation: forwardAnimation, gestureEnabled: false }} />
       <Stack.Screen name="talent-onboarding" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="guardian-setup" options={{ animation: forwardAnimation, gestureEnabled: false }} />
       <Stack.Screen name="producer-onboarding" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="profile-work-types" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />

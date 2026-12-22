@@ -389,10 +389,12 @@ export const AddRoleInput = z
     // ON-SET Phase 9 — the softer half of the ask. Neither list blocks an
     // application; both rank. See backend shared/matching/skill-hits.ts.
     preferredSkills: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
-    // ON-SET Phase 9 — KID is rejected at the boundary until the kid-account
-    // work lands in Phase 10. Accepting it now would let a producer publish a
-    // casting call for minors that nothing downstream is built to protect.
-    ageGroup: z.literal('ADULT').optional(),
+    // B7: KID ("guardian-managed minors only") is accepted only while the
+    // server's guardian switch is on (off: 400 VALIDATION_FAILED, as
+    // before). A KID role needs an ageMax and both bounds at most 17 (400
+    // ROLE_KID_AGE_RANGE `params.field`), and a verified project owner (403
+    // PRODUCER_NOT_VERIFIED). The app sends KID only with the switch on.
+    ageGroup: z.enum(RoleAgeGroupValues).optional(),
     dialects: z.array(z.enum(DialectValues)).max(5).default([]),
     // Production round 1 (decision 6): PAID or UNPAID only on write. The
     // amount stays optional even when PAID.
@@ -435,7 +437,7 @@ export const UpdateRoleInput = z
     category: TalentCategoryField.optional(),
     requiredSkills: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
     preferredSkills: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
-    ageGroup: z.literal('ADULT').nullable().optional(),
+    ageGroup: z.enum(RoleAgeGroupValues).nullable().optional(),
     dialects: z.array(z.enum(DialectValues)).max(5).optional(),
     payStatus: z.enum(RolePayStatusValues).optional(),
     payAmountEgp: z.number().int().nonnegative().max(10_000_000).nullable().optional(),
@@ -492,8 +494,8 @@ export const RoleView = z.object({
   // ON-SET Phase 9 — ranks below requiredSkills. Neither blocks an apply.
   preferredSkills: z.array(z.string()),
   // ON-SET Phase 9 — null on every role written before the composer, and on
-  // any role whose producer did not say. Only ADULT is writable until the
-  // kid-account work lands.
+  // any role whose producer did not say. KID is writable only behind the
+  // guardian switch (B7); with it off a KID role is a legacy minor role.
   ageGroup: z.enum(RoleAgeGroupValues).nullable(),
   dialects: z.array(z.enum(DialectValues)),
   payStatus: z.enum(PayStatusValues),

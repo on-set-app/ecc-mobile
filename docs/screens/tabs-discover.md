@@ -34,3 +34,6 @@ Producer-side talent browse: cursor-paginated list of talent profiles sorted by 
 - `loadMore` appends deduped by talent id (ready-first ranking can move a talent between pages) and drops a page whose cursor no longer matches.
 - A page refused with 400 `VALIDATION_FAILED` (a cursor from before ready-first ranking) restarts the search from page 1 quietly, once per search (`src/lib/talent-search-cursor.ts`); any other page failure stays silent (pull to refresh).
 - Locked state is detected via `ApiError.code`, so it renders an explanation instead of an error toast.
+
+## Guardian-managed minors (B7)
+- While the guardian switch is on, a guardian-managed child's card adds a "Guardian-managed" line (and says it in the card's spoken label). Never the guardian's name.

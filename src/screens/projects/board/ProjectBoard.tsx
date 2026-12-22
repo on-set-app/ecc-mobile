@@ -67,9 +67,9 @@ import {
   type SwipeAction,
 } from '@/src/lib/project-board';
 import { getProject, getProjectStats, markApplicationsSeen } from '@/src/lib/project-client';
+import { applicantMarks } from '@/src/lib/guardian-minors';
 import { hasProjectSettings, isArchivedDraft } from '@/src/lib/project-lifecycle';
 import { isProjectTeamRefusal, projectAllows } from '@/src/lib/project-team';
-import { isMinorApplicant } from '@/src/lib/role-fit';
 import { safeBack } from '@/src/lib/safe-back';
 import { skillMatchTags } from '@/src/lib/skill-match';
 import { bookingDates } from '@/src/screens/booking/booking-facts';
@@ -81,6 +81,7 @@ import type { ApplicantSort, ApplicationView } from '@/src/shared/dto/applicatio
 import type { BookingView } from '@/src/shared/dto/booking';
 import type { ProjectStats, ProjectView } from '@/src/shared/dto/project';
 import { ApplicationStatuses, BookingStatuses, ProjectStatuses } from '@/src/shared/enums';
+import { useGuardianMinors } from '@/src/store/public-features';
 
 import { metaLine, PersonRow, SelectToolbar, type RowStatus } from './BoardRows';
 
@@ -164,6 +165,7 @@ const SEGMENT_LABEL_KEYS: Record<BoardSegment, string> = {
 
 export function ProjectBoard({ initialProject }: { initialProject: ProjectView }) {
   const { t, i18n } = useTranslation();
+  const guardianMinors = useGuardianMinors();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const router = useRouter();
   const toast = useToast();
@@ -744,9 +746,13 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     const hint: ApplicantRoleHint | null = role ? applicantRoleHint(talent, role) : null;
     // Q1 (P-27): a minor in an adult role's inbox leads the meta line in the
     // danger tone; an age outside the role's range is advisory, plain words.
+    // B7 (switch on): a guardian-managed child leads it calmly instead on a
+    // role for minors; on any other role the warning stays beside the mark.
     const outsideAge = hint?.ageFit === 'below' || hint?.ageFit === 'above';
-    const warnings = isMinorApplicant(talent) ? [t('applications.minor')] : [];
+    const marks = applicantMarks(talent, role?.ageGroup, guardianMinors);
+    const warnings = marks.minorWarning ? [t('applications.minor')] : [];
     const meta = metaLine([
+      marks.guardianMark ? t('guardian.mark') : null,
       talent.ageYears !== null ? `${talent.ageYears}` : null,
       // UI-language place only (the governorate): the stored city is often
       // Arabic, and a mixed row truncates mid-word.
