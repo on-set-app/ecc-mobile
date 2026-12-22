@@ -1,20 +1,25 @@
 import {
   PROFILE_AVAILABILITY_ROUTE,
   PROFILE_BRANDS_ROUTE,
+  PROFILE_DETAIL_EDITORS,
   PROFILE_EDIT_ROUTE,
   PROFILE_EDIT_TARGET_ROUTES,
   PROFILE_GALLERY_ROUTE,
   PROFILE_HUB_ROUTE,
   PROFILE_INTRO_VIDEO_ROUTE,
+  PROFILE_LOOK_DETAILS_ROUTE,
   PROFILE_MEASUREMENTS_ROUTE,
   PROFILE_NOT_OPEN_TO_ROUTE,
   PROFILE_PLAYING_AGE_ROUTE,
+  PROFILE_SPECIALTIES_ROUTE,
   PROFILE_TRAINING_ROUTE,
+  PROFILE_WORK_PREFERENCES_ROUTE,
   PROFILE_WORK_TYPES_ROUTE,
+  offeredDetailEditors,
   profileEditHandler,
   type ProfileEditRoute,
 } from './profile-edit-routes';
-import { READINESS_EDIT_TARGET, ProfileEditTargets } from './profile-view-model';
+import { ProfileEditTargets } from './profile-view-model';
 
 // The app's tsconfig has no Node types; Jest runs this under Node.
 interface FsLike {
@@ -73,9 +78,24 @@ describe('the owner\'s edit targets', () => {
     expect(opened).toHaveLength(Object.values(ProfileEditTargets).length);
   });
 
-  test('every readiness hint leads to an editor', () => {
-    const edit = profileEditHandler(() => undefined);
-    for (const target of Object.values(READINESS_EDIT_TARGET)) expect(edit(target)).toBeInstanceOf(Function);
+  test('Profile / account lists an editor for each detail, each with a screen file', () => {
+    expect(PROFILE_DETAIL_EDITORS.map((editor) => editor.route)).toEqual([
+      PROFILE_WORK_TYPES_ROUTE,
+      PROFILE_INTRO_VIDEO_ROUTE,
+      PROFILE_AVAILABILITY_ROUTE,
+      PROFILE_WORK_PREFERENCES_ROUTE,
+      PROFILE_HUB_ROUTE,
+      PROFILE_LOOK_DETAILS_ROUTE,
+      PROFILE_MEASUREMENTS_ROUTE,
+      PROFILE_PLAYING_AGE_ROUTE,
+      PROFILE_TRAINING_ROUTE,
+      PROFILE_BRANDS_ROUTE,
+      PROFILE_NOT_OPEN_TO_ROUTE,
+      PROFILE_SPECIALTIES_ROUTE,
+    ]);
+    for (const editor of PROFILE_DETAIL_EDITORS) {
+      expect(existsSync(join(ROOT, 'app', `${pathnameOf(editor.route).slice(1)}.tsx`))).toBe(true);
+    }
   });
 
   test.each(Object.entries(PROFILE_EDIT_TARGET_ROUTES))('%s: its route has a screen file', (_target, route) => {
@@ -94,10 +114,28 @@ describe('the owner\'s edit targets', () => {
       PROFILE_MEASUREMENTS_ROUTE,
       PROFILE_INTRO_VIDEO_ROUTE,
       PROFILE_AVAILABILITY_ROUTE,
+      PROFILE_LOOK_DETAILS_ROUTE,
+      PROFILE_WORK_PREFERENCES_ROUTE,
+      PROFILE_SPECIALTIES_ROUTE,
     ]) {
       expect(layout).toMatch(
         new RegExp(`<Stack\\.Screen name="${route.slice(1)}" options=\\{\\{ presentation: 'modal'`),
       );
     }
+  });
+
+  test('the design field editors are listed only for a server that knows the fields (B9)', () => {
+    const routes = (phase: boolean, designFields: boolean) =>
+      offeredDetailEditors({ phase, designFields }).map((editor) => editor.route);
+    const design = [PROFILE_WORK_PREFERENCES_ROUTE, PROFILE_LOOK_DETAILS_ROUTE, PROFILE_SPECIALTIES_ROUTE];
+    for (const route of design) {
+      expect(routes(true, false)).not.toContain(route);
+      expect(routes(false, false)).not.toContain(route);
+      expect(routes(true, true)).toContain(route);
+      expect(routes(false, true)).toContain(route);
+    }
+    // The phase rule is unchanged.
+    expect(routes(false, true)).not.toContain(PROFILE_MEASUREMENTS_ROUTE);
+    expect(routes(true, false)).toContain(PROFILE_MEASUREMENTS_ROUTE);
   });
 });

@@ -4,6 +4,7 @@ import { ListGroup, ListRow, Text } from '@/src/design/components';
 import { toConflictBadge } from '@/src/lib/conflict';
 import { isolate, numberRange } from '@/src/lib/bidi';
 import { lookSummaryParts } from '@/src/lib/role-look';
+import { talentCategoryLabel } from '@/src/lib/talent-types';
 import { formatSpan } from '@/src/screens/schedule/day-date';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 
@@ -35,7 +36,7 @@ export interface RoleRequirementsProps {
 export function RoleRequirements({ role, lang }: RoleRequirementsProps) {
   const { t } = useTranslation();
   const spec = [
-    t(`projects.role.categoryOptions.${role.category}`, { defaultValue: role.category }),
+    talentCategoryLabel(t, role.category),
     role.gender
       ? t(`projects.role.genderOptions.${role.gender}`, { defaultValue: role.gender })
       : null,

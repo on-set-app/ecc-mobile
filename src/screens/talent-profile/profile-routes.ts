@@ -22,7 +22,6 @@ export {
 } from '@/src/lib/profile-edit-routes';
 
 export const SETTINGS_ROUTE = '/settings';
-export const TRUST_CHECKS_ROUTE = '/trust-checks';
 export const TALENT_PROFILE_ROUTE = '/profiles/talent/[id]';
 export const TALENT_CREDITS_ROUTE = '/profiles/talent/[id]/credits';
 

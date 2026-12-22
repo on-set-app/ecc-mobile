@@ -23,6 +23,7 @@ export {
   type DateRangeFieldProps,
 } from './DateField';
 export { useGlassAllowed } from '@/components/ui/chrome-material';
+export { Disclosure, type DisclosureProps } from './Disclosure';
 export { DrillInIcon, type DrillInIconProps } from './DrillInIcon';
 export { EmptyState, type EmptyStateAction } from './EmptyState';
 export { EnterView } from './EnterView';
@@ -98,6 +99,7 @@ export {
 export { StatusBarBackdrop } from './StatusBarBackdrop';
 export { SuccessMark } from './SuccessMark';
 export { Stack } from './Stack';
+export { Notice, type NoticeAction } from './Notice';
 export { Surface } from './Surface';
 export { TabBar, type TabBarItem } from './TabBar';
 export { Tag, type TagProps, type TagSize, type TagTone } from './Tag';

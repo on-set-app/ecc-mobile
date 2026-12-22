@@ -1,23 +1,22 @@
 import { useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Button,
-  FLOATING_CHROME_LAYER,
+  ListGroup,
+  ListRow,
   RoundButton,
+  ScreenHeader,
+  Section,
   Segment,
-  StatusBarBackdrop,
-  Text,
 } from '@/src/design/components';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
-import { ChevronGlyph, EyeGlyph, PencilGlyph, SettingsGlyph } from '@/src/design/icons/glyphs';
+import { EyeGlyph, SettingsGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
-import { roundButtonMetrics, RoundButtonSizes } from '@/src/lib/floating-chrome';
 import { showsGuardianMark } from '@/src/lib/guardian-minors';
 import {
   PROFILE_TAB_LABEL_KEYS,
@@ -27,7 +26,6 @@ import {
 } from '@/src/lib/profile-tabs';
 import {
   heroPhotos,
-  isProducerLayout,
   ProfileEditTargets,
   ProfileModes,
   showreelOf,
@@ -36,9 +34,9 @@ import {
   tabSections,
   visibleTabs,
   type HeroPhoto,
+  type ProfileBookInput,
   type ProfileEditHandler,
   type ProfileMode,
-  type ProfileViewInput,
 } from '@/src/lib/profile-view-model';
 import { GuardianProfileCard } from '@/src/screens/guardian/GuardianProfileCard';
 import { ReelViewer } from '@/src/screens/media/ReelViewer';
@@ -55,55 +53,43 @@ import { ProfileCompletionCard } from './ProfileCompletionCard';
 import { ProfileHeroPager } from './ProfileHeroPager';
 import { ProfileIdentity } from './ProfileIdentity';
 import { ProfileStatsCard } from './ProfileStatsCard';
-import {
-  PROFILE_EDIT_ROUTE,
-  PROFILE_GALLERY_ROUTE,
-  PROFILE_HUB_ROUTE,
-  SETTINGS_ROUTE,
-} from './profile-routes';
+import { SETTINGS_ROUTE } from './profile-routes';
 
 // =============================================================================
-// TalentProfileView — the ONE talent profile layout (talent profile phase,
-// M2; ProfileOverview, ProfileActing/Commercial/Modeling, ProducerHero and
-// ProducerOverview boards), shared by:
-//   - owner     the talent's own Profile tab: "My profile" + Settings, the
-//               hero with "Edit photos", Edit profile (the screen's one
-//               amber) + Preview profile, one "Complete your profile" card;
-//   - producer  a producer's pushed screen: round back and "more" floating
-//               over the top (rendered first, over the kit's
-//               StatusBarBackdrop, on FLOATING_CHROME_LAYER, so screen
-//               readers reach Back first); the route draws the floating
-//               action bar;
-//   - preview   the owner's "Preview profile": the producer layout with no
+// TalentProfileView — the ONE talent profile layout, shared by:
+//   - owner     the talent's own Profile tab: "My profile" with the round
+//               Settings button, then one secondary "Producer preview";
+//               the "Complete your profile" card sits under the tabs;
+//   - producer  a producer's pushed screen: the compact header "Talent
+//               profile" with Back and "…" (Profile options); the route
+//               draws the floating dock; the book ends with Trust & safety;
+//   - preview   the owner's "Producer preview": the producer layout with no
 //               actions.
-// Then the segmented tabs (Overview + the talent's work types) and the tab.
-// Which sections show is decided in src/lib/profile-view-model.ts. The page
-// is solid; glass is only on the M1 kit's floating controls.
+// Then the sticky tabs (Overview, Acting, Commercial, Modeling: those with
+// something to show) and the tab's book. The profile has no edit links: the
+// talent edits from Settings (Profile / account), and the status pill opens
+// the availability editor. Which sections show is decided, the same for
+// every mode, in src/lib/profile-view-model.ts.
 // =============================================================================
 
 const ROUND_GLYPH_SIZE = 22;
 const BUTTON_GLYPH_SIZE = 18;
-const TOP_BUTTON = roundButtonMetrics(RoundButtonSizes.Regular);
-/** The round button's padded hit box overhangs its circle; keep the circle on the 16 margin. */
-const TOP_BUTTON_OVERHANG = (TOP_BUTTON.hitBox - TOP_BUTTON.diameter) / 2;
-
-type Route = string | typeof PROFILE_GALLERY_ROUTE;
 
 export interface TalentProfileViewProps {
   readonly profile: TalentPublicView;
   readonly mode: ProfileMode;
   /** ON-SET work history (completed bookings), when loaded. */
   readonly credits?: { items: CreditView[]; total: number };
-  /** Owner: account rows at the end of the Overview tab (visibility, invites). */
-  readonly ownerSlot?: ReactNode;
   /** Owner: opens the producer-style preview of this profile. */
   readonly onPreview?: () => void;
-  /** Owner: every "Edit" / "Add" of the tabs. */
+  /** Owner: the editors the profile opens (the availability pill). */
   readonly onEdit?: ProfileEditHandler;
   /** Producer layout: the round back button. */
   readonly onBack?: () => void;
-  /** Producer: the round "more" button (report). Absent in the preview. */
+  /** Producer: the round "…" button (Profile options). Absent in the preview. */
   readonly onMore?: () => void;
+  /** Producer: Trust & safety's "Report profile". Absent in the preview. */
+  readonly onReport?: () => void;
   /** Bottom padding for a bar over the scroll (tab bar, floating action bar). */
   readonly bottomInset?: number;
   /** Keeps the scroll indicator clear of a bar that floats over the scroll. */
@@ -116,11 +102,11 @@ export function TalentProfileView({
   profile,
   mode,
   credits,
-  ownerSlot,
   onPreview,
   onEdit = NO_PROFILE_EDITOR,
   onBack,
   onMore,
+  onReport,
   bottomInset = 0,
   scrollIndicatorInsets,
   refreshing,
@@ -128,216 +114,169 @@ export function TalentProfileView({
 }: TalentProfileViewProps) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const router = useRouter();
   // B7: a guardian-managed child's profile, while the guardian switch is on.
   const guardianMark = showsGuardianMark(profile, useGuardianMinors());
-  const router = useRouter();
-  const insets = useSafeAreaInsets();
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [showreelOpen, setShowreelOpen] = useState(false);
   const [selectedTab, setSelectedTab] = useState<ProfileScreenTab>(ProfileTabs.Overview);
   const owner = mode === ProfileModes.Owner;
-  const producerLayout = isProducerLayout(mode);
 
-  const input: ProfileViewInput = { ...profile, onSetCreditCount: credits?.total };
+  const input: ProfileBookInput = { ...profile, onSetCreditCount: credits?.total };
   const photos = heroPhotos(profile);
-  const tabs = visibleTabs(mode, input);
+  const tabs = visibleTabs(input);
   const tab = resolveProfileTab(selectedTab, tabs);
-  const sections = tabSections(tab, mode, input);
+  const sections = tabSections(tab, input);
   // At most one active showreel; it plays in the vertical ReelViewer.
   const showreel = showreelOf(profile);
   const openPhoto = (photo: HeroPhoto) => {
     if (photo.mediaIndex !== null) setViewerIndex(photo.mediaIndex);
   };
-  const go = (route: Route) => () => router.push(route as never);
-
-  // Producer layout: the round buttons float at the top; content starts below them.
-  const chromeTop = insets.top + space[2];
-  const topPadding = producerLayout ? chromeTop + TOP_BUTTON.hitBox + space[2] : space[2];
+  const openSettings = () => router.push(SETTINGS_ROUTE as never);
 
   const tabContent = (() => {
     switch (tab) {
       case ProfileTabs.Overview:
-        return (
-          <OverviewTab
-            profile={profile}
-            input={input}
-            mode={mode}
-            sections={sections}
-            ownerSlot={ownerSlot}
-            onOpenMedia={setViewerIndex}
-            credits={credits}
-            onOpenShowreel={() => setShowreelOpen(true)}
-            onEdit={onEdit}
-            onChanged={onRefresh}
-          />
-        );
+        return <OverviewTab profile={profile} input={input} sections={sections} onOpenMedia={setViewerIndex} />;
       case ProfileTabs.Acting:
         return (
           <ActingTab
             profile={profile}
             input={input}
-            mode={mode}
             sections={sections}
             credits={credits}
+            onOpenMedia={setViewerIndex}
             onOpenShowreel={() => setShowreelOpen(true)}
-            onEdit={onEdit}
           />
         );
       case ProfileTabs.Commercial:
-        return (
-          <CommercialTab
-            profile={profile}
-            input={input}
-            mode={mode}
-            sections={sections}
-            onOpenPhoto={openPhoto}
-            onEdit={onEdit}
-          />
-        );
+        return <CommercialTab input={input} sections={sections} onOpenPhoto={openPhoto} />;
       case ProfileTabs.Modeling:
-        return (
-          <ModelingTab
-            profile={profile}
-            input={input}
-            mode={mode}
-            sections={sections}
-            onOpenPhoto={openPhoto}
-            onEdit={onEdit}
-          />
-        );
+        return <ModelingTab profile={profile} input={input} sections={sections} onOpenPhoto={openPhoto} />;
     }
   })();
 
-  const scroll = (
-    <ScrollView
-      scrollIndicatorInsets={scrollIndicatorInsets}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          tintColor={theme.text.secondary}
-          progressViewOffset={producerLayout ? topPadding : undefined}
-        />
-      }
-      contentContainerStyle={{
-        paddingHorizontal: space[4],
-        paddingTop: topPadding,
-        paddingBottom: space[16] + bottomInset,
-        gap: space[4],
-      }}
-    >
-      {owner ? <OwnerTitleRow /> : null}
-      {mode === ProfileModes.Preview ? (
-        <Text variant="footnote" tone="secondary">
-          {t('profile.previewBanner')}
-        </Text>
-      ) : null}
-
-      <ProfileHeroPager
-        photos={photos}
-        name={profile.displayName}
-        variant={owner ? 'owner' : 'producer'}
-        onOpen={openPhoto}
-        onEditPhotos={owner ? go(PROFILE_GALLERY_ROUTE) : undefined}
+  // The scroll's children, in order; the tabs band sticks to the top.
+  const blocks: { key: string; node: ReactElement; sticky?: boolean }[] = [];
+  blocks.push({
+    key: 'header',
+    node: owner ? (
+      <ScreenHeader
+        title={t('profile.myProfile')}
+        style={{ marginBottom: 0 }}
+        actions={
+          <RoundButton accessibilityLabel={t('settings.title')} onPress={openSettings}>
+            {({ color }) => <SettingsGlyph size={ROUND_GLYPH_SIZE} color={color} />}
+          </RoundButton>
+        }
       />
-
+    ) : (
+      <ScreenHeader
+        title={t('profile.talentProfileTitle')}
+        onBack={onBack}
+        style={{ marginBottom: 0 }}
+        actions={
+          onMore ? (
+            <RoundButton accessibilityLabel={t('profile.options.openA11y')} onPress={onMore}>
+              {({ color }) => <MoreIcon size={ROUND_GLYPH_SIZE} color={color} />}
+            </RoundButton>
+          ) : undefined
+        }
+      />
+    ),
+  });
+  blocks.push({ key: 'hero', node: <ProfileHeroPager photos={photos} name={profile.displayName} onOpen={openPhoto} /> });
+  blocks.push({
+    key: 'identity',
+    node: (
       <ProfileIdentity
         profile={profile}
-        photos={photos}
         onEditAvailability={onEdit(ProfileEditTargets.Availability)}
         guardianMark={guardianMark}
       />
-
-      {/* B7: the guardian's own view says who manages it and the consent. */}
-      {owner && guardianMark ? <GuardianProfileCard profile={profile} /> : null}
-
-      <ProfileStatsCard cells={statCells(input)} />
-
-      {owner ? (
-        <>
-          <View style={{ flexDirection: 'row', gap: space[2] }}>
-            <View style={{ flex: 1 }}>
-              <Button
-                label={t('profile.editProfile')}
-                variant="primary"
-                size="lg"
-                fullWidth
-                leadingIcon={<PencilGlyph size={BUTTON_GLYPH_SIZE} color={theme.accentContrast} />}
-                onPress={go(PROFILE_EDIT_ROUTE)}
-              />
-            </View>
-            {onPreview ? (
-              <View style={{ flex: 1 }}>
-                <Button
-                  label={t('profile.previewProfile')}
-                  variant="outline"
-                  size="lg"
-                  fullWidth
-                  leadingIcon={<EyeGlyph size={BUTTON_GLYPH_SIZE} color={theme.text.primary} />}
-                  accessibilityHint={t('profile.previewHint')}
-                  onPress={onPreview}
-                />
-              </View>
-            ) : null}
-          </View>
-          <ProfileCompletionCard profile={profile} onCompleteProfile={go(PROFILE_HUB_ROUTE)} />
-        </>
-      ) : null}
-
-      {tabs.length > 1 ? (
-        <View style={{ marginTop: space[2] }}>
+    ),
+  });
+  // B7: the guardian's own view says who manages it and the consent.
+  if (owner && guardianMark) blocks.push({ key: 'guardian', node: <GuardianProfileCard profile={profile} /> });
+  blocks.push({ key: 'stats', node: <ProfileStatsCard cells={statCells(input)} /> });
+  if (owner && onPreview) {
+    blocks.push({
+      key: 'preview',
+      node: (
+        <Button
+          label={t('profile.previewProfile')}
+          variant="secondary"
+          size="lg"
+          fullWidth
+          leadingIcon={<EyeGlyph size={BUTTON_GLYPH_SIZE} color={theme.text.primary} />}
+          accessibilityHint={t('profile.previewHint')}
+          onPress={onPreview}
+        />
+      ),
+    });
+  }
+  if (tabs.length > 1) {
+    blocks.push({
+      key: 'tabs',
+      sticky: true,
+      node: (
+        // A solid band behind the sticky tabs, so the book never shows through.
+        <View style={{ backgroundColor: theme.bg, paddingVertical: space[2], marginVertical: -space[2] }}>
           <Segment<ProfileScreenTab>
             value={tab}
             onChange={setSelectedTab}
+            fullWidth
             widths="content"
             options={tabs.map((value) => ({ value, label: t(PROFILE_TAB_LABEL_KEYS[value]) }))}
           />
         </View>
-      ) : null}
-
-      <View style={{ marginTop: space[2] }}>{tabContent}</View>
-    </ScrollView>
-  );
+      ),
+    });
+  }
+  if (owner) {
+    blocks.push({ key: 'completion', node: <ProfileCompletionCard profile={profile} onManage={openSettings} /> });
+  }
+  blocks.push({ key: `book-${tab}`, node: <View style={{ marginTop: space[2] }}>{tabContent}</View> });
+  if (onReport) {
+    blocks.push({
+      key: 'safety',
+      node: (
+        <Section title={t('profile.safety.title')}>
+          <ListGroup>
+            <ListRow
+              icon="flag"
+              title={t('profile.safety.report')}
+              subtitle={t('profile.safety.reportHint')}
+              onPress={onReport}
+            />
+          </ListGroup>
+        </Section>
+      ),
+    });
+  }
+  const stickyIndex = blocks.findIndex((block) => block.sticky);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* Producer layout: the solid strip behind the status bar, then the
-          round top row, FIRST, so screen readers reach Back first. */}
-      {producerLayout ? <StatusBarBackdrop /> : null}
-      {producerLayout && onBack ? (
-        <View
-          pointerEvents="box-none"
-          style={{
-            position: 'absolute',
-            top: chromeTop,
-            start: space[4] - TOP_BUTTON_OVERHANG,
-            end: space[4] - TOP_BUTTON_OVERHANG,
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            // Above the scroll content on both platforms (Android orders
-            // siblings by elevation first); no fill, so no shadow shows.
-            zIndex: FLOATING_CHROME_LAYER,
-            elevation: FLOATING_CHROME_LAYER,
+      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+        <ScrollView
+          scrollIndicatorInsets={scrollIndicatorInsets}
+          stickyHeaderIndices={stickyIndex >= 0 ? [stickyIndex] : undefined}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
+          }
+          contentContainerStyle={{
+            paddingHorizontal: space[4],
+            paddingTop: space[2],
+            paddingBottom: space[16] + bottomInset,
+            gap: space[4],
           }}
         >
-          <RoundButton accessibilityLabel={t('common.back')} mirrored onPress={onBack}>
-            {({ color }) => <ChevronGlyph size={ROUND_GLYPH_SIZE} color={color} />}
-          </RoundButton>
-          {onMore ? (
-            <RoundButton accessibilityLabel={t('report.openA11y')} onPress={onMore}>
-              {({ color }) => <MoreIcon size={ROUND_GLYPH_SIZE} color={color} />}
-            </RoundButton>
-          ) : null}
-        </View>
-      ) : null}
-
-      {owner ? (
-        <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-          {scroll}
-        </SafeAreaView>
-      ) : (
-        scroll
-      )}
+          {blocks.map((block) => (
+            <View key={block.key}>{block.node}</View>
+          ))}
+        </ScrollView>
+      </SafeAreaView>
 
       <MediaViewerModal
         media={profile.media}
@@ -362,28 +301,6 @@ export function TalentProfileView({
           onClose={() => setShowreelOpen(false)}
         />
       ) : null}
-    </View>
-  );
-}
-
-/** The producer layout has no edit actions; the owner's screen passes its own. */
-
-/** Owner: "My profile" in the large title, Settings as a round button. */
-function OwnerTitleRow() {
-  const { t } = useTranslation();
-  const router = useRouter();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-      <Text variant="largeTitle" accessibilityRole="header" style={{ flex: 1 }}>
-        {t('profile.myProfile')}
-      </Text>
-      <RoundButton
-        accessibilityLabel={t('settings.title')}
-        onPress={() => router.push(SETTINGS_ROUTE as never)}
-        style={{ marginEnd: -TOP_BUTTON_OVERHANG }}
-      >
-        {({ color }) => <SettingsGlyph size={ROUND_GLYPH_SIZE} color={color} />}
-      </RoundButton>
     </View>
   );
 }

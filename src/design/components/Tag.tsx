@@ -1,4 +1,4 @@
-import { View, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { MaterialSurface } from '@/components/ui/chrome-material';
 
@@ -17,6 +17,8 @@ import { Text } from './Text';
 // success (Booked, Verified). Warning and danger exist for the rare
 // non-status case (an expired document, a failed upload). No icons inside
 // tags: the word carries the state, so `icon` is accepted and ignored.
+// `outline` is the read-only list tag (a profile's skills): no fill, a
+// hairline rim and ink text, so a row of them reads as facts, not states.
 // =============================================================================
 
 export type TagTone = 'neutral' | 'accent' | 'success' | 'danger' | 'warning';
@@ -30,6 +32,8 @@ export interface TagProps {
   tone?: TagTone;
   size?: TagSize;
   alignSelf?: ViewStyle['alignSelf'];
+  /** `outline`: a hairline rim, no fill, ink text (the tone is ignored). */
+  variant?: 'fill' | 'outline';
 }
 
 interface TonePalette {
@@ -58,7 +62,8 @@ function usePalette(tone: TagTone): TonePalette {
 
 const MIN_HEIGHT: Record<TagSize, number> = { sm: 24, md: 28 };
 
-export function Tag({ label, tone = 'neutral', size = 'sm', alignSelf }: TagProps) {
+export function Tag({ label, tone = 'neutral', size = 'sm', alignSelf, variant = 'fill' }: TagProps) {
+  const theme = useTheme();
   const palette = usePalette(tone);
   const height = MIN_HEIGHT[size];
   const box: ViewStyle = {
@@ -70,11 +75,34 @@ export function Tag({ label, tone = 'neutral', size = 'sm', alignSelf }: TagProp
     paddingHorizontal: space[2] + 2,
     alignSelf,
   };
+  const outline = variant === 'outline';
   const text = (
-    <Text variant="caption" compact numberOfLines={1} style={{ color: palette.ink }}>
+    <Text
+      variant={outline ? 'subhead' : 'caption'}
+      compact
+      numberOfLines={1}
+      style={{ color: outline ? theme.text.primary : palette.ink }}
+    >
       {label}
     </Text>
   );
+  if (outline) {
+    return (
+      <View
+        style={[
+          box,
+          {
+            paddingHorizontal: space[3],
+            borderRadius: radius.pill,
+            borderWidth: StyleSheet.hairlineWidth * 2,
+            borderColor: theme.borderControl,
+          },
+        ]}
+      >
+        {text}
+      </View>
+    );
+  }
   if (palette.glass) {
     return (
       <MaterialSurface tone={palette.glass} ownGlass={false} cornerRadius={height / 2} style={box}>

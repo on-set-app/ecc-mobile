@@ -4,8 +4,10 @@ import {
   pushTapRoute,
   RETIRED_APPLICATIONS_TAB_ROUTE,
   RETIRED_CALENDAR_ROUTE,
+  PRIVACY_ROUTE,
   RETIRED_PLAN_LANDING,
   RETIRED_PLAN_ROUTE,
+  RETIRED_SHARE_VISIBILITY_ROUTE,
   RETIRED_SAVED_SEARCH_NOTICE_TYPE,
   RETIRED_SAVED_SEARCHES_ROUTE,
   RETIRED_SAVED_SEARCHES_SEGMENT_ROUTE,
@@ -71,6 +73,14 @@ describe('noticeRoute', () => {
     expect(noticeRoute(VERIFY_PRODUCER_IDENTITY_ROUTE)).toBe(VERIFY_PRODUCER_ROUTE);
     expect(noticeRoute(`${VERIFY_PRODUCER_ROUTE}?kind=REFERENCE`)).toBe(VERIFY_PRODUCER_ROUTE);
     expect(noticeRoute(`${VERIFY_IDENTITY_ROUTE}/`)).toBe(VERIFY_IDENTITY_ROUTE);
+  });
+
+  it('opens Edit project or the project page for the retired project editing routes', () => {
+    expect(noticeRoute('/projects/p1/logistics?mode=edit')).toBe('/projects/p1/edit');
+    expect(noticeRoute('/projects/new?id=p1')).toBe('/projects/p1/edit');
+    expect(noticeRoute('/projects/p1/settings')).toBe('/projects/p1');
+    expect(noticeRoute('/projects/p1/roles')).toBe('/projects/p1');
+    expect(noticeRoute('/projects/p1')).toBe('/projects/p1');
   });
 
   it('passes every other route through untouched', () => {
@@ -154,6 +164,34 @@ describe('noticeRoute', () => {
       expect(existsSync(join(APP, 'plan', '[...rest].tsx'))).toBe(true);
       expect(existsSync(join(APP, 'plan', 'confirm.tsx'))).toBe(false);
       expect(existsSync(join(APP, 'plan', 'updated.tsx'))).toBe(false);
+    });
+  });
+
+  // The trust checks page was retired with the profile redesign.
+  describe('the retired trust checks page', () => {
+    it("opens My profile, or the talent's profile it named", () => {
+      expect(noticeRoute('/trust-checks')).toBe('/(tabs)/me');
+      expect(pushTapRoute({ actionRoute: '/trust-checks?id=t1' })).toBe('/profiles/talent/t1');
+      expect(bellRowRoute({ actionRoute: '/trust-checks' })).toBe('/(tabs)/me');
+    });
+
+    it('leaves the old route answering, as a redirect, for links that skip this fold', () => {
+      expect(existsSync(join(APP, 'trust-checks.tsx'))).toBe(true);
+    });
+  });
+
+  // Share & visibility was folded into Privacy & security.
+  describe('the retired share & visibility route', () => {
+    it('opens Privacy & security, a screen that exists', () => {
+      expect(RETIRED_SHARE_VISIBILITY_ROUTE).toBe('/share-visibility');
+      expect(PRIVACY_ROUTE).toBe('/privacy');
+      expect(existsSync(join(APP, 'privacy.tsx'))).toBe(true);
+      expect(existsSync(join(APP, 'share-visibility.tsx'))).toBe(true);
+      for (const route of ['/share-visibility', '/share-visibility?from=notice']) {
+        expect(noticeRoute(route)).toBe('/privacy');
+        expect(pushTapRoute({ actionRoute: route })).toBe('/privacy');
+        expect(bellRowRoute({ actionRoute: route })).toBe('/privacy');
+      }
     });
   });
 

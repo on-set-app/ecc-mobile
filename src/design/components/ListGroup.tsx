@@ -32,6 +32,9 @@ import { Text } from './Text';
 //     </ListGroupCell>
 //   )}
 //
+// A panel (`title`): the same card with its heading (title2) inside, above
+// the rows — the profile's "Languages & dialects", "Acting credits".
+//
 // Header: footnote, secondary, sentence case (never small caps).
 // Footer: footnote, secondary — the one place for a helper sentence.
 // Row: min 63 high, row title 15 bold, subtitle 13 muted, chevron when it
@@ -41,12 +44,14 @@ import { Text } from './Text';
 
 interface ListGroupProps {
   header?: string;
+  /** The panel's heading, drawn inside the card above the rows. */
+  title?: string;
   footer?: string;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }
 
-export function ListGroup({ header, footer, children, style }: ListGroupProps) {
+export function ListGroup({ header, title, footer, children, style }: ListGroupProps) {
   const theme = useTheme();
   const rimWidth = useRimWidth();
   const rows = Children.toArray(children).filter(isValidElement);
@@ -61,6 +66,15 @@ export function ListGroup({ header, footer, children, style }: ListGroupProps) {
           an inner view so the solid twin's shadow is not cut off on iOS. */}
       <MaterialSurface tone="card" shadow="card" ownGlass={false} cornerRadius={radius.lg}>
         <View style={{ borderRadius: radius.lg - rimWidth, borderCurve: 'continuous', overflow: 'hidden' }}>
+        {title ? (
+          <Text
+            variant="title2"
+            accessibilityRole="header"
+            style={{ paddingHorizontal: space[3] + 2, paddingTop: space[4], paddingBottom: space[1] }}
+          >
+            {title}
+          </Text>
+        ) : null}
         {rows.map((row, i) => (
           <Fragment key={row.key ?? i}>
             {i > 0 ? (

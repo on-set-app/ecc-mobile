@@ -1,14 +1,10 @@
 // =============================================================================
-// Wizard step constants — single source of truth for the 4-step project
-// creation wizard. Promoted from per-file `const STEPS_TOTAL = 3` duplication
-// (which broke when Sprint 3 added the review/submit step) to a shared
-// constant so the progress bar + step counter stay in lockstep across files.
+// The steps of creating a project, as the leave guard tells them apart
+// (src/lib/project-wizard-leave.ts): New project (one form for details,
+// dates and location), then roles, then Review & submit. LOGISTICS and ROLES
+// name the steps the old wizard had as screens of their own.
 // =============================================================================
 
-/** Total number of steps in the project-creation wizard. */
-export const PROJECT_WIZARD_STEPS_TOTAL = 4;
-
-/** Per-step index. 1-indexed because we display "Step N of 4" to users. */
 export const PROJECT_WIZARD_STEPS = {
   IDENTITY: 1,
   LOGISTICS: 2,

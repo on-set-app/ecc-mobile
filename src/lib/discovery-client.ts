@@ -5,6 +5,7 @@ import type {
   SavedRolesQuery,
 } from '../shared/dto/discovery';
 import { apiRequest } from './api';
+import { talentCategoryFilterValue } from './talent-types';
 
 // =============================================================================
 // Discovery client SDK.
@@ -34,7 +35,9 @@ export function getOpenRole(id: string): Promise<DiscoverRoleView> {
 
 function buildQuery(query: Partial<DiscoverRolesQuery>): string {
   const search = new URLSearchParams();
-  if (query.category) search.set('category', query.category);
+  // The shown category (the design's 5): Model goes as MODEL, which the
+  // server matches against every modeling type (§1.2).
+  if (query.category) search.set('category', talentCategoryFilterValue(query.category));
   if (query.gender) search.set('gender', query.gender);
   if (query.governorate) search.set('governorate', query.governorate);
   if (query.q) search.set('q', query.q);

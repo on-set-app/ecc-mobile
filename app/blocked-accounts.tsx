@@ -1,30 +1,31 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { RefreshControl } from 'react-native';
 
 import {
   Avatar,
+  EmptyState,
   ListGroup,
   ListRow,
-  NativeHeader,
   Text,
   VerifiedMark,
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { withoutBlockedProducer } from '@/src/lib/profile-visibility';
 import { withTalentRoute } from '@/src/lib/route-guard';
+import { safeBack } from '@/src/lib/safe-back';
 import { listBlockedProducers, unblockProducer } from '@/src/lib/talent-client';
-import { LoadStateView } from '@/src/screens/privacy/LoadStateView';
+import { SettingsPage, SettingsPageState } from '@/src/screens/settings/SettingsPage';
 import { BLOCKED_PRODUCERS_LIST_MAX, type BlockedProducerView } from '@/src/shared/dto/talent';
 import { ProducerCompanyTypeValues, type ProducerCompanyType } from '@/src/shared/enums';
 
 // =============================================================================
-// N-07 Blocked accounts (talent).
+// N-07 Blocked accounts (talent; Settings → Blocked accounts), in the
+// Settings frame (SettingsPage: the header drawn in the page, round Back).
 // -----------------------------------------------------------------------------
 // The producers this talent blocked, newest first, straight from the server
 // (GET /v1/talents/me/blocks), refetched on focus so it matches a block made
@@ -44,6 +45,7 @@ type Load =
 function BlockedAccountsScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
+  const router = useRouter();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
@@ -106,18 +108,25 @@ function BlockedAccountsScreen() {
     });
   };
 
+  const title = t('blockedList.title');
+  const onBack = () => safeBack(router, '/settings');
+
   if (load.status !== 'ready') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={t('blockedList.title')} />
-        <LoadStateView
-          errorMessage={load.status === 'error' ? load.message : null}
-          onRetry={() => {
-            setLoad({ status: 'loading' });
-            void fetchList();
-          }}
-        />
-      </View>
+      <SettingsPage
+        title={title}
+        onBack={onBack}
+        state={
+          <SettingsPageState
+            message={load.status === 'error' ? load.message : null}
+            retryLabel={t('common.retry')}
+            onRetry={() => {
+              setLoad({ status: 'loading' });
+              void fetchList();
+            }}
+          />
+        }
+      />
     );
   }
 
@@ -128,53 +137,40 @@ function BlockedAccountsScreen() {
       : t('blockedList.footer');
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <NativeHeader title={t('blockedList.title')} />
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{
-          paddingHorizontal: space[4],
-          paddingTop: space[4],
-          paddingBottom: space[16],
-          gap: space[8],
-        }}
-        refreshControl={
+    <SettingsPage
+      title={title}
+      onBack={onBack}
+      scrollProps={{
+        refreshControl: (
           <RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} tintColor={theme.text.secondary} />
-        }
-      >
-        {items.length === 0 ? (
-          <View style={{ gap: space[2], paddingHorizontal: space[4], paddingTop: space[8] }}>
-            <Text variant="headline" align="center">
-              {t('blockedList.emptyTitle')}
-            </Text>
-            <Text variant="callout" tone="secondary" align="center">
-              {t('blockedList.emptyBody')}
-            </Text>
-          </View>
-        ) : (
-          <ListGroup footer={footer}>
-            {items.map((item) => (
-              <ListRow
-                key={item.producerId}
-                title={item.companyName}
-                titleAccessory={item.verified ? <VerifiedMark size={16} /> : undefined}
-                subtitle={companyTypeLabel(item.companyType, t)}
-                leading={<Avatar name={item.companyName} photoUrl={item.logoUrl} size={LOGO_SIZE} />}
-                trailing={
-                  <Text variant="label" tone="accent">
-                    {t('block.unblockCta')}
-                  </Text>
-                }
-                chevron={false}
-                disabled={busyId === item.producerId}
-                onPress={() => confirmUnblock(item)}
-                accessibilityLabel={t('blockedList.rowA11y', { name: item.companyName })}
-              />
-            ))}
-          </ListGroup>
-        )}
-      </ScrollView>
-    </View>
+        ),
+      }}
+    >
+      {items.length === 0 ? (
+        <EmptyState message={t('blockedList.empty')} />
+      ) : (
+        <ListGroup footer={footer}>
+          {items.map((item) => (
+            <ListRow
+              key={item.producerId}
+              title={item.companyName}
+              titleAccessory={item.verified ? <VerifiedMark size={16} /> : undefined}
+              subtitle={companyTypeLabel(item.companyType, t)}
+              leading={<Avatar name={item.companyName} photoUrl={item.logoUrl} size={LOGO_SIZE} />}
+              trailing={
+                <Text variant="label" tone="accent">
+                  {t('block.unblockCta')}
+                </Text>
+              }
+              chevron={false}
+              disabled={busyId === item.producerId}
+              onPress={() => confirmUnblock(item)}
+              accessibilityLabel={t('blockedList.rowA11y', { name: item.companyName })}
+            />
+          ))}
+        </ListGroup>
+      )}
+    </SettingsPage>
   );
 }
 
