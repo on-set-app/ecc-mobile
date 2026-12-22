@@ -2,19 +2,23 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { getOwnReferrals } from '@/src/lib/referral-client';
-import { inviteFriendsRowFrom } from '@/src/lib/referral-invite';
+import { inviteFriendsRowFrom, type InviteFriendsRow } from '@/src/lib/referral-invite';
 
 // =============================================================================
-// Whether the talent's Profile tab shows the Invite friends row: only once
+// Whether Settings shows the talent's Invite friends row: only once
 // GET /v1/me/referrals answered (an old server's 404 keeps it hidden).
-// Re-read on every focus, so the seats left stay current.
+// Re-read on every focus, so the seats left and the Founding Talent tag stay
+// current. `enabled` is false for any other role: nothing is read.
 // =============================================================================
 
-export function useInviteFriendsRow(): { visible: boolean; seatsLeft: number } {
-  const [row, setRow] = useState({ visible: false, seatsLeft: 0 });
+const HIDDEN: InviteFriendsRow = { visible: false, seatsLeft: 0, founding: false };
+
+export function useInviteFriendsRow(enabled: boolean): InviteFriendsRow {
+  const [row, setRow] = useState<InviteFriendsRow>(HIDDEN);
 
   useFocusEffect(
     useCallback(() => {
+      if (!enabled) return undefined;
       let cancelled = false;
       getOwnReferrals()
         .then((value) => {
@@ -27,8 +31,8 @@ export function useInviteFriendsRow(): { visible: boolean; seatsLeft: number } {
       return () => {
         cancelled = true;
       };
-    }, []),
+    }, [enabled]),
   );
 
-  return row;
+  return enabled ? row : HIDDEN;
 }

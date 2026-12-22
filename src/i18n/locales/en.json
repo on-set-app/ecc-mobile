@@ -3032,13 +3032,18 @@
     "deleteConfirmProducer": "Closing your account also removes your project teams and your memberships on other producers' projects, and turns off the client links you made. Memberships don't come back if the account is restored.",
     "profileAccount": "Profile / account",
     "profileAccountHint": "Edit account information",
+    "availability": "Availability",
+    "availabilityHint": "Work status, dates and travel",
+    "portfolio": "Portfolio",
+    "portfolioHint": "Photos and video",
     "on": "On",
     "off": "Off",
     "languageHint": "Switches the app to {{language}}",
     "darkMode": "Dark mode",
     "privacySecurity": "Privacy & security",
     "privacySecurityHint": "Control profile visibility",
-    "privacySecurityHintProducer": "Safety and reporting",
+    "privacySecurityHintProducer": "Password, reporting and your account",
+    "blockedHint": "Producers you blocked",
     "verification": "Identity verification",
     "verificationHint": "Confirm your identity",
     "verified": "Verified",
@@ -3047,6 +3052,7 @@
     "supportHint": "FAQs and contact",
     "termsPrivacy": "Terms & privacy",
     "termsPrivacyHint": "Platform rules",
+    "agreementsHint": "Terms and ticks you agreed to",
     "signOutHint": "End session"
   },
   "reminders": {
@@ -3513,12 +3519,9 @@
     "moreRuns_other": "+{{count}} more"
   },
   "visibility": {
-    "title": "Share & visibility",
     "rowTitle": "Visibility",
-    "groupHeader": "Who can see your profile",
     "footer": "Producers you blocked never see your profile, whatever you choose.",
     "shareFooter": "The link opens your comp card without signing up.",
-    "selectedA11y": "Selected",
     "seeGroupHeader": "What producers see",
     "hideAge": {
       "title": "Hide my age",
@@ -3544,7 +3547,6 @@
       }
     },
     "errors": {
-      "save": "Couldn't change who can see your profile. Try again.",
       "savePrivacy": "Couldn't save that change. Try again.",
       "moderation": "ON-SET hid your profile, so only support can change this. Contact support@on-set.app."
     }
@@ -3553,8 +3555,7 @@
     "title": "Blocked accounts",
     "footer": "They can't find you in search or invite you, and they aren't told you blocked them.",
     "capped": "Showing your {{count}} most recent blocks.",
-    "emptyTitle": "You haven't blocked anyone",
-    "emptyBody": "If you block a producer from their profile or a chat, they show up here.",
+    "empty": "You haven't blocked anyone. If you block a producer from their profile or a chat, they show up here.",
     "rowA11y": "{{name}}, blocked. Double-tap to unblock.",
     "errors": {
       "load": "Couldn't load your blocked accounts. Try again."
@@ -3928,8 +3929,13 @@
   "privacyPage": {
     "visibility": "Profile visibility",
     "visibilityHint": "Who can find and open your profile",
-    "blockedHint": "Producers you blocked",
-    "safety": "Safety"
+    "safety": "Safety",
+    "visibilityPick": "Choose who can see your profile",
+    "save": "Save preferences",
+    "saved": "Preferences saved",
+    "changePassword": "Change password",
+    "changePasswordHint": "Get a reset code by email",
+    "deleteFooter": "Closes your account. You will be asked to confirm first."
   },
   "signOutPage": {
     "question": "Sign out of ON-SET?",

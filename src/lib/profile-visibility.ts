@@ -1,6 +1,7 @@
-import type { BlockedProducerView, TalentPublicView } from '../shared/dto/talent';
+import type { BlockedProducerView, TalentPublicView, UpdateTalentPrivacyInput } from '../shared/dto/talent';
 import type { LocationPrecision, ProfileVisibility } from '../shared/enums';
 
+import { legacyProfileVisibility } from '../shared/enums/value-mapping';
 import { valueLabelKey } from './value-lists';
 
 // =============================================================================
@@ -131,4 +132,42 @@ export function privacyPatchOf(change: Partial<PrivacyPrefs>): {
         : LOCATION_PRECISION.CITY,
     }),
   };
+}
+
+/** What the Privacy & security form holds: the visibility and the two switches. */
+export interface PrivacyForm {
+  readonly visibility: ProfileVisibility | null;
+  readonly prefs: PrivacyPrefs | null;
+}
+
+/**
+ * The one PATCH for "Save preferences": only what differs from what the
+ * server last confirmed, or null when nothing does. Hidden is sent again
+ * over the old HIDDEN (isLegacyHidden), which turns applying back on. A
+ * server before B3a is sent its own value (legacyProfileVisibility); a
+ * choice it does not know is left out.
+ */
+export function privacyFormPatch(
+  saved: PrivacyForm,
+  draft: PrivacyForm,
+  options: { knowsNewLists: boolean; legacyHidden: boolean },
+): UpdateTalentPrivacyInput | null {
+  const patch: UpdateTalentPrivacyInput = {};
+  const next = draft.visibility;
+  if (next !== null && (next !== saved.visibility || (next === 'HIDDEN' && options.legacyHidden))) {
+    const sent = options.knowsNewLists ? next : legacyProfileVisibility(next);
+    if (sent !== null) patch.visibility = sent;
+  }
+  if (draft.prefs && saved.prefs) {
+    Object.assign(
+      patch,
+      privacyPatchOf({
+        ...(draft.prefs.hideAge !== saved.prefs.hideAge && { hideAge: draft.prefs.hideAge }),
+        ...(draft.prefs.governorateOnly !== saved.prefs.governorateOnly && {
+          governorateOnly: draft.prefs.governorateOnly,
+        }),
+      }),
+    );
+  }
+  return Object.keys(patch).length > 0 ? patch : null;
 }
