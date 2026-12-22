@@ -28,7 +28,8 @@ export function useVerificationLineKey(audience: VerificationAudience | null): s
         try {
           const producer = audience === 'producer';
           const [checks, summary, profile] = await Promise.all([
-            listOwnVerifications(),
+            // A failed list leaves the summary to decide, as on the Account tab.
+            listOwnVerifications().catch(() => []),
             // Null on a server without the summary: the checks decide.
             producer ? loadProducerVerificationSummaryQuietly() : Promise.resolve(null),
             producer ? getOwnProducerProfile().catch(() => null) : Promise.resolve(null),

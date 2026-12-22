@@ -49,6 +49,8 @@ import { useSession } from '@/src/store/session';
 //   Dark mode             — a switch that pins dark or light; Match device
 //                           follows the phone (src/lib/appearance-switches).
 //                           Applies at once, persists (theme-preference.ts).
+//                           Its switch shows the state, so its second line
+//                           shows only while Match device is on.
 //   Motion effects        — the switch (src/store/motion-effects.ts): off,
 //                           backgrounds stand still and there is no ripple,
 //                           enter animation or gliding lens. The system
