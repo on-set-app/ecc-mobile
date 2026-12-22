@@ -1,14 +1,15 @@
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, ActivityIndicator, Platform, RefreshControl, ScrollView, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Platform, RefreshControl, View } from 'react-native';
 
 import {
   Avatar,
   Button,
   ListGroup,
   ListRow,
-  RoundButton,
+  KeyboardScrollView,
+  Notice,
   ScreenHeader,
   ScreenShell,
   Stack,
@@ -17,7 +18,6 @@ import {
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
-import { PlusGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { size, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -47,7 +47,7 @@ import type { ProjectInviteView, ProjectTeamMemberView, ProjectTeamView } from '
 import type { ProjectMemberPermission, ProjectPermission } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
-import { InviteSheet } from './InviteSheet';
+import { InviteForm } from './InviteForm';
 
 // =============================================================================
 // Project team (UX phase B6) — /projects/[id]/team.
@@ -72,7 +72,6 @@ type Load =
   | { status: 'error'; message: string }
   | { status: 'ready'; team: ProjectTeamView };
 
-const PLUS_GLYPH = 18;
 const NOT_FOUND_STATUS = 404;
 
 export function ProjectTeamScreen() {
@@ -94,7 +93,6 @@ export function ProjectTeamScreen() {
   const readSeq = useRef(0);
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [inviteOpen, setInviteOpen] = useState(false);
 
   const back = useCallback(
     () => safeBack(router, (id ? `/projects/${id}` : '/(tabs)/projects') as Href),
@@ -352,7 +350,8 @@ export function ProjectTeamScreen() {
 
   return (
     <ScreenShell>
-      <ScrollView
+      <KeyboardScrollView
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],
@@ -366,17 +365,6 @@ export function ProjectTeamScreen() {
         <ScreenHeader
           title={t('projectTeam.title')}
           onBack={back}
-          actions={
-            canInvite ? (
-              <RoundButton
-                accessibilityLabel={t('projectTeam.inviteA11y')}
-                onPress={() => setInviteOpen(true)}
-                disabled={busy}
-              >
-                {({ color }) => <PlusGlyph size={PLUS_GLYPH} color={color} />}
-              </RoundButton>
-            ) : null
-          }
         />
 
         <ListGroup
@@ -421,11 +409,29 @@ export function ProjectTeamScreen() {
           </ListGroup>
         ) : null}
 
-        <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-          {canManage && team.members.length === 0 && invites.length === 0
-            ? t('projectTeam.emptyHint')
-            : t('projectTeam.actsForProject', { owner: isolate(team.owner.name) })}
-        </Text>
+        {/* The design's inline Invite collaborator form, while there is room. */}
+        {id && canInvite ? (
+          <InviteForm
+            projectId={id}
+            onStale={() => void refresh()}
+            onInvited={(invite) => {
+              updateTeam((current) => ({
+                ...current,
+                invites: [invite, ...(current.invites ?? []).filter((row) => row.id !== invite.id)],
+              }));
+              toast.showSuccess(t('projectTeam.inviteSheet.sent', { email: isolate(invite.email) }));
+            }}
+          />
+        ) : null}
+
+        {/* The closing note. */}
+        <Notice
+          message={
+            canManage && team.members.length === 0 && invites.length === 0
+              ? t('projectTeam.emptyHint')
+              : t('projectTeam.actsForProject', { owner: isolate(team.owner.name) })
+          }
+        />
 
         {canLeave ? (
           <Button
@@ -437,23 +443,8 @@ export function ProjectTeamScreen() {
             onPress={confirmLeave}
           />
         ) : null}
-      </ScrollView>
+      </KeyboardScrollView>
 
-      {id && canManage ? (
-        <InviteSheet
-          visible={inviteOpen}
-          projectId={id}
-          onClose={() => setInviteOpen(false)}
-          onStale={() => void refresh()}
-          onInvited={(invite) => {
-            updateTeam((current) => ({
-              ...current,
-              invites: [invite, ...(current.invites ?? []).filter((row) => row.id !== invite.id)],
-            }));
-            toast.showSuccess(t('projectTeam.inviteSheet.sent', { email: isolate(invite.email) }));
-          }}
-        />
-      ) : null}
     </ScreenShell>
   );
 }

@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
-import { Avatar, HeaderTextButton, Text } from '@/src/design/components';
+import { Avatar, DisclosureChevron, HeaderTextButton, Text } from '@/src/design/components';
 import { CheckGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { motion, space } from '@/src/design/tokens';
@@ -147,7 +147,10 @@ export function PersonRow({
         <Text variant="footnote" weight="600" tone={TEXT_TONE[status.tone]} numberOfLines={1}>
           {status.label}
         </Text>
-      ) : null}
+      ) : selection ? null : (
+        // The design's rows end in a chevron: each opens the person.
+        <DisclosureChevron />
+      )}
     </>
   );
 

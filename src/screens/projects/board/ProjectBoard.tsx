@@ -7,8 +7,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Button,
   type ConfirmSheetAction,
+  EmptyState,
   HeaderTextButton,
   ListGroup,
+  Notice,
   RoundButton,
   Section,
   Segment,
@@ -81,7 +83,12 @@ import { formatSentDay, formatShootDay } from '@/src/screens/projects/sent-day';
 import type { ApplicantSort, ApplicationView } from '@/src/shared/dto/application';
 import type { BookingView } from '@/src/shared/dto/booking';
 import type { ProjectStats, ProjectView } from '@/src/shared/dto/project';
-import { ApplicationStatuses, BookingStatuses } from '@/src/shared/enums';
+import {
+  ANY_MODELING_CATEGORY,
+  ApplicationStatuses,
+  BookingStatuses,
+  MODELING_TALENT_CATEGORIES,
+} from '@/src/shared/enums';
 import { useGuardianMinors } from '@/src/store/public-features';
 
 import { metaLine, PersonRow, SelectToolbar, type RowStatus } from './BoardRows';
@@ -718,7 +725,11 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   // Rows
   // ---------------------------------------------------------------------------
 
+  // A row's status shows only where the segment does not already say it
+  // (the design's rows carry none): Rejected tells Not this time from
+  // withdrawn.
   const appStatus = (app: ApplicationView): RowStatus | null => {
+    if (view !== NOT_THIS_TIME_VIEW) return null;
     switch (app.status) {
       case ApplicationStatuses.SHORTLISTED:
         return { label: t('applications.status.SHORTLISTED'), tone: 'accent' };
@@ -750,6 +761,9 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
       // UI-language place only (the governorate): the stored city is often
       // Arabic, and a mixed row truncates mid-word.
       talent.governorate ? isolate(governorateLabel(talent.governorate, lang)) : null,
+      // The design's "age · city · talent type": the type the role asks for
+      // when the talent has it, else their first.
+      talentTypeLabel(talent.categories, role?.category, t),
       outsideAge ? t('applications.producer.outsideAgeShort') : null,
       showRoleTitle && hint ? isolate(hint.roleTitle) : null,
       ...skillMatchTags(app.skillMatch).map((tag) =>
@@ -797,7 +811,8 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     const role = booking.role;
     const place = role?.city ? isolate(cityLabel(role.city, lang)) : null;
     let meta: string;
-    let status: RowStatus;
+    // Only what the segment does not say: declined or cancelled, completed.
+    let status: RowStatus | null;
     // Every booking row opens the booking: an offer is cancelled there, a
     // shoot marked complete there.
     const onPress = () => router.push({ pathname: '/bookings/[id]', params: { id: booking.id } } as never);
@@ -813,7 +828,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         day: formatSentDay(toCalendarDay(new Date(booking.issuedAt)), today, lang),
       });
       meta = metaLine([sent, bookingDates(booking, lang, t)]);
-      status = { label: t('projects.board.waiting'), tone: 'neutral' };
+      status = null;
     } else {
       // "Sun 12 Jan · Giza": the next shoot day (the last, once it is over);
       // a completed booking keeps its whole span. No call time exists on a
@@ -826,7 +841,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
       status =
         booking.status === BookingStatuses.COMPLETED
           ? { label: t('bookings.status.completed'), tone: 'neutral' }
-          : { label: t('bookings.status.accepted'), tone: 'success' };
+          : null;
     }
     return (
       <PersonRow
@@ -878,12 +893,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   const closedRows = closed.status === 'ready' ? scopeBookings(closed.items, roleId) : [];
 
   const retry = (onRetry: () => void) => (
-    <Stack gap={3} style={{ alignItems: 'center', paddingVertical: space[8] }}>
-      <Text variant="callout" tone="secondary" align="center">
-        {t('projects.board.bookingsError')}
-      </Text>
-      <Button label={t('common.retry')} variant="secondary" size="md" onPress={onRetry} />
-    </Stack>
+    <EmptyState message={t('projects.board.bookingsError')} action={{ label: t('common.retry'), onPress: onRetry }} />
   );
   const retryBookings = () => {
     setBookings({ status: 'loading' });
@@ -899,7 +909,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         void refreshClosed();
       })
     ) : closedRows.length === 0 ? (
-      <Empty title={t('projects.board.empty.closedTitle')} body={t('projects.board.empty.closedBody')} />
+      <EmptyState message={t('projects.board.empty.closedTitle')} />
     ) : (
       <ListGroup>{closedRows.map(renderBooking)}</ListGroup>
     )
@@ -907,24 +917,9 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     apps.status === 'loading' || shortlistPending ? (
       <Spinner />
     ) : apps.status === 'error' ? (
-      <Text variant="callout" tone="secondary" align="center" style={{ paddingVertical: space[8] }}>
-        {apps.message}
-      </Text>
+      <EmptyState message={apps.message} />
     ) : appItems.length === 0 ? (
-      <Empty
-        title={
-          view === BoardSegments.New
-            ? t('applications.producer.emptyReviewTitle')
-            : t('applications.producer.emptyFolderTitle')
-        }
-        body={
-          view === BoardSegments.New
-            ? t('applications.producer.emptyReviewBody')
-            : view === BoardSegments.Shortlist
-              ? t('projects.board.empty.shortlist')
-              : t('applications.emptyForProducer')
-        }
-      />
+      <EmptyState message={t('projects.board.empty.stage')} />
     ) : (
       <Stack gap={4}>
         {view === BoardSegments.Shortlist && bookings.status === 'error' ? retry(retryBookings) : null}
@@ -946,9 +941,8 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   ) : bookings.status === 'error' ? (
     retry(retryBookings)
   ) : bookingRows.length === 0 ? (
-    <Empty
-      title={view === BoardSegments.Offers ? t('projects.board.empty.offersTitle') : t('projects.board.empty.bookedTitle')}
-      body={view === BoardSegments.Offers ? t('projects.board.empty.offersBody') : t('projects.board.empty.bookedBody')}
+    <EmptyState
+      message={view === BoardSegments.Offers ? t('projects.board.empty.offersTitle') : t('projects.board.empty.bookedTitle')}
     />
   ) : (
     <ListGroup>{bookingRows.map(renderBooking)}</ListGroup>
@@ -979,21 +973,10 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     setSelectMode(true);
   };
 
+  // The design's labels, without counts: the list under it says how many.
   const tabs: { value: BoardTab; label: string }[] = [
-    ...BOARD_SEGMENTS.map((segment) => ({
-      value: segment,
-      label:
-        counts[segment] === null
-          ? t(SEGMENT_LABEL_KEYS[segment])
-          : `${t(SEGMENT_LABEL_KEYS[segment])} ${counts[segment]}`,
-    })),
-    {
-      value: NOT_THIS_TIME_VIEW,
-      label:
-        counts.rejected === null
-          ? t('projects.board.segments.rejected')
-          : `${t('projects.board.segments.rejected')} ${counts.rejected}`,
-    },
+    ...BOARD_SEGMENTS.map((segment) => ({ value: segment, label: t(SEGMENT_LABEL_KEYS[segment]) })),
+    { value: NOT_THIS_TIME_VIEW, label: t('projects.board.segments.rejected') },
   ];
 
   return (
@@ -1060,21 +1043,13 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
           />
         ) : null}
 
-        {/* One control row: the four stages and Rejected. It scrolls
-            sideways rather than cut a label at large text sizes. */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ marginHorizontal: -space[4] }}
-          contentContainerStyle={{ paddingHorizontal: space[4] }}
-        >
-          <Segment<BoardTab>
-            value={view === CLOSED_OFFERS_VIEW ? null : view}
-            onChange={setView}
-            fullWidth={false}
-            options={tabs}
-          />
-        </ScrollView>
+        {/* One full-width control: the four stages and Rejected. */}
+        <Segment<BoardTab>
+          value={view === CLOSED_OFFERS_VIEW ? null : view}
+          onChange={setView}
+          options={tabs}
+          widths="content"
+        />
 
         {view === CLOSED_OFFERS_VIEW ? (
           <Text variant="headline" accessibilityRole="header" style={{ paddingHorizontal: space[1] }}>
@@ -1090,12 +1065,6 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
           </Text>
         ) : null}
 
-        {showHint && hintKey ? (
-          <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-            {t(hintKey)}
-          </Text>
-        ) : null}
-
         {showCastingActions ? (
           <Section title={t('projects.board.castingActions')}>
             <Button
@@ -1107,6 +1076,9 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
             />
           </Section>
         ) : null}
+
+        {/* The design's closing note: what to do on this stage. */}
+        {showHint && hintKey ? <Notice message={t(hintKey)} /> : null}
       </ScrollView>
     </ProjectPage>
   );
@@ -1121,17 +1093,18 @@ function Spinner() {
   );
 }
 
-function Empty({ title, body }: { title: string; body: string }) {
-  return (
-    <Stack gap={1} style={{ alignItems: 'center', paddingVertical: space[10] }}>
-      <Text variant="headline" align="center">
-        {title}
-      </Text>
-      <Text variant="subhead" tone="secondary" align="center">
-        {body}
-      </Text>
-    </Stack>
-  );
+function talentTypeLabel(
+  categories: readonly string[],
+  roleCategory: string | undefined,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string | null {
+  const category = roleCategory && categories.includes(roleCategory) ? roleCategory : categories[0];
+  if (!category) return null;
+  // Any modeling type reads "Model", as on Talent search.
+  if (category === ANY_MODELING_CATEGORY || (MODELING_TALENT_CATEGORIES as readonly string[]).includes(category)) {
+    return t('discover.types.MODEL');
+  }
+  return t(`projects.role.categoryOptions.${category}`, { defaultValue: category });
 }
 
 function completedLast(booking: BookingView): number {
