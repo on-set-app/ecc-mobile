@@ -146,15 +146,6 @@
     }
   },
   "auth": {
-    "signup": {
-      "title": "What's your name?",
-      "subTalent": "Two minutes now, and producers can find you today.",
-      "subProducer": "We check every production licence before your first post goes live.",
-      "fullName": "Full name",
-      "stageName": "Stage name (optional)",
-      "stagePh": "The name you work under",
-      "stageHelp": "If different from your legal name"
-    },
     "welcome": {
       "skip": "Skip",
       "skipA11y": "Skip to Create account",
@@ -232,6 +223,8 @@
       "lead": "If an account exists for {{email}}, we've sent it a 6-digit code. Enter it with your new password."
     },
     "name": {
+      "title": "Your name",
+      "lead": "Add the name people will see on ON-SET.",
       "saveFailed": "We couldn't save your name. Try again.",
       "refused": "We can't use this name. Use letters, 2 to 120 characters."
     },
