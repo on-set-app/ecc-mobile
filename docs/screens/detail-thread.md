@@ -3,6 +3,8 @@
 **Route:** `/threads/[id]` · **File:** `app/threads/[id].tsx`
 **Who sees it:** both sides of a conversation (talent + producer). The viewer's role is whichever the counterparty is not.
 
+> **Project team (B6).** A teammate's message (`fromSide` is the viewer's side, `fromId` someone else's) sits on the viewer's side with the teammate's company name over the bubble (`messagePlacement`, `src/lib/project-team.ts`). Without `fromSide` (older server) bubbles are placed by `fromId` as before; with no user id yet, viewer-side bubbles carry no name. A teammate's message counts as the viewer's side having spoken, so the canned openers go.
+
 ## Purpose
 A 1:1 chat around an application, with the live booking offer as an interactive card inside it. Producers can also send (or re-send) a booking offer from here. Either side can reply to a message and pin the conversation.
 

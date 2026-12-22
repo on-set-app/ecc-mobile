@@ -38,7 +38,7 @@ function hasName(fullName: string | null | undefined): fullName is string {
 
 /**
  * The pair to store when the server hands the app a new one (sign-in, token
- * refresh, POST /auth/role) while `previous` is stored.
+ * refresh, POST /auth/account-type) while `previous` is stored.
  *
  * A name the name step saved only on this device (a server without PATCH
  * /me answered 404/405/501) must survive the server's next `fullName: null`,

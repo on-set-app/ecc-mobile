@@ -62,6 +62,11 @@ export const API_ERROR_CODE_COPY: Readonly<Record<string, string>> = {
   MEDIA_INTRO_INVALID_KIND: 'profile.gallery.errors.introInvalidKind',
   MEDIA_SHOT_TYPE_INVALID_KIND: 'profile.gallery.errors.shotTypeInvalidKind',
   SAVED_TALENT_LIMIT: 'talentSaved.errors.limit',
+  // UX phase B6 (project team): a member's permission does not allow the
+  // action (the owner changed it), or the owner's account is on hold. The
+  // screen says so and reads again (src/lib/project-team.ts).
+  PROJECT_PERMISSION_DENIED: 'projectTeam.errors.permissionDenied',
+  PROJECT_OWNER_UNAVAILABLE: 'projectTeam.errors.ownerUnavailable',
 };
 
 /**

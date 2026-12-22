@@ -5,6 +5,7 @@ import {
   ConversationStatusValues,
   LeakageKindValues,
   MessageKindValues,
+  MessageSideValues,
   ThreadStateValues,
   ShootModeValues,
 } from '../enums';
@@ -240,6 +241,14 @@ export const MessageView = z.object({
   // UX B2: the quoted message when this one is a reply, null otherwise.
   // Optional so an older backend still parses.
   replyTo: MessageQuoteSchema.nullable().optional(),
+  // UX phase B6 (project team). The side that wrote the message (null on
+  // SYSTEM lines): a teammate's message sits on the viewer's side even
+  // though its fromId is not the viewer's. Absent on an older server.
+  fromSide: z.enum(MessageSideValues).nullable().optional(),
+  // On a person's message written from the producer side: the writer's own
+  // producer profile id (a teammate's, not always the project's). Null
+  // otherwise.
+  fromProducerId: z.string().nullable().optional(),
 });
 export type MessageView = z.infer<typeof MessageView>;
 

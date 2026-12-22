@@ -1,21 +1,8 @@
-import { Roles } from '../shared/enums';
-
 import { TALENT_FUNNEL_ROUTES } from './auth-routes';
 import {
-  accountChoiceFromRole,
-  roleFromAccountChoice,
   talentOnboardingEntryRoute,
   talentSignupStepIndex,
 } from './signup-flow';
-
-describe('account choice and role', () => {
-  it('maps both ways', () => {
-    expect(roleFromAccountChoice('adult')).toBe(Roles.TALENT);
-    expect(roleFromAccountChoice('agent')).toBe(Roles.PRODUCER);
-    expect(accountChoiceFromRole(Roles.TALENT)).toBe('adult');
-    expect(accountChoiceFromRole(Roles.PRODUCER)).toBe('agent');
-  });
-});
 
 describe('talent onboarding entry', () => {
   it('sends a new talent through categories first', () => {
