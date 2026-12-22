@@ -226,4 +226,13 @@ describe('glass goes through the material component', () => {
       .map((f) => f.path);
     expect(offenders).toEqual([]);
   });
+
+  test('a card takes its corner radius as a prop, never as borderRadius in its style', () => {
+    // The material draws the fill, the veil and the glass from cornerRadius;
+    // a different borderRadius in style leaves the canvas in the corners.
+    const offenders = files
+      .filter((f) => /<(Surface|MaterialSurface)\b[^>]*\bstyle=\{[^>]*\bborderRadius\b/.test(f.code))
+      .map((f) => f.path);
+    expect(offenders).toEqual([]);
+  });
 });
