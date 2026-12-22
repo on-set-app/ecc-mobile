@@ -195,7 +195,7 @@ describe('identity line', () => {
   test('type line joins the labels in the talent order', () => {
     const label = (c: string) => c.toLowerCase();
     expect(typeLine(['ACTOR', 'COMMERCIAL_TALENT', 'FASHION_MODEL'], label)).toBe(
-      'actor · commercial_talent · fashion_model',
+      'actor · commercial_talent · model',
     );
   });
 
@@ -206,9 +206,11 @@ describe('identity line', () => {
     ]);
   });
 
-  test('type line drops "any modeling" once a model kind is set', () => {
-    expect(typeLineCategories(['MODEL', 'FITNESS_MODEL'])).toEqual(['FITNESS_MODEL']);
+  test('type line folds to the design\'s 5: one Model for every modeling value, EXTRA as Actor', () => {
+    expect(typeLineCategories(['MODEL', 'FITNESS_MODEL'])).toEqual(['MODEL']);
+    expect(typeLineCategories(['FASHION_MODEL', 'BEAUTY_MODEL'])).toEqual(['MODEL']);
     expect(typeLineCategories(['MODEL'])).toEqual(['MODEL']);
+    expect(typeLineCategories(['EXTRA', 'ACTOR', 'VOICE_OVER'])).toEqual(['ACTOR', 'VOICE_OVER']);
   });
 });
 

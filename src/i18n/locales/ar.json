@@ -405,23 +405,7 @@
     },
     "categories": {
       "title": "إيه تخصصك؟",
-      "subtitle": "اختار التخصصات اللي تناسبك (لحد {{max}}).",
-      "options": {
-        "ACTOR": "ممثل",
-        "MODEL": "موديل (أي نوع)",
-        "EXTRA": "كومبارس",
-        "CONTENT_CREATOR": "صانع محتوى / UGC",
-        "COMMERCIAL_TALENT": "وجه إعلاني",
-        "FASHION_MODEL": "موديل فاشون / إديتوريال",
-        "BEAUTY_MODEL": "موديل بيوتي",
-        "FITNESS_MODEL": "موديل فيتنس / رياضة",
-        "PARTS_MODEL": "موديل أجزاء",
-        "VOICE_OVER": "تمثيل صوتي",
-        "DANCER": "راقص",
-        "SINGER": "مطرب",
-        "PRESENTER": "مقدم",
-        "PROMOTER": "مروج"
-      }
+      "subtitle": "اختار التخصصات اللي تناسبك (لحد {{max}})."
     },
     "skills": {
       "title": "مهاراتك ولغاتك",
@@ -1171,7 +1155,9 @@
           "sizes": "مقاس اللبس والجزمة",
           "digitals": "4 صور ديجيتالز",
           "measurements": "الصدر والوسط والهيبس"
-        }
+        },
+        "modelingKind": "ما نوع عملك كموديل؟",
+        "modelingKindHint": "اختياري. اختر نوعًا أو أكثر ليجدك المنتجون في الأدوار المناسبة لك."
       },
       "availability": {
         "intro": "المنتجين بيشوفوا ده في ملفك ولما يدوّروا.",
@@ -1210,7 +1196,14 @@
       }
     },
     "talentProfileTitle": "بروفايل الموهبة",
-    "shareTalentA11y": "مشاركة بروفايل {{name}}"
+    "shareTalentA11y": "مشاركة بروفايل {{name}}",
+    "modelingKind": {
+      "MODEL": "أي نوع",
+      "FASHION_MODEL": "أزياء / تحريري",
+      "BEAUTY_MODEL": "تجميل",
+      "FITNESS_MODEL": "لياقة / رياضة",
+      "PARTS_MODEL": "أجزاء الجسم"
+    }
   },
   "notifPrimer": {
     "titleTalent": "اعرف أول ما يردوا",
@@ -1800,7 +1793,7 @@
         "deleteCta": "امسح الدور"
       },
       "titleLabel": "عنوان الدور",
-      "titlePlaceholder": "مثال: بطل / كومبارس / مقدمة برنامج",
+      "titlePlaceholder": "مثال: بطل / دور مساعد / مقدم برنامج",
       "headcountLabel": "العدد المطلوب",
       "headcountHelper": "محتاج كام شخص للدور ده؟",
       "genderLabel": "النوع",
@@ -1817,19 +1810,10 @@
       "categoryLabel": "التخصص",
       "categoryOptions": {
         "ACTOR": "ممثل",
-        "MODEL": "موديل (أي نوع)",
-        "EXTRA": "كومبارس",
-        "CONTENT_CREATOR": "صانع محتوى / UGC",
         "COMMERCIAL_TALENT": "وجه إعلاني",
-        "FASHION_MODEL": "موديل فاشون / إديتوريال",
-        "BEAUTY_MODEL": "موديل بيوتي",
-        "FITNESS_MODEL": "موديل فيتنس / رياضة",
-        "PARTS_MODEL": "موديل أجزاء",
-        "VOICE_OVER": "تمثيل صوتي",
-        "DANCER": "راقص",
-        "SINGER": "مطرب",
-        "PRESENTER": "مقدم",
-        "PROMOTER": "مروج"
+        "MODEL": "موديل",
+        "CONTENT_CREATOR": "صانع محتوى",
+        "VOICE_OVER": "مؤدي صوتي"
       },
       "skills": {
         "requiredLabel": "مهارات مطلوبة",
@@ -3678,16 +3662,16 @@
       "notNowHint": "الكارت ده هيختفي من على كل أجهزتك.",
       "saveError": "ماقدرناش نحفظ إجابتك. جرّب تاني.",
       "modelingKind": {
-        "title": "بتشتغل موديل في أنهي نوع؟",
-        "body": "الموديلينج بقى 4 أنواع. اختار نوعك علشان المنتجين يلاقوك في الأدوار المناسبة ليك.",
+        "title": "ما نوع عملك كموديل؟",
+        "body": "اختر نوعك ليجدك المنتجون في الأدوار المناسبة لك.",
         "optionsA11y": "أنواع الموديلينج",
         "cta": "احفظ",
         "pickOne": "اختار نوع واحد على الأقل."
       },
       "voiceActing": {
-        "title": "التمثيل الصوتي رجع",
-        "body": "ضيفه لتخصصاتك علشان المنتجين اللي بيدوروا على أصوات يلاقوك.",
-        "cta": "ضيف التمثيل الصوتي"
+        "title": "عادت فئة المؤدي الصوتي",
+        "body": "أضفها إلى فئاتك ليجدك المنتجون الذين يبحثون عن أصوات.",
+        "cta": "أضف فئة المؤدي الصوتي"
       }
     },
     "title": "النهارده",

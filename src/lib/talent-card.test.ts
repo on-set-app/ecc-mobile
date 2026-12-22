@@ -164,13 +164,19 @@ describe('cardCategory', () => {
   });
 
   it('falls back to the first when the filter is not among them', () => {
-    expect(cardCategory(['ACTOR'], 'EXTRA')).toBe('ACTOR');
+    expect(cardCategory(['ACTOR'], 'VOICE_OVER')).toBe('ACTOR');
   });
 
-  it('names the matching modeling type for a MODEL filter, and MODEL for a type filter', () => {
-    expect(cardCategory(['ACTOR', 'BEAUTY_MODEL'], 'MODEL')).toBe('BEAUTY_MODEL');
+  it('names Model for any modeling value under a Model filter (the design\'s 5)', () => {
+    expect(cardCategory(['ACTOR', 'BEAUTY_MODEL'], 'MODEL')).toBe('MODEL');
     expect(cardCategory(['ACTOR', 'MODEL'], 'FASHION_MODEL')).toBe('MODEL');
-    expect(cardCategory(['ACTOR', 'PARTS_MODEL'], 'FASHION_MODEL')).toBe('ACTOR');
+    expect(cardCategory(['ACTOR', 'PARTS_MODEL'], 'FASHION_MODEL')).toBe('MODEL');
+  });
+
+  it('shows an old value as the category it folds into', () => {
+    expect(cardCategory(['EXTRA', 'MODEL'], undefined)).toBe('ACTOR');
+    expect(cardCategory(['FITNESS_MODEL'], undefined)).toBe('MODEL');
+    expect(cardCategory(['VOICE_OVER', 'EXTRA'], 'ACTOR')).toBe('ACTOR');
   });
 
   it('is null for a talent with no category', () => {
@@ -202,7 +208,7 @@ describe('typeLine', () => {
 
   it('follows the category filter', () => {
     expect(plain(typeLine({ row: ROW, reel: null, filterCategory: 'MODEL' }, tEn))).toBe(
-      'Modeling (any type) · 25–34',
+      'Model · 25–34',
     );
   });
 
@@ -216,10 +222,10 @@ describe('typeParts', () => {
   it('keeps the category and the age apart so the age can stay whole', () => {
     const row = { ...ROW, categories: ['CONTENT_CREATOR' as const] };
     const en = typeParts({ row, reel: null }, tEn);
-    expect(en.category).toBe('Content Creator / UGC');
+    expect(en.category).toBe('Content Creator');
     expect(plain(en.age)).toBe('25–34');
     const ar = typeParts({ row, reel: null }, tAr);
-    expect(ar.category).toBe('صانع محتوى / UGC');
+    expect(ar.category).toBe('صانع محتوى');
     expect(plain(ar.age)).toBe('25–34');
   });
 

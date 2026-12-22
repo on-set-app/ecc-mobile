@@ -12,6 +12,7 @@ import type {
   ProfileAvailability,
 } from '@/src/lib/profile-view-model';
 import { LOOK_KEY } from '@/src/screens/profile-complete/labels';
+import { modelingKindLabelKey, talentCategoryLabel } from '@/src/lib/talent-types';
 import { valueLabelKey } from '@/src/lib/value-lists';
 import type { TalentCategory } from '@/src/shared/enums';
 import {
@@ -33,9 +34,14 @@ import {
 // and in the form that set it.
 // =============================================================================
 
-/** "Actor", "Commercial Talent"… */
+/** "Actor", "Model"…: a stored category as the design's 5 show it. */
 export function categoryLabel(t: TFunction, category: TalentCategory): string {
-  return t(`projects.role.categoryOptions.${category}`, { defaultValue: category });
+  return talentCategoryLabel(t, category);
+}
+
+/** "Fashion / editorial", "Any kind"…: the kind of modeling, a detail under Model. */
+export function modelingKindLabel(t: TFunction, kind: string): string {
+  return t(modelingKindLabelKey(kind), { defaultValue: kind });
 }
 
 /** "Headshot", "Full body", "Natural"… */

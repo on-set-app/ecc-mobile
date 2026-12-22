@@ -397,23 +397,7 @@
     },
     "categories": {
       "title": "What do you do?",
-      "subtitle": "Pick up to {{max}} categories.",
-      "options": {
-        "ACTOR": "Actor",
-        "MODEL": "Modeling (any type)",
-        "EXTRA": "Extra / Background",
-        "CONTENT_CREATOR": "Content Creator / UGC",
-        "COMMERCIAL_TALENT": "Commercial Talent",
-        "FASHION_MODEL": "Fashion / editorial modeling",
-        "BEAUTY_MODEL": "Beauty modeling",
-        "FITNESS_MODEL": "Fitness / sports modeling",
-        "PARTS_MODEL": "Parts modeling",
-        "VOICE_OVER": "Voice acting",
-        "DANCER": "Dancer",
-        "SINGER": "Singer",
-        "PRESENTER": "Presenter",
-        "PROMOTER": "Promoter"
-      }
+      "subtitle": "Pick up to {{max}} categories."
     },
     "skills": {
       "title": "Your skills & languages",
@@ -1125,7 +1109,9 @@
           "sizes": "Clothing and shoe size",
           "digitals": "Four digitals",
           "measurements": "Chest, waist and hips"
-        }
+        },
+        "modelingKind": "What kind of modeling?",
+        "modelingKindHint": "Optional. Pick one or more so producers find you for the right roles."
       },
       "availability": {
         "intro": "Producers see this on your profile and when they search.",
@@ -1164,7 +1150,14 @@
       }
     },
     "talentProfileTitle": "Talent profile",
-    "shareTalentA11y": "Share {{name}}'s profile"
+    "shareTalentA11y": "Share {{name}}'s profile",
+    "modelingKind": {
+      "MODEL": "Any kind",
+      "FASHION_MODEL": "Fashion / editorial",
+      "BEAUTY_MODEL": "Beauty",
+      "FITNESS_MODEL": "Fitness / sports",
+      "PARTS_MODEL": "Parts"
+    }
   },
   "notifPrimer": {
     "titleTalent": "Know the moment they reply",
@@ -1738,7 +1731,7 @@
         "deleteCta": "Delete role"
       },
       "titleLabel": "Role title",
-      "titlePlaceholder": "e.g. Lead / Extra / Show host",
+      "titlePlaceholder": "e.g. Lead / Supporting / Show host",
       "headcountLabel": "Headcount",
       "headcountHelper": "How many people for this role?",
       "genderLabel": "Gender",
@@ -1755,19 +1748,10 @@
       "categoryLabel": "Category",
       "categoryOptions": {
         "ACTOR": "Actor",
-        "MODEL": "Modeling (any type)",
-        "EXTRA": "Extra / Background",
-        "CONTENT_CREATOR": "Content Creator / UGC",
         "COMMERCIAL_TALENT": "Commercial Talent",
-        "FASHION_MODEL": "Fashion / editorial modeling",
-        "BEAUTY_MODEL": "Beauty modeling",
-        "FITNESS_MODEL": "Fitness / sports modeling",
-        "PARTS_MODEL": "Parts modeling",
-        "VOICE_OVER": "Voice acting",
-        "DANCER": "Dancer",
-        "SINGER": "Singer",
-        "PRESENTER": "Presenter",
-        "PROMOTER": "Promoter"
+        "MODEL": "Model",
+        "CONTENT_CREATOR": "Content Creator",
+        "VOICE_OVER": "Voice Talent"
       },
       "skills": {
         "requiredLabel": "Must have",
@@ -3459,15 +3443,15 @@
       "saveError": "Couldn't save your answer. Try again.",
       "modelingKind": {
         "title": "What kind of modeling do you do?",
-        "body": "Modeling is now four types. Pick yours so producers find you for the right roles.",
+        "body": "Pick yours so producers find you for the right roles.",
         "optionsA11y": "Modeling types",
         "cta": "Save",
         "pickOne": "Pick at least one type."
       },
       "voiceActing": {
-        "title": "Voice acting is back",
+        "title": "Voice Talent is back",
         "body": "Add it to your types so producers casting voice roles can find you.",
-        "cta": "Add voice acting"
+        "cta": "Add Voice Talent"
       }
     },
     "title": "Today",

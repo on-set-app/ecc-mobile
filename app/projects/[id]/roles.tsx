@@ -36,6 +36,7 @@ import { PROJECT_WIZARD_STEPS } from '@/src/shared/constants/wizard';
 import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 import { isolate, numberRange } from '@/src/lib/bidi';
 import { lookSummaryParts } from '@/src/lib/role-look';
+import { talentCategoryLabel } from '@/src/lib/talent-types';
 
 // =============================================================================
 // Wizard step 3 — Roles list. Producers add/edit/delete roles for the DRAFT
@@ -362,7 +363,7 @@ function RoleRow({
   // A PAID role without an amount reads "Paid", never "— EGP" (pay-display).
   const { label: pay } = usePayLabel(role.payStatus, role.payAmountEgp, lang);
   const meta = [
-    t(`projects.role.categoryOptions.${role.category}`, { defaultValue: role.category }),
+    talentCategoryLabel(t, role.category),
     role.gender ? t(`projects.role.genderOptions.${role.gender}`) : null,
     formatAgeRange(role.ageMin, role.ageMax, t),
     // Decision 14: the look, worded like the talent's role page.

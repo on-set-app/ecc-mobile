@@ -16,7 +16,12 @@ import {
 } from '@/src/shared/enums';
 import { EgyptGovernorates, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
 import { governorateLabel } from '@/src/lib/location-labels';
-import { offeredCategories } from '@/src/lib/talent-types';
+import {
+  displayTalentCategory,
+  offeredCategories,
+  talentCategoryLabel,
+  toggleCategoryFilter,
+} from '@/src/lib/talent-types';
 import { withProjectTypeFilter } from '@/src/lib/project-types';
 import { useTalentTypesServer } from '@/src/store/talent-types';
 
@@ -58,10 +63,10 @@ export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) 
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const [filters, setFilters] = useState<RoleFilters>(initial);
-  // Round 4 set 3 (B1): the nine types (the old five on a server known to
-  // be pre-set-3, once Today or Edit profile has read the talent's own
-  // profile; before that, the nine); a MODEL filter already applied stays listed, labelled
-  // "Modeling (any type)", but is never offered for a new pick.
+  // The design's 5 (TALENT_CATEGORY_CHOICES; on a server known to be
+  // pre-set-3, the ones it knows). A filter applied before shows as the
+  // chip it folds into (Fashion as Model, Extra as Actor), and the search
+  // sends that chip's value (talentCategoryFilterValue).
   const typesServer = useTalentTypesServer();
   const categoryOptions = offeredCategories(typesServer, initial.category ? [initial.category] : []);
 
@@ -90,13 +95,13 @@ export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) 
         {categoryOptions.map((c) => (
           <Chip
             key={c}
-            label={t(`projects.role.categoryOptions.${c}`, { defaultValue: c })}
-            selected={filters.category === c}
+            label={talentCategoryLabel(t, c)}
+            selected={filters.category !== undefined && displayTalentCategory(filters.category) === c}
             size="sm"
             onPress={() =>
               setFilters((p) => ({
                 ...p,
-                category: p.category === c ? undefined : c,
+                category: toggleCategoryFilter(p.category, c),
               }))
             }
           />

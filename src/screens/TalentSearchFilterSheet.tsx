@@ -12,7 +12,12 @@ import {
 } from '@/src/shared/enums';
 import { governorateLabel } from '@/src/lib/location-labels';
 import { numericInput } from '@/src/lib/numeric-input';
-import { offeredCategories } from '@/src/lib/talent-types';
+import {
+  displayTalentCategory,
+  offeredCategories,
+  talentCategoryLabel,
+  toggleCategoryFilter,
+} from '@/src/lib/talent-types';
 import { FormSheet } from '@/src/screens/casting/FormSheet';
 
 // =============================================================================
@@ -53,11 +58,11 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const [filters, setFilters] = useState<TalentSearchFilters>(initial);
-  // Round 4 set 3 (B1): the nine types; a MODEL filter already applied
-  // stays listed as "Modeling (any type)" but is never
-  // offered for a new pick. No old-server fallback here: only a talent's
-  // own profile says which server this is, so producers always get the
-  // nine and rely on the backend deploying set 3 first.
+  // The design's 5 (TALENT_CATEGORY_CHOICES). A filter applied before shows
+  // as the chip it folds into, and the search sends that chip's value
+  // (talentCategoryFilterValue): Model as MODEL, which matches every
+  // modeling type. No old-server fallback here: only a talent's own
+  // profile says which server this is.
   const categoryOptions = offeredCategories('unknown', initial.category ? [initial.category] : []);
   const [ageMinStr, setAgeMinStr] = useState(() => ageText(initial.ageMin));
   const [ageMaxStr, setAgeMaxStr] = useState(() => ageText(initial.ageMax));
@@ -125,12 +130,12 @@ export function TalentSearchFilterSheet({ visible, initial, onApply, onCancel }:
         {categoryOptions.map((c) => (
           <Chip
             key={c}
-            label={t(`projects.role.categoryOptions.${c}`, { defaultValue: c })}
-            selected={filters.category === c}
+            label={talentCategoryLabel(t, c)}
+            selected={filters.category !== undefined && displayTalentCategory(filters.category) === c}
             onPress={() =>
               setFilters((p) => ({
                 ...p,
-                category: p.category === c ? undefined : c,
+                category: toggleCategoryFilter(p.category, c),
               }))
             }
           />

@@ -52,6 +52,7 @@ import { safeBack } from '@/src/lib/safe-back';
 import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { CONSENT_TICKS_FOR, isConsentRefusal } from '@/src/lib/consent-ticks';
 import { ConsentTicks, useConsentTicks } from '@/src/screens/consents/ConsentTicks';
+import { talentCategoryLabel } from '@/src/lib/talent-types';
 import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import { formatProjectDate, formatProjectWhen } from '@/src/screens/projects/format-date';
 import { useWizardLeaveGuard } from '@/src/screens/projects/useWizardLeaveGuard';
@@ -565,7 +566,7 @@ function RoleSummary({ role }: { role: RoleView }) {
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const { label: payLabel } = usePayLabel(role.payStatus, role.payAmountEgp, lang);
   const meta = [
-    t(`projects.role.categoryOptions.${role.category}`, { defaultValue: role.category }),
+    talentCategoryLabel(t, role.category),
     role.gender ? t(`projects.role.genderOptions.${role.gender}`) : null,
     // Decision 14: the look, worded like the role lists.
     ...lookSummaryParts(role, t),

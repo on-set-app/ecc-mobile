@@ -44,6 +44,7 @@ import {
   scheduleBlockerOf,
 } from '@/src/lib/project-submit-check';
 import { safeBack } from '@/src/lib/safe-back';
+import { talentCategoryLabel } from '@/src/lib/talent-types';
 import { formatProjectDate, formatProjectWhen } from '@/src/screens/projects/format-date';
 import { funnelSentence } from '@/src/screens/projects/funnel';
 import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
@@ -539,7 +540,7 @@ function RoleRow({
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const { label: pay } = usePayLabel(role.payStatus, role.payAmountEgp, lang);
   const brief = [
-    t(`projects.role.categoryOptions.${role.category}`, { defaultValue: role.category }),
+    talentCategoryLabel(t, role.category),
     role.gender ? t(`projects.role.genderOptions.${role.gender}`) : null,
     formatAgeRange(role.ageMin, role.ageMax),
     // Decision 14: the look, worded like the talent's role page.

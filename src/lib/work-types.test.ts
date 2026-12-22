@@ -1,34 +1,35 @@
-import { PICKABLE_TALENT_CATEGORIES } from '../shared/enums';
-import { offeredCategories } from './talent-types';
+import { offeredCategories, TALENT_CATEGORY_CHOICES } from './talent-types';
 import {
   checkWorkTypes,
   toggleWorkType,
   toggleWorkTypeKind,
+  toggleWorkTypeModelingKind,
   workTypeChecklist,
   workTypeGroups,
   workTypesDraft,
 } from './work-types';
 
-const groups = workTypeGroups(PICKABLE_TALENT_CATEGORIES);
+const groups = workTypeGroups(TALENT_CATEGORY_CHOICES);
 const group = (tab: string) => groups.tabs.find((g) => g.tab === tab)!;
 
 describe('workTypeGroups', () => {
-  test('the three tabs with their kinds; content creator and voice over have none', () => {
+  test('the design\'s 5: one kind per tab; content creator and voice talent have none', () => {
     expect(groups.tabs).toEqual([
-      { tab: 'ACTING', kinds: ['ACTOR', 'EXTRA'] },
+      { tab: 'ACTING', kinds: ['ACTOR'] },
       { tab: 'COMMERCIAL', kinds: ['COMMERCIAL_TALENT'] },
-      { tab: 'MODELING', kinds: ['FASHION_MODEL', 'BEAUTY_MODEL', 'FITNESS_MODEL', 'PARTS_MODEL'] },
+      { tab: 'MODELING', kinds: ['MODEL'] },
     ]);
     expect(groups.untabbed).toEqual(['CONTENT_CREATOR', 'VOICE_OVER']);
   });
 
-  test('a held MODEL stays under Modeling so it can be removed; an unknown value has no tab', () => {
-    const held = workTypeGroups(offeredCategories('set3', ['MODEL', 'STUNT_DOUBLE']));
-    expect(held.tabs.find((g) => g.tab === 'MODELING')?.kinds).toContain('MODEL');
-    expect(held.untabbed).toContain('STUNT_DOUBLE');
+  test('held EXTRA and modeling types fold into their tab\'s one kind; an unknown value has no tab', () => {
+    const held = workTypeGroups(offeredCategories('set3', ['EXTRA', 'FASHION_MODEL', 'STUNT_DOUBLE']));
+    expect(held.tabs.find((g) => g.tab === 'ACTING')?.kinds).toEqual(['ACTOR']);
+    expect(held.tabs.find((g) => g.tab === 'MODELING')?.kinds).toEqual(['MODEL']);
+    expect(held.untabbed).toEqual(['CONTENT_CREATOR', 'VOICE_OVER', 'STUNT_DOUBLE']);
   });
 
-  test('an older server: the old five', () => {
+  test('an older server: the ones it knows', () => {
     const old = workTypeGroups(offeredCategories('pre-set3'));
     expect(old.tabs.find((g) => g.tab === 'MODELING')?.kinds).toEqual(['MODEL']);
     expect(old.untabbed).toEqual(['CONTENT_CREATOR']);
@@ -37,41 +38,63 @@ describe('workTypeGroups', () => {
 
 describe('picking', () => {
   test('the draft checks the tabs the categories open', () => {
-    expect(workTypesDraft(['FITNESS_MODEL', 'ACTOR', 'VOICE_OVER'])).toEqual({
+    expect(workTypesDraft(['FITNESS_MODEL', 'EXTRA', 'VOICE_OVER'])).toEqual({
       tabs: ['ACTING', 'MODELING'],
-      categories: ['FITNESS_MODEL', 'ACTOR', 'VOICE_OVER'],
+      categories: ['FITNESS_MODEL', 'EXTRA', 'VOICE_OVER'],
     });
   });
 
-  test('checking a type with one kind picks it; with several, none yet', () => {
+  test('checking a type picks its one kind; one already held as an old value is not added again', () => {
     const commercial = toggleWorkType(workTypesDraft([]), group('COMMERCIAL'));
     expect(commercial).toEqual({ tabs: ['COMMERCIAL'], categories: ['COMMERCIAL_TALENT'] });
-    const acting = toggleWorkType(commercial, group('ACTING'));
-    expect(acting).toEqual({ tabs: ['ACTING', 'COMMERCIAL'], categories: ['COMMERCIAL_TALENT'] });
+    const model = toggleWorkType(commercial, group('MODELING'));
+    expect(model).toEqual({ tabs: ['COMMERCIAL', 'MODELING'], categories: ['COMMERCIAL_TALENT', 'MODEL'] });
+    const extra = workTypesDraft(['EXTRA']);
+    expect(toggleWorkType({ tabs: [], categories: extra.categories }, group('ACTING')).categories).toEqual(['EXTRA']);
   });
 
-  test('unchecking a type drops its kinds, and only its kinds', () => {
+  test('unchecking a type drops every value it shows, and only those', () => {
     const draft = workTypesDraft(['ACTOR', 'EXTRA', 'FASHION_MODEL', 'CONTENT_CREATOR']);
     expect(toggleWorkType(draft, group('ACTING'))).toEqual({
       tabs: ['MODELING'],
       categories: ['FASHION_MODEL', 'CONTENT_CREATOR'],
     });
+    expect(toggleWorkType(draft, group('MODELING')).categories).toEqual(['ACTOR', 'EXTRA', 'CONTENT_CREATOR']);
   });
 
-  test('kinds toggle on and off', () => {
-    const draft = toggleWorkTypeKind(workTypesDraft(['ACTOR']), 'EXTRA');
-    expect(draft.categories).toEqual(['ACTOR', 'EXTRA']);
-    expect(toggleWorkTypeKind(draft, 'ACTOR').categories).toEqual(['EXTRA']);
+  test('untabbed kinds toggle on and off', () => {
+    const draft = toggleWorkTypeKind(workTypesDraft(['ACTOR']), 'VOICE_OVER');
+    expect(draft.categories).toEqual(['ACTOR', 'VOICE_OVER']);
+    expect(toggleWorkTypeKind(draft, 'VOICE_OVER').categories).toEqual(['ACTOR']);
   });
 
-  test('content creator and voice over add no tab', () => {
+  test('content creator and voice talent add no tab', () => {
     const all = workTypesDraft(['ACTOR', 'COMMERCIAL_TALENT', 'BEAUTY_MODEL']);
     expect(toggleWorkTypeKind(all, 'VOICE_OVER').tabs).toEqual(all.tabs);
+  });
+
+  test('the kind of modeling: the first replaces MODEL, the last one dropped brings MODEL back', () => {
+    const model = workTypesDraft(['ACTOR', 'MODEL', 'VOICE_OVER']);
+    const fashion = toggleWorkTypeModelingKind(model, 'FASHION_MODEL');
+    expect(fashion.categories).toEqual(['ACTOR', 'FASHION_MODEL', 'VOICE_OVER']);
+    const both = toggleWorkTypeModelingKind(fashion, 'PARTS_MODEL');
+    expect(both.categories).toEqual(['ACTOR', 'FASHION_MODEL', 'VOICE_OVER', 'PARTS_MODEL']);
+    expect(toggleWorkTypeModelingKind(both, 'FASHION_MODEL').categories).toEqual([
+      'ACTOR',
+      'VOICE_OVER',
+      'PARTS_MODEL',
+    ]);
+    expect(toggleWorkTypeModelingKind(fashion, 'FASHION_MODEL').categories).toEqual(['ACTOR', 'MODEL', 'VOICE_OVER']);
+    expect(checkWorkTypes(fashion)).toEqual({ ok: true, patch: { categories: ['ACTOR', 'FASHION_MODEL', 'VOICE_OVER'] } });
   });
 });
 
 describe('checkWorkTypes', () => {
-  test('the categories write, unknown values sent back untouched', () => {
+  test('the categories write: old and unknown values sent back untouched', () => {
+    expect(checkWorkTypes(workTypesDraft(['EXTRA', 'BEAUTY_MODEL']))).toEqual({
+      ok: true,
+      patch: { categories: ['EXTRA', 'BEAUTY_MODEL'] },
+    });
     expect(checkWorkTypes(workTypesDraft(['ACTOR', 'FITNESS_MODEL']))).toEqual({
       ok: true,
       patch: { categories: ['ACTOR', 'FITNESS_MODEL'] },
@@ -83,7 +106,7 @@ describe('checkWorkTypes', () => {
   });
 
   test('a checked type needs a kind', () => {
-    const draft = toggleWorkType(workTypesDraft(['ACTOR']), group('MODELING'));
+    const draft = { tabs: ['ACTING', 'MODELING'] as const, categories: ['ACTOR'] };
     expect(checkWorkTypes(draft)).toEqual({ ok: false, errors: { empty: false, tabsWithoutKind: ['MODELING'] } });
   });
 

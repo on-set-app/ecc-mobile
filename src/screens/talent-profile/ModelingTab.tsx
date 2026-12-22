@@ -29,7 +29,7 @@ import type { TalentPublicView } from '@/src/shared/dto/talent';
 
 import { AddValue, InfoPills, ProfileCard, ProfileSection } from './ProfileBlocks';
 import { ProfileReadinessCard } from './ProfileReadinessCard';
-import { categoryLabel, measurementTitle, measurementValue } from './profile-words';
+import { measurementTitle, measurementValue, modelingKindLabel } from './profile-words';
 
 // =============================================================================
 // Modeling tab (ProfileModeling board): the owner's ready card, "What you
@@ -90,7 +90,7 @@ export function ModelingTab({ profile, input, mode, sections, onOpenPhoto, onEdi
           <ProfileSection key={section} title={title} edit={edit(title, ProfileEditTargets.WorkTypes)}>
             <ProfileCard>
               <InfoPills
-                labels={modelKinds(profile.categories).map((kind) => categoryLabel(t, kind))}
+                labels={modelKinds(profile.categories).map((kind) => modelingKindLabel(t, kind))}
                 tone="accent"
               />
             </ProfileCard>
