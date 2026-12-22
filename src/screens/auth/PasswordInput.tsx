@@ -37,6 +37,8 @@ export const PasswordInput = forwardRef<TextInputInstance, Props>(function Passw
       label={label}
       helper={helper}
       error={error}
+      // A visible value line, so Show / Hide reads as part of it.
+      placeholder={rest.placeholder ?? t('auth.form.passwordPh')}
       secureTextEntry={!visible}
       maxLength={PASSWORD_INPUT_MAX_LENGTH}
       autoCapitalize="none"

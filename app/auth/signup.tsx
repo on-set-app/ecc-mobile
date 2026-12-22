@@ -181,6 +181,7 @@ export default function CreateAccountScreen() {
           // The backend's end-to-end tests find the field by this id.
           testID="signup-full-name"
           label={t('auth.signUp.fullName')}
+          placeholder={t('auth.signUp.fullNamePh')}
           value={fullName}
           onChangeText={setFullName}
           onBlur={() => form.blur('fullName')}

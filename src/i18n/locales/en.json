@@ -188,6 +188,7 @@
     "form": {
       "password": "Password",
       "passwordHint": "At least 8 characters",
+      "passwordPh": "Your password",
       "show": "Show",
       "hide": "Hide",
       "showA11y": "Show password",
@@ -255,6 +256,7 @@
       "title": "Create account",
       "lead": "Join ON-SET. It takes a minute.",
       "fullName": "Full name",
+      "fullNamePh": "e.g. Nour Fathy",
       "haveAccount": "Already have an account?",
       "consent": "I'm 18 or older and I agree to the <terms>Terms</terms> and the <privacy>Privacy Policy</privacy>.",
       "errors": {
