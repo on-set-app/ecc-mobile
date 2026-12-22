@@ -27,9 +27,9 @@ type Lang = 'en' | 'ar';
 /** Two headshots per row (R-20). */
 export const TALENT_GRID_COLUMNS = 2;
 /**
- * From this font scale (the iOS accessibility text sizes, the same cut-off
- * StateIllustration and page art use) the grid drops to one column, so the
- * name and type line get a full-width card instead of a 150pt sliver.
+ * From this font scale (the iOS accessibility text sizes) the grid drops to
+ * one column, so the name and type line get a full-width card instead of a
+ * 150pt sliver.
  */
 export const TALENT_GRID_SINGLE_COLUMN_FONT_SCALE = 1.6;
 
