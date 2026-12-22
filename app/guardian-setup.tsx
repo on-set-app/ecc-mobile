@@ -37,8 +37,8 @@ import { SIGNED_IN_GATE_HREF } from '@/src/lib/route-access';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import { setUpGuardianProfile } from '@/src/lib/talent-client';
 import { valueLabelKey } from '@/src/lib/value-lists';
-import { AuthScreen } from '@/src/screens/auth/AuthScreen';
 import { LocationField } from '@/src/screens/location/LocationField';
+import { SetupNotice, SetupScreen } from '@/src/screens/setup/SetupParts';
 import { FieldBlock } from '@/src/screens/projects/RoleFormFields';
 import { GUARDIAN_CHILD_AGE_LIMIT_YEARS } from '@/src/shared/dto/guardian';
 import { RoleGenderValues, type RoleGender } from '@/src/shared/enums';
@@ -162,49 +162,27 @@ function GuardianSetupForm({ accountName }: { accountName: string }) {
 
   if (!guardianMinors) {
     return (
-      <AuthScreen
-        title={t('guardian.setup.title')}
-        actions={signOut}
-        footer={
-          <Button
-            label={t('common.retry')}
-            variant="outline"
-            size="lg"
-            fullWidth
-            loading={checking}
-            onPress={() => void checkAgain()}
-          />
-        }
-      >
+      <SetupScreen title={t('guardian.setup.title')} actions={signOut}>
         <Text variant="callout" tone="secondary">
           {t('guardian.setup.closed')}
         </Text>
-      </AuthScreen>
+        <Button
+          label={t('common.retry')}
+          variant="outline"
+          size="lg"
+          fullWidth
+          loading={checking}
+          onPress={() => void checkAgain()}
+        />
+      </SetupScreen>
     );
   }
 
   return (
-    <AuthScreen
-      title={t('guardian.setup.title')}
-      actions={signOut}
-      scrollRef={scrollRef}
-      footer={
-        <>
-          <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
-          <Button
-            label={t('common.continue')}
-            variant="primary"
-            size="lg"
-            fullWidth
-            loading={submitting}
-            onPress={() => void onContinue()}
-          />
-        </>
-      }
-    >
-      <Text variant="callout" tone="secondary">
-        {t('guardian.setup.note')}
-      </Text>
+    // The design's setup frame: Back-less header with Sign out, the note as
+    // the amber notice, the fields, then Continue in the flow.
+    <SetupScreen title={t('guardian.setup.title')} actions={signOut} scrollRef={scrollRef}>
+      <SetupNotice>{t('guardian.setup.note')}</SetupNotice>
       <Stack gap={4}>
         <Input
           label={t('guardian.setup.guardianName')}
@@ -231,7 +209,7 @@ function GuardianSetupForm({ accountName }: { accountName: string }) {
         <View ref={formErrors.fieldRef('dob')} collapsable={false}>
           <DateField
             label={t('guardian.setup.dob')}
-            placeholder={t('wizard.basics.dobPlaceholder')}
+            placeholder={t('setup.basics.dobPlaceholder')}
             value={dob ? `${dob}T00:00:00.000Z` : null}
             onChange={(iso) => setDob(iso.slice(0, 10))}
             error={formErrors.errorFor('dob')}
@@ -276,6 +254,15 @@ function GuardianSetupForm({ accountName }: { accountName: string }) {
           ) : null}
         </View>
       </Stack>
-    </AuthScreen>
+      <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
+      <Button
+        label={t('common.continue')}
+        variant="primary"
+        size="lg"
+        fullWidth
+        loading={submitting}
+        onPress={() => void onContinue()}
+      />
+    </SetupScreen>
   );
 }

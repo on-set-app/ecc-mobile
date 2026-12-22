@@ -112,7 +112,7 @@ const SEED_LABELS: Readonly<Record<ProjectType, LocalizedLabelView>> = {
   FILM: { en: 'Film', ar: 'فيلم' },
   TV: { en: 'TV', ar: 'تلفزيون' },
   COMMERCIAL: { en: 'Commercial', ar: 'إعلان' },
-  SOCIAL: { en: 'Social', ar: 'محتوى سوشيال' },
+  SOCIAL: { en: 'Social', ar: 'مواقع التواصل' },
   EVENT: { en: 'Event', ar: 'حدث' },
   MUSIC_VIDEO: { en: 'Music video', ar: 'فيديو كليب' },
   WEB: { en: 'Web', ar: 'محتوى إلكتروني' },
