@@ -6,35 +6,28 @@ import { SIGNED_IN_GATE_HREF, type SessionStatus } from './route-access';
 // every branch.
 //   * Signed out: every screen.
 //   * Signed in on arrival (a deep link, a restart): the root gate, except
-//       - the name step, for an account with no name yet (the gate itself
-//         sends such a session there); one with a name goes to the gate, so
-//         a deep link cannot reopen the step, and
-//       - a reset link, which asks first: "You're signed in as …. Sign out to
-//         set a new password?" — Sign out ends the session with the app's
-//         normal cleanup and opens the reset screen with the token; Cancel
-//         goes to the app. A reset never stores its session over a live one.
+//     the name step, for an account with no name yet (the gate itself sends
+//     such a session there); one with a name goes to the gate, so a deep
+//     link cannot reopen the step. An old reset link (B1: it opens Forgot
+//     password) goes to the gate like any other: the signed-in person can
+//     change nothing there.
 // The status is latched on arrival: signing in on these screens does not
 // redirect, completion navigates away itself.
 // =============================================================================
 
 /** The /auth screen being opened, by its last route segment. */
-export type AuthStackScreen = 'name' | 'reset' | 'other';
+export type AuthStackScreen = 'name' | 'other';
 
-const SCREEN_BY_SEGMENT: Record<string, AuthStackScreen> = {
-  [AUTH_ROUTES.Name.split('/').pop() ?? '']: 'name',
-  [AUTH_ROUTES.ResetPassword.split('/').pop() ?? '']: 'reset',
-};
+const NAME_SEGMENT = AUTH_ROUTES.Name.split('/').pop();
 
 export function authStackScreen(lastSegment: string | undefined): AuthStackScreen {
-  return (lastSegment && SCREEN_BY_SEGMENT[lastSegment]) || 'other';
+  return lastSegment !== undefined && lastSegment === NAME_SEGMENT ? 'name' : 'other';
 }
 
 export type AuthStackAccess =
   | { kind: 'wait' }
   | { kind: 'allow' }
-  | { kind: 'redirect'; href: typeof SIGNED_IN_GATE_HREF }
-  /** Ask before a reset link signs this session out. */
-  | { kind: 'confirmResetSignOut' };
+  | { kind: 'redirect'; href: typeof SIGNED_IN_GATE_HREF };
 
 export function authStackAccess(input: {
   statusOnArrival: SessionStatus;
@@ -46,15 +39,5 @@ export function authStackAccess(input: {
   if (statusOnArrival === 'loading') return { kind: 'wait' };
   if (statusOnArrival !== 'signed-in') return { kind: 'allow' };
   if (screen === 'name' && input.noNameOnArrival) return { kind: 'allow' };
-  if (screen === 'reset') return { kind: 'confirmResetSignOut' };
   return { kind: 'redirect', href: SIGNED_IN_GATE_HREF };
-}
-
-/**
- * The session POST /auth/password/reset answered with: stored only while the
- * device is signed out. Another account signed in meanwhile keeps its session;
- * the new password is saved all the same.
- */
-export function resetSessionAction(currentStatus: SessionStatus): 'store' | 'keepCurrent' {
-  return currentStatus === 'signed-in' ? 'keepCurrent' : 'store';
 }

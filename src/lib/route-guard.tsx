@@ -90,7 +90,7 @@ export function useRouteGuard(options: RouteGuardOptions = {}): RouteAccess {
 }
 
 /**
- * The guard for /intro and /auth/*: a signed-in user who arrives there (a
+ * The guard for /welcome: a signed-in user who arrives there (a
  * deep link) is sent to the root gate. The caller renders the `<Redirect>`.
  * A sign-in that happens on the screen does not redirect — completion
  * navigates away itself.

@@ -7,8 +7,9 @@ Every screen in the app, one doc per screen. Generated from code on 2026-07-25 (
 ```mermaid
 flowchart TD
     Start([App launch]) --> Onb[entry-onboarding]
-    Onb --> Auth[auth-join-signin]
+    Onb --> Auth[auth-signin-signup]
     Auth --> RoleSel[entry-role-select]
+    RoleSel -.->|password sign-up| Auth
     RoleSel -->|TALENT| TW[wizard-talent-onboarding] --> Tabs
     RoleSel -->|PRODUCER| PW[wizard-producer-onboarding] --> Tabs
 
@@ -57,10 +58,9 @@ flowchart TD
 ### Entry & auth
 | Doc | Route | Audience |
 |---|---|---|
-| [entry-onboarding](entry-onboarding.md) | `/onboarding` | signed-out |
-| [auth-join-signin](auth-join-signin.md) | `/welcome`, `/auth/*` | signed-out (name step: new account) |
-| [entry-role-splash](entry-role-splash.md) | `/role-splash` | new user |
-| [entry-role-select](entry-role-select.md) | `/role` | new user |
+| [entry-onboarding](entry-onboarding.md) | `/welcome` | signed-out |
+| [auth-signin-signup](auth-signin-signup.md) | `/auth/*`, `/verify-email` | signed-out (name step, Verify email: new account) |
+| [entry-role-select](entry-role-select.md) | `/role` | new account (type not chosen) |
 | [wizard-talent-onboarding](wizard-talent-onboarding.md) | `/talent-onboarding` | new talent |
 | [wizard-producer-onboarding](wizard-producer-onboarding.md) | `/producer-onboarding` | new producer |
 
