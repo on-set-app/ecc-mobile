@@ -165,8 +165,9 @@ describe('chat send button', () => {
     expect(sendButtonLook({ canSend: true, sending: false })).toMatchObject({ fill: 'accent', ink: 'accentContrast', pressable: true });
   });
 
-  it('is a muted disc, not hidden, when there is nothing to send', () => {
-    expect(sendButtonLook({ canSend: false, sending: false })).toMatchObject({ shape: 'pill', fill: 'chip', ink: 'textTertiary', pressable: false });
+  it('is the dimmed gold disc, not hidden, when there is nothing to send', () => {
+    expect(sendButtonLook({ canSend: false, sending: false })).toMatchObject({ shape: 'pill', fill: 'accent', ink: 'accentContrast', pressable: false, dimmed: true });
+    expect(sendButtonLook({ canSend: true, sending: false }).dimmed).toBe(false);
   });
 
   it('keeps the fill with a spinner while sending', () => {

@@ -54,6 +54,7 @@ import { hydrateLocale } from '@/src/i18n';
 import { forwardAnimationFor } from '@/src/i18n/direction';
 import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
 import { LayoutDirectionProvider } from '@/src/i18n/LayoutDirectionProvider';
+import { NavScreenLayout } from '@/src/screens/navigation/NavScreenTabBar';
 
 // Hold the splash screen until both:
 //   1. The session is hydrated (so we don't bounce off the sign-in entry)
@@ -295,6 +296,12 @@ function RootStack() {
 
   return (
     <Stack
+      // The screens one step in from a tab keep the tab bar (DESIGN.md,
+      // Navigation): NavScreenLayout draws it over them and leaves every
+      // other screen as it is.
+      screenLayout={({ route, children }) => (
+        <NavScreenLayout routeName={route.name}>{children}</NavScreenLayout>
+      )}
       screenOptions={{
         // Screens opt in to the native header with
         // <Stack.Screen options={{ headerShown: true, title }} /> (DESIGN.md:
