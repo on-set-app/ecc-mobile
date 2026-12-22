@@ -3126,7 +3126,8 @@
     "stages": {
       "received": "Application received",
       "review": "Review by production team",
-      "outcome": {
+      "outcome": "Offer or booking",
+      "outcomes": {
         "notYet": "Not yet",
         "offer": "Offer waiting for your answer",
         "booked": "Booked",

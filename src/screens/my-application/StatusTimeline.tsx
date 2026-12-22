@@ -47,7 +47,7 @@ export function StatusTimeline({
             ? [t('myApplication.stages.seenLine'), day(stage.at)].filter(Boolean).join(' · ')
             : t('myApplication.stages.reviewLine');
       case 'outcome':
-        return t(`myApplication.stages.outcome.${stage.detail}`);
+        return t(`myApplication.stages.outcomes.${stage.detail}`);
     }
   };
 

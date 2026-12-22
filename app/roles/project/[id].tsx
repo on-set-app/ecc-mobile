@@ -157,8 +157,8 @@ function ProjectPageScreen() {
   const project = seed.project;
   const shoot = shootFact(project, lang);
   const city = project.city?.trim();
-  // "Commercial · 12–14 Jan · Giza": type, dates, city.
-  const metaLine = [describeType(project).label, shoot?.span ?? null, city ? cityLabel(city, lang) : null]
+  // "12–14 Jan · Giza": dates and city (the type is the chip above).
+  const metaLine = [shoot?.span ?? null, city ? cityLabel(city, lang) : null]
     .filter(Boolean)
     .join(' · ');
   const closes = project.applyDeadline
