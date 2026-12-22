@@ -10,8 +10,8 @@ import { ApiError } from './api';
 // server's answer stands. A refused PATCH puts the switch back where it was
 // and hands the error to the screen (a toast; ACCOUNT_SUSPENDED gets the
 // suspended line). The switch is disabled while a change is on its way, so
-// changes never overlap, and a read that started before a change never
-// overwrites it.
+// changes never overlap, and a read that started before a change, or while
+// one was saving, never overwrites it.
 //
 // States:
 //   unknown — not read yet, or the read failed: the screen keeps the
@@ -49,7 +49,10 @@ const ready = (pushEnabled: boolean, saving: boolean): PushSwitchState => ({ kin
 
 export function createPushSwitch(deps: PushSwitchDeps): PushSwitch {
   let state: PushSwitchState = UNKNOWN;
-  /** Bumped by every change, so a read begun before one is dropped. */
+  /**
+   * Bumped when a change starts and again when it settles, so a read begun
+   * before a change, or during its save, is dropped.
+   */
   let changes = 0;
   const listeners = new Set<() => void>();
 
@@ -70,9 +73,7 @@ export function createPushSwitch(deps: PushSwitchDeps): PushSwitch {
       const startedAt = changes;
       try {
         const settings = await deps.read();
-        if (startedAt === changes && !(state.kind === 'ready' && state.saving)) {
-          set(ready(settings.pushEnabled, false));
-        }
+        if (startedAt === changes) set(ready(settings.pushEnabled, false));
       } catch (err) {
         if (err instanceof ApiError && err.status === NOT_FOUND_STATUS) set(MISSING);
         // Any other failure keeps what is shown; the next focus reads again.
@@ -85,9 +86,11 @@ export function createPushSwitch(deps: PushSwitchDeps): PushSwitch {
       set(ready(pushEnabled, true));
       try {
         const saved = await deps.write({ pushEnabled });
+        changes += 1;
         set(ready(saved.pushEnabled, false));
         return { ok: true };
       } catch (error) {
+        changes += 1;
         set(ready(before, false));
         return { ok: false, error };
       }

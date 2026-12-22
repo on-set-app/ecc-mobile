@@ -106,6 +106,30 @@ describe('the push switch', () => {
     expect(push.getState()).toEqual({ kind: 'ready', pushEnabled: false, saving: false });
   });
 
+  it('drops a read begun while a change was saving, once the change settles', async () => {
+    const write = deferred<NotificationSettings>();
+    const read = deferred<NotificationSettings>();
+    const { push, deps } = setup({ write: jest.fn().mockReturnValue(write.promise) });
+    await push.refresh();
+    const change = push.change(false);
+    deps.read.mockReturnValueOnce(read.promise);
+    const refreshing = push.refresh();
+    write.resolve({ pushEnabled: false });
+    await change;
+    read.resolve({ pushEnabled: true });
+    await refreshing;
+    expect(push.getState()).toEqual({ kind: 'ready', pushEnabled: false, saving: false });
+  });
+
+  it('takes a read begun after a change settled', async () => {
+    const { push, deps } = setup();
+    await push.refresh();
+    await push.change(false);
+    deps.read.mockResolvedValueOnce({ pushEnabled: true });
+    await push.refresh();
+    expect(push.getState()).toEqual({ kind: 'ready', pushEnabled: true, saving: false });
+  });
+
   it('stops telling a listener once it unsubscribes', async () => {
     const { push } = setup();
     const listener = jest.fn();

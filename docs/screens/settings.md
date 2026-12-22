@@ -29,7 +29,7 @@ No contact details row.
 
 The Notifications switch is the account's push setting (`GET` / `PATCH /v1/me/notification-settings` `{ pushEnabled }`, contract B8; `src/lib/push-switch.ts`, wired by `src/screens/settings/use-push-switch.ts`). With it off the server sends no push of any kind to the account; bell notifications, the unread count and the badge go on as before, and the device stays registered, so switching back on pushes again at once.
 
-- Read on every focus of Settings. A flip shows at once and is sent; the server's answer stands. The switch is disabled while a change is on its way, and a read that started before a change never overwrites it.
+- Read on every focus of Settings. A flip shows at once and is sent; the server's answer stands. The switch is disabled while a change is on its way, and a read that started before a change, or while it was saving, never overwrites it.
 - A refused change puts the switch back with a toast: the suspended line for `ACCOUNT_SUSPENDED`, otherwise what went wrong ("Couldn't change notifications. Try again.").
 - Until the first read answers, when it fails, and on a server without the route (the read answers 404, JSON or not), there is no switch: one Notifications row with the device's On / Off opens `/notification-tiers`, as before B8. With the switch, that row follows it as "Notifications on this device", so the notification page (the device permission and its turn-on action) is still one tap away.
 
