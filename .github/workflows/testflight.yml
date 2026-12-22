@@ -11,6 +11,11 @@ name: TestFlight
 # Variables (optional, public, bundled into the app):
 #   EXPO_PUBLIC_API_URL    defaults to https://api.on-set.app/v1 when unset.
 #   EXPO_PUBLIC_SENTRY_DSN passed through for when the Sentry SDK lands (TODO in app.config.ts).
+#   EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID, EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: Google sign-in. Public
+#     OAuth client ids (not secrets); they default to the app.on-set iOS client and the web client
+#     the backend checks the ID token against. app.config.ts derives the iOS URL scheme from the iOS
+#     id, and the build fails if either id or the scheme is missing, so Google sign-in can't drop
+#     out of a TestFlight build silently. Change them only with a new native build, never an OTA.
 
 on:
   workflow_dispatch:
@@ -43,6 +48,8 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'https://api.on-set.app/v1' }}
       EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
+      EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || '443103957496-n47ujn6512354uo6t5a6uj37lasd6tt6.apps.googleusercontent.com' }}
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '443103957496-savfvg6t283t4po3n3ak0t3m3u22lvkk.apps.googleusercontent.com' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
@@ -78,6 +85,24 @@ jobs:
           pnpm exec expo prebuild --platform ios --clean
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "ios/$IOS_PROJECT/Info.plist"
 
+      - name: Check sign-in setup
+        run: |
+          # Google: both ids set, and the reversed iOS id registered as a URL scheme (the
+          # google-signin config plugin adds it only when app.config.ts can derive it).
+          for name in EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID; do
+            [[ "${!name}" == *.apps.googleusercontent.com ]] || { echo "::error::$name is missing or malformed."; exit 1; }
+          done
+          SCHEME="com.googleusercontent.apps.${EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID%.apps.googleusercontent.com}"
+          if ! plutil -extract CFBundleURLTypes json -o - "ios/$IOS_PROJECT/Info.plist" | grep -qF "\"$SCHEME\""; then
+            echo "::error::The Google URL scheme $SCHEME is not in Info.plist; Google sign-in would be hidden."
+            exit 1
+          fi
+          # Apple: the Sign in with Apple entitlement must be in the generated project.
+          ENT="ios/$IOS_PROJECT/$IOS_PROJECT.entitlements"
+          /usr/libexec/PlistBuddy -c 'Print :com.apple.developer.applesignin' "$ENT" >/dev/null \
+            || { echo "::error::Sign in with Apple entitlement missing from $ENT."; exit 1; }
+          echo "Google (iOS + web client ids, URL scheme) and Apple sign-in are set up."
+
       - name: Archive
         run: |
           xcodebuild archive \
@@ -102,6 +127,9 @@ jobs:
           PUSH_ENV=$(/usr/libexec/PlistBuddy -c 'Print :aps-environment' "$RUNNER_TEMP/archive-entitlements.plist")
           [[ "$PUSH_ENV" == development || "$PUSH_ENV" == production ]]
           echo "Push entitlement preserved in archive."
+          /usr/libexec/PlistBuddy -c 'Print :com.apple.developer.applesignin' "$RUNNER_TEMP/archive-entitlements.plist" >/dev/null \
+            || { echo "::error::Sign in with Apple entitlement lost in the archive."; exit 1; }
+          echo "Sign in with Apple entitlement preserved in archive."
 
       - name: Sign and upload to App Store Connect
         run: |
