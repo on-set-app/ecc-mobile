@@ -1,5 +1,6 @@
 /* eslint-disable no-console */
 import { color } from '../src/design/tokens';
+import { veilMidpoint } from '../src/lib/material';
 
 // =============================================================================
 // WCAG 2.1 contrast verification for the ON-SET token system.
@@ -162,6 +163,11 @@ const pairs: Pair[] = schemes.flatMap((sc) => [
           over(stop[sc], photo),
         ]),
       ),
+      // The flat veil (its midpoint) of a card drawn one row at a time.
+      ...BACKDROPS.map((photo): [string, Hex] => [
+        `glass.${tone}.veilMidpoint over ${photo}`,
+        over(veilMidpoint([material.veil[0][sc], material.veil[1][sc]]), photo),
+      ]),
     ];
     return fills.flatMap(([ground, bg]) =>
       inks.map((ink) => ({

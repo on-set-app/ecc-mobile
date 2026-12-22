@@ -14,6 +14,7 @@ import {
   teamHasRoom,
   teamPlacesUsed,
   teamWriteNeedsRefresh,
+  threadPinAllowed,
 } from './project-team';
 
 // ./api reaches for expo-constants at import time.
@@ -51,6 +52,29 @@ describe('projectPermissionOf / projectAllows', () => {
   it('allows nothing gated while the project is not loaded', () => {
     expect(projectAllows(null, 'OFFER_SEND')).toBe(false);
     expect(projectAllows(undefined, 'PROJECT_VIEW')).toBe(false);
+  });
+});
+
+describe('threadPinAllowed', () => {
+  it('offers Pin / Unpin on the producer side to the owner only', () => {
+    expect(threadPinAllowed('PRODUCER', { myPermission: 'OWNER' })).toBe(true);
+    expect(threadPinAllowed('PRODUCER', { myPermission: 'EDITOR' })).toBe(false);
+    expect(threadPinAllowed('PRODUCER', { myPermission: 'REVIEWER' })).toBe(false);
+    expect(threadPinAllowed('PRODUCER', { myPermission: 'VIEWER' })).toBe(false);
+  });
+
+  it('reads an older server, which sends no permission, as the owner', () => {
+    expect(threadPinAllowed('PRODUCER', {})).toBe(true);
+  });
+
+  it('keeps the action while there is no project context', () => {
+    expect(threadPinAllowed('PRODUCER', null)).toBe(true);
+    expect(threadPinAllowed('PRODUCER', undefined)).toBe(true);
+  });
+
+  it('leaves the talent side alone: their pin is their own', () => {
+    expect(threadPinAllowed('TALENT', null)).toBe(true);
+    expect(threadPinAllowed('TALENT', { myPermission: 'VIEWER' })).toBe(true);
   });
 });
 

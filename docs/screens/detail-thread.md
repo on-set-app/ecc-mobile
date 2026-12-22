@@ -1,40 +1,51 @@
 # Thread detail (chat)
 
 **Route:** `/threads/[id]` · **File:** `app/threads/[id].tsx`
-**Who sees it:** Both sides of a conversation (talent + producer). Viewer role is inferred: it's whatever the counterparty is NOT.
+**Who sees it:** both sides of a conversation (talent + producer). The viewer's role is whichever the counterparty is not.
 
 > **Project team (B6).** A teammate's message (`fromSide` is the viewer's side, `fromId` someone else's) sits on the viewer's side with the teammate's company name over the bubble (`messagePlacement`, `src/lib/project-team.ts`). Without `fromSide` (older server) bubbles are placed by `fromId` as before; with no user id yet, viewer-side bubbles carry no name. A teammate's message counts as the viewer's side having spoken, so the canned openers go.
 
 ## Purpose
-1:1 chat around an application, with the live booking offer rendered as an interactive card inside the stream. Producers can also issue (or re-issue) a booking offer from here.
+A 1:1 chat around an application, with the live booking offer as an interactive card inside it. Producers can also send (or re-send) a booking offer from here. Either side can reply to a message and pin the conversation.
 
 ## Entry points
-- Messages tab inbox rows; notification actionRoutes (`/threads/:id`).
+- Inbox rows; notification routes (`/threads/:id`).
 
 ## UI structure
-- **ThreadHeader**: back chevron, counterparty Avatar + name + optional "Verified" Tag, eyebrow "ROLE TITLE · Project title". Animated hairline fades in on scroll.
-- Inverted `Animated.FlatList` of messages (newest at bottom, page size 50, cursor pagination on scroll-up via `onEndReached`).
-  - Own bubbles: gold, end-aligned, asymmetric "tail" corner (RTL-flipped); counterparty: neutral surface, start-aligned; SYSTEM: centered glass pill + slim gold underline.
-  - The SYSTEM `booking.issued` message whose `bookingId` matches the thread's embedded `thread.booking` renders as an interactive **BookingOfferCard** (accept / decline / request changes / cancel / mark complete, per viewer role + status). Older/superseded booking narrations stay plain pills.
-  - Sanitization footnote below own bubble when the send response reported redactions ("We removed {{kinds}} — share them off-platform once booked."), kinds: phone number / email / link.
-- "Send booking offer" primary button above the composer when `canSendOffer` (producer + `applicationStatus === 'SHORTLISTED'` + no live booking or last one DECLINED/CANCELLED).
-- **Composer**: glass pill with transparent multiline input + 40pt circular gold send button (SVG paper-plane, RTL-mirrored). Disabled/placeholder "This conversation is closed." when `thread.state === 'CLOSED'`.
-- Persistent caption under composer (unless CLOSED): "Contact details are shared automatically once a booking is confirmed."
-- Owns **BookingReasonSheet** (decline/cancel, "Optional reason") and **SendOfferSheet** ("Send booking offer" + role/project context, hint "Pay terms come from the role and are locked when you send.", optional note).
+- **ChatHeader** (drawn in the page): round Back (mirrored in Arabic, read first; the edge swipe stays), the other side's avatar (40), name and verified mark, and a round options button. The name is the screen's header and is never inside a button. The avatar is a separate button (48 pt box) that opens the applicant (producer) or the producer's profile (talent, when the server sent `profileId`); not from a closed thread.
+- **Options sheet** (menu): "Pin conversation" / "Unpin" for the talent and, on the producer side, the project's owner only (a team member's pin would be the owner's inbox state, so they get none; until the project loads the action shows as before); "Block" / "Unblock" for the talent when the producer's profile id is known. A team member with nothing in the sheet gets no options button.
+- **Project bar** (`ThreadContextBar`):
+  - A folder mark, "Role · Project", the shoot days and city.
+  - Trailing: the one status (the live booking's, otherwise the application's), and a drill-in chevron (mirrored in Arabic) when it leads somewhere.
+  - Talent → the role (`/roles/[id]`), not from a closed thread. Producer → the project (`/projects/[id]`).
+- Inverted list of messages (role `log`, labelled "Messages"; newest at the bottom, pages of 50 on scroll-up), with day separators.
+  - Mine: ink bubble, end-aligned. Theirs: the surface bubble, start-aligned. SYSTEM lines: centred footnote text.
+  - A reply shows its quote above its text: the excerpt (up to three lines) on the chip fill, with a gold rule on the start side. The bubble reads "In reply to: …" first.
+  - A bubble that can be replied to takes the pressed fill (with ink text) while pressed.
+  - The SYSTEM `booking.issued` line of the embedded booking is the interactive **BookingOfferCard**.
+  - The redaction note sits under the newest redacted message the viewer sent.
+- Quick replies (`ChatQuickBar`) above the composer.
+- **ReplyStrip** while replying: a reply arrow (mirrored in Arabic), "Replying to {{name}}" (or "Replying to your message") and the one-line excerpt behind a gold start rule, then "Cancel reply" (44 pt).
+- **Composer**: the pill field, the producer's + menu (`ChatActionsButton`) and the send button. A locked thread shows `ArchivedLockBar` instead (closed, archived, or "You blocked this producer").
+- Footer caption: the contact-masking rule, or that sharing is open once the booking is accepted.
 
 ## States
-- Loading spinner; error: message + Back (`safeBack` → `/(tabs)/messages`).
-- Empty thread: centered "No messages yet. Say hello and get the conversation going." (scaleY-flipped for the inverted list).
-- Older-page loading spinner in the list footer. Polling every 8s while ready; poll failures silent.
+- Loading: Back and a spinner. Error: the message + Back (`safeBack` → `/(tabs)/messages`).
+- Empty thread: "No messages yet…" with the role's hint.
+- Polling every 8 s while open; failures are silent.
 
 ## Actions & navigation out
-- Load (focus): `GET /threads/:id` + `GET /threads/:id/messages?limit=50`; marks read `POST /threads/:id/read` (best-effort, also after new polled messages).
-- Send: `POST /threads/:id/messages` — prepends the returned message; toast if sanitization stripped contact details.
-- Booking actions on the offer card: `POST /bookings/:id/accept|decline|cancel|complete`; on success the whole thread reloads (`loadInitial`) to re-embed the updated booking + narration.
-- "Request changes": no API — prefills the composer with "About the booking offer — could we adjust: " and focuses it.
-- Send offer: `POST /applications/:id/book` (`issueBooking` with the thread's `context.applicationId`) then reload.
+- Load (focus): `GET /threads/:id` + `GET /threads/:id/messages?limit=50`, then `POST /threads/:id/read` and `syncAppBadge` (also after polled messages land).
+- Reply: long press a USER message, or the screen reader's "Reply" action. SYSTEM lines and locked threads offer none. The quote is built like the server's excerpt (`quoteOf`, `src/lib/message-reply.ts`).
+- Send: `POST /threads/:id/messages` with `{ body, replyToMessageId? }`; the returned message (with `replyTo`) is prepended and the quote cleared, unless another message was picked while sending. The quote belongs to its thread, so opening another thread never carries it over.
+  - `REPLY_TARGET_INVALID` (`NOT_IN_THREAD` / `SYSTEM_MESSAGE`): a toast says why, the quote is dropped and the draft kept.
+  - `THREAD_BLOCKED` / `THREAD_CLOSED`: the thread locks and reloads.
+  - `MESSAGE_ONLY_CONTACT`: the draft stays to be reworded.
+- Pin / Unpin (options sheet): `POST` / `DELETE /threads/:id/pin`, optimistic; on failure the pin goes back and an error toast says so (no toast on success).
+- Booking actions on the offer card: `POST /bookings/:id/accept|decline|cancel|complete`, then the thread reloads.
+- Send offer (producer): `POST /applications/:id/book`, then reload.
 
 ## Notes
-- "Is this my bubble?" uses a display-name heuristic (`fromDisplayName !== counterparty.displayName`) — acknowledged edge case for identical names.
-- Poll detects SYSTEM messages starting `booking.` and refetches the thread so a fresh offer becomes an interactive card without reopening.
-- Only arriving bubbles animate (spring slide/scale); initial history renders static.
+- "Is this my bubble?" is `message.fromId === session user id`, never a name comparison.
+- A polled SYSTEM line starting `booking.` refetches the thread so a fresh offer becomes the card without reopening.
+- Only arriving bubbles animate (fade and rise), and only with motion allowed (`useMotionAllowed`: Reduce Motion off and the Motion effects switch on). A long press gives a selection haptic.

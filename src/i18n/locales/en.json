@@ -2544,36 +2544,55 @@
   },
   "messaging": {
     "title": "Messages",
+    "searchPlaceholder": "Search people, projects or messages",
+    "searchClear": "Clear search",
     "empty": "No conversations yet",
     "emptyHint": "When a producer shortlists you, the conversation lands here.",
-    "emptyFiltered": "No conversations match this filter.",
+    "emptySearch": {
+      "title": "No results for “{{query}}”",
+      "hint": "Try a name, a project or a word from the chat."
+    },
+    "emptyUnread": {
+      "title": "You're all caught up",
+      "hint": "Conversations with new messages show up here."
+    },
+    "emptyPinned": {
+      "title": "No pinned conversations",
+      "hint": "Press and hold a conversation to pin it to the top."
+    },
     "unreadSubtitle": "{{count}} unread",
+    "markAllRead": {
+      "cta": "Mark all as read",
+      "done": "All caught up",
+      "nothing": "Nothing unread. You're up to date."
+    },
+    "pin": {
+      "pin": "Pin conversation",
+      "unpin": "Unpin",
+      "mark": "Pinned",
+      "errors": {
+        "pin": "Couldn't pin the conversation.",
+        "unpin": "Couldn't unpin the conversation."
+      }
+    },
     "filter": {
       "ALL": "All",
-      "PENDING": "Pending",
-      "CONFIRMED": "Booked",
-      "ARCHIVED": "Archived"
+      "UNREAD": "Unread",
+      "PINNED": "Pinned"
     },
     "rowStatus": {
       "CONFIRMED": "Booked",
       "ARCHIVED": "Closed"
-    },
-    "status": {
-      "PENDING": "Pending",
-      "CONFIRMED": "Confirmed",
-      "ARCHIVED": "Archived"
     },
     "archivedBar": "This conversation is archived",
     "lock": {
       "youBlocked": "You blocked this producer",
       "closed": "This conversation is closed"
     },
-    "shootDates": "Shoot {{dates}}",
     "emptyThread": "No messages yet. Say hello and get the conversation going.",
     "openThreadA11y": "Open conversation with {{name}}",
     "composerPlaceholder": "Type a message…",
     "sendCta": "Send",
-    "closedComposerHint": "This conversation is closed.",
     "contactRedactionRule": "Contact details are hidden until a booking is confirmed.",
     "contactSharingOpen": "Booking confirmed — you can share contact details here.",
     "errors": {
@@ -2581,7 +2600,8 @@
       "loadThread": "Couldn't load conversation.",
       "sendFailed": "Couldn't send message.",
       "threadBlocked": "You can't send messages in this conversation any more.",
-      "onlyContact": "That message was only contact details, so it wasn't sent. Contact details stay hidden until a booking is confirmed."
+      "onlyContact": "That message was only contact details, so it wasn't sent. Contact details stay hidden until a booking is confirmed.",
+      "markAllRead": "Couldn't mark your messages as read."
     },
     "quickReply": {
       "interested": {
@@ -2623,7 +2643,20 @@
     "today": "Today",
     "yesterday": "Yesterday",
     "openApplicantA11y": "Open {{name}}'s application",
-    "openRoleA11y": "Open the role {{role}}"
+    "openProducerA11y": "Open {{name}}'s profile",
+    "openRoleA11y": "Open the role {{role}}",
+    "openProjectA11y": "Open the project {{project}}",
+    "reply": {
+      "action": "Reply",
+      "toThem": "Replying to {{name}}",
+      "toYou": "Replying to your message",
+      "cancel": "Cancel reply",
+      "quoteA11y": "In reply to: {{excerpt}}",
+      "errors": {
+        "notInThread": "That message can't be replied to any more, so the quote was removed. Your text is still here.",
+        "systemMessage": "Updates from ON-SET can't be replied to, so the quote was removed. Your text is still here."
+      }
+    }
   },
   "discover": {
     "title": "Talent",

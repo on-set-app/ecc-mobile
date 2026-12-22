@@ -10,23 +10,27 @@ import {
   type TextInputInstance,
   View,
 } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
 
+import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
+  Avatar,
+  BackGlyph,
   BookingOfferCard,
   BookingStatusBadge,
   Button,
+  DisclosureChevron,
   Input,
   KeyboardAvoider,
-  NativeHeader,
+  RoundButton,
   SendButton,
   Stack,
   Tag,
@@ -34,9 +38,12 @@ import {
   useConfirmSheet,
   useKeyboardVisible,
   useToast,
+  VerifiedMark,
 } from '@/src/design/components';
+import { ReplyGlyph } from '@/src/design/icons/glyphs';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { applicationStatusTone } from '@/src/design/status-tones';
+import { useMotionAllowed } from '@/hooks/use-motion-effects';
 import { useTheme } from '@/src/design/theme';
 import {
   fontFamilyFor,
@@ -48,7 +55,7 @@ import {
   typography,
 } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { messagePlacement, type MessagePlacement } from '@/src/lib/project-team';
+import { messagePlacement, threadPinAllowed, type MessagePlacement } from '@/src/lib/project-team';
 import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { syncAppBadge } from '@/src/lib/app-badge';
 import { isolate } from '@/src/lib/bidi';
@@ -76,23 +83,28 @@ import {
   declineBooking,
   issueBooking,
 } from '@/src/lib/booking-client';
+import { pinFields } from '@/src/lib/inbox';
+import { quoteOf, replyInput, replyRefusalCopyKey, replyTargetRefusal } from '@/src/lib/message-reply';
 import {
   getThread,
   listThreadMessages,
   markThreadRead,
+  pinThread,
   sendThreadMessage,
+  unpinThread,
 } from '@/src/lib/messaging-client';
 import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
 import { getProject } from '@/src/lib/project-client';
 import { cityLabel } from '@/src/lib/location-labels';
-import { BookingStatuses } from '@/src/shared/enums';
+import { BookingStatuses, type ProjectPermission } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 import type {
+  MessageQuote,
   MessageView,
   SanitizationReport,
   ThreadDetailView,
 } from '@/src/shared/dto/messaging';
-import { inputTextAlign } from '@/src/i18n/direction';
+import { inputTextAlign, mirrorForDirection } from '@/src/i18n/direction';
 import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
 import { BlockProducerSheet } from '@/src/screens/block/BlockProducerSheet';
 import { useProducerBlock } from '@/src/screens/block/useProducerBlock';
@@ -118,8 +130,12 @@ type BookingBusyAction = 'accept' | 'decline' | 'cancel' | 'complete' | null;
 // messages. Mark-as-read fires on focus + when new messages land while
 // the user is looking at them.
 //
-// ON-SET 2: native header (Back, the other side's name, "…"), the context
-// bar under it (role · project, shoot days, the one status), then the chat.
+// UX B2: the header is drawn in the page (round Back, the other side's
+// avatar and name, the round options button: Pin / Unpin, Block), then the
+// project bar (project and role, shoot days, the one status; it opens the
+// role for the talent, the project for the producer), then the chat. A long
+// press on a USER message (or the screen reader's Reply action) quotes it
+// above the composer; the reply carries the quote, drawn above its text.
 // Mine: ink bubbles, end-aligned. Theirs: surface bubbles, start-aligned.
 // SYSTEM messages: centred footnote text. "Mine" is decided by
 // message.fromId === the session user's id — never by comparing display
@@ -209,6 +225,15 @@ function ThreadDetailScreen() {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
+  // The message being replied to, shown above the composer until sent.
+  // Held with the thread it belongs to, so opening another thread (the same
+  // screen with a new id) never carries a quote across.
+  const [reply, setReply] = useState<{ threadId: string; quote: MessageQuote } | null>(null);
+  const quote = reply !== null && reply.threadId === id ? reply.quote : null;
+  /** Clear the quote, but only if it is still the one with this id (a newer pick stays). */
+  const clearQuote = useCallback((quoteId?: string) => {
+    setReply((prev) => (prev === null || quoteId === undefined || prev.quote.id === quoteId ? null : prev));
+  }, []);
   // Inline booking-action state: which mutation is in flight, and whether
   // the reason-capture modal is open (decline/cancel both need a reason).
   const [busyAction, setBusyAction] = useState<BookingBusyAction>(null);
@@ -368,7 +393,8 @@ function ThreadDetailScreen() {
     if (trimmed.length === 0) return;
     setSending(true);
     try {
-      const result = await sendThreadMessage(id, { body: trimmed });
+      const sentQuoteId = quote?.id;
+      const result = await sendThreadMessage(id, replyInput(trimmed, quote));
       const newMsg: MessageItem = {
         ...result.message,
         _localSanitization: result.sanitization ?? undefined,
@@ -376,10 +402,19 @@ function ThreadDetailScreen() {
       setMessages((prev) => [newMsg, ...prev]);
       knownIds.current.add(newMsg.id);
       setBody('');
+      if (sentQuoteId) clearQuote(sentQuoteId);
       // QA 2026-11-02: a redacted send raises no toast. The note under the
       // newest redacted bubble says it once; toast + footnote + footer used
       // to state the same rule three times at once.
     } catch (err) {
+      // The quoted message can't be replied to (another thread's, or a
+      // SYSTEM line): drop the quote, keep the draft, say why.
+      const refusal = replyTargetRefusal(err);
+      if (refusal) {
+        if (quote) clearQuote(quote.id);
+        toast.showError(t(replyRefusalCopyKey(refusal)));
+        return;
+      }
       // A block between the two sides closes the conversation: show it the
       // way a closed thread reads rather than as a failed send, then reload
       // so the lock bar carries the server's reason.
@@ -398,9 +433,36 @@ function ThreadDetailScreen() {
     } finally {
       setSending(false);
     }
-  }, [body, errorAudience, id, loadInitial, sending, t, toast]);
+  }, [body, clearQuote, errorAudience, id, loadInitial, quote, sending, t, toast]);
 
-  // Producer side: the project, read for the role's pay on the offer sheet.
+  // Pin / unpin from the options sheet: the header's state flips at once and
+  // goes back, with a toast, if the server refuses.
+  const togglePin = useCallback(async () => {
+    if (!id || threadLoad.status !== 'ready') return;
+    const before = threadLoad.thread;
+    const pin = before.pinned !== true;
+    const setPin = (source: Pick<ThreadDetailView, 'pinned' | 'pinnedAt'>) =>
+      setThreadLoad((prev) =>
+        prev.status === 'ready'
+          ? { ...prev, thread: { ...prev.thread, pinned: source.pinned, pinnedAt: source.pinnedAt } }
+          : prev,
+      );
+    setPin(pinFields(before, pin, new Date().toISOString()));
+    try {
+      setPin(pin ? await pinThread(id) : await unpinThread(id));
+    } catch (err) {
+      setPin(before);
+      toast.showError(
+        apiErrorCopy(err, t, {
+          fallbackKey: pin ? 'messaging.pin.errors.pin' : 'messaging.pin.errors.unpin',
+          audience: errorAudience,
+        }),
+      );
+    }
+  }, [errorAudience, id, t, threadLoad, toast]);
+
+  // Producer side: the project, read for the role's pay on the offer sheet
+  // and the viewer's permission on it (UX phase B6: only the owner pins).
   // Best-effort.
   const projectIdForPay =
     threadLoad.status === 'ready' &&
@@ -409,6 +471,11 @@ function ThreadDetailScreen() {
       : null;
   // The role's pay, shown on the send-offer sheet (the booking snapshots it).
   const [offerPay, setOfferPay] = useState<OfferPay | null>(null);
+  // The viewer's permission on the project, tagged with the project's id.
+  const [projectAccess, setProjectAccess] = useState<{
+    projectId: string;
+    myPermission?: ProjectPermission;
+  } | null>(null);
   const roleIdForPay =
     threadLoad.status === 'ready' ? threadLoad.thread.context.roleId : null;
   useEffect(() => {
@@ -417,6 +484,7 @@ function ThreadDetailScreen() {
     void getProject(projectIdForPay)
       .then((project) => {
         if (cancelled) return;
+        setProjectAccess({ projectId: projectIdForPay, myPermission: project.myPermission });
         const role = project.roles.find((r) => r.id === roleIdForPay);
         setOfferPay(role ? { payStatus: role.payStatus, payAmountEgp: role.payAmountEgp } : null);
       })
@@ -430,21 +498,23 @@ function ThreadDetailScreen() {
   // Render
   // ---------------------------------------------------------------------------
 
+  const goBack = () => safeBack(router, '/(tabs)/messages');
+
   if (threadLoad.status === 'loading') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader />
+      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: theme.bg }}>
+        <ChatHeader onBack={goBack} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.text.secondary} />
         </View>
-      </View>
+      </SafeAreaView>
     );
   }
 
   if (threadLoad.status === 'error') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader />
+      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: theme.bg }}>
+        <ChatHeader onBack={goBack} />
         <View
           style={{
             flex: 1,
@@ -460,11 +530,11 @@ function ThreadDetailScreen() {
             <Button
               label={t('common.back')}
               variant="secondary"
-              onPress={() => safeBack(router, '/(tabs)/messages')}
+              onPress={goBack}
             />
           </Stack>
         </View>
-      </View>
+      </SafeAreaView>
     );
   }
 
@@ -613,36 +683,93 @@ function ThreadDetailScreen() {
       thread.booking.status === 'DECLINED' ||
       thread.booking.status === 'CANCELLED');
 
-  // Tapping the header name/avatar opens the other side's context: the
-  // producer gets the applicant (profile, actions); the talent gets
-  // the role they applied to.
+  // The options sheet: Pin / Unpin for the talent and the project's owner
+  // (a teammate's pin is the owner's inbox state, so they get none); the
+  // talent can also block (or unblock) the producer when the server sent
+  // their profile id.
+  const pinAllowed = threadPinAllowed(
+    viewerRole,
+    projectAccess?.projectId === thread.context.projectId ? projectAccess : null,
+  );
   const openThreadMenu = () => {
     confirmSheet.show({
       presentation: 'menu',
       title: t('block.menuTitle'),
       cancelLabel: t('common.cancel'),
       actions: [
-        {
-          label: producerBlock.blocked ? t('block.unblockCta') : t('block.blockCta'),
-          variant: 'destructive',
-          onPress: () => producerBlock.requestToggle(thread.counterparty.displayName),
-        },
+        ...(pinAllowed
+          ? [
+              {
+                label: thread.pinned ? t('messaging.pin.unpin') : t('messaging.pin.pin'),
+                onPress: () => void togglePin(),
+              },
+            ]
+          : []),
+        ...(blockableProducerId
+          ? [
+              {
+                label: producerBlock.blocked ? t('block.unblockCta') : t('block.blockCta'),
+                variant: 'destructive' as const,
+                onPress: () => producerBlock.requestToggle(thread.counterparty.displayName),
+              },
+            ]
+          : []),
       ],
     });
   };
 
-  const openCounterparty = () => {
-    if (viewerRole === 'PRODUCER') {
-      router.push({
-        pathname: '/applications/[id]',
-        params: { id: thread.context.applicationId },
-      } as never);
-    } else {
-      router.push({
-        pathname: '/roles/[id]',
-        params: { id: thread.context.roleId },
-      } as never);
-    }
+  // A closed thread offers no way to the other side (Simplification step 2).
+  const canOpenOtherSide = bookingActionsAllowed(thread.booking, threadClosed);
+
+  // The header's avatar and name open the other side: the producer gets the
+  // applicant, the talent the producer's profile (when the server sent it).
+  const producerProfileId = thread.counterparty.role === 'PRODUCER' ? thread.counterparty.profileId : undefined;
+  const openCounterparty = !canOpenOtherSide
+    ? undefined
+    : viewerRole === 'PRODUCER'
+    ? () =>
+        router.push({
+          pathname: '/applications/[id]',
+          params: { id: thread.context.applicationId },
+        } as never)
+    : producerProfileId
+    ? () =>
+        router.push({
+          pathname: '/profiles/producer/[id]',
+          params: { id: producerProfileId },
+        } as never)
+    : undefined;
+
+  // The project bar opens what the conversation is about: the role for the
+  // talent (the producer's page, so not from a closed thread), the project
+  // for the producer (their own).
+  const openContext =
+    viewerRole === 'PRODUCER'
+      ? () =>
+          router.push({
+            pathname: '/projects/[id]',
+            params: { id: thread.context.projectId },
+          } as never)
+      : canOpenOtherSide
+      ? () =>
+          router.push({
+            pathname: '/roles/[id]',
+            params: { id: thread.context.roleId },
+          } as never)
+      : undefined;
+
+  // Long press (or the screen reader's Reply) on a USER message quotes it
+  // above the composer. SYSTEM lines and a locked thread offer no reply.
+  const startReply = (message: MessageItem) => {
+    // A teammate's message is the viewer's side too (UX phase B6).
+    const side = messagePlacement(message, viewerRole, myUserId).onViewerSide
+      ? viewerRole
+      : thread.counterparty.role;
+    const next = quoteOf(message, side);
+    if (!next) return;
+    setReply({ threadId: thread.id, quote: next });
+    void Haptics.selectionAsync().catch(() => undefined);
+    composerRef.current?.focus();
   };
 
   const handleSendOffer = async (note: string) => {
@@ -663,37 +790,18 @@ function ThreadDetailScreen() {
     }
   };
 
-  const moreButton = () => (
-    <Pressable
-      onPress={openThreadMenu}
-      accessibilityRole="button"
-      accessibilityLabel={t('block.moreA11y')}
-      style={{
-        minWidth: MIN_TOUCH_TARGET,
-        minHeight: MIN_TOUCH_TARGET,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <MoreIcon color={theme.text.primary} />
-    </Pressable>
-  );
-
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* The platform bar: Back leading (edge swipe kept), the other side's
-          name as the title, "…" trailing when there is a menu. */}
-      <NativeHeader
-        title={thread.counterparty.displayName}
-        right={blockableProducerId ? moreButton : undefined}
-      />
-      <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
-      <ThreadContextBar
+    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: theme.bg }}>
+      {/* Drawn in the page: Back leading (the edge swipe stays), the other
+          side's avatar and name, the options button trailing. */}
+      <ChatHeader
+        onBack={goBack}
         thread={thread}
-        lang={lang}
-        viewerRole={viewerRole}
-        onPress={bookingActionsAllowed(thread.booking, threadClosed) ? openCounterparty : undefined}
+        onOpenCounterparty={openCounterparty}
+        // A teammate has nothing in the sheet (no pin, no block): no button.
+        onOptions={pinAllowed || blockableProducerId ? openThreadMenu : undefined}
       />
+      <ThreadContextBar thread={thread} lang={lang} viewerRole={viewerRole} onPress={openContext} />
 
       {/* One keyboard strategy for both platforms — see KeyboardAvoider.
           The offset is measured, not guessed; the SafeAreaView's bottom
@@ -703,6 +811,10 @@ function ThreadDetailScreen() {
         <Animated.FlatList
           data={entries}
           inverted
+          // The messages are a log region (ARIA `log`): assistive tech reads
+          // what lands at its end as it arrives.
+          role="log"
+          accessibilityLabel={t('messaging.title')}
           keyExtractor={(entry: ChatListEntry<MessageItem>) => entry.key}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
@@ -749,6 +861,7 @@ function ThreadDetailScreen() {
                 theme={theme}
                 lang={lang}
                 animateOnMount={!initialIdsRef.current.has(item.id)}
+                onReply={!isArchived && item.kind === 'USER' ? () => startReply(item) : undefined}
               />
             );
           }}
@@ -811,6 +924,14 @@ function ThreadDetailScreen() {
             }}
             draft={body}
             onPickReply={fillComposer}
+          />
+        ) : null}
+
+        {!isArchived && quote ? (
+          <ReplyStrip
+            quote={quote}
+            name={quote.fromId !== null && quote.fromId === myUserId ? null : thread.counterparty.displayName}
+            onCancel={() => clearQuote()}
           />
         ) : null}
 
@@ -893,18 +1014,111 @@ function ThreadDetailScreen() {
       />
 
       {blockableProducerId !== undefined ? <BlockProducerSheet {...producerBlock.sheetProps} /> : null}
-      </SafeAreaView>
+    </SafeAreaView>
+  );
+}
+
+// =============================================================================
+// ChatHeader — drawn in the page (DESIGN.md, Navigation rules).
+// -----------------------------------------------------------------------------
+// The round Back button leading (read first), the other side's avatar, their
+// name (the screen's header, never inside a button, so screen readers find
+// it by heading) and the round options button trailing. When their page can
+// be opened, the avatar is that button (a 48 pt box, announced on its own).
+// While the thread loads only Back shows.
+// =============================================================================
+
+const HEADER_AVATAR_SIZE = 40;
+
+function ChatHeader({
+  onBack,
+  thread,
+  onOpenCounterparty,
+  onOptions,
+}: {
+  onBack: () => void;
+  thread?: ThreadDetailView;
+  onOpenCounterparty?: () => void;
+  onOptions?: () => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const name = thread ? isolate(thread.counterparty.displayName) : '';
+  const avatar = thread ? (
+    <Avatar
+      photoUrl={thread.counterparty.avatarUrl}
+      name={thread.counterparty.displayName}
+      size={HEADER_AVATAR_SIZE}
+    />
+  ) : null;
+
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space[2],
+        minHeight: MIN_TOUCH_TARGET,
+        paddingHorizontal: space[3],
+        paddingTop: space[1],
+        paddingBottom: space[2],
+      }}
+    >
+      <RoundButton accessibilityLabel={t('common.back')} onPress={onBack} mirrored>
+        {({ color: ink }) => <BackGlyph color={ink} />}
+      </RoundButton>
+      {thread && onOpenCounterparty ? (
+        <Pressable
+          onPress={onOpenCounterparty}
+          accessibilityRole="button"
+          accessibilityLabel={
+            thread.counterparty.role === 'TALENT'
+              ? t('messaging.openApplicantA11y', { name })
+              : t('messaging.openProducerA11y', { name })
+          }
+          style={({ pressed }) => ({
+            width: MIN_TOUCH_TARGET,
+            height: MIN_TOUCH_TARGET,
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderRadius: MIN_TOUCH_TARGET / 2,
+            backgroundColor: pressed ? theme.pressedFill : undefined,
+          })}
+        >
+          {avatar}
+        </Pressable>
+      ) : (
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {avatar}
+        </View>
+      )}
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+        {thread ? (
+          <>
+            <Text variant="title3" numberOfLines={1} accessibilityRole="header" style={{ flexShrink: 1 }}>
+              {name}
+            </Text>
+            {thread.counterparty.verified ? <VerifiedMark label={t('explore.verified')} /> : null}
+          </>
+        ) : null}
+      </View>
+      {onOptions ? (
+        <RoundButton accessibilityLabel={t('block.moreA11y')} onPress={onOptions}>
+          {({ color: ink }) => <MoreIcon color={ink} />}
+        </RoundButton>
+      ) : null}
     </View>
   );
 }
 
 // =============================================================================
-// ThreadContextBar — what this conversation is about, under the native bar.
+// ThreadContextBar — the project bar: what this conversation is about.
 // -----------------------------------------------------------------------------
-// "Role · Project" with the shoot days and city under it, and the one status
-// of the conversation trailing (the booking's when there is a live one,
-// otherwise the application's). Tapping it opens the other side's context:
-// the producer gets the applicant, the talent the role.
+// A folder mark, "Role · Project" with the shoot days and city under it, and
+// the one status of the conversation trailing (the booking's when there is a
+// live one, otherwise the application's). When it leads somewhere it ends
+// with the drill-in chevron (mirrored in Arabic): the role for the talent,
+// the project for the producer.
 // =============================================================================
 
 const LIVE_BOOKING_STATUSES = new Set(['ISSUED', 'ACCEPTED', 'COMPLETED']);
@@ -918,7 +1132,7 @@ function ThreadContextBar({
   thread: ThreadDetailView;
   lang: 'en' | 'ar';
   viewerRole: 'TALENT' | 'PRODUCER';
-  /** Opens the other side's page; left out in a closed thread. */
+  /** Opens the role (talent) or the project (producer); left out when there is nowhere to go. */
   onPress?: () => void;
 }) {
   const { t } = useTranslation();
@@ -953,7 +1167,7 @@ function ThreadContextBar({
         !onPress
           ? undefined
           : viewerRole === 'PRODUCER'
-          ? t('messaging.openApplicantA11y', { name: isolate(thread.counterparty.displayName) })
+          ? t('messaging.openProjectA11y', { project: isolate(context.projectTitle) })
           : t('messaging.openRoleA11y', { role: isolate(context.roleTitle) })
       }
       style={({ pressed }) => ({
@@ -968,7 +1182,8 @@ function ThreadContextBar({
         borderBottomColor: theme.border,
       })}
     >
-      <View style={{ flex: 1, gap: 2 }}>
+      <IconSymbol name="folder" size={size.icon} color={theme.accentText} />
+      <View style={{ flex: 1, gap: space[1] }}>
         <Text variant="subhead" numberOfLines={1} uiDirection>
           <Text variant="subhead" weight="600">
             {isolate(context.roleTitle)}
@@ -989,6 +1204,7 @@ function ThreadContextBar({
           tone={applicationStatusTone(thread.applicationStatus)}
         />
       )}
+      {onPress ? <DisclosureChevron /> : null}
     </Pressable>
   );
 }
@@ -1003,14 +1219,26 @@ function ThreadContextBar({
 // SYSTEM events (applied, shortlisted, booked) read as centred footnote text,
 // not pills; the day separator above carries their date.
 //
-// New bubbles fade and rise in (Reduce Motion: they simply appear).
+// New bubbles fade and rise in (Reduce Motion or Motion effects off: they
+// simply appear).
 // Initial-render bubbles skip the animation (tracked by `animateOnMount`).
+//
+// UX B2: a reply draws its quote above its text (the excerpt on the chip
+// fill with a gold rule on the start side). A long press on a USER bubble,
+// or the screen reader's Reply action, quotes it in the composer.
 // =============================================================================
 
 const BUBBLE_RADIUS = 18;
 const BUBBLE_TAIL_RADIUS = 6;
 const BUBBLE_ARRIVAL_DURATION = 220;
 const BUBBLE_ARRIVAL_RISE = 8;
+const QUOTE_RULE_WIDTH = 3;
+// The bubble's pressed fill waits this long after touch down, so scrolling
+// the chat past a bubble never flashes it; a long press still shows it.
+const BUBBLE_PRESS_DELAY_MS = 130;
+const QUOTE_MAX_LINES = 3;
+/** The screen reader's reply action on a message. */
+const REPLY_ACTION = 'reply';
 
 function MessageBubble({
   message,
@@ -1019,6 +1247,7 @@ function MessageBubble({
   theme,
   lang,
   animateOnMount,
+  onReply,
 }: {
   message: MessageItem;
   placement: MessagePlacement;
@@ -1026,20 +1255,24 @@ function MessageBubble({
   theme: ReturnType<typeof useTheme>;
   lang: 'en' | 'ar';
   animateOnMount: boolean;
+  /** Quote this message in the composer; left out where no reply is possible. */
+  onReply?: () => void;
 }) {
   const { t } = useTranslation();
-  const reduceMotion = useReducedMotion();
+  // Reduce Motion and the in-app Motion effects switch both still it.
+  const motionAllowed = useMotionAllowed();
   // Only bubbles added after first paint animate; the history never
   // "rains in" when the screen mounts.
-  const progress = useSharedValue(animateOnMount && !reduceMotion ? 0 : 1);
+  const arrives = animateOnMount && motionAllowed;
+  const progress = useSharedValue(arrives ? 0 : 1);
   useEffect(() => {
-    if (animateOnMount && !reduceMotion) {
+    if (arrives) {
       progress.value = withTiming(1, {
         duration: BUBBLE_ARRIVAL_DURATION,
         easing: Easing.bezier(...motion.easing.emphasized),
       });
     }
-  }, [animateOnMount, progress, reduceMotion]);
+  }, [arrives, progress]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: progress.value,
@@ -1079,7 +1312,7 @@ function MessageBubble({
         {
           alignItems: isMine ? 'flex-end' : 'flex-start',
           marginVertical: space[1],
-          gap: 2,
+          gap: space[1],
         },
         animatedStyle,
       ]}
@@ -1094,11 +1327,27 @@ function MessageBubble({
           {isolate(placement.teammateName)}
         </Text>
       ) : null}
-      <View
-        style={[
+      <Pressable
+        onLongPress={onReply}
+        unstable_pressDelay={BUBBLE_PRESS_DELAY_MS}
+        accessible
+        accessibilityLabel={[
+          message.replyTo ? t('messaging.reply.quoteA11y', { excerpt: isolate(message.replyTo.excerpt) }) : null,
+          isolate(message.body),
+          time,
+        ]
+          .filter(Boolean)
+          .join('. ')}
+        accessibilityActions={onReply ? [{ name: REPLY_ACTION, label: t('messaging.reply.action') }] : undefined}
+        onAccessibilityAction={(e) => {
+          if (e.nativeEvent.actionName === REPLY_ACTION) onReply?.();
+        }}
+        // Pressed (a long press starting): the pressed fill, with ink text on
+        // either side's bubble so the words stay readable.
+        style={({ pressed }) => [
           {
             maxWidth: '78%',
-            backgroundColor: isMine ? theme.text.primary : theme.surface,
+            backgroundColor: pressed && onReply ? theme.pressedFill : isMine ? theme.text.primary : theme.surface,
             borderRadius: BUBBLE_RADIUS,
             paddingHorizontal: space[3],
             paddingVertical: space[2],
@@ -1106,19 +1355,43 @@ function MessageBubble({
           tailCorner,
         ]}
       >
-        <Text
-          variant="body"
-          style={[{ flexShrink: 1 }, isMine ? { color: theme.bg } : null]}
-        >
-          {/* Typed text keeps its own direction (first-strong isolate). */}
-          {isolate(message.body)}
-        </Text>
-      </View>
+        {({ pressed }) => (
+          <>
+            {message.replyTo ? (
+              <View
+                style={{
+                  marginBottom: space[2],
+                  paddingVertical: space[1],
+                  paddingHorizontal: space[2],
+                  borderRadius: radius.sm,
+                  backgroundColor: theme.chip,
+                  borderStartWidth: QUOTE_RULE_WIDTH,
+                  borderStartColor: theme.accent,
+                }}
+              >
+                <Text variant="footnote" tone="secondary" numberOfLines={QUOTE_MAX_LINES}>
+                  {isolate(message.replyTo.excerpt)}
+                </Text>
+              </View>
+            ) : null}
+            <Text
+              variant="body"
+              style={[{ flexShrink: 1 }, isMine && !(pressed && onReply) ? { color: theme.bg } : null]}
+            >
+              {/* Typed text keeps its own direction (first-strong isolate). */}
+              {isolate(message.body)}
+            </Text>
+          </>
+        )}
+      </Pressable>
       {time ? (
         <Text
           variant="footnote"
           tone="tertiary"
           tabular
+          // Read with the bubble above.
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
           style={{ paddingHorizontal: space[1] }}
         >
           {time}
@@ -1212,6 +1485,83 @@ function LockGlyph({ color: stroke, size: px }: { color: string; size: number })
       <Rect x={4.5} y={10.5} width={15} height={10} rx={2.5} stroke={stroke} strokeWidth={1.8} />
       <Path d="M8 10.5 V7 a4 4 0 0 1 8 0 v3.5" stroke={stroke} strokeWidth={1.8} strokeLinecap="round" />
     </Svg>
+  );
+}
+
+// =============================================================================
+// ReplyStrip — the message being replied to, above the composer.
+// -----------------------------------------------------------------------------
+// A reply arrow (mirrored in Arabic), who is quoted and the one-line excerpt
+// behind a gold rule on the start side, and "Cancel reply" (a 44 pt target).
+// =============================================================================
+
+const REPLY_GLYPH_SIZE = 18;
+const CANCEL_GLYPH_SIZE = 20;
+
+function ReplyStrip({
+  quote,
+  name,
+  onCancel,
+}: {
+  quote: MessageQuote;
+  /** The other side's name; null when quoting the viewer's own message. */
+  name: string | null;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const direction = useLayoutDirection();
+  const who = name
+    ? t('messaging.reply.toThem', { name: isolate(name) })
+    : t('messaging.reply.toYou');
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space[2],
+        marginHorizontal: space[4],
+        marginTop: space[2],
+        paddingStart: space[3],
+        borderStartWidth: QUOTE_RULE_WIDTH,
+        borderStartColor: theme.accent,
+      }}
+    >
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={mirrorForDirection(direction)}
+      >
+        <ReplyGlyph size={REPLY_GLYPH_SIZE} color={theme.text.secondary} />
+      </View>
+      <View
+        accessible
+        accessibilityLabel={`${who}: ${isolate(quote.excerpt)}`}
+        style={{ flex: 1, gap: space[1] }}
+      >
+        <Text variant="footnote" weight="600" tone="secondary" numberOfLines={1}>
+          {who}
+        </Text>
+        <Text variant="footnote" tone="secondary" numberOfLines={1}>
+          {isolate(quote.excerpt)}
+        </Text>
+      </View>
+      <Pressable
+        onPress={onCancel}
+        accessibilityRole="button"
+        accessibilityLabel={t('messaging.reply.cancel')}
+        style={({ pressed }) => ({
+          width: MIN_TOUCH_TARGET,
+          height: MIN_TOUCH_TARGET,
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: MIN_TOUCH_TARGET / 2,
+          backgroundColor: pressed ? theme.pressedFill : undefined,
+        })}
+      >
+        <IconSymbol name="xmark.circle.fill" size={CANCEL_GLYPH_SIZE} color={theme.text.secondary} />
+      </Pressable>
+    </View>
   );
 }
 
