@@ -209,7 +209,7 @@ function GuardianSetupForm({ accountName }: { accountName: string }) {
         <View ref={formErrors.fieldRef('dob')} collapsable={false}>
           <DateField
             label={t('guardian.setup.dob')}
-            placeholder={t('wizard.basics.dobPlaceholder')}
+            placeholder={t('setup.basics.dobPlaceholder')}
             value={dob ? `${dob}T00:00:00.000Z` : null}
             onChange={(iso) => setDob(iso.slice(0, 10))}
             error={formErrors.errorFor('dob')}
