@@ -26,6 +26,7 @@ import {
   Segment,
   Stack,
   Text,
+  useToast,
 } from '@/src/design/components';
 import { BookmarkGlyph, FilterGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
@@ -46,6 +47,7 @@ import {
 } from '@/src/lib/discovery-client';
 import { RoleTile, TileGridRow } from '@/src/screens/search/RoleTile';
 import { RoleFilterSheet, type RoleFilters } from '@/src/screens/search/RoleFilterSheet';
+import { FadingResult, RefreshingMark, useResultsFade } from '@/src/screens/search/ResultsRefresh';
 import { RolesSegmentList, type RolesSegmentKind } from '@/src/screens/search/RolesSegmentList';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import type { DiscoverSort } from '@/src/shared/enums';
@@ -62,6 +64,9 @@ import { useProjectTypes } from '@/src/store/project-types';
 //   Invited  the producers' invitations to apply (RolesSegmentList).
 //   Applied  the roles applied to (RolesSegmentList).
 // My applications and Invitations, the whole lists, sit one step in.
+// A new search or filter keeps the header and the tiles on screen: the
+// tiles fade back with a small spinner in the header until the new ones
+// land (ResultsRefresh). Only the first load shows a spinner alone.
 //
 // The route file is still `explore.tsx` on purpose. Persisted
 // `Notification.actionRoute` values point at /(tabs)/explore, and renaming
@@ -134,6 +139,10 @@ function SearchScreen() {
   // page can change it).
   const [savedCount, setSavedCount] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  // A new search or filter is loading over the tiles on screen.
+  const [reloading, setReloading] = useState(false);
+  const tilesOpacity = useResultsFade(reloading);
+  const toast = useToast();
   const [loadingMore, setLoadingMore] = useState(false);
   const hasLoadedRef = useRef(false);
   // Synchronous in-flight guard — useState read inside onEndReached is
@@ -174,6 +183,7 @@ function SearchScreen() {
     try {
       const result = await fetchPage();
       if (seq !== requestSeq.current) return;
+      setReloading(false);
       setLoad({
         status: 'ready',
         items: result.items,
@@ -183,14 +193,14 @@ function SearchScreen() {
       hasLoadedRef.current = true;
     } catch (err) {
       if (seq !== requestSeq.current) return;
-      // First-load errors surface; later ones keep the list on screen and
-      // let the user pull again.
-      if (!hasLoadedRef.current) {
-        const message = apiErrorCopy(err, t, { fallbackKey: 'explore.errorLoad' });
-        setLoad({ status: 'error', message });
-      }
+      setReloading(false);
+      // First-load errors surface; later ones keep the list on screen, say
+      // the new search failed and let the user pull again.
+      const message = apiErrorCopy(err, t, { fallbackKey: 'explore.errorLoad' });
+      if (!hasLoadedRef.current) setLoad({ status: 'error', message });
+      else toast.showError(message);
     }
-  }, [fetchPage, t]);
+  }, [fetchPage, t, toast]);
 
   // Held in a ref so the focus effect can call the CURRENT refresh without
   // taking a dependency on its identity — which is what caused the double
@@ -255,8 +265,9 @@ function SearchScreen() {
    * spinner this sets.
    */
   const restart = useCallback(() => {
-    hasLoadedRef.current = false;
-    setLoad({ status: 'loading' });
+    // Tiles on screen stay, faded, until the new ones land.
+    if (hasLoadedRef.current) setReloading(true);
+    else setLoad({ status: 'loading' });
     setReloadKey((k) => k + 1);
   }, []);
 
@@ -363,16 +374,13 @@ function SearchScreen() {
     ({ item }: ListRenderItemInfo<readonly [DiscoverRoleView] | readonly [DiscoverRoleView, DiscoverRoleView]>) => (
       <TileGridRow>
         {item.map((role) => (
-          <RoleTile
-            key={role.id}
-            role={role}
-            lang={lang}
-            onPress={() => openRole(role)}
-          />
+          <FadingResult key={role.id} opacity={tilesOpacity}>
+            <RoleTile role={role} lang={lang} onPress={() => openRole(role)} />
+          </FadingResult>
         ))}
       </TileGridRow>
     ),
-    [lang, openRole],
+    [lang, openRole, tilesOpacity],
   );
 
   const savedLabel =
@@ -390,6 +398,7 @@ function SearchScreen() {
         title={t('search.title')}
         actions={
           <>
+            {reloading && segment === 'all' ? <RefreshingMark label={t('common.loading')} /> : null}
             <RoundButton accessibilityLabel={savedLabel} onPress={() => router.push('/saved' as never)}>
               {({ color }) => <BookmarkGlyph size={size.icon} color={color} />}
             </RoundButton>

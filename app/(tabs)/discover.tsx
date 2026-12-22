@@ -52,6 +52,7 @@ import {
 import type { TalentSearchRow } from '@/src/shared/dto/talent';
 import { ANY_MODELING_CATEGORY, Roles, type TalentCategory } from '@/src/shared/enums';
 import { TalentCard } from '@/src/screens/search/TalentCard';
+import { FadingResult, RefreshingMark, useResultsFade } from '@/src/screens/search/ResultsRefresh';
 import { useSession } from '@/src/store/session';
 
 // =============================================================================
@@ -77,6 +78,10 @@ import { useSession } from '@/src/store/session';
 // Typing keeps the current grid on screen until the new results land, and
 // only the newest request may paint, so fast typing never flashes or
 // shows an older query's results.
+// A new filter (a type tab, the sheet, a chip removed, filters cleared)
+// keeps the title, search, tabs, chips and the current grid in place: the
+// grid fades back with a small spinner in the header until the new results
+// land (ResultsRefresh). Only the first load shows a spinner alone.
 // =============================================================================
 
 // Backend error code → mobile state. Named so a typo at the comparison
@@ -139,6 +144,9 @@ export default function DiscoverScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [filters, setFilters] = useState<TalentSearchFilters>({});
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  // New filters are loading over the results on screen.
+  const [refreshingResults, setRefreshingResults] = useState(false);
+  const resultsOpacity = useResultsFade(refreshingResults);
   const [searchText, setSearchText] = useState('');
   const nameQuery = talentNameQuery(useDebouncedValue(searchText, SEARCH_DEBOUNCE_MS));
   const hasLoadedRef = useRef(false);
@@ -158,6 +166,7 @@ export default function DiscoverScreen() {
     try {
       const result = await searchTalent({ ...filters, q: nameQuery, limit: PAGE_SIZE });
       if (seq !== requestSeqRef.current) return;
+      setRefreshingResults(false);
       setLoad({
         status: 'ready',
         items: result.items,
@@ -166,6 +175,7 @@ export default function DiscoverScreen() {
       hasLoadedRef.current = true;
     } catch (err) {
       if (seq !== requestSeqRef.current) return;
+      setRefreshingResults(false);
       // Locked state — surface explanation, not error toast.
       if (err instanceof ApiError && err.code === ERR_NOT_APPROVED) {
         setLoad({ status: 'locked' });
@@ -273,13 +283,14 @@ export default function DiscoverScreen() {
     }
   }, [load, filters, nameQuery, refresh]);
 
-  // When the user applies new filters, reset hasLoadedRef + load and
-  // refetch. Don't keep the previous list — filter changes invalidate it.
+  // New filters refetch (the effect below). Once results are on screen they
+  // stay, faded, until the new ones land; a failure keeps them and says so
+  // (the search-failed toast). Before the first results, the spinner.
   const applyFilters = useCallback((next: TalentSearchFilters) => {
     setFilters(next);
     setFilterSheetOpen(false);
-    hasLoadedRef.current = false;
-    setLoad({ status: 'loading' });
+    if (hasLoadedRef.current) setRefreshingResults(true);
+    else setLoad({ status: 'loading' });
   }, []);
 
   // Re-run refresh when filters or the name search actually change.
@@ -291,6 +302,7 @@ export default function DiscoverScreen() {
 
   const renderTalentCard = useCallback(
     ({ item }: ListRenderItemInfo<TalentSearchRow>) => (
+      <FadingResult opacity={resultsOpacity}>
       <TalentCard
         row={item}
         reel={searchRowReel(item)}
@@ -301,8 +313,9 @@ export default function DiscoverScreen() {
           router.push(talentProfileHref(item.id) as never)
         }
       />
+      </FadingResult>
     ),
-    [router, filters.category, cardWidth, columns],
+    [router, filters.category, cardWidth, columns, resultsOpacity],
   );
 
   const filterCount = activeFilterCount(filters);
@@ -398,6 +411,7 @@ export default function DiscoverScreen() {
               inset={false}
               filterCount={filterCount}
               onFilters={() => setFilterSheetOpen(true)}
+              refreshing={refreshingResults}
             />
             <SearchField
               value={searchText}
@@ -575,10 +589,13 @@ function TalentHeader({
   inset = true,
   filterCount = 0,
   onFilters,
+  refreshing = false,
 }: {
   inset?: boolean;
   filterCount?: number;
   onFilters?: () => void;
+  /** New results are loading over the ones on screen. */
+  refreshing?: boolean;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -588,6 +605,7 @@ function TalentHeader({
       style={{ paddingHorizontal: inset ? space[4] : 0, paddingTop: space[2] }}
       actions={
         <>
+          {refreshing ? <RefreshingMark label={t('common.loading')} /> : null}
           {/* Opens a screen, not a toggle: no selected state. */}
           <RoundButton
             accessibilityLabel={t('talentSaved.list.title')}
