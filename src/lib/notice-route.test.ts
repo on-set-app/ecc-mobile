@@ -4,8 +4,10 @@ import {
   pushTapRoute,
   RETIRED_APPLICATIONS_TAB_ROUTE,
   RETIRED_CALENDAR_ROUTE,
+  PRIVACY_ROUTE,
   RETIRED_PLAN_LANDING,
   RETIRED_PLAN_ROUTE,
+  RETIRED_SHARE_VISIBILITY_ROUTE,
   RETIRED_SAVED_SEARCH_NOTICE_TYPE,
   RETIRED_SAVED_SEARCHES_ROUTE,
   RETIRED_SAVED_SEARCHES_SEGMENT_ROUTE,
@@ -162,6 +164,21 @@ describe('noticeRoute', () => {
       expect(existsSync(join(APP, 'plan', '[...rest].tsx'))).toBe(true);
       expect(existsSync(join(APP, 'plan', 'confirm.tsx'))).toBe(false);
       expect(existsSync(join(APP, 'plan', 'updated.tsx'))).toBe(false);
+    });
+  });
+
+  // Share & visibility was folded into Privacy & security.
+  describe('the retired share & visibility route', () => {
+    it('opens Privacy & security, a screen that exists', () => {
+      expect(RETIRED_SHARE_VISIBILITY_ROUTE).toBe('/share-visibility');
+      expect(PRIVACY_ROUTE).toBe('/privacy');
+      expect(existsSync(join(APP, 'privacy.tsx'))).toBe(true);
+      expect(existsSync(join(APP, 'share-visibility.tsx'))).toBe(true);
+      for (const route of ['/share-visibility', '/share-visibility?from=notice']) {
+        expect(noticeRoute(route)).toBe('/privacy');
+        expect(pushTapRoute({ actionRoute: route })).toBe('/privacy');
+        expect(bellRowRoute({ actionRoute: route })).toBe('/privacy');
+      }
     });
   });
 

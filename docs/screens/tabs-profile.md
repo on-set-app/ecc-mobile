@@ -37,7 +37,7 @@ The user's own profile. Talent gets `TalentProfileView` in owner mode (see `prof
 - Section empty states and readiness hints → `PROFILE_EDIT_TARGET_ROUTES[target]` (`src/lib/profile-edit-routes.ts`, tested; re-exported by `src/screens/talent-profile/profile-routes.ts`). Every target has an editor: the gallery for the showreel, digitals and natural photos; `/profile-edit` for credits and height; `/profile-complete` for look changes and sizes; its own sheet for work types, the intro video, playing age, training, brands, not open to, measurements and availability ([profile-work-types](profile-work-types.md), [profile-field-editors](profile-field-editors.md))
 - Manage rows: Languages → `/profile-edit`; Look → `/profile-complete`; Availability & travel → `/profile-availability`; Work types → `/profile-work-types`
 - Availability pill → `/profile-availability` (the pill no longer writes)
-- Visibility row: the current choice from the value lists (Public, Verified producers only, Hidden; an old APPLICATIONS_ONLY reads Hidden). On Share & visibility, a server before B3a that still stores the old HIDDEN (applying off) shows that on the Hidden row, and tapping it sends APPLICATIONS_ONLY
+- Visibility row: the current choice from the value lists (Public, Verified producers only, Hidden; an old APPLICATIONS_ONLY reads Hidden); opens Privacy & security (`/privacy`), where it is changed. Invite friends and Share my profile are Settings rows
 - The producer's verification row → `/verify-producer`
 
 ## Notes

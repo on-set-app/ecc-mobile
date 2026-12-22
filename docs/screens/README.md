@@ -90,7 +90,7 @@ flowchart TD
 | [detail-booking](detail-booking.md) | `/bookings/[id]` (talent: also `/accepted`, `/review`) | both (role-aware) |
 | [detail-thread](detail-thread.md) | `/threads/[id]` | both participants |
 | [notifications](notifications.md) | `/notifications` | both roles |
-| [settings](settings.md) | `/settings`, `/notification-tiers`, `/privacy`, `/support`, `/report`, `/sign-out`, `/legal` | both roles |
+| [settings](settings.md) | `/settings`, `/notification-tiers`, `/privacy` (and the retired `/share-visibility`), `/support`, `/report`, `/sign-out`, `/legal` | both roles |
 | [producer-saved-talent](producer-saved-talent.md) | `/saved-talent` | producer |
 
 ### Producer project pipeline

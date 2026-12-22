@@ -8,6 +8,7 @@ import {
   canShareProfileLink,
   isAgeLocked,
   isLegacyHidden,
+  privacyFormPatch,
   privacyPatchOf,
   privacyPrefsOf,
   visibilityBodyKey,
@@ -124,5 +125,40 @@ describe('privacy switches', () => {
       expect(typeof lookup(en, key)).toBe('string');
       expect(typeof lookup(ar, key)).toBe('string');
     }
+  });
+});
+
+describe('the Privacy & security form', () => {
+  const saved = { visibility: 'PUBLIC', prefs: { hideAge: false, governorateOnly: false } } as const;
+  const modern = { knowsNewLists: true, legacyHidden: false };
+
+  test('sends nothing when nothing changed', () => {
+    expect(privacyFormPatch(saved, saved, modern)).toBeNull();
+  });
+
+  test('sends only what changed, in one patch', () => {
+    expect(privacyFormPatch(saved, { ...saved, visibility: 'VERIFIED_PRODUCERS' }, modern)).toEqual({
+      visibility: 'VERIFIED_PRODUCERS',
+    });
+    expect(
+      privacyFormPatch(saved, { visibility: 'HIDDEN', prefs: { hideAge: true, governorateOnly: true } }, modern),
+    ).toEqual({ visibility: 'HIDDEN', hideAge: true, locationPrecision: 'GOVERNORATE' });
+  });
+
+  test('speaks the old values to a server before B3a', () => {
+    const old = { knowsNewLists: false, legacyHidden: false };
+    expect(privacyFormPatch(saved, { ...saved, visibility: 'HIDDEN' }, old)).toEqual({ visibility: 'APPLICATIONS_ONLY' });
+    expect(privacyFormPatch(saved, { ...saved, visibility: 'VERIFIED_PRODUCERS' }, old)).toBeNull();
+  });
+
+  test('sends Hidden again over the old HIDDEN, so applying opens', () => {
+    const hidden = { ...saved, visibility: 'HIDDEN' } as const;
+    expect(privacyFormPatch(hidden, hidden, { knowsNewLists: false, legacyHidden: true })).toEqual({
+      visibility: 'APPLICATIONS_ONLY',
+    });
+  });
+
+  test('leaves the switches out when the server does not send them', () => {
+    expect(privacyFormPatch({ visibility: 'PUBLIC', prefs: null }, { visibility: 'PUBLIC', prefs: null }, modern)).toBeNull();
   });
 });

@@ -37,12 +37,7 @@ import {
   producerVerificationRow,
   type ProducerVerificationSummary,
 } from '@/src/lib/producer-verification';
-import {
-  buildTalentProfileUrl,
-  IS_PUBLIC_PROFILE_WEB_LIVE,
-  shareTalentProfile,
-} from '@/src/lib/share-profile';
-import { INVITE_FRIENDS_ROUTE } from '@/src/lib/referral-routes';
+import { PRIVACY_ROUTE } from '@/src/lib/notice-route';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import { valueLabelKey } from '@/src/lib/value-lists';
@@ -59,7 +54,6 @@ import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import { ProducerLifetimeTiles } from '@/src/screens/producer/ProducerLifetimeTiles';
 import { ProducerTrustCard } from '@/src/screens/producer/ProducerTrustCard';
-import { useInviteFriendsRow } from '@/src/screens/referral/useInviteFriendsRow';
 import { ProducerVerificationRow } from '@/src/screens/verification/ProducerVerificationRow';
 import {
   PREVIEW_ON,
@@ -186,7 +180,6 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
   const [load, setLoad] = useState<TalentLoad>({ status: 'loading' });
   const [credits, setCredits] = useState<OwnCredits | undefined>(undefined);
   const [refreshing, setRefreshing] = useState(false);
-  const inviteRow = useInviteFriendsRow();
   // Stale-while-revalidate: once fresh data rendered, a failed refetch keeps
   // it on screen instead of flipping to an error state.
   const hasLoadedRef = useRef(false);
@@ -262,15 +255,6 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
 
   const profile = load.profile;
   const visibility = coerceProfileVisibility(profile.visibility);
-  const onShare = () =>
-    // Slug URL when backfilled (on-set.app/p/{slug}); id URL otherwise. The
-    // caption sells the no-signup web page.
-    void shareTalentProfile(
-      `${t('share.talentMessage', {
-        name: isolate(profile.displayName),
-        url: buildTalentProfileUrl(profile.id, profile.slug),
-      })} — ${t('share.caption')}`,
-    );
 
   return (
     <TalentProfileView
@@ -290,31 +274,14 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
       }
       ownerSlot={
         // P-10: who can see the profile, with the current choice trailing
-        // (absent on a server that does not send it yet). Sprint 10: the
-        // talent shares their own comp card once the web page is live.
+        // (absent on a server that does not send it yet); set in Privacy &
+        // security. Invite friends and Share my profile are Settings rows.
         <ListGroup>
           <ListRow
             title={t('visibility.rowTitle')}
             value={visibility ? t(valueLabelKey('visibility', visibility)) : undefined}
-            onPress={() => router.push('/share-visibility' as never)}
+            onPress={() => router.push(PRIVACY_ROUTE as never)}
           />
-          {/* Talent referral program: only when the server has it. */}
-          {inviteRow.visible ? (
-            <ListRow
-              title={t('referral.invite.rowTitle')}
-              value={t('referral.invite.rowValue', { count: inviteRow.seatsLeft })}
-              onPress={() => router.push(INVITE_FRIENDS_ROUTE as never)}
-            />
-          ) : null}
-          {IS_PUBLIC_PROFILE_WEB_LIVE ? (
-            <ListRow
-              title={t('share.ownProfileCta')}
-              chevron={false}
-              tone="accent"
-              accessibilityLabel={t('share.ownProfileA11y')}
-              onPress={onShare}
-            />
-          ) : null}
         </ListGroup>
       }
       refreshing={refreshing}
