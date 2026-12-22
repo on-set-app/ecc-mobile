@@ -36,7 +36,6 @@ const STILL_ILLUSTRATED = [
   'app/auth/name.tsx',
   'app/auth/reset.tsx',
   'app/auth/signin.tsx',
-  'app/plan/updated.tsx',
   'app/verify-email.tsx',
 ];
 
