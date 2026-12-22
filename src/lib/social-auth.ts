@@ -71,6 +71,25 @@ export function appleFullName(
   return joined || undefined;
 }
 
+/** The name as POST /auth/apple takes it: Apple's given and family parts. */
+export interface AppleNameParts {
+  givenName?: string;
+  familyName?: string;
+}
+
+/**
+ * Apple's name as its parts, trimmed, for the server to join and clean;
+ * undefined when Apple sent none (every sign-in after the first).
+ */
+export function appleNameParts(
+  name: { givenName?: string | null; familyName?: string | null } | null | undefined,
+): AppleNameParts | undefined {
+  const givenName = name?.givenName?.trim();
+  const familyName = name?.familyName?.trim();
+  if (!givenName && !familyName) return undefined;
+  return { ...(givenName ? { givenName } : {}), ...(familyName ? { familyName } : {}) };
+}
+
 /** Lower-case hex of random bytes: the raw nonce whose SHA-256 goes to Apple. */
 export function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');

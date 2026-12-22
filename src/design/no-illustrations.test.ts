@@ -5,6 +5,7 @@ interface DirentLike {
   isDirectory(): boolean;
 }
 interface FsLike {
+  existsSync(path: string): boolean;
   readFileSync(path: string, encoding: 'utf8'): string;
   readdirSync(path: string, options: { withFileTypes: true }): DirentLike[];
 }
@@ -16,28 +17,19 @@ interface PathLike {
 declare const __dirname: string;
 declare function require(id: 'fs'): FsLike;
 declare function require(id: 'path'): PathLike;
-const { readFileSync, readdirSync } = require('fs');
+const { existsSync, readFileSync, readdirSync } = require('fs');
 const { join, relative, sep } = require('path');
 
 // =============================================================================
 // The design has no illustrations. Empty lists say so in an EmptyState card,
-// success screens show the SuccessMark, and headers lead with their title.
-// The old page art is kept only for the screens that are still to be
-// rewritten on their own; this list shrinks to nothing, and then the
-// illustrations folder goes.
+// success screens show the SuccessMark, headers lead with their title, and
+// the sign-in and sign-up screens are a title, one line and a form card. The
+// old page art is gone; this keeps it from coming back.
 // =============================================================================
 
-const ROOT = join(__dirname, '..', '..', '..');
+const ROOT = join(__dirname, '..', '..');
 const SOURCE_DIRS = ['app', 'src', 'components', 'hooks'];
-const ILLUSTRATIONS = 'src/design/illustrations/';
-
-const STILL_ILLUSTRATED = [
-  'app/auth/forgot.tsx',
-  'app/auth/name.tsx',
-  'app/auth/reset.tsx',
-  'app/auth/signin.tsx',
-  'app/verify-email.tsx',
-];
+const OLD_ART = /\b(?:PageIllustration|WithPageIllustration|StateIllustration|pageArtwork)\b|design\/illustrations\/|page-artwork/;
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -47,14 +39,15 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-const importers = SOURCE_DIRS.flatMap((dir) => sourceFiles(join(ROOT, dir)))
-  .map((path) => relative(ROOT, path).split(sep).join('/'))
-  .filter((path) => !path.startsWith(ILLUSTRATIONS))
-  .filter((path) => /from '[^']*design\/illustrations\//.test(readFileSync(join(ROOT, path), 'utf8')))
-  .sort();
-
 describe('old illustrations', () => {
-  it('are drawn only by the screens still to be rewritten', () => {
-    expect(importers).toEqual(STILL_ILLUSTRATED);
+  it('have no folder', () => {
+    expect(existsSync(join(ROOT, 'src', 'design', 'illustrations'))).toBe(false);
+  });
+
+  it('are drawn by no screen', () => {
+    const users = SOURCE_DIRS.flatMap((dir) => sourceFiles(join(ROOT, dir)))
+      .filter((path) => OLD_ART.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(ROOT, path).split(sep).join('/'));
+    expect(users).toEqual([]);
   });
 });

@@ -139,7 +139,6 @@ again).
 | Tile select | `src/screens/search/RoleTile.tsx` `BookmarkButton` (bookmark, outline → filled) | press saves the role (the role page saves from the floating action bar instead) |
 | Success | `src/screens/verification/VerificationStateIcon.tsx` with `playOnSuccess` (verification status page: summary and rows) | state changes into in review (just submitted) or approved |
 | Success | `src/screens/detail/SuccessScreen.tsx` `SuccessMark` (application sent, offer accepted, project sent for review) | the screen opens (it only opens after the action) |
-| Success | `app/plan/updated.tsx` page art (`PageIllustration entrance`), until that screen goes | the screen opens |
 
 Not animated, on purpose: toasts (they already have their own entrance and no icon), rows whose
 check only appears on the picked row in a picker sheet (the sheet usually closes on pick, and a

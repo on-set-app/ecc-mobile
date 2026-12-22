@@ -112,7 +112,8 @@ const fixedPairs: [string, Duo, string, Duo, Pair['level']][] = [
 
 /** The inks each themed glass tone carries (DESIGN.md, Materials). The media tones follow below. */
 const glassInks: Record<Exclude<keyof typeof color.glass, MediaGlassTone>, string[]> = {
-  card: ['text.primary', 'text.secondary', 'accentText'],
+  // danger: a field's error inside a form card (FormCard), the one error ink.
+  card: ['text.primary', 'text.secondary', 'accentText', 'danger'],
   control: ['text.primary', 'text.secondary'],
   chip: ['text.primary', 'text.secondary'],
   chipAccent: ['accentText'],
@@ -121,7 +122,7 @@ const glassInks: Record<Exclude<keyof typeof color.glass, MediaGlassTone>, strin
   bar: ['text.primary', 'text.secondary'],
   sheet: ['text.primary', 'text.secondary', 'accentText'],
 };
-const inks: Record<string, Duo> = { ...textOnGrounds, successInk: color.successInk };
+const inks: Record<string, Duo> = { ...textOnGrounds, successInk: color.successInk, danger: color.danger };
 function inkOf(name: string): Duo {
   const ink = inks[name];
   if (!ink) throw new Error(`unknown ink: ${name}`);
