@@ -27,7 +27,7 @@ import { languageLabel } from '@/src/shared/taxonomy/languages';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 
 import { TagList, VideoTile } from './ProfileBlocks';
-import { appearanceRowWords, availabilityRowWords, trustRowWords } from './profile-words';
+import { appearanceRowWords, availabilityRowWords, experienceRowWords, trustRowWords } from './profile-words';
 import { VoiceSamplePlayer } from './VoiceSampleCard';
 
 // =============================================================================
@@ -36,6 +36,8 @@ import { VoiceSamplePlayer } from './VoiceSampleCard';
 //   paragraph, the Languages & dialects panel (the voice sample inside it),
 //   Skills as outlined tags, then the accordions: Appearance, Availability &
 //   travel, Professional experience, Reviews & trust, Portfolio & links.
+// The B9 rows (nationality, facial hair, remote work, schedule, experience
+// per field) join their accordions only when answered.
 // Each block shows only with something in it, and an accordion only its
 // rows with data (tabSections and the row helpers decide). Selected work
 // has no data in the API yet, so it never shows.
@@ -148,7 +150,7 @@ export function OverviewTab({ profile, input, sections, onOpenMedia }: Props) {
         return (
           <Disclosure key={section} title={t('profile.book.appearance')}>
             {appearanceRows(input).map((row) => {
-              const words = appearanceRowWords(t, row);
+              const words = appearanceRowWords(t, row, lang);
               return <ListRow key={row.key} kind="fact" title={words.title} value={words.value} />;
             })}
           </Disclosure>
@@ -165,14 +167,10 @@ export function OverviewTab({ profile, input, sections, onOpenMedia }: Props) {
       case ProfileSections.Experience:
         return (
           <Disclosure key={section} title={t('profile.book.experience')}>
-            {experienceRows(input).map((row) => (
-              <ListRow
-                key={row.key}
-                kind="fact"
-                title={t('profile.book.completedBookings')}
-                value={String(row.count)}
-              />
-            ))}
+            {experienceRows(input).map((row) => {
+              const words = experienceRowWords(t, row);
+              return <ListRow key={row.key} kind="fact" title={words.title} value={words.value} />;
+            })}
           </Disclosure>
         );
       case ProfileSections.Reviews:

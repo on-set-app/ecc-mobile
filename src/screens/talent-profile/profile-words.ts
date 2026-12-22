@@ -1,12 +1,15 @@
 import type { TFunction } from 'i18next';
 
 import { formatCalendarDay } from '@/src/lib/calendar-days';
-import { formatMonthYear, type DateLang } from '@/src/lib/date-format';
+import { countryLabel } from '@/src/lib/country-labels';
+import { formatMonthYear, joinList, type DateLang } from '@/src/lib/date-format';
+import { designValueLabelKey, type DesignValueList } from '@/src/lib/design-fields';
 import { SLOT_LABELS } from '@/src/lib/freshness';
 import { governorateLabel, locationLabel } from '@/src/lib/location-labels';
 import type {
   AppearanceRow,
   AvailabilityRow,
+  ExperienceRow,
   LabelledShot,
   MeasurementRow,
   ProfileAvailability,
@@ -83,9 +86,35 @@ export function availabilityLabel(t: TFunction, availability: ProfileAvailabilit
   return t(valueLabelKey('availability', status));
 }
 
+/** A design field's value (B9): "Short beard", "Intermediate", "Film & TV"… */
+export function designValueLabel(t: TFunction, list: DesignValueList, value: string): string {
+  return t(designValueLabelKey(list, value), { defaultValue: value });
+}
+
+/** Several values of one design list, joined for one row ("Drama, Comedy, Thriller"). */
+export function designValuesLabel(
+  t: TFunction,
+  list: DesignValueList,
+  values: readonly string[],
+  lang: DateLang,
+): string {
+  return joinList(
+    values.map((value) => designValueLabel(t, list, value)),
+    lang,
+  );
+}
+
 /** Label and value of an "Appearance" row ("Hair": "Black · Curly · Short"). */
-export function appearanceRowWords(t: TFunction, row: AppearanceRow): { title: string; value: string } {
+export function appearanceRowWords(
+  t: TFunction,
+  row: AppearanceRow,
+  lang: DateLang = 'en',
+): { title: string; value: string } {
   switch (row.key) {
+    case 'nationality':
+      return { title: t('profileFields.rows.nationality'), value: countryLabel(row.code, lang) };
+    case 'facialHair':
+      return { title: t('profileFields.rows.facialHair'), value: designValueLabel(t, 'facialHair', row.value) };
     case 'gender':
       return { title: t('profile.book.gender'), value: t(valueLabelKey('gender', row.value), { defaultValue: row.value }) };
     case 'eyes':
@@ -137,11 +166,38 @@ export function availabilityRowWords(
         : { title: t('profile.book.travel'), value: t(valueLabelKey('travel', row.readiness)) };
     case 'travelOpen':
       return { title: t('profile.book.travel'), value: t('profile.book.openToTravel') };
+    case 'remoteWork':
+      return {
+        title: t('profileFields.rows.remoteWork'),
+        value: row.available ? t('profileFields.rows.remoteAvailable') : t('profileFields.rows.remoteUnavailable'),
+      };
+    case 'schedule':
+      return { title: t('profileFields.rows.schedule'), value: designValueLabel(t, 'workSchedule', row.value) };
     case 'passport':
       return {
         title: t('profile.book.passport'),
         value: row.hasPassport ? t('profile.book.yes') : t('profile.book.no'),
       };
+  }
+}
+
+/** Label and value of a "Professional experience" row. */
+export function experienceRowWords(t: TFunction, row: ExperienceRow): { title: string; value: string } {
+  switch (row.key) {
+    case 'acting':
+      return { title: t('profileFields.rows.experienceActing'), value: designValueLabel(t, 'experienceLevel', row.level) };
+    case 'modeling':
+      return {
+        title: t('profileFields.rows.experienceModeling'),
+        value: designValueLabel(t, 'experienceLevel', row.level),
+      };
+    case 'commercial':
+      return {
+        title: t('profileFields.rows.experienceCommercial'),
+        value: designValueLabel(t, 'experienceLevel', row.level),
+      };
+    case 'completedBookings':
+      return { title: t('profile.book.completedBookings'), value: String(row.count) };
   }
 }
 
