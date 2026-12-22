@@ -1,5 +1,11 @@
-import type { ReactNode } from 'react';
-import { ActivityIndicator, ScrollView, View, type ScrollViewProps } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  View,
+  type ScrollViewInstance,
+  type ScrollViewProps,
+} from 'react-native';
 
 import { Button, KeyboardAvoider, ScreenHeader, ScreenShell, Stack, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
@@ -25,12 +31,22 @@ export interface SettingsPageProps {
   actions?: ReactNode;
   /** Pull to refresh, a keyboard dismiss mode and the like. */
   scrollProps?: Omit<ScrollViewProps, 'contentContainerStyle' | 'children'>;
+  /** The scrolling body, for a form that brings its first error into view (useFormErrors). */
+  scrollRef?: Ref<ScrollViewInstance>;
   /** Replaces the scrolling body (a loading or error state). */
   state?: ReactNode;
   children?: ReactNode;
 }
 
-export function SettingsPage({ title, onBack, actions, scrollProps, state, children }: SettingsPageProps) {
+export function SettingsPage({
+  title,
+  onBack,
+  actions,
+  scrollProps,
+  scrollRef,
+  state,
+  children,
+}: SettingsPageProps) {
   return (
     <ScreenShell>
       <ScreenHeader
@@ -42,6 +58,7 @@ export function SettingsPage({ title, onBack, actions, scrollProps, state, child
       {state ?? (
         <KeyboardAvoider>
           <ScrollView
+            ref={scrollRef}
             keyboardShouldPersistTaps="handled"
             {...scrollProps}
             contentContainerStyle={{

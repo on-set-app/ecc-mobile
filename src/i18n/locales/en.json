@@ -3589,6 +3589,17 @@
     "subject": "Subject",
     "message": "Message",
     "submit": "Submit request",
+    "sent": "Request sent",
+    "errors": {
+      "subject": "Write a subject of {{min}} to {{max}} characters, on one line.",
+      "message": "Write a message of {{min}} to {{max}} characters.",
+      "rateLimited": "You've sent a few of these lately. Try again a little later.",
+      "rateLimitedMinutes_one": "You've sent a few of these lately. You can send another in {{count}} minute.",
+      "rateLimitedMinutes_other": "You've sent a few of these lately. You can send another in {{count}} minutes.",
+      "rateLimitedHours_one": "You've sent a few of these lately. You can send another in about {{count}} hour.",
+      "rateLimitedHours_other": "You've sent a few of these lately. You can send another in about {{count}} hours.",
+      "sendFailed": "Couldn't send it. Try again."
+    },
     "finishInEmailApp": "Finish sending it in your email app.",
     "noMailTitle": "No email app found",
     "noMailBody": "Write to us at {{email}}.",
@@ -3608,6 +3619,13 @@
     },
     "detailsLabel": "Describe the concern",
     "submit": "Submit report",
+    "sent": "Report sent",
+    "errors": {
+      "reason": "Pick what it's about.",
+      "details": "Describe it in {{min}} to {{max}} characters.",
+      "goodFaith": "Tick the box to send the report.",
+      "consent": "Your confirmation couldn't be recorded just now. Try again in a little while."
+    },
     "goodFaith": "I confirm this report is submitted in good faith.",
     "fromScreenNote": "About a profile, a project or a message? Report it from that screen, so our team sees exactly what you mean."
   },
