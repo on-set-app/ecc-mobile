@@ -14,7 +14,7 @@ Company identity + about + Productions panel (verified work history). Replaced t
 - Identity block: 120pt Avatar (initials — no photo field), company name (display) + "Verified" success Tag, `RatingStars` (avg + count, sm) only when `ratingCount > 0`, meta line "City · Member since {{year}}".
 - "ABOUT" card: localized company type ("Production studio" / "Casting agency" / "Freelance producer" / "Brand / advertiser") + accent website line if set.
 - **ProductionsPanel**: verified productions list with total ("{{count}} through ECC"; empty copy "New on ECC — no productions yet.").
-- Owns **ReportSheet** (`subjectType: 'PRODUCER_PROFILE'`).
+- Owns **ReportSheet** (`subjectType: 'PRODUCER_PROFILE'`): reason chips, optional details, and the stored tick "I confirm this report is submitted in good faith."; Send waits for a reason and the tick, and `POST /reports` carries `consents` REPORT_GOOD_FAITH.
 
 ## States
 - Loading spinner; error (first load only): centered message.

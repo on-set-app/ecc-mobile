@@ -31,6 +31,9 @@ import { isMinorApplicant } from '@/src/lib/role-fit';
 import { skillLabels } from '@/src/lib/skill-labels';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { safeBack } from '@/src/lib/safe-back';
+import { CONSENT_TICKS_FOR } from '@/src/lib/consent-ticks';
+import { ConsentTicks, useConsentTicks } from '@/src/screens/consents/ConsentTicks';
+import type { ConsentItem } from '@/src/shared/dto/consent';
 import {
   getApplication,
   rejectApplication,
@@ -414,11 +417,11 @@ function ProducerApplicationDetailScreen() {
     }
   };
 
-  const onBookConfirm = async (note: string) => {
+  const onBookConfirm = async (note: string, consents: ConsentItem[] | undefined) => {
     if (busy || !id) return;
     setBusy(true);
     try {
-      const booking = await issueBooking(id, { note: note.trim() || undefined });
+      const booking = await issueBooking(id, { note: note.trim() || undefined, consents });
       setBookSheetOpen(false);
       toast.showSuccess(t('bookings.issuedSuccess'));
       // Navigate into the new booking detail so the producer sees the
@@ -992,18 +995,23 @@ function OfferSheet({
   roleLine: string | null;
   pay: OfferPay | null;
   busy: boolean;
-  onConfirm: (note: string) => void;
+  onConfirm: (note: string, consents: ConsentItem[] | undefined) => void;
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
   const [note, setNote] = useState('');
+  // Contract B5: "ON-SET does not handle payments or contracts"; Send waits for it.
+  const offerTick = useConsentTicks(CONSENT_TICKS_FOR.offer);
 
   // Reset the draft whenever the sheet closes (cancel, scrim tap, or a
-  // successful confirm) so a stale note never leaks into the next open.
+  // successful confirm) so a stale note or tick never leaks into the next open.
   const [wasVisible, setWasVisible] = useState(visible);
   if (wasVisible !== visible) {
     setWasVisible(visible);
-    if (!visible) setNote('');
+    if (!visible) {
+      setNote('');
+      offerTick.reset();
+    }
   }
 
   return (
@@ -1019,9 +1027,10 @@ function OfferSheet({
           variant="primary"
           size="lg"
           fullWidth
-          disabled={busy}
+          disabled={busy || !offerTick.complete}
           loading={busy}
-          onPress={() => onConfirm(note)}
+          accessibilityHint={offerTick.complete ? undefined : t('consents.tickToContinue')}
+          onPress={() => onConfirm(note, offerTick.consents())}
         />
       }
     >
@@ -1055,6 +1064,8 @@ function OfferSheet({
         multiline
         numberOfLines={3}
       />
+
+      <ConsentTicks ticks={offerTick} disabled={busy} />
     </FormSheet>
   );
 }

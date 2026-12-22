@@ -21,7 +21,7 @@ Layout from the RoleDetail board (UI pass). The navigation bar is hidden; the ed
 - **About the role** (description in a card) and **Who they want** (`RoleRequirements`: looking for, height & weight, casting count, schedule when the server sent one).
 - Footnotes: the paid-on-time disclaimer (when a percentage shows) and "Free to apply. The street address…" (open) or the address note.
 - **FloatingActionBar**: Save (bookmark toggle, `selected`, optimistic `saveRole` / `unsaveRole`) and the one amber primary "Apply for this role" (hint "Free to apply"). Applied → inert "You applied · <status>" (`done`); shoot over → disabled "This shoot has already happened"; deadline passed → disabled "Applications have closed" (`roleDetailActions`). Scroll content is padded with `useFloatingActionBarInset()` and `useDetailTopInset()`.
-- Owns **ApplySheet**: bottom modal with Cancel / title, the role context, the schedule conflict notice, the optional note (500 chars, counter) and the send button.
+- Owns **ApplySheet**: bottom modal with Cancel / title, the role context, the schedule conflict notice, the optional note (500 chars, counter), the two stored ticks (`ConsentTicks`: "I am available for the stated shoot dates.", "I agree to share my public profile with this project owner.") and the send button, which waits for both ticks. The ticks clear when the sheet closes or the application is sent.
 
 ## States
 - Loading: centered spinner under the round Back.
@@ -31,6 +31,6 @@ Layout from the RoleDetail board (UI pass). The navigation bar is hidden; the ed
 ## Actions & navigation out
 - Load: `GET /discover/roles/:id` (`getOpenRole`) on every focus; then the producer's public profile and the talent's own profile (best-effort).
 - Apply: the fit check (gender / age / height / weight) asks first when the role's brief does not match; then the ApplySheet. `intent=apply` (from the project page) starts this once per visit.
-- Submit apply: `POST /roles/:id/applications` (`applyToRole`) → toast → `router.replace('/my-applications')`. `PRODUCER_BLOCKED` → error toast with a "Blocked accounts" action; `ROLE_NOT_OPEN` closes the sheet and re-reads.
+- Submit apply: `POST /roles/:id/applications` (`applyToRole`, with `consents` APPLY_AVAILABLE_FOR_DATES and APPLY_SHARE_PROFILE at their current version) → toast → `router.replace('/my-applications')`. `PRODUCER_BLOCKED` → error toast with a "Blocked accounts" action; `ROLE_NOT_OPEN` closes the sheet and re-reads.
 - Withdraw: confirm sheet → `withdrawApplication` → back to the applications list.
 - Back → `safeBack` to `/(tabs)/explore`.

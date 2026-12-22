@@ -29,6 +29,8 @@ import { THEME_PREFERENCES } from '@/src/lib/theme-preference';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import { TIP_BUTTON_KEY } from '@/src/screens/notifications/NotificationsOffTip';
 import { PrivacySwitchRow } from '@/src/screens/privacy/PrivacySwitchRow';
+import { useAccountPlan } from '@/src/screens/plan/use-account-plan';
+import { planCopyKeys } from '@/src/lib/plan';
 import { useNotificationsOffTip } from '@/src/screens/notifications/use-notifications-off-tip';
 import { usePushPermission } from '@/src/lib/use-push-permission';
 import { Roles } from '@/src/shared/enums';
@@ -50,6 +52,8 @@ import { useSession } from '@/src/store/session';
 //                off, backgrounds stand still and there is no ripple, enter
 //                animation or gliding lens. The system Reduce Motion setting
 //                does the same whatever the switch says; the subtitle says so.
+//   Plan       — FREE or PRO (contract B4), opens /plan. No charge.
+//   Legal      — Terms, Privacy, and Your agreements (the stored ticks).
 //   Account    — sign out (same flow as the profile tab) and delete account
 //                (confirm alert → DELETE /v1/me → toast + sign out).
 // =============================================================================
@@ -70,6 +74,7 @@ function SettingsScreen() {
   const [deleting, setDeleting] = useState(false);
   const session = useSession();
   const isTalent = session.status === 'signed-in' && session.pair.user.role === Roles.TALENT;
+  const plan = useAccountPlan();
   const isProducer = session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
   // C2: the OS permission as a status row. Off is tappable and does the
   // most direct thing the OS still allows (see notification-tip.ts).
@@ -236,10 +241,21 @@ function SettingsScreen() {
           </ListGroup>
         ) : null}
 
-        {/* Legal — the documents the user agreed to at signup. */}
+        {/* Plan (contract B4): FREE or PRO, for both roles; nothing is charged. */}
+        <ListGroup>
+          <ListRow
+            title={t('plan.title')}
+            value={t(planCopyKeys(plan).name)}
+            onPress={() => router.push('/plan' as never)}
+          />
+        </ListGroup>
+
+        {/* Legal — the documents the user agreed to at signup, and every
+            tick given since (contract B5, read-only). */}
         <ListGroup header={t('settings.legal')}>
           <ListRow title={t('settings.terms')} onPress={() => router.push('/legal?tab=terms' as never)} />
           <ListRow title={t('settings.privacy')} onPress={() => router.push('/legal?tab=privacy' as never)} />
+          <ListRow title={t('consents.list.title')} onPress={() => router.push('/agreements' as never)} />
         </ListGroup>
 
         {/* Account. Sign out is not destructive; only Delete is red, with no

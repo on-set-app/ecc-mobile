@@ -194,15 +194,3 @@ export const ProducerLifetimeStats = z.object({
   applicationsReceived: z.number().int(),
 });
 export type ProducerLifetimeStats = z.infer<typeof ProducerLifetimeStats>;
-
-/**
- * Plan preview. Nothing here starts a payment, and `priceEgpPerMonth` is
- * null until a deployment configures one — the screen says pricing is not
- * final rather than rendering a figure nobody approved.
- */
-export const ProducerPlanView = z.object({
-  id: z.literal('PRO'),
-  priceEgpPerMonth: z.number().int().positive().nullable(),
-  featureKeys: z.array(z.string()),
-});
-export type ProducerPlanView = z.infer<typeof ProducerPlanView>;

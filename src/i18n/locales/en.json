@@ -581,20 +581,6 @@
         "licenceCheckedNoNumber": "Checked {{date}}",
         "licenceVerified": "Checked by ON-SET"
       },
-      "plan": {
-        "label": "Plan",
-        "name": "ON-SET Pro",
-        "previewTag": "Preview",
-        "price": "{{amount}} / month",
-        "priceUnset": "Pricing isn't final yet.",
-        "noPurchaseNote": "Nothing to buy yet — this is a preview of what's coming.",
-        "features": {
-          "unlimitedProjects": "Unlimited projects",
-          "prioritySupport": "Priority support",
-          "advancedSearch": "Advanced talent search",
-          "teamSeats": "Seats for your team"
-        }
-      },
       "accountType": "Account type",
       "contactPerson": "Contact person",
       "groupLockedVerified": "Your account is verified, so its group can't change here. Contact support if it needs to.",
@@ -3703,6 +3689,91 @@
       "browse": "Browse talent",
       "remove": "Remove from saved",
       "removed": "Removed {{name}} from saved"
+    }
+  },
+  "consents": {
+    "ticks": {
+      "APPLY_AVAILABLE_FOR_DATES": {
+        "2026-12-21": "I am available for the stated shoot dates."
+      },
+      "APPLY_SHARE_PROFILE": {
+        "2026-12-21": "I agree to share my public profile with this project owner."
+      },
+      "PROJECT_LEGITIMATE_CASTING": {
+        "2026-12-21": "I confirm this is a legitimate casting call and all details are accurate."
+      },
+      "OFFER_NO_PAYMENTS_OR_CONTRACTS": {
+        "2026-12-21": "I understand ON-SET does not handle payments or contracts."
+      },
+      "REPORT_GOOD_FAITH": {
+        "2026-12-21": "I confirm this report is submitted in good faith."
+      },
+      "PLAN_CONFIRMATION": {
+        "2026-12-21": "I confirm my plan selection."
+      }
+    },
+    "tickToContinue": "Tick the agreement to continue.",
+    "errors": {
+      "kindNotAllowed": "This agreement isn't accepted here. Update the app and try again.",
+      "versionUnknown": "This wording of the agreement isn't accepted any more. Update the app and try again."
+    },
+    "kinds": {
+      "TERMS": "Terms of Service",
+      "PRIVACY": "Privacy Policy",
+      "APPLY_AVAILABLE_FOR_DATES": "Available for the shoot dates",
+      "APPLY_SHARE_PROFILE": "Share my profile with the project owner",
+      "PROJECT_LEGITIMATE_CASTING": "A real casting call with accurate details",
+      "OFFER_NO_PAYMENTS_OR_CONTRACTS": "ON-SET handles no payments or contracts",
+      "REPORT_GOOD_FAITH": "Report made in good faith",
+      "PLAN_CONFIRMATION": "Plan choice confirmed",
+      "unknown": "Another agreement"
+    },
+    "contexts": {
+      "APPLICATION": "For an application",
+      "PROJECT": "For a project",
+      "BOOKING": "For an offer",
+      "REPORT": "For a report",
+      "PLAN_CHANGE": "For a plan change"
+    },
+    "list": {
+      "title": "Your agreements",
+      "footer": "Every agreement you've given, newest first.",
+      "empty": "No agreements yet.",
+      "more": "Show more",
+      "errors": {
+        "load": "Couldn't load your agreements. Try again."
+      }
+    }
+  },
+  "plan": {
+    "title": "Plan",
+    "lead": "You're on {{plan}}. Plans are free: nothing is charged.",
+    "chooseTitle": "Choose a plan",
+    "current": "Current plan",
+    "choose": "Switch to {{plan}}",
+    "plans": {
+      "FREE": {
+        "name": "Free",
+        "body": "Everything in ON-SET, as it is today."
+      },
+      "PRO": {
+        "name": "Pro",
+        "body": "The same as Free."
+      }
+    },
+    "confirm": {
+      "title": "Confirm plan",
+      "planLabel": "Plan",
+      "chargeLabel": "Charge",
+      "chargeValue": "Nothing, it's free",
+      "footer": "No payment is taken, and you can switch back any time."
+    },
+    "errors": {
+      "save": "Couldn't change your plan. Try again."
+    },
+    "updated": {
+      "title": "Plan updated",
+      "body": "You're on {{plan}} now. Nothing was charged."
     }
   }
 }

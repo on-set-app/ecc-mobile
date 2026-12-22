@@ -11,7 +11,8 @@ import { clearFunnel } from './funnel';
 import { clearTalentOnboarding, hydrateTalentOnboarding } from './onboarding';
 import { clearEmailVerifyOffer } from './email-verify-offer';
 import { clearProducerOnboarding, hydrateProducerOnboarding } from './producer-onboarding';
-import { mergeIncomingPair, parseStoredPair } from './stored-pair';
+import type { PlanView } from '../shared/dto/plan';
+import { mergeIncomingPair, pairWithPlan, parseStoredPair } from './stored-pair';
 
 const TOKEN_KEY = 'ecc.session.v1';
 const ONBOARDED_KEY = 'ecc.onboarded.v1';
@@ -142,8 +143,6 @@ async function storePair(incoming: TokenPair): Promise<void> {
   const previous = state;
   // A name saved only on this device outlives the server's null (stored-pair.ts).
   const pair = mergeIncomingPair(previous.status === 'signed-in' ? previous.pair : null, incoming);
-  await AsyncStorage.setItem(TOKEN_KEY, JSON.stringify(pair));
-  await AsyncStorage.setItem(ONBOARDED_KEY, '1');
   const sameUser = previous.status === 'signed-in' && previous.pair.user.id === pair.user.id;
   if (!sameUser) await hydrateOnboarding(pair.user.id);
   // B1: a new pair for the same account after its type was chosen (POST
@@ -153,11 +152,15 @@ async function storePair(incoming: TokenPair): Promise<void> {
     sameUser &&
     previous.pair.user.role === pair.user.role &&
     previous.pair.user.roleConfirmed === pair.user.roleConfirmed;
+  // Memory first, then the same pair is saved (writes are queued, so a
+  // later write such as setSessionPlan always reads this pair).
   state = {
     status: 'signed-in', pair, onboarded: true,
     profileStatus: sameType ? previous.profileStatus : 'loading',
   };
   emit();
+  await AsyncStorage.setItem(TOKEN_KEY, JSON.stringify(pair));
+  await AsyncStorage.setItem(ONBOARDED_KEY, '1');
   // Token rotation must not launch a second probe or overwrite its result.
   if (!sameType) void probeProfile();
 }
@@ -247,6 +250,21 @@ export function markAccountTypeRequired(refusedAccessToken?: string | null): Pro
     if (refusedAccessToken && pair.accessToken !== refusedAccessToken) return null;
     ++profileProbeVersion;
     return { pair: { ...pair, user: { ...pair.user, roleConfirmed: false } }, profileStatus: 'missing' };
+  });
+}
+
+/**
+ * Record the account's plan in the stored session (contract B4), after
+ * GET or PUT /v1/me/plan answered. Ignored for another account than the one
+ * signed in when the request was sent.
+ */
+export async function setSessionPlan(userId: string, view: PlanView): Promise<void> {
+  // Queued with every other write and applied to the pair as it is then:
+  // a token refresh racing this never has its tokens overwritten.
+  await updateSessionPair((pair) => {
+    if (pair.user.id !== userId) return null;
+    const next = pairWithPlan(pair, view);
+    return next === pair ? null : { pair: next };
   });
 }
 

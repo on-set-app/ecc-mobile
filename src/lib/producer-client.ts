@@ -4,7 +4,6 @@ import type {
   ProducerLifetimeStats,
   ProducerLogoUrlView,
   ProducerOwnView,
-  ProducerPlanView,
   UpdateProducerProfileInput,
 } from '../shared/dto/producer';
 import {
@@ -33,11 +32,6 @@ export function updateProducerProfile(
 /** ON-SET Phase 9 — lifetime numbers for the producer's own account. */
 export function getProducerLifetimeStats(): Promise<ProducerLifetimeStats> {
   return apiRequest<ProducerLifetimeStats>('/producers/me/stats', { method: 'GET' });
-}
-
-/** ON-SET Phase 9 — plan preview. Read-only; nothing starts a payment. */
-export function getProducerPlan(): Promise<ProducerPlanView> {
-  return apiRequest<ProducerPlanView>('/producers/me/plan', { method: 'GET' });
 }
 
 /**

@@ -28,6 +28,7 @@ A 1:1 chat around an application, with the live booking offer as an interactive 
 - **ReplyStrip** while replying: a reply arrow (mirrored in Arabic), "Replying to {{name}}" (or "Replying to your message") and the one-line excerpt behind a gold start rule, then "Cancel reply" (44 pt).
 - **Composer**: the pill field, the producer's + menu (`ChatActionsButton`) and the send button. A locked thread shows `ArchivedLockBar` instead (closed, archived, or "You blocked this producer").
 - Footer caption: the contact-masking rule, or that sharing is open once the booking is accepted.
+- Owns **BookingReasonSheet** (decline/cancel, "Optional reason") and **SendOfferSheet** ("Send booking offer" + role/project context, hint "Pay terms come from the role and are locked when you send.", optional note, and the stored tick "I understand ON-SET does not handle payments or contracts." that Send waits for; it clears when the sheet closes, not on a failed send).
 
 ## States
 - Loading: Back and a spinner. Error: the message + Back (`safeBack` → `/(tabs)/messages`).
@@ -43,7 +44,7 @@ A 1:1 chat around an application, with the live booking offer as an interactive 
   - `MESSAGE_ONLY_CONTACT`: the draft stays to be reworded.
 - Pin / Unpin (options sheet): `POST` / `DELETE /threads/:id/pin`, optimistic; on failure the pin goes back and an error toast says so (no toast on success).
 - Booking actions on the offer card: `POST /bookings/:id/accept|decline|cancel|complete`, then the thread reloads.
-- Send offer (producer): `POST /applications/:id/book`, then reload.
+- Send offer (producer): `POST /applications/:id/book` (`issueBooking` with the thread's `context.applicationId` and `consents` OFFER_NO_PAYMENTS_OR_CONTRACTS), then reload.
 
 ## Notes
 - "Is this my bubble?" is `message.fromId === session user id`, never a name comparison.

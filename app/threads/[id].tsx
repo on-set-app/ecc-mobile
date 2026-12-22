@@ -76,6 +76,9 @@ import { FormSheet } from '@/src/screens/booking/FormSheet';
 import { OfferPayLine, type OfferPay } from '@/src/screens/booking/OfferPayLine';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
+import { CONSENT_TICKS_FOR } from '@/src/lib/consent-ticks';
+import { ConsentTicks, useConsentTicks } from '@/src/screens/consents/ConsentTicks';
+import type { ConsentItem } from '@/src/shared/dto/consent';
 import {
   acceptBooking,
   cancelBooking,
@@ -772,12 +775,13 @@ function ThreadDetailScreen() {
     composerRef.current?.focus();
   };
 
-  const handleSendOffer = async (note: string) => {
+  const handleSendOffer = async (note: string, consents: ConsentItem[] | undefined) => {
     if (sendingOffer) return;
     setSendingOffer(true);
     try {
       await issueBooking(thread.context.applicationId, {
         note: note.trim() || undefined,
+        consents,
       });
       setOfferSheetOpen(false);
       await loadInitial();
@@ -1010,7 +1014,7 @@ function ThreadDetailScreen() {
         projectTitle={thread.context.projectTitle}
         pay={offerPay}
         onClose={() => setOfferSheetOpen(false)}
-        onConfirm={(note) => void handleSendOffer(note)}
+        onConfirm={(note, consents) => void handleSendOffer(note, consents)}
       />
 
       {blockableProducerId !== undefined ? <BlockProducerSheet {...producerBlock.sheetProps} /> : null}
@@ -1683,10 +1687,19 @@ function SendOfferSheet({
   projectTitle: string;
   pay: OfferPay | null;
   onClose: () => void;
-  onConfirm: (note: string) => void;
+  onConfirm: (note: string, consents: ConsentItem[] | undefined) => void;
 }) {
   const { t } = useTranslation();
   const [note, setNote] = useState('');
+  // Contract B5: "ON-SET does not handle payments or contracts"; Send waits for it.
+  const offerTick = useConsentTicks(CONSENT_TICKS_FOR.offer);
+  // Unticked whenever the sheet closes (cancel or a sent offer), never on a
+  // failed send, so a retry keeps it.
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (wasVisible !== visible) {
+    setWasVisible(visible);
+    if (!visible) offerTick.reset();
+  }
 
   return (
     <FormSheet
@@ -1704,9 +1717,10 @@ function SendOfferSheet({
           size="lg"
           fullWidth
           loading={busy}
-          disabled={busy}
+          disabled={busy || !offerTick.complete}
+          accessibilityHint={offerTick.complete ? undefined : t('consents.tickToContinue')}
           onPress={() => {
-            onConfirm(note);
+            onConfirm(note, offerTick.consents());
             setNote('');
           }}
         />
@@ -1735,6 +1749,7 @@ function SendOfferSheet({
         numberOfLines={3}
         editable={!busy}
       />
+      <ConsentTicks ticks={offerTick} disabled={busy} />
     </FormSheet>
   );
 }
