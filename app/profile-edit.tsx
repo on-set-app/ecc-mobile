@@ -47,7 +47,8 @@ import { normalizeSocialInput, socialUrlToHandle } from '@/src/lib/social-links'
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
 import { knowsProfileExtras, knowsValueLists, offeredValues, valueLabelKey } from '@/src/lib/value-lists';
-import { PROFILE_DETAIL_EDITORS } from '@/src/lib/profile-edit-routes';
+import { offeredDetailEditors } from '@/src/lib/profile-edit-routes';
+import { knowsDesignFields } from '@/src/lib/design-fields';
 import { VoiceSampleCard } from '@/src/screens/talent-profile/VoiceSampleCard';
 import type { MediaAssetView } from '@/src/shared/dto/media';
 import { SkillsAccordion } from '@/src/screens/funnel/SkillsAccordion';
@@ -209,6 +210,9 @@ function ProfileEditScreen() {
   // Whether the server knows the B3a lists: then the identity goes with
   // the gender key, and Non-binary is offered.
   const [newValueLists, setNewValueLists] = useState(false);
+  // Whether the server knows the design profile fields (B9): only then are
+  // their editors listed.
+  const [designFields, setDesignFields] = useState(false);
   // The voice sample (B3b), managed here since the profile has no edit
   // controls; `extras` is whether the server stores one at all.
   const [voice, setVoice] = useState<{ extras: boolean; sample: MediaAssetView | null }>({
@@ -231,6 +235,7 @@ function ProfileEditScreen() {
         setExternalCredits(profile.externalCredits);
         setProfilePhase(knowsProfilePhase(profile));
         setNewValueLists(knowsValueLists(profile));
+        setDesignFields(knowsDesignFields(profile));
         setVoice({ extras: knowsProfileExtras(profile), sample: profile.voiceSample ?? null });
         setLoadError(null);
       })
@@ -672,6 +677,7 @@ function ProfileEditScreen() {
             <ExternalCreditsEditor
               credits={externalCredits}
               onChanged={setExternalCredits}
+              designFields={designFields}
             />
           </EditSection>
 
@@ -703,17 +709,17 @@ function ProfileEditScreen() {
         <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
       </Stack>
 
-        {/* The rest of the profile: each has its own editor. The profile
-            page itself has no edit links (it reads like a producer sees it). */}
-        <ListGroup header={t('profile.editMore.title')}>
-          {PROFILE_DETAIL_EDITORS.filter((editor) => profilePhase || !editor.phase).map((editor) => (
-            <ListRow
-              key={editor.key}
-              title={t(editor.titleKey)}
-              onPress={() => router.push(editor.route as never)}
-            />
-          ))}
-        </ListGroup>
+      {/* The rest of the profile: each has its own editor. The profile
+          page itself has no edit links (it reads like a producer sees it). */}
+      <ListGroup header={t('profile.editMore.title')}>
+        {offeredDetailEditors({ phase: profilePhase, designFields }).map((editor) => (
+          <ListRow
+            key={editor.key}
+            title={t(editor.titleKey)}
+            onPress={() => router.push(editor.route as never)}
+          />
+        ))}
+      </ListGroup>
     </SettingsPage>
   );
 }

@@ -867,6 +867,99 @@ export type HairLength = (typeof HairLengthValues)[number];
 export const EyeColorValues = ['BROWN', 'HAZEL', 'GREEN', 'BLUE', 'GREY', 'BLACK'] as const;
 export type EyeColor = (typeof EyeColorValues)[number];
 
+// --- Design profile fields (UX phase B9). Mirror backend ------------------
+// Wire identifiers for the talent profile fields the new design shows. The
+// labels live in i18n (values.<list>.<VALUE>, src/lib/design-fields.ts).
+export const FacialHairValues = [
+  'NONE',
+  'STUBBLE',
+  'SHORT_BEARD',
+  'FULL_BEARD',
+  'MOUSTACHE',
+  'GOATEE',
+] as const;
+export type FacialHair = (typeof FacialHairValues)[number];
+
+export const WorkScheduleValues = ['FLEXIBLE', 'WEEKDAYS', 'WEEKENDS', 'EVENINGS'] as const;
+export type WorkSchedule = (typeof WorkScheduleValues)[number];
+
+/** The design's Beginner / Intermediate / Advanced, one per profile tab. */
+export const ExperienceLevelValues = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] as const;
+export type ExperienceLevel = (typeof ExperienceLevelValues)[number];
+
+/**
+ * Actor (FILM_TV … COMEDY) and commercial (COMMERCIAL_ACTING … PRESENTING)
+ * specializations. A model's is the modeling kind, a voice talent's comes
+ * from the voice skills and a content creator's from contentTypes.
+ */
+export const TalentSpecializationValues = [
+  'FILM_TV',
+  'THEATRE',
+  'COMEDY',
+  'COMMERCIAL_ACTING',
+  'PRODUCT_DEMO',
+  'TESTIMONIAL',
+  'PRESENTING',
+] as const;
+export type TalentSpecialization = (typeof TalentSpecializationValues)[number];
+
+export const ActingGenreValues = [
+  'DRAMA',
+  'COMEDY',
+  'THRILLER',
+  'ACTION',
+  'ROMANCE',
+  'HORROR',
+  'HISTORICAL',
+  'FAMILY',
+] as const;
+export type ActingGenre = (typeof ActingGenreValues)[number];
+
+/** The kinds of part the talent wants (BACKGROUND: background / crowd work). */
+export const RolePreferenceValues = ['LEAD', 'SUPPORTING', 'SPEAKING', 'NON_SPEAKING', 'BACKGROUND'] as const;
+export type RolePreference = (typeof RolePreferenceValues)[number];
+
+export const ModelingPreferenceValues = [
+  'ECOMMERCE',
+  'LOOKBOOK',
+  'STREETWEAR',
+  'FASHION_CAMPAIGN',
+  'EDITORIAL',
+] as const;
+export type ModelingPreference = (typeof ModelingPreferenceValues)[number];
+
+/**
+ * The brand categories plus RETAIL and HOSPITALITY. Its own list, so builds
+ * that read recentBrands (BrandCategoryValues) never meet a value they
+ * don't know.
+ */
+export const IndustryValues = [
+  'FOOD_DRINKS',
+  'TELECOM',
+  'BANKING',
+  'CARS',
+  'BEAUTY',
+  'FASHION',
+  'TECH',
+  'RETAIL',
+  'HOSPITALITY',
+  'OTHER',
+] as const;
+export type Industry = (typeof IndustryValues)[number];
+
+export const ContentTypeValues = [
+  'UGC',
+  'PRODUCT_PRESENTATION',
+  'LIFESTYLE',
+  'REVIEW',
+  'TUTORIAL',
+  'LIVE',
+] as const;
+export type ContentType = (typeof ContentTypeValues)[number];
+
+export const CreditBillingValues = ['LEAD', 'SUPPORTING', 'FEATURED', 'BACKGROUND'] as const;
+export type CreditBilling = (typeof CreditBillingValues)[number];
+
 /** B3a: build (TalentProfile.build and a role criterion). */
 export const BodyBuildValues = ['SLIM', 'AVERAGE', 'ATHLETIC', 'BROAD'] as const;
 export type BodyBuild = (typeof BodyBuildValues)[number];

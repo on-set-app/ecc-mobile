@@ -41,6 +41,7 @@ import { hasProjectLocation, projectSubmitBlockers, scheduleBlockerOf } from '@/
 import { projectEditHref } from '@/src/lib/retired-project-routes';
 import { roleAddBlock, ROLE_ADD_BLOCK_COPY } from '@/src/lib/role-add-window';
 import { safeBack } from '@/src/lib/safe-back';
+import { talentCategoryLabel } from '@/src/lib/talent-types';
 import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
 import { formatProjectDate, formatProjectWhen } from '@/src/screens/projects/format-date';
 import { funnelSentence } from '@/src/screens/projects/funnel';
@@ -488,7 +489,8 @@ function RoleRow({
 }) {
   const { t } = useTranslation();
   const subtitle = [
-    t(`projects.role.categoryOptions.${role.category}`, { defaultValue: role.category }),
+    // The 5: a stored Extra reads as Actor (src/lib/talent-types.ts).
+    talentCategoryLabel(t, role.category),
     playingAge(role.ageMin, role.ageMax),
     role.closedAt ? t('projects.roles.close.closedLabel') : null,
   ]

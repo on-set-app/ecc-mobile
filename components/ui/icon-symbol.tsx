@@ -94,6 +94,9 @@ const MAPPING = {
   'eye.slash': 'visibility-off',
   'exclamationmark.triangle': 'warning-amber',
   'hand.raised': 'block',
+  // The chat's Conversation sheet (pin, send an offer).
+  'pin': 'push-pin',
+  'paperplane': 'send',
   'flag': 'outlined-flag',
   'doc.text': 'description',
   'questionmark.circle': 'help-outline',

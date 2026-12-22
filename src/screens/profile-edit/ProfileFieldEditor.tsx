@@ -44,6 +44,11 @@ export interface SaveOptions {
 export interface SubmitOptions {
   /** The toast when the write fails with nothing more specific. */
   readonly fallbackKey?: string;
+  /**
+   * A refusal the editor shows itself (under its fields): true when it did,
+   * and then no toast is shown.
+   */
+  readonly onRefused?: (err: unknown) => boolean;
 }
 
 export interface EditorOptions<S> {
@@ -152,6 +157,7 @@ export function useProfileFieldEditor<D, S = TalentPublicView>(
     write: () => Promise<R>,
     onSaved: (result: R) => void,
     fallbackKey: string,
+    onRefused?: (err: unknown) => boolean,
   ): Promise<void> => {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -168,7 +174,7 @@ export function useProfileFieldEditor<D, S = TalentPublicView>(
         await signOutToWelcome(router);
         return;
       }
-      toast.showServerError(apiErrorCopy(err, t, { fallbackKey }));
+      if (!onRefused?.(err)) toast.showServerError(apiErrorCopy(err, t, { fallbackKey }));
     }
     inFlight.current = false;
     setSaving(false);
@@ -191,8 +197,10 @@ export function useProfileFieldEditor<D, S = TalentPublicView>(
     );
   };
 
-  const submit = (write: () => Promise<unknown>, { fallbackKey = 'profile.errors.save' }: SubmitOptions = {}) =>
-    run(write, () => toast.showSuccess(t('profile.saveSuccess')), fallbackKey);
+  const submit = (
+    write: () => Promise<unknown>,
+    { fallbackKey = 'profile.errors.save', onRefused }: SubmitOptions = {},
+  ) => run(write, () => toast.showSuccess(t('profile.saveSuccess')), fallbackKey, onRefused);
 
   const setDraft = (update: (prev: D) => D) => setDraftState((prev) => (prev === null ? prev : update(prev)));
 
@@ -211,6 +219,8 @@ interface FrameProps<D, S> {
   readonly canSave?: boolean;
   /** The form's scroll view, for an editor that scrolls a field into view. */
   readonly scrollRef?: RefObject<ScrollViewInstance | null>;
+  /** Shown right under Save: the one message for a refusal no field owns. */
+  readonly underSave?: ReactNode;
 }
 
 /**
@@ -227,6 +237,7 @@ export function ProfileFieldEditorFrame<D, S>({
   children,
   canSave = true,
   scrollRef,
+  underSave,
 }: FrameProps<D, S>) {
   const { t } = useTranslation();
   const { load, draft, saving, cancel } = editor;
@@ -257,15 +268,18 @@ export function ProfileFieldEditorFrame<D, S>({
             {children(draft)}
           </Stack>
           {canSave ? (
-            <Button
-              label={t('profile.saveShort')}
-              variant="primary"
-              size="lg"
-              fullWidth
-              loading={saving}
-              disabled={saving}
-              onPress={onSave}
-            />
+            <Stack gap={3}>
+              <Button
+                label={t('profile.saveShort')}
+                variant="primary"
+                size="lg"
+                fullWidth
+                loading={saving}
+                disabled={saving}
+                onPress={onSave}
+              />
+              {underSave}
+            </Stack>
           ) : null}
         </>
       ) : null}

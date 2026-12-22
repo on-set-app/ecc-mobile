@@ -79,8 +79,8 @@ describe('quickReplyStripState', () => {
     expect(strip('  \n ')).toEqual({ visible: true, selectedKey: null });
   });
 
-  it('keeps the strip after a pick and marks the chip the line came from', () => {
-    expect(strip('line:askLocation')).toEqual({ visible: true, selectedKey: 'askLocation' });
+  it('shows the chips only above an empty composer: a picked line hides them', () => {
+    expect(strip('line:askLocation')).toEqual({ visible: false, selectedKey: null });
   });
 
   it('hides the strip once the person types their own words', () => {

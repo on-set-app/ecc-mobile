@@ -7,6 +7,8 @@ import {
   floatingTabBarFrame,
   lensIndex,
   lensOffset,
+  NAV_SCREEN_PARENT_TABS,
+  navScreenParentTab,
   NO_TAB_BAR_INSET,
   PRODUCER_TAB_ROUTES,
   TAB_BAR_PADDING,
@@ -86,7 +88,7 @@ const MEASURED_LABELS: Record<'en' | 'ar', Record<string, { text: string; width:
     'tabs.roles': { text: 'الأدوار', width: 25.3 },
     'tabs.messagesTab': { text: 'الرسائل', width: 32.3 },
     'tabs.profileTab': { text: 'ملفي', width: 22.7 },
-    'tabs.projects': { text: 'مشاريعي', width: 39.6 },
+    'tabs.projects': { text: 'المشاريع', width: 39.7 },
     'tabs.talent': { text: 'المواهب', width: 38.6 },
     'tabs.account': { text: 'الحساب', width: 35.5 },
   },
@@ -239,5 +241,29 @@ describe('tabBarInset', () => {
   it('never stops the indicator inside the capsule', () => {
     const inset = tabBarInset(insetInput('ios', 60, Number.NaN));
     expect(inset.scrollIndicatorBottom).toBeGreaterThanOrEqual(FLOATING_TAB_BAR_HEIGHT);
+  });
+});
+
+describe('navScreenParentTab', () => {
+  it('keeps the bar on My applications, Saved roles, Saved talent and Notifications', () => {
+    expect(navScreenParentTab('my-applications/index', 'talent')).toBe('explore');
+    expect(navScreenParentTab('saved', 'talent')).toBe('explore');
+    expect(navScreenParentTab('saved-talent', 'producer')).toBe('discover');
+    expect(navScreenParentTab('notifications/index', 'talent')).toBe('hub');
+    expect(navScreenParentTab('notifications/index', 'producer')).toBe('projects');
+  });
+
+  it('puts the lens on a tab of the role’s own bar', () => {
+    for (const [route, parents] of Object.entries(NAV_SCREEN_PARENT_TABS)) {
+      if (parents.talent) expect(TALENT_TAB_ROUTES).toContain(navScreenParentTab(route, 'talent'));
+      if (parents.producer) expect(PRODUCER_TAB_ROUTES).toContain(navScreenParentTab(route, 'producer'));
+    }
+  });
+
+  it('draws no bar anywhere else', () => {
+    expect(navScreenParentTab('threads/[id]', 'talent')).toBeNull();
+    expect(navScreenParentTab('my-applications/[id]', 'talent')).toBeNull();
+    expect(navScreenParentTab('saved-talent', 'talent')).toBeNull();
+    expect(navScreenParentTab('toString', 'talent')).toBeNull();
   });
 });

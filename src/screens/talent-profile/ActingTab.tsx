@@ -4,8 +4,10 @@ import { View } from 'react-native';
 
 import { ListGroup, ListRow, Section } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
+import { toLocaleChoice } from '@/src/i18n/direction';
 import { numberRange } from '@/src/lib/bidi';
 import {
+  actingPreferences,
   otherVideos,
   playingAgeRange,
   ProfileSections,
@@ -21,14 +23,16 @@ import type { TalentPublicView } from '@/src/shared/dto/talent';
 import { ExternalCreditRow } from './ExternalCreditRow';
 import { TwoAcross, VideoTile } from './ProfileBlocks';
 import { TALENT_CREDITS_ROUTE } from './profile-routes';
+import { designValueLabel, designValuesLabel } from './profile-words';
 
 // =============================================================================
 // Acting tab, in the design's panels, with what the API has:
 //   Film & TV      the showreel as a 16:9 tile (plays in the reel viewer);
-//   a facts panel  Playing age and Training;
+//   a facts panel  Specialization, Playing age, Experience, Genres,
+//                  Training and Role preferences (the answered ones);
 //   Performance samples  the talent's other videos, two across;
-//   Acting credits the ON-SET work (tagged), then the self-reported work.
-// Experience, genres and role preferences are not in the API yet (no rows).
+//   Acting credits the ON-SET work (tagged), then the self-reported work,
+//                  each with its format and billing when given (B9).
 // =============================================================================
 
 const TRAINING_SEPARATOR = ' · ';
@@ -44,7 +48,8 @@ interface Props {
 }
 
 export function ActingTab({ profile, input, sections, credits, onOpenMedia, onOpenShowreel }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = toLocaleChoice(i18n.language);
   const router = useRouter();
 
   const render = (section: SectionId) => {
@@ -66,8 +71,17 @@ export function ActingTab({ profile, input, sections, credits, onOpenMedia, onOp
       case ProfileSections.ActingFacts: {
         const range = playingAgeRange(input);
         const training = (input.training ?? []).map((entry) => trainingParts(entry).join(TRAINING_SEPARATOR));
+        const acting = actingPreferences(input);
         return (
           <ListGroup key={section}>
+            {acting.specializations.length > 0 ? (
+              <ListRow
+                key="specialization"
+                kind="fact"
+                title={t('profileFields.rows.specialization')}
+                value={designValuesLabel(t, 'specialization', acting.specializations, lang)}
+              />
+            ) : null}
             {range ? (
               <ListRow
                 key="playingAge"
@@ -77,9 +91,33 @@ export function ActingTab({ profile, input, sections, credits, onOpenMedia, onOp
                 accessibilityLabel={t('profile.stats.playingAgeA11y', { min: range.min, max: range.max })}
               />
             ) : null}
+            {acting.experience !== null ? (
+              <ListRow
+                key="experience"
+                kind="fact"
+                title={t('profileFields.rows.experience')}
+                value={designValueLabel(t, 'experienceLevel', acting.experience)}
+              />
+            ) : null}
+            {acting.genres.length > 0 ? (
+              <ListRow
+                key="genres"
+                kind="fact"
+                title={t('profileFields.rows.genres')}
+                value={designValuesLabel(t, 'actingGenre', acting.genres, lang)}
+              />
+            ) : null}
             {training.length > 0 ? (
               // One row, one line per course.
               <ListRow key="training" kind="fact" title={t('profile.book.training')} value={training.join('\n')} />
+            ) : null}
+            {acting.rolePreferences.length > 0 ? (
+              <ListRow
+                key="rolePreferences"
+                kind="fact"
+                title={t('profileFields.rows.rolePreferences')}
+                value={designValuesLabel(t, 'rolePreference', acting.rolePreferences, lang)}
+              />
             ) : null}
           </ListGroup>
         );

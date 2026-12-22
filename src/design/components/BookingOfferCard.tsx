@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { bookingActionsAllowed, bookingBlockNoteKey } from '@/src/lib/booking-closed';
 import { hasShootEnded } from '@/src/lib/discover-chips';
@@ -8,32 +8,33 @@ import {
   bookingDates,
   bookingFee,
   bookingPlace,
-  bookingReference,
 } from '@/src/screens/booking/booking-facts';
 import type { BookingView } from '@/src/shared/dto/booking';
 
-import { color, radius, space } from '../tokens';
+import { space } from '../tokens';
 import { useTheme } from '../theme';
 import { BookingStatusBadge } from './BookingStatusBadge';
 import { Button } from './Button';
+import { Surface } from './Surface';
 import { Text } from './Text';
 
 // =============================================================================
-// BookingOfferCard — the offer as a ticket.
+// BookingOfferCard — the offer or booking as the design's booking card.
 // -----------------------------------------------------------------------------
-// The one spec-sheet the design allows (DESIGN.md): a slate-ink head with the
-// reference in mono and the status, the role as the title, then the terms as
-// label-over-value cells (shoot days, fee, where). Fees are plain text.
-// B8: the offer's usage rights (`usageTerms`, when set) follow the cells as
-// one full-width label-over-value block, for both sides, wrapped in full like
-// the note (at most 1000 characters, each line in its own direction).
+// One card: the status chip leading, then the terms as fact rows (label
+// leading, value trailing, a hairline between): Role, Project, Shoot dates,
+// Fee, Location. Fees are plain text. B8: the offer's usage rights
+// (`usageTerms`, when set) follow as one label-over-value block, for both
+// sides, wrapped in full like the note (at most 1000 characters, each line in
+// its own direction).
 //
 // Used in the chat thread (interactive for the thread's live booking) and at
-// the top of the booking screen (static: that screen owns the actions in its
-// bottom bar). Say each thing once per screen: `showStatus` drops the pill
-// where the screen already states the status, `showDecline` drops Decline
-// where the screen already offers it. Every mutation is a callback prop so
-// the card stays presentational.
+// the top of the booking screen (static: that screen owns the actions). Say
+// each thing once per screen: `showStatus` drops the chip where the screen
+// already states the status, `showDecline` drops Decline where the screen
+// already offers it. Every mutation is a callback prop so the card stays
+// presentational. In a list (the chat log) the card draws the veil, never
+// its own glass.
 //
 // A closed booking (a block stands between the two sides) never shows an
 // action, whatever `actionable` says. On a booking the talent's own block
@@ -76,7 +77,6 @@ export function BookingOfferCard({
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
-  const dark = theme.scheme === 'dark';
 
   const canAct = actionable && bookingActionsAllowed(booking);
   const showTalentActions = canAct && viewerRole === 'TALENT' && booking.status === 'ISSUED';
@@ -92,98 +92,54 @@ export function BookingOfferCard({
     viewerRole === 'PRODUCER' &&
     (booking.status === 'ISSUED' || booking.status === 'ACCEPTED');
   const busy = busyAction != null;
-  // The head names the object: an Offer until it is taken, a Booking after.
-  // To the talent an ISSUED pill would only repeat "Offer", so it goes.
-  const headWordKey =
-    booking.status === 'ACCEPTED' || booking.status === 'COMPLETED'
-      ? 'offerCard.bookingWord'
-      : 'offerCard.title';
   const blockNoteKey = showBlockNote ? bookingBlockNoteKey(booking, viewerRole) : null;
-  const pillVisible = showStatus && !(viewerRole === 'TALENT' && booking.status === 'ISSUED');
 
   const dates = bookingDates(booking, lang, t);
   const place = bookingPlace(booking, lang);
   const fee = bookingFee(booking, lang, t);
-  const cells = [
+  const facts = [
+    booking.role?.title ? { key: 'role', label: t('offerCard.roleLabel'), value: booking.role.title } : null,
+    booking.role?.projectTitle
+      ? { key: 'project', label: t('offerCard.projectLabel'), value: booking.role.projectTitle }
+      : null,
     dates ? { key: 'dates', label: t('offerCard.datesLabel'), value: dates } : null,
     { key: 'fee', label: t('offerCard.feeLabel'), value: fee },
     place ? { key: 'where', label: t('offerCard.whereLabel'), value: place } : null,
-  ].filter((cell): cell is { key: string; label: string; value: string } => cell !== null);
+  ].filter((fact): fact is { key: string; label: string; value: string } => fact !== null);
 
   const usageTerms = booking.usageTerms ?? null;
   const usageLabel = t('bookings.usageTermsLabel');
 
-  const subtitle = [booking.role?.projectTitle, booking.producer?.companyName]
-    .filter(Boolean)
-    .join(' · ');
-
-  // The ticket head is slate ink on paper; in dark mode the ink head would
-  // vanish into the canvas, so it lifts to the chip neutral.
-  const headBg = dark ? theme.chip : color.slateInk;
-  const headInk = dark ? theme.text.primary : color.slatePaper;
-
   return (
-    <View
-      style={{
-        backgroundColor: theme.surface,
-        borderRadius: radius.lg,
-        overflow: 'hidden',
-      }}
-    >
-      <View
-        style={{
-          backgroundColor: headBg,
-          paddingHorizontal: space[4],
-          paddingVertical: space[3],
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: space[2],
-        }}
-      >
-        {/* Word, dot and reference are separate runs so the row (not the
-            bidi algorithm) orders them in both directions. */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1], flexShrink: 1 }}>
-          <Text variant="footnote" weight="600" compact style={{ color: headInk }}>
-            {t(headWordKey)}
-          </Text>
-          <Text variant="footnote" compact style={{ color: headInk }} importantForAccessibility="no">
-            ·
-          </Text>
-          <Text variant="slate" compact style={{ color: headInk }}>
-            {bookingReference(booking.id)}
-          </Text>
-        </View>
-        {pillVisible ? <BookingStatusBadge status={booking.status} viewer={viewerRole} /> : null}
-      </View>
-
-      <View style={{ padding: space[4], gap: space[4] }}>
-        {booking.role ? (
-          <View style={{ gap: 2 }}>
-            <Text variant="title3" uiDirection>
-              {booking.role.title}
-            </Text>
-            {subtitle ? (
-              <Text variant="subhead" tone="secondary" uiDirection>
-                {subtitle}
-              </Text>
-            ) : null}
+    <Surface padding={4}>
+      <View style={{ gap: space[3] }}>
+        {showStatus ? (
+          <View style={{ flexDirection: 'row' }}>
+            <BookingStatusBadge status={booking.status} viewer={viewerRole} />
           </View>
         ) : null}
 
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space[3] }}>
-          {cells.map((cell) => (
+        <View>
+          {facts.map((fact, index) => (
             <View
-              key={cell.key}
+              key={fact.key}
               accessible
-              accessibilityLabel={`${cell.label}, ${cell.value}`}
-              style={{ width: '50%', paddingEnd: space[3], gap: 2 }}
+              accessibilityLabel={`${fact.label}, ${fact.value}`}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: space[3],
+                paddingVertical: FACT_PADDING,
+                borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
+                borderTopColor: theme.border,
+              }}
             >
-              <Text variant="footnote" tone="secondary">
-                {cell.label}
+              <Text variant="subhead" tone="secondary">
+                {fact.label}
               </Text>
-              <Text variant="callout" tabular>
-                {cell.value}
+              <Text variant="subhead" weight="600" tabular align="end" uiDirection style={{ flexShrink: 1 }}>
+                {fact.value}
               </Text>
             </View>
           ))}
@@ -276,6 +232,9 @@ export function BookingOfferCard({
           />
         ) : null}
       </View>
-    </View>
+    </Surface>
   );
 }
+
+/** The design's fact row: 10 above and below. */
+const FACT_PADDING = 10;

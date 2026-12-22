@@ -256,8 +256,16 @@ export const color = {
   // ==========================================================================
   // Media: the same in every theme
   // ==========================================================================
-  /** The tally light: REC dot, unread badges. */
+  /** The tally light: the REC dot and an error toast's dot. Unread marks are gold (`unread`). */
   tally: '#E5484D',
+  /** Unread marks (the inbox count pill, a notification's dot, the bell's dot): the gold pill with dark ink. */
+  unread: '#EDB352',
+  unreadInk: '#221700',
+  /** The viewer's own chat bubbles: amber with dark ink, the same in both themes. */
+  bubbleMine: '#F7DA9E',
+  bubbleMineInk: '#30210C',
+  /** A quoted reply inside a bubble: a faint grey wash that reads on either bubble. */
+  bubbleQuote: 'rgba(136, 136, 136, 0.14)',
   slateInk: '#151515',
   slatePaper: '#F6F5F3',
   onMedia: {

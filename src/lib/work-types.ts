@@ -1,17 +1,25 @@
 import { UpdateTalentProfileInput, type TabReadinessView } from '../shared/dto/talent';
-import { ProfileTabValues, type ProfileTab, type TalentCategory } from '../shared/enums';
+import { ProfileTabValues, type ModelingTalentCategory, type ProfileTab, type TalentCategory } from '../shared/enums';
 import { CATEGORY_TAB, READINESS_ITEMS, talentTabs, type ReadinessItemKey } from '../shared/taxonomy/profile';
 import type { FormCheck, ProfilePatch } from './profile-field-forms';
-import { categoriesToValidate } from './talent-types';
+import {
+  categoriesToValidate,
+  displayTalentCategory,
+  isCategoryPicked,
+  toggleCategoryPick,
+  toggleModelingKind,
+} from './talent-types';
 
 // =============================================================================
 // The Work types screen (WorkTypes board, brief decision 1): the talent picks
 // work types — the profile tabs Acting, Commercial and Modeling, so at most
-// the board's 3 —
-// and the kinds inside each (Actor / Extra; Commercial talent; Fashion,
-// Beauty, Fitness, Parts model). Content creator and Voice over have no tab
-// yet: they can be picked and show on the profile's type line. What is
-// saved is the categories list (PATCH /talents/me). Pure, so it is tested.
+// the board's 3 — from the offered categories (the design's 5: Actor;
+// Commercial Talent; Model, with the kind of modeling as an optional detail).
+// Content Creator and Voice Talent have no tab yet: they can be picked and
+// show on the profile's type line. What is saved is the categories list
+// (PATCH /talents/me), with every stored value the picker folds away
+// (EXTRA, a modeling type) kept as stored until its category is unpicked.
+// Pure, so it is tested.
 // =============================================================================
 
 export interface WorkTypeGroup {
@@ -21,9 +29,10 @@ export interface WorkTypeGroup {
 }
 
 /**
- * The offered categories (offeredCategories: the nine, the old five on an
- * older server, plus whatever the profile holds) grouped by tab, in tab
- * order; the rest (no tab, or unknown to this build) after them.
+ * The offered categories (offeredCategories: the design's 5, fewer on an
+ * older server, plus whatever the profile holds that they don't show)
+ * grouped by tab, in tab order; the rest (no tab, or unknown to this build)
+ * after them.
  */
 export function workTypeGroups(offered: readonly string[]): {
   readonly tabs: WorkTypeGroup[];
@@ -61,23 +70,28 @@ export function toggleWorkType(draft: WorkTypesDraft, group: WorkTypeGroup): Wor
   if (draft.tabs.includes(group.tab)) {
     return {
       tabs: draft.tabs.filter((tab) => tab !== group.tab),
-      categories: draft.categories.filter((category) => !group.kinds.includes(category)),
+      categories: draft.categories.filter((category) => !group.kinds.includes(displayTalentCategory(category))),
     };
   }
   const only = group.kinds.length === 1 ? group.kinds : [];
   return {
     tabs: inTabOrder([...draft.tabs, group.tab]),
-    categories: [...draft.categories, ...only.filter((kind) => !draft.categories.includes(kind))],
+    categories: [...draft.categories, ...only.filter((kind) => !isCategoryPicked(draft.categories, kind))],
   };
 }
 
 /** Pick or drop one kind (inside a checked work type, or one with no tab). */
 export function toggleWorkTypeKind(draft: WorkTypesDraft, kind: string): WorkTypesDraft {
-  const picked = draft.categories.includes(kind);
-  return {
-    tabs: draft.tabs,
-    categories: picked ? draft.categories.filter((category) => category !== kind) : [...draft.categories, kind],
-  };
+  return { tabs: draft.tabs, categories: toggleCategoryPick(draft.categories, kind) };
+}
+
+/**
+ * Pick or drop the kind of modeling, the detail under Model (offered by
+ * modelingKindsOffered): the first kind takes MODEL's place, dropping the
+ * last puts MODEL back, as the server's MODELING_KIND answer does.
+ */
+export function toggleWorkTypeModelingKind(draft: WorkTypesDraft, kind: ModelingTalentCategory): WorkTypesDraft {
+  return { tabs: draft.tabs, categories: toggleModelingKind(draft.categories, kind) };
 }
 
 export interface WorkTypesErrors {
