@@ -87,6 +87,7 @@ for lang in $E2E_LANGUAGES; do
       echo "::error::$flow failed in $lang"
       echo "The screen $flow stopped on:"
       maestro --device "$UDID" hierarchy 2>/dev/null </dev/null | python3 "$here/visible-text.py" || true
+      python3 "$here/failed-steps.py" "$dir/debug/$flow" || true
     fi
   done < <(sed -n '/flowsOrder:/,$p' "$flows/config.yaml" | sed -n 's/^ *- *//p')
 

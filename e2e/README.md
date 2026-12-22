@@ -73,7 +73,7 @@ What the flows meet after a sign-in or a saved reset (`flows/common/after-sign-i
 
 The simulator keeps an English keyboard in both languages: Maestro types through the keyboard, and an Arabic keyboard drops Latin letters. For the same reason the flows type only Latin text (the role search uses the seeded projects' "[E2E]" tag).
 
-Each flow is its own Maestro run (`scripts/run.sh`). When one fails, the job log shows the screen it stopped on, so a failure can be read without the uploaded screenshots.
+Each flow is its own Maestro run (`scripts/run.sh`). When one fails, the job log shows the screen it stopped on and its last steps with how long each took (`scripts/failed-steps.py`), so a failure can be read without the uploaded screenshots.
 
 ## Running it on a Mac
 

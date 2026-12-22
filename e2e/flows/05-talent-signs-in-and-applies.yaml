@@ -41,8 +41,10 @@ name: 05-talent-signs-in-and-applies
     timeout: 30000
 - takeScreenshot: ${LANG}-05-roles-search
 - tapOn: ".*كومبارس مشاهد السوق.*"
-- extendedWaitUntil:
-    visible: "${APPLY_CTA}"
+# Apply is the last thing on the role page, below the fold.
+- scrollUntilVisible:
+    element: "${APPLY_CTA}"
+    direction: DOWN
     timeout: 20000
 - takeScreenshot: ${LANG}-05-role-details
 - tapOn: "${APPLY_CTA}"

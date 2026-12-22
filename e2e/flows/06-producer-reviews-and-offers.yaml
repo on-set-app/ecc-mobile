@@ -19,6 +19,14 @@ name: 06-producer-reviews-and-offers
     timeout: 20000
 - takeScreenshot: ${LANG}-06-projects
 - tapOn: ".*فيلم القاهرة ٢٠٤٠.*"
+# The project page opens on its details and roles; its Applicants row (under Manage project,
+# below the fold) opens the applicants board.
+- scrollUntilVisible:
+    element: "${PROJECT_APPLICANTS}"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: ${LANG}-06-project
+- tapOn: "${PROJECT_APPLICANTS}"
 - extendedWaitUntil:
     visible: ".*${TALENT_NAME}.*"
     timeout: 20000
