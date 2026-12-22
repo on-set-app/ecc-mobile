@@ -9,28 +9,27 @@ import {
   ListRow,
   Section,
   Stack,
-  Text,
   useConfirmSheet,
+  useToast,
 } from '@/src/design/components';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
-  SUPPORT_EMAIL,
   SUPPORT_MESSAGE_MAX,
   SUPPORT_SUBJECT_MAX,
   isSupportRequestReady,
-} from '@/src/lib/support-mail';
+} from '@/src/lib/support-requests';
 import { SettingsPage } from '@/src/screens/settings/SettingsPage';
-import { useSupportMail } from '@/src/screens/settings/use-support-mail';
+import { useSupportRequests } from '@/src/screens/settings/use-support-requests';
 
 // =============================================================================
 // /support — Help & support (Settings → Help & support).
 // -----------------------------------------------------------------------------
 // Common questions as rows: a tap opens the answer in a read-only sheet
 // (Done only). Report a concern opens /report. Contact support takes a
-// subject and a message and sends them from the person's email app,
-// addressed to support (src/lib/support-mail.ts); the fields keep what was
-// typed in case the email is not sent.
+// subject and a message; Submit request sends them
+// (src/lib/support-requests.ts), says "Request submitted" and clears the
+// form. When it does not go through, the form keeps what was typed.
 // =============================================================================
 
 const FAQS = ['applications', 'payments'] as const;
@@ -39,11 +38,12 @@ function SupportScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const confirmSheet = useConfirmSheet();
-  const sendMail = useSupportMail();
+  const toast = useToast();
+  const requests = useSupportRequests();
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
-  const ready = isSupportRequestReady(subject, message);
+  const ready = isSupportRequestReady({ subject, message });
 
   const openAnswer = (faq: (typeof FAQS)[number]) => {
     confirmSheet.show({
@@ -56,8 +56,15 @@ function SupportScreen() {
   const onSubmit = async () => {
     if (!ready || sending) return;
     setSending(true);
-    await sendMail({ subject, body: message });
-    setSending(false);
+    try {
+      if (await requests.submitSupportRequest({ subject, message })) {
+        setSubject('');
+        setMessage('');
+        toast.showSuccess(t('support.submitted'));
+      }
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -91,6 +98,7 @@ function SupportScreen() {
             value={subject}
             onChangeText={setSubject}
             maxLength={SUPPORT_SUBJECT_MAX}
+            editable={!sending}
             returnKeyType="next"
           />
           <Input
@@ -98,6 +106,7 @@ function SupportScreen() {
             value={message}
             onChangeText={setMessage}
             maxLength={SUPPORT_MESSAGE_MAX}
+            editable={!sending}
             multiline
             textAlignVertical="top"
           />
@@ -109,9 +118,6 @@ function SupportScreen() {
             loading={sending}
             onPress={() => void onSubmit()}
           />
-          <Text variant="footnote" tone="secondary">
-            {t('support.mailNote', { email: SUPPORT_EMAIL })}
-          </Text>
         </Stack>
       </Section>
     </SettingsPage>

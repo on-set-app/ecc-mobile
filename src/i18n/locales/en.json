@@ -3589,7 +3589,7 @@
     "subject": "Subject",
     "message": "Message",
     "submit": "Submit request",
-    "mailNote": "It opens in your email app, addressed to {{email}}.",
+    "submitted": "Request submitted",
     "noMailTitle": "No email app found",
     "noMailBody": "Write to us at {{email}}.",
     "copyEmail": "Copy address",
@@ -3608,7 +3608,8 @@
     },
     "detailsLabel": "Describe the concern",
     "submit": "Submit report",
-    "goodFaith": "By sending, you confirm this report is made in good faith.",
+    "submitted": "Report submitted",
+    "goodFaith": "I confirm this report is submitted in good faith.",
     "fromScreenNote": "About a profile, a project or a message? Report it from that screen, so our team sees exactly what you mean."
   },
   "privacyPage": {

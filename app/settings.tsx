@@ -21,7 +21,7 @@ import { motionEffectsState, MotionEffectsStates } from '@/src/lib/motion';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { signOutToWelcome } from '@/src/lib/sign-out';
-import { SUPPORT_EMAIL } from '@/src/lib/support-mail';
+import { SUPPORT_EMAIL } from '@/src/lib/support-requests';
 import { usePushPermission } from '@/src/lib/use-push-permission';
 import { VERIFY_IDENTITY_ROUTE, VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import { PrivacySwitchRow } from '@/src/screens/privacy/PrivacySwitchRow';

@@ -22,6 +22,8 @@ One list of rows, each with its icon box and a second line saying where it stand
 | Terms & privacy | Platform rules | `/legal?tab=terms` |
 | Sign out | End session | `/sign-out` |
 
+No contact details row, and no push On/Off row here yet: that waits for the account's push preference on the backend; today's device permission row stays on Notifications.
+
 Then, alone and red with no chevron: **Delete my account** → confirm sheet → `DELETE /v1/me` → toast and sign out. A suspended account gets a sheet pointing to support (`ACCOUNT_SUSPENDED`).
 
 Switch rows (`PrivacySwitchRow` with an icon) put the label and the hint on the switch itself, so VoiceOver and TalkBack read it as a switch with its state.
@@ -46,14 +48,19 @@ Switch rows (`PrivacySwitchRow` with an icon) put the label and the hint on the 
 
 - Questions as rows (How do applications work?, How do payments work?); a tap opens the answer in a read-only sheet with Done.
 - Report a concern (`/report`).
-- Contact support: Subject and Message, then Submit request, which opens the person's email app with both filled in, addressed to support (`src/lib/support-mail.ts`). With no email app, a sheet gives the address with Copy address. What was typed stays in the fields.
+- Contact support: Subject and Message, then Submit request (enabled once both are filled). On success the toast says "Request submitted" and the form clears; otherwise what was typed stays.
+
+### How a request is submitted
+
+Both forms submit through `src/lib/support-requests.ts` (`submitSupportRequest`, `submitGeneralConcern`; the hook `src/screens/settings/use-support-requests.ts` wires them to the device). Until the support endpoint (`POST /v1/support`) and general reports (`POST /v1/reports` without a target) exist, the module hands the request to the email app, addressed to support, with the subject and message filled in; with no email app, a sheet gives the address with Copy address and the form keeps what was typed. The forms themselves never mention email, so moving to the endpoints changes only that module.
 
 ## Report a concern
 
 **Route:** `/report` · **File:** `app/report.tsx`
 
 - Reason chips (a radio group labelled "Reason", each chip announced checked or not): Suspicious casting, Harassment or inappropriate contact, Misleading profile, Privacy concern, Other; then Describe the concern.
-- Submit report (enabled once both are filled) opens the email app, addressed to support, the subject naming the reason. Sending confirms good faith, said in one sentence under the action.
+- A tick box: "I confirm this report is submitted in good faith." (`TickBox`, announced as a checkbox).
+- Submit report, enabled once a reason is picked, the description is filled and the box is ticked. On success the toast says "Report submitted" and the page goes back; otherwise what was typed stays. See How a request is submitted above.
 - A concern about one profile, project or message is reported from that screen (the report sheet and `POST /reports`); the page says so.
 
 ## Sign out
