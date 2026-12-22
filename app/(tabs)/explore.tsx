@@ -12,6 +12,7 @@ import {
   FlatList,
   type ListRenderItemInfo,
   RefreshControl,
+  StyleSheet,
   View,
 } from 'react-native';
 
@@ -134,6 +135,12 @@ function SearchScreen() {
   // page can change it).
   const [savedCount, setSavedCount] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  /**
+   * A control changed (search, filters, a chip) while a list was on screen:
+   * the list stays where it is, with a small spinner, until the new answer
+   * replaces it. Never set for the first load, which has nothing to keep.
+   */
+  const [reloading, setReloading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const hasLoadedRef = useRef(false);
   // Synchronous in-flight guard — useState read inside onEndReached is
@@ -180,9 +187,11 @@ function SearchScreen() {
         nextCursor: result.nextCursor,
         truncated: result.truncated,
       });
+      setReloading(false);
       hasLoadedRef.current = true;
     } catch (err) {
       if (seq !== requestSeq.current) return;
+      setReloading(false);
       // First-load errors surface; later ones keep the list on screen and
       // let the user pull again.
       if (!hasLoadedRef.current) {
@@ -221,7 +230,8 @@ function SearchScreen() {
   };
 
   const loadMore = useCallback(async () => {
-    if (load.status !== 'ready' || !load.nextCursor) return;
+    // The cursor on screen belongs to the query being replaced.
+    if (load.status !== 'ready' || !load.nextCursor || reloading) return;
     if (loadingMoreRef.current) return;
     loadingMoreRef.current = true;
     setLoadingMore(true);
@@ -247,16 +257,19 @@ function SearchScreen() {
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [load, fetchPage]);
+  }, [load, reloading, fetchPage]);
 
   /**
    * Re-run the query from scratch. Safe to call when nothing actually
    * changed — the reloadKey bump guarantees the fetch that clears the
-   * spinner this sets.
+   * spinner this sets. A list already on screen stays there, under the
+   * small spinner, until the new answer swaps in; with nothing on screen
+   * yet, the list's own spinner shows.
    */
   const restart = useCallback(() => {
     hasLoadedRef.current = false;
-    setLoad({ status: 'loading' });
+    setLoad((prev) => (prev.status === 'ready' ? prev : { status: 'loading' }));
+    setReloading(true);
     setReloadKey((k) => k + 1);
   }, []);
 
@@ -453,8 +466,10 @@ function SearchScreen() {
         ]}
       />
 
-      {/* The talent's applications and invitations, whole, one step in. */}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      {/* The talent's applications and invitations, whole, one step in.
+          Between them, while a changed search or filter is read, a small
+          spinner: the list below stays until the answer swaps in. */}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Button
           label={t('search.myApplicationsLink')}
           accessibilityLabel={t('applications.myTitle')}
@@ -468,6 +483,15 @@ function SearchScreen() {
           size="sm"
           onPress={() => router.push('/invitations' as never)}
         />
+        {segment === 'all' && reloading && pairs.length > 0 ? (
+          <View
+            pointerEvents="none"
+            accessibilityLiveRegion="polite"
+            style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}
+          >
+            <ActivityIndicator size="small" color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
+          </View>
+        ) : null}
       </View>
 
     </Stack>
@@ -534,7 +558,9 @@ function SearchScreen() {
         ItemSeparatorComponent={RowGap}
         ListHeaderComponent={header}
         ListEmptyComponent={
-          load.status === 'loading' || load.status === 'idle' ? (
+          // Nothing on screen to keep while a changed query is read: the
+          // spinner, not the last query's empty line.
+          load.status === 'loading' || load.status === 'idle' || reloading ? (
             <View style={{ paddingVertical: space[8], alignItems: 'center' }}>
               <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
             </View>
