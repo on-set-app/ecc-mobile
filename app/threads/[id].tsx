@@ -55,7 +55,13 @@ import {
   typography,
 } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
-import { messagePlacement, threadPinAllowed, type MessagePlacement } from '@/src/lib/project-team';
+import {
+  isProjectTeamRefusal,
+  messagePlacement,
+  projectAllows,
+  threadPinAllowed,
+  type MessagePlacement,
+} from '@/src/lib/project-team';
 import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { syncAppBadge } from '@/src/lib/app-badge';
 import { isolate } from '@/src/lib/bidi';
@@ -488,6 +494,8 @@ function ThreadDetailScreen() {
     projectId: string;
     myPermission?: ProjectPermission;
   } | null>(null);
+  // Bumped to read the project (and the permission) again after a refusal.
+  const [projectRead, setProjectRead] = useState(0);
   const roleIdForPay =
     threadLoad.status === 'ready' ? threadLoad.thread.context.roleId : null;
   useEffect(() => {
@@ -504,7 +512,7 @@ function ThreadDetailScreen() {
     return () => {
       cancelled = true;
     };
-  }, [projectIdForPay, roleIdForPay]);
+  }, [projectIdForPay, roleIdForPay, projectRead]);
 
   // ---------------------------------------------------------------------------
   // Render
@@ -688,8 +696,14 @@ function ThreadDetailScreen() {
   // application is shortlisted and there is no live offer — i.e. no
   // booking yet, or the last one was declined/cancelled (the backend
   // reverts the application to SHORTLISTED in exactly those cases).
+  // UX phase B6: a teammate sends one only where their permission allows
+  // it (OFFER_SEND). Without the project read there is nothing to gate on
+  // and the server stays the judge, as for the pin below; a project without
+  // myPermission is the owner's.
+  const threadProject = projectAccess?.projectId === thread.context.projectId ? projectAccess : null;
   const canSendOffer =
     viewerRole === 'PRODUCER' &&
+    (threadProject === null || projectAllows(threadProject, 'OFFER_SEND')) &&
     thread.applicationStatus === 'SHORTLISTED' &&
     (thread.booking == null ||
       thread.booking.status === 'DECLINED' ||
@@ -699,10 +713,7 @@ function ThreadDetailScreen() {
   // (a teammate's pin is the owner's inbox state, so they get none); the
   // talent can also block (or unblock) the producer when the server sent
   // their profile id.
-  const pinAllowed = threadPinAllowed(
-    viewerRole,
-    projectAccess?.projectId === thread.context.projectId ? projectAccess : null,
-  );
+  const pinAllowed = threadPinAllowed(viewerRole, threadProject);
   const openThreadMenu = () => {
     confirmSheet.show({
       presentation: 'menu',
@@ -806,6 +817,11 @@ function ThreadDetailScreen() {
       if (usageIssue) {
         setOfferUsageError(usageIssue);
         return;
+      }
+      // B6: the permission changed under the sheet; close it and read again.
+      if (isProjectTeamRefusal(err)) {
+        closeOfferSheet();
+        setProjectRead((n) => n + 1);
       }
       toast.showServerError(
         apiErrorCopy(err, t, { fallbackKey: 'offerCard.sendOfferFailed', audience: errorAudience }),

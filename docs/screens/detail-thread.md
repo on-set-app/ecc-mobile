@@ -30,6 +30,7 @@ A 1:1 chat around an application, with the live booking offer as an interactive 
 - **Composer**: the pill field, the producer's + menu (`ChatActionsButton`) and the send button. A locked thread shows `ArchivedLockBar` instead (closed, archived, or "You blocked this producer").
 - Footer caption: the contact-masking rule, or that sharing is open once the booking is accepted.
 - Owns **BookingReasonSheet** (decline/cancel, "Optional reason") and **SendOfferSheet** ("Send booking offer" + role/project context, hint "Pay terms come from the role and are locked when you send.", optional note, optional **Usage rights** with a "n / 1000" counter under it (`UsageTermsField`, the same field as the applicant screen's Send offer sheet), and the stored tick "I understand ON-SET does not handle payments or contracts."). No Reply by day in the thread. Send offer waits for the tick and while the usage rights are over 1000 once trimmed. The draft and the tick clear when the sheet closes, not on a failed send.
+- Project teams (B6): the + menu's Send offer shows to a teammate only with `OFFER_SEND` on the project (read with the role's pay; until that read lands, or when it fails, it shows as before and the server decides; a missing `myPermission` is the owner).
 
 ## States
 - Loading: Back and a spinner. Error: the message + Back (`safeBack` → `/(tabs)/messages`).
@@ -45,7 +46,7 @@ A 1:1 chat around an application, with the live booking offer as an interactive 
   - `MESSAGE_ONLY_CONTACT`: the draft stays to be reworded.
 - Pin / Unpin (options sheet): `POST` / `DELETE /threads/:id/pin`, optimistic; on failure the pin goes back and an error toast says so (no toast on success).
 - Booking actions on the offer card: `POST /bookings/:id/accept|decline|cancel|complete`, then the thread reloads.
-- Send offer (producer): `POST /applications/:id/book` (`issueBooking` with the thread's `context.applicationId`), then reload. The body comes from `issueBookingBody` (`src/lib/offer-extras.ts`): `note` and `usageTerms` each only when set (trimmed), `consents` (OFFER_NO_PAYMENTS_OR_CONTRACTS) once ticked, never `replyBy`. A 400 `VALIDATION_FAILED` naming `usageTerms` shows under the field (until it is edited) and keeps the sheet open; any other refusal is a toast.
+- Send offer (producer): `POST /applications/:id/book` (`issueBooking` with the thread's `context.applicationId`), then reload. The body comes from `issueBookingBody` (`src/lib/offer-extras.ts`): `note` and `usageTerms` each only when set (trimmed), `consents` (OFFER_NO_PAYMENTS_OR_CONTRACTS) once ticked, never `replyBy`. A 400 `VALIDATION_FAILED` naming `usageTerms` shows under the field (until it is edited) and keeps the sheet open; a project-team refusal closes the sheet, is toasted and reads the project again; any other refusal is a toast.
 
 ## Notes
 - "Is this my bubble?" is `message.fromId === session user id`, never a name comparison.
