@@ -14,8 +14,8 @@ import { fetchUnreadCountAndSyncBadge } from '@/src/lib/app-badge';
 // NotificationBell — the round glass bell of a tab root's header, linking to
 // /notifications.
 // -----------------------------------------------------------------------------
-// Polls the unread count on focus + every minute while focused. Renders an
-// tally-red unread dot when count > 0 (no number — keeps the chip glanceable; precise
+// Polls the unread count on focus + every minute while focused. Renders a
+// gold unread dot (`unread`) when count > 0 (no number — keeps the chip glanceable; precise
 // count lives on the notifications screen header). Tapping opens the
 // notifications list.
 // =============================================================================
@@ -76,7 +76,7 @@ export function NotificationBell() {
             width: UNREAD_DOT,
             height: UNREAD_DOT,
             borderRadius: UNREAD_DOT / 2,
-            backgroundColor: theme.tally,
+            backgroundColor: theme.unread,
             borderWidth: 1.5,
             borderColor: theme.bg,
           }}

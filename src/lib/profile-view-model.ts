@@ -10,8 +10,17 @@ import {
   ANY_MODELING_CATEGORY,
   AvailabilityStatuses,
   MODELING_TALENT_CATEGORIES,
+  type ActingGenre,
   type AvailabilityStatus,
+  type ContentType,
+  type ExperienceLevel,
+  type FacialHair,
   type GenderIdentity,
+  type Industry,
+  type ModelingPreference,
+  type RolePreference,
+  type TalentSpecialization,
+  type WorkSchedule,
   type ShotType,
   type TalentCategory,
   type TravelReadiness,
@@ -23,6 +32,12 @@ import {
   type EffectiveAvailability,
 } from '../shared/enums/value-mapping';
 import {
+  ACTOR_SPECIALIZATIONS,
+  COMMERCIAL_SPECIALIZATIONS,
+  designFieldsDraft,
+  nationalityOf,
+} from './design-fields';
+import {
   freshnessState,
   isTypedPhotoSlot,
   oldestTypedSlotAgeMonths,
@@ -30,6 +45,7 @@ import {
 } from './freshness';
 import { LOCATION_PRECISION } from './profile-visibility';
 import { modelKinds, ProfileTabs, type ProfileScreenTab } from './profile-tabs';
+import { displayTalentCategories } from './talent-types';
 
 // =============================================================================
 // Talent profile view model (talent profile phase, M2) — what the profile
@@ -112,6 +128,21 @@ export type ProfileViewInput = Pick<
   | 'shouldersCm'
   | 'topSize'
   | 'voiceSample'
+  // UX phase B9 (design profile fields): all optional, none from an older server.
+  | 'nationality'
+  | 'facialHair'
+  | 'remoteWork'
+  | 'workSchedule'
+  | 'actingExperience'
+  | 'commercialExperience'
+  | 'modelingExperience'
+  | 'specializations'
+  | 'actingGenres'
+  | 'rolePreferences'
+  | 'modelingPreferences'
+  | 'onCameraSpeaking'
+  | 'preferredIndustries'
+  | 'contentTypes'
 > & {
   /** ON-SET credits (completed bookings), when the screen has them. */
   readonly onSetCreditCount?: number;
@@ -163,6 +194,21 @@ export function recentBrandsAsProducerSees(
 function tabReadyOf(readiness: TalentPublicView['readiness']): TabReadyMap | undefined {
   if (readiness === undefined) return undefined;
   return Object.fromEntries(readiness.map((entry) => [entry.tab, entry.ready]));
+}
+
+/**
+ * Who reads a profile, for the fields the server sends only to some
+ * (UX phase B9): `casting` is the owner, producers and admins (and the
+ * owner's producer preview); `public` is everyone else — another talent, a
+ * share link. Nationality goes to casting only: the server sends null to the
+ * public, and the app never shows it there either.
+ */
+export type ProfileAudience = 'casting' | 'public';
+
+/** The profile as `audience` may see it: no nationality for the public. */
+export function asAudienceSees<T extends Pick<TalentPublicView, 'nationality'>>(profile: T, audience: ProfileAudience): T {
+  if (audience === 'casting' || profile.nationality === undefined) return profile;
+  return { ...profile, nationality: null };
 }
 
 /** The owner's own age switches (from /talents/me), for the preview. */
@@ -233,10 +279,13 @@ export function shownAge(
 
 /**
  * The types under the name, in the talent's order ("Actor · Commercial
- * talent · Model"). MODEL ("any modeling type") drops out once a specific
- * model kind is there, so the line never says modeling twice.
+ * Talent · Model"), folded to the design's 5 (displayTalentCategories), so
+ * Fashion and Beauty read as one Model and EXTRA as Actor. With the nine,
+ * MODEL ("any modeling type") drops out once a specific model kind is
+ * there, so the line never says modeling twice.
  */
-export function typeLineCategories(categories: readonly TalentCategory[]): TalentCategory[] {
+export function typeLineCategories(stored: readonly TalentCategory[]): TalentCategory[] {
+  const categories = displayTalentCategories(stored);
   const hasKind = categories.some((c) =>
     (MODELING_TALENT_CATEGORIES as readonly TalentCategory[]).includes(c),
   );
@@ -438,8 +487,10 @@ type HairPart =
 
 export type AppearanceRow =
   | { readonly key: 'gender'; readonly value: GenderIdentity }
+  | { readonly key: 'nationality'; readonly code: string }
   | { readonly key: 'eyes'; readonly value: NonNullable<TalentPublicView['eyeColor']> }
   | { readonly key: 'hair'; readonly parts: readonly HairPart[] }
+  | { readonly key: 'facialHair'; readonly value: FacialHair }
   | { readonly key: 'skin'; readonly value: NonNullable<TalentPublicView['skinTone']> }
   | { readonly key: 'build'; readonly value: NonNullable<TalentPublicView['build']> }
   | { readonly key: 'height'; readonly cm: number };
@@ -448,9 +499,10 @@ export type AppearanceRow =
 const UNSAID_GENDER: GenderIdentity = 'PREFER_NOT_TO_SAY';
 
 /**
- * "Appearance": Gender, Eyes, Hair (colour · texture · length), Skin, Build,
- * Height — the rows with an answer. Nationality and facial hair are not in
- * the API yet (no rows).
+ * "Appearance": Gender, Nationality, Eyes, Hair (colour · texture · length),
+ * Facial hair, Skin, Build, Height — the rows with an answer. Nationality
+ * reaches only the owner and casting viewers (null for anyone else, so no
+ * row); an older server sends neither B9 key (no rows).
  */
 export function appearanceRows(
   input: ProfileViewInput & Pick<TalentPublicView, 'hairLength' | 'genderIdentity' | 'gender'>,
@@ -458,12 +510,16 @@ export function appearanceRows(
   const rows: AppearanceRow[] = [];
   const gender = viewGenderIdentity(input);
   if (gender !== null && gender !== UNSAID_GENDER) rows.push({ key: 'gender', value: gender });
+  const nationality = nationalityOf(input);
+  if (nationality !== null) rows.push({ key: 'nationality', code: nationality });
   if (input.eyeColor !== null) rows.push({ key: 'eyes', value: input.eyeColor });
   const hair: HairPart[] = [];
   if (input.hairColor !== null) hair.push({ field: 'hairColor', value: input.hairColor });
   if (input.hairTexture !== null) hair.push({ field: 'hairTexture', value: input.hairTexture });
   if (input.hairLength != null) hair.push({ field: 'hairLength', value: input.hairLength });
   if (hair.length > 0) rows.push({ key: 'hair', parts: hair });
+  const { facialHair } = designFieldsDraft(input);
+  if (facialHair !== null) rows.push({ key: 'facialHair', value: facialHair });
   if (input.skinTone !== null) rows.push({ key: 'skin', value: input.skinTone });
   if (input.build) rows.push({ key: 'build', value: input.build });
   if (input.heightCm !== null) rows.push({ key: 'height', cm: input.heightCm });
@@ -479,13 +535,16 @@ export type AvailabilityRow =
       readonly governorates: readonly string[];
     }
   | { readonly key: 'travelOpen' }
+  | { readonly key: 'remoteWork'; readonly available: boolean }
+  | { readonly key: 'schedule'; readonly value: WorkSchedule }
   | { readonly key: 'passport'; readonly hasPassport: boolean };
 
 /**
  * "Availability & travel": where they are based, how far they travel (the
  * readiness answer read on the new list, with the chosen governorates; else
- * the old open-to-travel switch when on) and the passport answer. The work
- * status is the pill under the name, so it is not repeated here.
+ * the old open-to-travel switch when on), remote work and the schedule (B9),
+ * and the passport answer. The work status is the pill under the name, so
+ * it is not repeated here.
  */
 export function availabilityRows(
   input: ProfileViewInput & Pick<TalentPublicView, 'governorate' | 'city'>,
@@ -497,19 +556,106 @@ export function availabilityRows(
     const governorates = readiness === 'SELECTED_GOVERNORATES' ? (input.travelGovernorates ?? []) : [];
     rows.push({ key: 'travel', readiness, governorates });
   } else if (input.openToTravel) rows.push({ key: 'travelOpen' });
+  const { remoteWork, workSchedule } = designFieldsDraft(input);
+  if (remoteWork !== null) rows.push({ key: 'remoteWork', available: remoteWork });
+  if (workSchedule !== null) rows.push({ key: 'schedule', value: workSchedule });
   if (input.hasPassport !== null) rows.push({ key: 'passport', hasPassport: input.hasPassport });
   return rows;
 }
 
-export type ExperienceRow = { readonly key: 'completedBookings'; readonly count: number };
+export type ExperienceRow =
+  | { readonly key: 'acting' | 'modeling' | 'commercial'; readonly level: ExperienceLevel }
+  | { readonly key: 'completedBookings'; readonly count: number };
 
 /**
- * "Professional experience": the bookings completed on ON-SET. The
- * experience level per field is not in the API yet (no rows).
+ * "Professional experience": the level per field the talent answered
+ * (Acting, Modeling, Commercial — the design's order, B9), then the
+ * bookings completed on ON-SET.
  */
-export function experienceRows(input: Pick<ProfileViewInput, 'onSetCreditCount'>): ExperienceRow[] {
+export function experienceRows(
+  input: Pick<
+    ProfileViewInput,
+    'onSetCreditCount' | 'actingExperience' | 'modelingExperience' | 'commercialExperience'
+  >,
+): ExperienceRow[] {
+  const rows: ExperienceRow[] = [];
+  const draft = designFieldsDraft(input);
+  if (draft.actingExperience !== null) rows.push({ key: 'acting', level: draft.actingExperience });
+  if (draft.modelingExperience !== null) rows.push({ key: 'modeling', level: draft.modelingExperience });
+  if (draft.commercialExperience !== null) rows.push({ key: 'commercial', level: draft.commercialExperience });
   const count = input.onSetCreditCount ?? 0;
-  return count > 0 ? [{ key: 'completedBookings', count }] : [];
+  if (count > 0) rows.push({ key: 'completedBookings', count });
+  return rows;
+}
+
+// -----------------------------------------------------------------------------
+// The work-type tabs' design fields (B9)
+// -----------------------------------------------------------------------------
+
+/** The Acting facts panel's B9 rows: each empty when not answered. */
+export interface ActingPreferences {
+  readonly specializations: readonly TalentSpecialization[];
+  readonly experience: ExperienceLevel | null;
+  readonly genres: readonly ActingGenre[];
+  readonly rolePreferences: readonly RolePreference[];
+}
+
+export function actingPreferences(input: ProfileViewInput): ActingPreferences {
+  const draft = designFieldsDraft(input);
+  return {
+    specializations: draft.specializations.filter((value) =>
+      (ACTOR_SPECIALIZATIONS as readonly string[]).includes(value),
+    ),
+    experience: draft.actingExperience,
+    genres: draft.actingGenres,
+    rolePreferences: draft.rolePreferences,
+  };
+}
+
+/** The Commercial tab's "Commercial skills" panel. */
+export interface CommercialSkills {
+  /** The commercial specializations, as tags. */
+  readonly specializations: readonly TalentSpecialization[];
+  readonly experience: ExperienceLevel | null;
+  readonly onCameraSpeaking: boolean | null;
+  readonly industries: readonly Industry[];
+  /** What the talent makes as a content creator (the design's "Content creator / UGC"). */
+  readonly contentTypes: readonly ContentType[];
+}
+
+export function commercialSkills(input: ProfileViewInput): CommercialSkills {
+  const draft = designFieldsDraft(input);
+  return {
+    specializations: draft.specializations.filter((value) =>
+      (COMMERCIAL_SPECIALIZATIONS as readonly string[]).includes(value),
+    ),
+    experience: draft.commercialExperience,
+    onCameraSpeaking: draft.onCameraSpeaking,
+    industries: draft.preferredIndustries,
+    contentTypes: draft.contentTypes,
+  };
+}
+
+export function hasCommercialSkills(input: ProfileViewInput): boolean {
+  const skills = commercialSkills(input);
+  return (
+    skills.specializations.length > 0 ||
+    skills.experience !== null ||
+    skills.onCameraSpeaking !== null ||
+    skills.industries.length > 0 ||
+    skills.contentTypes.length > 0
+  );
+}
+
+/** The Modeling tab's "Modeling preferences" panel, besides the model kinds. */
+export interface ModelingDetails {
+  readonly preferences: readonly ModelingPreference[];
+  readonly experience: ExperienceLevel | null;
+}
+
+export function modelingDetails(input: ProfileViewInput): ModelingDetails {
+  const draft = designFieldsDraft(input);
+  return { preferences: draft.modelingPreferences, experience: draft.modelingExperience };
 }
 
 export type TrustRow =
@@ -771,6 +917,7 @@ export const ProfileSections = {
   Credits: 'credits',
   // Commercial
   NaturalPhotos: 'naturalPhotos',
+  CommercialSkills: 'commercialSkills',
   CommercialDetails: 'commercialDetails',
   // Commercial and Modeling
   Measurements: 'measurements',
@@ -796,9 +943,20 @@ function hasAnyCredits(input: ProfileBookInput): boolean {
   return (input.onSetCreditCount ?? 0) > 0 || input.externalCredits.length > 0;
 }
 
-/** The Acting facts panel: playing age and training, when there. */
+/**
+ * The Acting facts panel: specialization, playing age, experience, genres,
+ * training and role preferences, when there.
+ */
 export function hasActingFacts(input: ProfileViewInput): boolean {
-  return playingAgeRange(input) !== null || (input.training?.length ?? 0) > 0;
+  const acting = actingPreferences(input);
+  return (
+    playingAgeRange(input) !== null ||
+    (input.training?.length ?? 0) > 0 ||
+    acting.specializations.length > 0 ||
+    acting.experience !== null ||
+    acting.genres.length > 0 ||
+    acting.rolePreferences.length > 0
+  );
 }
 
 /** The Commercial details panel: brands, look changes, not open to. */
@@ -806,6 +964,12 @@ export function hasCommercialDetails(input: ProfileViewInput, now: Date = new Da
   return (
     recentBrandRows(input, now).length > 0 || input.lookChanges.length > 0 || (input.notOpenTo?.length ?? 0) > 0
   );
+}
+
+/** The Modeling preferences panel: the model kinds, the preferences or the experience level. */
+export function hasModelingPreferences(input: ProfileViewInput): boolean {
+  const details = modelingDetails(input);
+  return modelKinds(input.categories).length > 0 || details.preferences.length > 0 || details.experience !== null;
 }
 
 /**
@@ -840,6 +1004,7 @@ export function tabSections(tab: ProfileScreenTab, input: ProfileBookInput, now:
       break;
     case ProfileTabs.Commercial:
       add(ProfileSections.NaturalPhotos, naturalPhotos(input).length > 0);
+      add(ProfileSections.CommercialSkills, hasCommercialSkills(input));
       add(ProfileSections.CommercialDetails, hasCommercialDetails(input, now));
       // Measurements join a tab with something of its own (everyone has a
       // height; it alone never opens a tab).
@@ -847,7 +1012,7 @@ export function tabSections(tab: ProfileScreenTab, input: ProfileBookInput, now:
       break;
     case ProfileTabs.Modeling:
       add(ProfileSections.Digitals, digitalsPhotos(input).length > 0);
-      add(ProfileSections.ModelingPreferences, modelKinds(input.categories).length > 0);
+      add(ProfileSections.ModelingPreferences, hasModelingPreferences(input));
       add(ProfileSections.Measurements, out.length > 0 && measurementRows(input).length > 0);
       break;
   }

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ListGroup, ListRow } from '@/src/design/components';
 import { usePayLabel } from '@/src/design/components/PayBadge';
 import { numberRange } from '@/src/lib/bidi';
+import { talentCategoryLabel } from '@/src/lib/talent-types';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 
 // =============================================================================
@@ -41,7 +42,7 @@ function ProjectRoleRow({
 }) {
   const { t } = useTranslation();
   const pay = usePayLabel(role.payStatus, role.payAmountEgp, lang);
-  const category = t(`projects.role.categoryOptions.${role.category}`, { defaultValue: role.category });
+  const category = talentCategoryLabel(t, role.category);
   const age =
     role.ageMin !== null && role.ageMax !== null
       ? numberRange(role.ageMin, role.ageMax)

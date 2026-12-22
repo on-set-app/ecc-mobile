@@ -113,22 +113,18 @@ export interface QuickReplyStripState {
 }
 
 /**
- * The strip stays up while the keyboard is open (that is exactly when a
- * suggestion helps) and folds away once the person starts writing their own
- * words. A line they just picked and have not edited is not "their own
- * words" yet, so the strip stays and shows which chip it came from — they
- * can still swap it for another. Any edit, or their first sent message,
- * retires it.
+ * The design keeps the reply chips to an empty composer: they show while
+ * there is nothing typed (the keyboard may be up: that is exactly when a
+ * suggestion helps) and go as soon as the composer holds anything, a picked
+ * line included, so the person reads and sends their own words with the
+ * bar clear. Their first sent message retires them (no keys left).
  */
 export function quickReplyStripState({
   keys,
   draft,
-  textFor,
 }: QuickReplyStripInput): QuickReplyStripState {
   if (keys.length === 0) return { visible: false, selectedKey: null };
-  if (draft.trim().length === 0) return { visible: true, selectedKey: null };
-  const picked = keys.find((key) => textFor(key) === draft) ?? null;
-  return { visible: picked !== null, selectedKey: picked };
+  return { visible: draft.trim().length === 0, selectedKey: null };
 }
 
 /**

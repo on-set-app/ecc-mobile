@@ -7,11 +7,15 @@ import {
   PROFILE_GALLERY_ROUTE,
   PROFILE_HUB_ROUTE,
   PROFILE_INTRO_VIDEO_ROUTE,
+  PROFILE_LOOK_DETAILS_ROUTE,
   PROFILE_MEASUREMENTS_ROUTE,
   PROFILE_NOT_OPEN_TO_ROUTE,
   PROFILE_PLAYING_AGE_ROUTE,
+  PROFILE_SPECIALTIES_ROUTE,
   PROFILE_TRAINING_ROUTE,
+  PROFILE_WORK_PREFERENCES_ROUTE,
   PROFILE_WORK_TYPES_ROUTE,
+  offeredDetailEditors,
   profileEditHandler,
   type ProfileEditRoute,
 } from './profile-edit-routes';
@@ -79,12 +83,15 @@ describe('the owner\'s edit targets', () => {
       PROFILE_WORK_TYPES_ROUTE,
       PROFILE_INTRO_VIDEO_ROUTE,
       PROFILE_AVAILABILITY_ROUTE,
+      PROFILE_WORK_PREFERENCES_ROUTE,
       PROFILE_HUB_ROUTE,
+      PROFILE_LOOK_DETAILS_ROUTE,
       PROFILE_MEASUREMENTS_ROUTE,
       PROFILE_PLAYING_AGE_ROUTE,
       PROFILE_TRAINING_ROUTE,
       PROFILE_BRANDS_ROUTE,
       PROFILE_NOT_OPEN_TO_ROUTE,
+      PROFILE_SPECIALTIES_ROUTE,
     ]);
     for (const editor of PROFILE_DETAIL_EDITORS) {
       expect(existsSync(join(ROOT, 'app', `${pathnameOf(editor.route).slice(1)}.tsx`))).toBe(true);
@@ -107,10 +114,28 @@ describe('the owner\'s edit targets', () => {
       PROFILE_MEASUREMENTS_ROUTE,
       PROFILE_INTRO_VIDEO_ROUTE,
       PROFILE_AVAILABILITY_ROUTE,
+      PROFILE_LOOK_DETAILS_ROUTE,
+      PROFILE_WORK_PREFERENCES_ROUTE,
+      PROFILE_SPECIALTIES_ROUTE,
     ]) {
       expect(layout).toMatch(
         new RegExp(`<Stack\\.Screen name="${route.slice(1)}" options=\\{\\{ presentation: 'modal'`),
       );
     }
+  });
+
+  test('the design field editors are listed only for a server that knows the fields (B9)', () => {
+    const routes = (phase: boolean, designFields: boolean) =>
+      offeredDetailEditors({ phase, designFields }).map((editor) => editor.route);
+    const design = [PROFILE_WORK_PREFERENCES_ROUTE, PROFILE_LOOK_DETAILS_ROUTE, PROFILE_SPECIALTIES_ROUTE];
+    for (const route of design) {
+      expect(routes(true, false)).not.toContain(route);
+      expect(routes(false, false)).not.toContain(route);
+      expect(routes(true, true)).toContain(route);
+      expect(routes(false, true)).toContain(route);
+    }
+    // The phase rule is unchanged.
+    expect(routes(false, true)).not.toContain(PROFILE_MEASUREMENTS_ROUTE);
+    expect(routes(true, false)).toContain(PROFILE_MEASUREMENTS_ROUTE);
   });
 });

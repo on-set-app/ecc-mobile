@@ -17,7 +17,9 @@ import { MIN_TOUCH_TARGET, color, space } from './tokens';
 //   cancel / other     plain text, never a pill
 //
 // HeaderTextButton (`prominent`), FormSheet, SheetHeader and the chat
-// SendButton all read this one table, so every sheet changes together.
+// SendButton all read this one table, so every sheet changes together
+// (the send disc's one difference: dimmed gold, not the muted chip, when
+// there is nothing to send).
 // =============================================================================
 
 /** Visual height of the pill and the send disc. HIG's 44 pt minimum. */
@@ -115,13 +117,26 @@ export function formSheetVerbState(
   return { busy, disabled: Boolean(verb.disabled) || sheetLocked };
 }
 
+/** The send disc with nothing to send: the gold disc, dimmed (the design). */
+export const SEND_DIMMED_OPACITY = 0.45;
+
+export interface SendButtonLook extends SheetActionLook {
+  /** Nothing to send: the gold disc drawn at SEND_DIMMED_OPACITY. */
+  dimmed: boolean;
+}
+
 /**
- * The chat send button: the same filled primary as a sheet verb. Muted when
- * there is nothing to send, never hidden; while sending it keeps the fill and
- * shows a spinner.
+ * The chat send button: the same filled primary as a sheet verb. With
+ * nothing to send it stays the gold disc, dimmed and inert, never hidden
+ * (the design's disabled disc); while sending it keeps the fill and shows a
+ * spinner.
  */
-export function sendButtonLook({ canSend, sending }: { canSend: boolean; sending: boolean }): SheetActionLook {
-  return sheetActionLook({ prominent: true, disabled: !canSend, busy: sending });
+export function sendButtonLook({ canSend, sending }: { canSend: boolean; sending: boolean }): SendButtonLook {
+  const look = sheetActionLook({ prominent: true, busy: sending });
+  if (!canSend && !sending) {
+    return { ...look, fill: 'accent', pressedFill: 'accent', ink: 'accentContrast', pressable: false, dimmed: true };
+  }
+  return { ...look, pressable: look.pressable && canSend, dimmed: false };
 }
 
 /** Horizontal padding and gap of a sheet bar (SheetBar). */

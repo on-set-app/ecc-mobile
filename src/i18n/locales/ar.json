@@ -348,23 +348,7 @@
     },
     "categories": {
       "title": "إيه تخصصك؟",
-      "subtitle": "اختار التخصصات اللي تناسبك (لحد {{max}}).",
-      "options": {
-        "ACTOR": "ممثل",
-        "MODEL": "موديل (أي نوع)",
-        "EXTRA": "كومبارس",
-        "CONTENT_CREATOR": "صانع محتوى / UGC",
-        "COMMERCIAL_TALENT": "وجه إعلاني",
-        "FASHION_MODEL": "موديل فاشون / إديتوريال",
-        "BEAUTY_MODEL": "موديل بيوتي",
-        "FITNESS_MODEL": "موديل فيتنس / رياضة",
-        "PARTS_MODEL": "موديل أجزاء",
-        "VOICE_OVER": "تمثيل صوتي",
-        "DANCER": "راقص",
-        "SINGER": "مطرب",
-        "PRESENTER": "مقدم",
-        "PROMOTER": "مروج"
-      }
+      "subtitle": "اختار التخصصات اللي تناسبك (لحد {{max}})."
     },
     "skills": {
       "title": "مهاراتك ولغاتك",
@@ -1027,7 +1011,9 @@
           "sizes": "مقاس اللبس والجزمة",
           "digitals": "4 صور ديجيتالز",
           "measurements": "الصدر والوسط والهيبس"
-        }
+        },
+        "modelingKind": "ما نوع عملك كموديل؟",
+        "modelingKindHint": "اختياري. اختر نوعًا أو أكثر ليجدك المنتجون في الأدوار المناسبة لك."
       },
       "availability": {
         "intro": "المنتجين بيشوفوا ده في ملفك ولما يدوّروا.",
@@ -1066,6 +1052,15 @@
       },
       "summarySet": "مُضافة",
       "summaryNone": "غير مُضافة"
+    },
+    "talentProfileTitle": "بروفايل الموهبة",
+    "shareTalentA11y": "مشاركة بروفايل {{name}}",
+    "modelingKind": {
+      "MODEL": "أي نوع",
+      "FASHION_MODEL": "أزياء / تحريري",
+      "BEAUTY_MODEL": "تجميل",
+      "FITNESS_MODEL": "لياقة / رياضة",
+      "PARTS_MODEL": "أجزاء الجسم"
     },
     "talentProfileTitle": "ملف الموهبة",
     "shareTalentA11y": "مشاركة بروفايل {{name}}",
@@ -1154,23 +1149,14 @@
   "notifTip": {
     "turnOn": "شغّل الإشعارات",
     "openSettings": "افتح الإعدادات",
-    "notNow": "مش دلوقتي",
-    "notNowHint": "هيخفي التنبيه ده 30 يوم",
-    "offBody": "الإشعارات مقفولة على الجهاز ده.",
-    "inbox": {
-      "title": "الإشعارات مقفولة",
-      "body": "شغّلها عشان الردود والعروض والرسايل توصلك أول بأول."
-    },
-    "applicationSent": {
-      "title": "اعرف أول ما المنتج يرد"
-    },
-    "projectSubmitted": {
-      "title": "اعرف أول ما المواهب تقدّم"
-    },
-    "messages": {
-      "title": "اعرف أول ما توصلك رسالة"
-    },
-    "settingsRow": "الإشعارات على الجهاز ده"
+    "settingsRow": "الإشعارات على الجهاز ده",
+    "turnOnShort": "تشغيل",
+    "notice": {
+      "inbox": "الإشعارات متوقفة على هذا الجهاز، لذا لن تصلك الردود والعروض والرسائل فور وصولها.",
+      "applicationSent": "فعّل الإشعارات لتعرف فور ردّ المنتج.",
+      "projectSubmitted": "فعّل الإشعارات لتعرف فور تقدّم المواهب.",
+      "messages": "فعّل الإشعارات لتعرف فور وصول رسالة جديدة."
+    }
   },
   "producerWizard": {
     "contact": {
@@ -1242,7 +1228,7 @@
   "tabs": {
     "profile": "ملفي",
     "explore": "الرئيسية",
-    "projects": "مشاريعي",
+    "projects": "المشاريع",
     "discover": "بحث",
     "messages": "رسائل",
     "search": "بحث",
@@ -1673,7 +1659,7 @@
         "deleteCta": "امسح الدور"
       },
       "titleLabel": "عنوان الدور",
-      "titlePlaceholder": "مثال: بطل / كومبارس / مقدمة برنامج",
+      "titlePlaceholder": "مثال: بطل / دور مساعد / مقدم برنامج",
       "headcountLabel": "العدد المطلوب",
       "headcountHelper": "محتاج كام شخص للدور ده؟",
       "genderLabel": "النوع",
@@ -1690,19 +1676,10 @@
       "categoryLabel": "التخصص",
       "categoryOptions": {
         "ACTOR": "ممثل",
-        "MODEL": "موديل (أي نوع)",
-        "EXTRA": "كومبارس",
-        "CONTENT_CREATOR": "صانع محتوى / UGC",
         "COMMERCIAL_TALENT": "وجه إعلاني",
-        "FASHION_MODEL": "موديل فاشون / إديتوريال",
-        "BEAUTY_MODEL": "موديل بيوتي",
-        "FITNESS_MODEL": "موديل فيتنس / رياضة",
-        "PARTS_MODEL": "موديل أجزاء",
-        "VOICE_OVER": "تمثيل صوتي",
-        "DANCER": "راقص",
-        "SINGER": "مطرب",
-        "PRESENTER": "مقدم",
-        "PROMOTER": "مروج"
+        "MODEL": "موديل",
+        "CONTENT_CREATOR": "صانع محتوى",
+        "VOICE_OVER": "مؤدي صوتي"
       },
       "skills": {
         "requiredLabel": "مهارات مطلوبة",
@@ -2699,7 +2676,7 @@
     "title": "الإشعارات",
     "emptyHint": "كل تحديثات تقديماتك وحجوزاتك هتلاقيها هنا.",
     "unreadSubtitle": "{{count}} غير مقروءة",
-    "markAllRead": "علّم الكل إنه اتقرا",
+    "markAllRead": "تحديد الكل كمقروء",
     "bellA11y": "الإشعارات",
     "bellA11yUnread": "الإشعارات، فيه إشعارات غير مقروءة",
     "unreadA11y": "غير مقروء",
@@ -2708,12 +2685,11 @@
       "markAllFailed": "معرفناش نعلّم الكل مقروء."
     },
     "emptyHintProducer": "كل تحديثات مشاريعك والمتقدمين والحجوزات هتلاقيها هنا.",
-    "group": {
-      "today": "النهارده",
-      "week": "الأسبوع ده",
-      "earlier": "قبل كده"
-    },
-    "markedRead": "كل الإشعارات اتعلّمت مقروءة"
+    "markedRead": "كل الإشعارات اتعلّمت مقروءة",
+    "notice": {
+      "shownHere": "تظهر الإشعارات الجديدة هنا.",
+      "allRead": "تم تحديد كل الإشعارات كمقروءة."
+    }
   },
   "messaging": {
     "title": "الرسائل",
@@ -2725,7 +2701,7 @@
     "emptyPinned": "لا توجد محادثات مثبّتة",
     "unreadSubtitle": "{{count}} غير مقروءة",
     "markAllRead": {
-      "cta": "علّم الكل مقروء",
+      "cta": "تحديد الكل كمقروء",
       "done": "كله اتقرا",
       "nothing": "مفيش حاجة جديدة. إنت متابع كل حاجة."
     },
@@ -2740,7 +2716,7 @@
     },
     "filter": {
       "ALL": "الكل",
-      "UNREAD": "مش مقروءة",
+      "UNREAD": "غير مقروء",
       "PINNED": "مثبّت"
     },
     "rowStatus": {
@@ -2752,7 +2728,6 @@
       "youBlocked": "حظرت المنتج ده",
       "closed": "المحادثة دي مقفولة"
     },
-    "emptyThread": "مفيش رسائل لسه. ابعت أول رسالة وابدأ المحادثة.",
     "openThreadA11y": "فتح المحادثة مع {{name}}",
     "composerPlaceholder": "اكتب رسالة…",
     "sendCta": "إرسال",
@@ -2793,15 +2768,9 @@
       }
     },
     "quickAction": {
-      "sendOffer": "ابعت عرض"
+      "sendOffer": "إرسال عرض"
     },
     "quickReplyHint": "بيحط الجملة دي في خانة الرسالة. مش هيتبعت حاجة.",
-    "actionsMenu": {
-      "title": "الإجراءات",
-      "a11y": "إجراءات المتقدّم"
-    },
-    "emptyThreadHintProducer": "عرّفه بالدور واسأله عن مواعيده.",
-    "emptyThreadHintTalent": "اتضمّيت لقائمة الترشيحات. سلّم أو اسأل عن التصوير.",
     "today": "النهارده",
     "yesterday": "امبارح",
     "openApplicantA11y": "افتح تقديم {{name}}",
@@ -2818,6 +2787,13 @@
         "notInThread": "مينفعش ترد على الرسالة دي دلوقتي، فشيلنا الاقتباس. كلامك لسه موجود.",
         "systemMessage": "مينفعش ترد على تحديثات ON-SET، فشيلنا الاقتباس. كلامك لسه موجود."
       }
+    },
+    "startConversation": "ابدأ المحادثة",
+    "menu": {
+      "title": "المحادثة",
+      "projectDetails": "تفاصيل المشروع",
+      "report": "إبلاغ عن المحادثة",
+      "reportLabel": "الإبلاغ عن محادثتك مع {{name}}"
     }
   },
   "discover": {
@@ -2899,11 +2875,9 @@
     }
   },
   "offerCard": {
-    "title": "عرض",
-    "bookingWord": "حجز",
-    "datesLabel": "أيام التصوير",
+    "datesLabel": "مواعيد التصوير",
     "feeLabel": "الأجر",
-    "whereLabel": "اللوكيشن",
+    "whereLabel": "الموقع",
     "noteLabel": "ملاحظة، اختياري",
     "shootDates": "التصوير: {{start}} – {{end}}",
     "payAmount": "{{amount}} جنيه",
@@ -2922,7 +2896,9 @@
     "sendOffer": "ابعت عرض",
     "sendOfferHint": "الأجر جاي من الدور وبيتثبت أول ما تبعت.",
     "sendOfferFailed": "معرفناش نبعت العرض. جرّب تاني.",
-    "notePlaceholder": "ملاحظة اختيارية (زي ميعاد التصوير)"
+    "notePlaceholder": "ملاحظة اختيارية (زي ميعاد التصوير)",
+    "roleLabel": "الدور",
+    "projectLabel": "المشروع"
   },
   "acceptOffer": {
     "title": "تقبل العرض ده؟",
@@ -3504,16 +3480,16 @@
       "notNowHint": "ستختفي هذه البطاقة من جميع أجهزتك.",
       "saveError": "تعذّر حفظ إجابتك. حاول مرة أخرى.",
       "modelingKind": {
-        "title": "ما نوع عرض الأزياء الذي تعمل فيه؟",
-        "body": "أصبح عرض الأزياء أربعة أنواع. اختر نوعك ليجدك المنتجون في الأدوار المناسبة لك.",
-        "optionsA11y": "أنواع عرض الأزياء",
+        "title": "ما نوع عملك كموديل؟",
+        "body": "اختر نوعك ليجدك المنتجون في الأدوار المناسبة لك.",
+        "optionsA11y": "أنواع الموديلينج",
         "cta": "حفظ",
         "pickOne": "اختر نوعًا واحدًا على الأقل."
       },
       "voiceActing": {
-        "title": "عاد التمثيل الصوتي",
-        "body": "أضفه إلى تخصصاتك ليجدك المنتجون الباحثون عن أصوات.",
-        "cta": "إضافة التمثيل الصوتي"
+        "title": "عادت فئة المؤدي الصوتي",
+        "body": "أضفها إلى فئاتك ليجدك المنتجون الذين يبحثون عن أصوات.",
+        "cta": "أضف فئة المؤدي الصوتي"
       }
     },
     "title": "اليوم",
@@ -4225,6 +4201,151 @@
       "title": "وثّق حسابك أولًا",
       "discoverBody": "البحث عن المواهب متاح للمنتجين الموثَّقين. بدء التوثيق يستغرق دقائق.",
       "cta": "ابدأ التوثيق"
+    }
+  },
+  "profileFields": {
+    "values": {
+      "facialHair": {
+        "NONE": "حليق",
+        "STUBBLE": "لحية نابتة",
+        "SHORT_BEARD": "لحية قصيرة",
+        "FULL_BEARD": "لحية كاملة",
+        "MOUSTACHE": "شارب",
+        "GOATEE": "لحية الذقن"
+      },
+      "workSchedule": {
+        "FLEXIBLE": "مرنة",
+        "WEEKDAYS": "أيام الأسبوع",
+        "WEEKENDS": "عطلات نهاية الأسبوع",
+        "EVENINGS": "الفترات المسائية"
+      },
+      "experienceLevel": {
+        "BEGINNER": "مبتدئ",
+        "INTERMEDIATE": "متوسط",
+        "ADVANCED": "متقدم"
+      },
+      "specialization": {
+        "FILM_TV": "السينما والتلفزيون",
+        "THEATRE": "المسرح",
+        "COMEDY": "الكوميديا",
+        "COMMERCIAL_ACTING": "التمثيل الإعلاني",
+        "PRODUCT_DEMO": "عرض المنتجات",
+        "TESTIMONIAL": "شهادات العملاء",
+        "PRESENTING": "التقديم"
+      },
+      "actingGenre": {
+        "DRAMA": "دراما",
+        "COMEDY": "كوميديا",
+        "THRILLER": "إثارة",
+        "ACTION": "حركة",
+        "ROMANCE": "رومانسي",
+        "HORROR": "رعب",
+        "HISTORICAL": "تاريخي",
+        "FAMILY": "عائلي"
+      },
+      "rolePreference": {
+        "LEAD": "رئيسي",
+        "SUPPORTING": "مساعد",
+        "SPEAKING": "ناطق",
+        "NON_SPEAKING": "غير ناطق",
+        "BACKGROUND": "أدوار خلفية / مجاميع"
+      },
+      "modelingPreference": {
+        "ECOMMERCE": "التجارة الإلكترونية",
+        "LOOKBOOK": "كتالوجات الأزياء",
+        "STREETWEAR": "أزياء الشارع",
+        "FASHION_CAMPAIGN": "حملات الأزياء",
+        "EDITORIAL": "التصوير التحريري"
+      },
+      "industry": {
+        "FOOD_DRINKS": "الأغذية والمشروبات",
+        "TELECOM": "الاتصالات",
+        "BANKING": "الخدمات المصرفية",
+        "CARS": "السيارات",
+        "BEAUTY": "التجميل",
+        "FASHION": "الأزياء",
+        "TECH": "التكنولوجيا",
+        "RETAIL": "تجارة التجزئة",
+        "HOSPITALITY": "الضيافة",
+        "OTHER": "أخرى"
+      },
+      "contentType": {
+        "UGC": "محتوى المستخدمين (UGC)",
+        "PRODUCT_PRESENTATION": "عرض المنتجات",
+        "LIFESTYLE": "أسلوب الحياة",
+        "REVIEW": "المراجعات",
+        "TUTORIAL": "الشروحات",
+        "LIVE": "البث المباشر"
+      },
+      "creditBilling": {
+        "LEAD": "دور رئيسي",
+        "SUPPORTING": "دور مساعد",
+        "FEATURED": "ظهور مميز",
+        "BACKGROUND": "دور خلفي"
+      }
+    },
+    "rows": {
+      "nationality": "الجنسية",
+      "facialHair": "شعر الوجه",
+      "remoteWork": "العمل عن بُعد",
+      "remoteAvailable": "متاح",
+      "remoteUnavailable": "غير متاح",
+      "schedule": "مواعيد العمل",
+      "experienceActing": "التمثيل",
+      "experienceModeling": "عرض الأزياء",
+      "experienceCommercial": "الإعلانات",
+      "experience": "الخبرة",
+      "specialization": "التخصص",
+      "genres": "الأنواع الدرامية",
+      "rolePreferences": "تفضيلات الأدوار",
+      "commercialSkills": "مهارات الإعلانات",
+      "onCameraSpeaking": "التحدث أمام الكاميرا",
+      "industries": "القطاعات المفضلة",
+      "contentCreator": "صناعة المحتوى / UGC",
+      "preferences": "التفضيلات"
+    },
+    "editors": {
+      "clearHint": "اضغط على الإجابة المختارة مرة أخرى لمسحها.",
+      "look": {
+        "title": "الجنسية والمظهر",
+        "intro": "يرى المنتجون والمشرفون جنسيتك، ولا تظهر أبدًا على الرابط العام.",
+        "nationality": "الجنسية",
+        "nationalityNone": "غير محددة",
+        "nationalityA11y": "الجنسية: {{country}}. يفتح قائمة الدول.",
+        "nationalitySearch": "ابحث عن دولة",
+        "nationalityNoMatch": "لا توجد دولة بهذا الاسم.",
+        "nationalityClear": "مسح الجنسية",
+        "facialHair": "شعر الوجه"
+      },
+      "work": {
+        "title": "تفضيلات العمل",
+        "intro": "تظهر في قسم التوفر والسفر في ملفك.",
+        "remoteWork": "العمل عن بُعد",
+        "remoteYes": "متاح للعمل عن بُعد",
+        "remoteNo": "غير متاح للعمل عن بُعد",
+        "schedule": "مواعيد العمل"
+      },
+      "specialties": {
+        "title": "الخبرة والتفضيلات",
+        "intro": "أجب عمّا يناسب عملك. لا يظهر في ملفك إلا ما تجيب عنه.",
+        "acting": "التمثيل",
+        "commercial": "الإعلانات",
+        "modeling": "عرض الأزياء",
+        "content": "صناعة المحتوى / UGC",
+        "experience": "الخبرة",
+        "specialization": "التخصص",
+        "genres": "الأنواع الدرامية",
+        "rolePreferences": "تفضيلات الأدوار",
+        "onCameraSpeaking": "التحدث أمام الكاميرا",
+        "industries": "القطاعات المفضلة",
+        "contentTypes": "أنواع المحتوى",
+        "modelingPreferences": "تفضيلات عرض الأزياء"
+      }
+    },
+    "credit": {
+      "format": "نوع العمل",
+      "billing": "دورك",
+      "formatInvalid": "لم يعد هذا النوع متاحًا. اختر نوعًا آخر أو اتركه فارغًا."
     }
   }
 }

@@ -67,9 +67,10 @@ describe('talent types → 9', () => {
     ]);
   });
 
-  it('labels MODEL as any modeling type, and an unknown value by its wire value', () => {
-    expect(categoryLabel('MODEL', 'en')).toBe('Modeling (any type)');
-    expect(categoryLabel('MODEL', 'ar')).toBe('موديل (أي نوع)');
+  it('labels MODEL as the design\'s Model, and an unknown value by its wire value', () => {
+    expect(categoryLabel('MODEL', 'en')).toBe('Model');
+    expect(categoryLabel('MODEL', 'ar')).toBe('موديل');
+    expect(categoryLabel('VOICE_OVER', 'en')).toBe('Voice Talent');
     expect(categoryLabel('STUNT_DOUBLE', 'en')).toBe('STUNT_DOUBLE');
   });
 

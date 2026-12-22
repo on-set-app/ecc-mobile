@@ -49,6 +49,7 @@ import { ProducerTrustRow } from '@/src/screens/detail/ProducerTrustRow';
 import type { ProducerPublicProfile } from '@/src/shared/dto/credits';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import { formatEgp, payDisplayOf } from '@/src/lib/pay-display';
+import { talentCategoryLabel } from '@/src/lib/talent-types';
 import { useProjectTypeDisplay } from '@/src/store/project-types';
 
 // =============================================================================
@@ -466,7 +467,7 @@ function RoleDetailScreen() {
             <Hero source={{ uri: project.coverUrl }} accessibilityLabel={project.title} height={BANNER_HEIGHT} />
           ) : null}
           <Tag
-            label={t(`projects.role.categoryOptions.${role.category}`, { defaultValue: role.category })}
+            label={talentCategoryLabel(t, role.category)}
             tone="accent"
             alignSelf="flex-start"
           />

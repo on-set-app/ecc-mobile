@@ -7,6 +7,7 @@ import { toLocaleChoice } from '@/src/i18n/direction';
 import { isolate } from '@/src/lib/bidi';
 import { joinList } from '@/src/lib/date-format';
 import {
+  commercialSkills,
   naturalPhotos,
   ProfileSections,
   recentBrandRows,
@@ -16,17 +17,26 @@ import {
 } from '@/src/lib/profile-view-model';
 
 import { MeasurementsPanel } from './MeasurementsPanel';
-import { PhotoGrid } from './ProfileBlocks';
-import { brandCategoryLabel, lookChangeLabel, notOpenToLabel, yearMonthLabel } from './profile-words';
+import { PhotoGrid, TagList } from './ProfileBlocks';
+import {
+  brandCategoryLabel,
+  designValueLabel,
+  designValuesLabel,
+  lookChangeLabel,
+  notOpenToLabel,
+  yearMonthLabel,
+} from './profile-words';
 
 // =============================================================================
 // Commercial tab, in the design's panels, with what the API has:
 //   Natural digitals  the natural photos, three across;
+//   Commercial skills the commercial specializations as tags, then
+//                     Experience, On-camera speaking, Preferred industries
+//                     and what they make as a content creator (B9);
 //   Commercial details  brands in the last 12 months (category · month, the
 //                       brand only where the payload has it), the look
 //                       changes accepted and what they are not open to;
 //   Measurements      the filled cells.
-// Commercial skills, experience and industries are not in the API yet.
 // =============================================================================
 
 const BRAND_SEPARATOR = ' · ';
@@ -53,6 +63,50 @@ export function CommercialTab({ input, sections, onOpenPhoto }: Props) {
             />
           </Section>
         );
+      case ProfileSections.CommercialSkills: {
+        const skills = commercialSkills(input);
+        return (
+          <ListGroup key={section} title={t('profileFields.rows.commercialSkills')}>
+            {skills.specializations.length > 0 ? (
+              <View key="tags" style={{ paddingHorizontal: space[3] + 2, paddingTop: space[2], paddingBottom: space[4] }}>
+                <TagList labels={skills.specializations.map((value) => designValueLabel(t, 'specialization', value))} />
+              </View>
+            ) : null}
+            {skills.experience !== null ? (
+              <ListRow
+                key="experience"
+                kind="fact"
+                title={t('profileFields.rows.experience')}
+                value={designValueLabel(t, 'experienceLevel', skills.experience)}
+              />
+            ) : null}
+            {skills.onCameraSpeaking !== null ? (
+              <ListRow
+                key="onCamera"
+                kind="fact"
+                title={t('profileFields.rows.onCameraSpeaking')}
+                value={skills.onCameraSpeaking ? t('profile.book.yes') : t('profile.book.no')}
+              />
+            ) : null}
+            {skills.industries.length > 0 ? (
+              <ListRow
+                key="industries"
+                kind="fact"
+                title={t('profileFields.rows.industries')}
+                value={designValuesLabel(t, 'industry', skills.industries, lang)}
+              />
+            ) : null}
+            {skills.contentTypes.length > 0 ? (
+              <ListRow
+                key="contentTypes"
+                kind="fact"
+                title={t('profileFields.rows.contentCreator')}
+                value={designValuesLabel(t, 'contentType', skills.contentTypes, lang)}
+              />
+            ) : null}
+          </ListGroup>
+        );
+      }
       case ProfileSections.CommercialDetails: {
         const brands = recentBrandRows(input);
         const lookChanges = input.lookChanges.map((value) => lookChangeLabel(t, value, lang));
