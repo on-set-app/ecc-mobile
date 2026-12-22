@@ -5,8 +5,10 @@ import {
   introPagePosition,
   introSlideIndexAt,
   introVisualOrder,
+  isCompactWelcome,
   isLastIntroSlide,
   nextIntroSlideIndex,
+  welcomePrimaryAction,
 } from './intro-slides';
 
 const { LTR, RTL } = LAYOUT_DIRECTIONS;
@@ -119,5 +121,36 @@ describe('stepping', () => {
   it('knows the last slide, where Get Started lives', () => {
     expect(isLastIntroSlide(0, COUNT)).toBe(false);
     expect(isLastIntroSlide(2, COUNT)).toBe(true);
+  });
+});
+
+describe('the panel', () => {
+  it('pages on with Continue, and Get started ends the slides', () => {
+    expect([0, 1, 2].map((i) => welcomePrimaryAction(i, COUNT))).toEqual(['next', 'next', 'getStarted']);
+  });
+
+  it('takes the smaller title below the 690 pt breakpoint only', () => {
+    expect(isCompactWelcome(667, 690)).toBe(true);
+    expect(isCompactWelcome(690, 690)).toBe(false);
+    expect(isCompactWelcome(844, 690)).toBe(false);
+  });
+});
+
+describe('Continue through the slides, in both directions', () => {
+  it.each([LTR, RTL])('%s: each Continue shows the next slide on its own page', (direction) => {
+    let index = 0;
+    const seen: number[] = [index];
+    while (welcomePrimaryAction(index, COUNT) === 'next') {
+      index = nextIntroSlideIndex(index, COUNT);
+      const offset = introPageOffset(index, COUNT, direction, WIDTH);
+      expect(introSlideIndexAt(offset, WIDTH, COUNT, direction)).toBe(index);
+      seen.push(index);
+    }
+    expect(seen).toEqual([0, 1, 2]);
+  });
+
+  it('in Arabic slide 1 is the rightmost page, so a swipe to the right brings slide 2', () => {
+    expect(introPageOffset(0, COUNT, RTL, WIDTH)).toBe(2 * WIDTH);
+    expect(introPageOffset(1, COUNT, RTL, WIDTH)).toBeLessThan(introPageOffset(0, COUNT, RTL, WIDTH));
   });
 });
