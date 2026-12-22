@@ -2,7 +2,15 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
-import { Button, EnterView, ScreenHeader, Stack, Text, type ScreenHeaderProps } from '@/src/design/components';
+import {
+  Button,
+  EnterView,
+  KeyboardAvoider,
+  ScreenHeader,
+  Stack,
+  Text,
+  type ScreenHeaderProps,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 
@@ -16,6 +24,9 @@ import { space } from '@/src/design/tokens';
 // BottomBar (which pads the home indicator itself) or a FloatingActionBar
 // (whose content padding includes it) passes it as `bottomBar`, so the frame
 // leaves the bottom edge to it.
+//
+// The page is the keyboard rule's KeyboardAvoider (DESIGN.md, Keyboard): a
+// form body uses KeyboardScrollView, and the BottomBar rides on the keyboard.
 // =============================================================================
 
 const EDGES_WITH_BAR: readonly Edge[] = ['top', 'left', 'right'];
@@ -50,20 +61,22 @@ export function ProjectPage({
   const theme = useTheme();
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }} edges={bottomBar ? EDGES_WITH_BAR : EDGES_ALONE}>
-        <EnterView style={{ flex: 1 }}>
-          <ScreenHeader
-            title={title}
-            onBack={onBack}
-            backKind={backKind}
-            actions={actions}
-            titleMenu={titleMenu}
-            style={{ paddingHorizontal: space[4], paddingTop: space[2] }}
-          />
-          <View style={{ flex: 1 }}>{children}</View>
-        </EnterView>
-      </SafeAreaView>
-      {bottomBar}
+      <KeyboardAvoider>
+        <SafeAreaView style={{ flex: 1 }} edges={bottomBar ? EDGES_WITH_BAR : EDGES_ALONE}>
+          <EnterView style={{ flex: 1 }}>
+            <ScreenHeader
+              title={title}
+              onBack={onBack}
+              backKind={backKind}
+              actions={actions}
+              titleMenu={titleMenu}
+              style={{ paddingHorizontal: space[4], paddingTop: space[2] }}
+            />
+            <View style={{ flex: 1 }}>{children}</View>
+          </EnterView>
+        </SafeAreaView>
+        {bottomBar}
+      </KeyboardAvoider>
       {overlays}
     </View>
   );

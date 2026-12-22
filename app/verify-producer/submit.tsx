@@ -4,8 +4,6 @@ import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   View,
 } from 'react-native';
@@ -14,6 +12,8 @@ import {
   Button,
   FieldError,
   FormMessage,
+  KeyboardAvoider,
+  KeyboardScrollView,
   ListGroup,
   ListRow,
   OptionRow,
@@ -301,8 +301,8 @@ function SubmitFormBody({ form, onPending }: { form: SubmitForm; onPending: () =
       : t(`${isVerificationTalentKind(k) ? 'verifyIdentity' : 'verifyProducer'}.kinds.${k}.subtitle`);
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView
+    <KeyboardAvoider>
+      <KeyboardScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ paddingHorizontal: space[4], paddingTop: space[4], paddingBottom: space[8] }}
         keyboardShouldPersistTaps="handled"
@@ -378,8 +378,8 @@ function SubmitFormBody({ form, onPending }: { form: SubmitForm; onPending: () =
             </Text>
           </Stack>
         </Stack>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </KeyboardScrollView>
+    </KeyboardAvoider>
   );
 }
 

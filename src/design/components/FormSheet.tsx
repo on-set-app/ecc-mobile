@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formSheetVerbState } from '../sheet-action';
 import { useTheme } from '../theme';
 import { space } from '../tokens';
 import { HeaderTextButton } from './HeaderTextButton';
-import { KeyboardAvoider, useSheetBottomPadding } from './KeyboardAvoider';
+import { KeyboardAvoider, KeyboardScrollView, useSheetBottomPadding } from './KeyboardAvoider';
 import { SheetBar } from './SheetBar';
 import { SheetPanel } from './SheetPanel';
 import { Stack } from './Stack';
@@ -175,8 +175,7 @@ export function FormSheet({
               </View>
             ) : null}
 
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
+            <KeyboardScrollView
               contentContainerStyle={{
                 paddingHorizontal: space[4],
                 paddingTop: space[2],
@@ -184,7 +183,7 @@ export function FormSheet({
               }}
             >
               <Stack gap={gap}>{children}</Stack>
-            </ScrollView>
+            </KeyboardScrollView>
 
             {footer ? (
               <View style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: bottomPadding }}>

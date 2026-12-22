@@ -5,9 +5,6 @@ import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   Share,
   View,
 } from 'react-native';
@@ -16,6 +13,8 @@ import {
   Button,
   EmptyState,
   Input,
+  KeyboardAvoider,
+  KeyboardScrollView,
   ListGroup,
   ListRow,
   Segment,
@@ -306,11 +305,8 @@ function NewClientLinkSheet() {
       ) : roles.length === 0 ? (
         <EmptyState message={t('clientLinks.new.noShortlist')} style={EMPTY_STYLE} />
       ) : (
-        <KeyboardAvoidingView
-          style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <ScrollView
+        <KeyboardAvoider>
+          <KeyboardScrollView
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{
               paddingHorizontal: space[4],
@@ -427,8 +423,8 @@ function NewClientLinkSheet() {
                 {t('clientLinks.new.footnote')}
               </Text>
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
+          </KeyboardScrollView>
+        </KeyboardAvoider>
       )}
     </View>
   );

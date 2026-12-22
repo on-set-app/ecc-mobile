@@ -129,17 +129,14 @@ again).
 | Case | Where | Trigger |
 | --- | --- | --- |
 | Tab select | `components/ui/tab-bar-icon.tsx` | the tab navigator's focused route becomes this tab (active layer only) |
-| Tile select | `app/funnel/cats.tsx` (category tile icon) | press selects the tile |
-| Tile select | `src/components/AccountTypeCard.tsx` (role glyph) | press selects the card |
 | Tile select | `src/components/ConsentCheckbox.tsx` (box) | press ticks the box |
 | Tile select | `src/design/components/ChecklistField.tsx` (box; dialects and every other checklist) | press ticks the row |
-| Tile select | `src/design/components/OptionRow.tsx` (radio; producer onboarding choices) | press selects the row |
-| Tile select | `src/screens/funnel/SkillsAccordion.tsx`, `src/screens/projects/RoleSkillPicker.tsx` (box) | press picks the skill |
+| Tile select | `src/design/components/OptionRow.tsx` (radio; Edit profile's choices) | press selects the row |
+| Tile select | `src/screens/funnel/SkillsAccordion.tsx` (Edit profile), `src/screens/projects/RoleSkillPicker.tsx` (box) | press picks the skill |
 | Tile select | `src/screens/client-links/PersonPickRow.tsx` (circle) | press or VoiceOver activate ticks the person |
 | Tile select | `src/screens/search/RoleTile.tsx` `BookmarkButton` (bookmark, outline → filled) | press saves the role (the role page saves from the floating action bar instead) |
 | Success | `src/screens/verification/VerificationStateIcon.tsx` with `playOnSuccess` (verification status page: summary and rows) | state changes into in review (just submitted) or approved |
-| Success | `src/screens/detail/SuccessScreen.tsx` `SuccessMark` (application sent, offer accepted, project sent for review) | the screen opens (it only opens after the action) |
-| Success | `app/plan/updated.tsx` page art (`PageIllustration entrance`), until that screen goes | the screen opens |
+| Success | `src/screens/detail/SuccessScreen.tsx` `SuccessMark` (application sent, offer accepted, project sent for review, account ready at the end of the talent and producer setup) | the screen opens (it only opens after the action) |
 
 Not animated, on purpose: toasts (they already have their own entrance and no icon), rows whose
 check only appears on the picked row in a picker sheet (the sheet usually closes on pick, and a

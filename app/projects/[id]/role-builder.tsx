@@ -3,9 +3,6 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   View,
   type ScrollViewInstance,
 } from 'react-native';
@@ -14,6 +11,8 @@ import {
   Chip,
   FormMessage,
   Input,
+  KeyboardAvoider,
+  KeyboardScrollView,
   ListGroup,
   ListRow,
   Section,
@@ -41,7 +40,6 @@ import {
   roleCreateBody,
   roleIsForMinors,
   roleSaveFailureToFormErrors,
-  roleSaveNeedsVerification,
   roleUpdateBody,
   roleViewToForm,
   type RoleFormState,
@@ -59,6 +57,7 @@ import {
   ROLE_ADD_REFUSED_COPY,
 } from '@/src/lib/role-add-window';
 import { safeBack } from '@/src/lib/safe-back';
+import { verificationGateRoute } from '@/src/lib/verification-gate';
 import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import {
   RoleSkillPicker,
@@ -385,7 +384,9 @@ function RoleBuilderScreen() {
       }
       // Round 4 (F): a refusal about a field goes under it; anything else,
       // a failed request included, is the form message under Add.
-      setOfferVerify(roleSaveNeedsVerification(refusal, forMinors));
+      // A verification gate (for a role for minors, or any other) offers
+      // the way to verification under the message, never a bare refusal.
+      setOfferVerify(verificationGateRoute(refusal) !== null);
       formErrors.showServerErrors(roleSaveFailureToFormErrors(refusal, t, isEdit, forMinors));
     } finally {
       setSubmitting(false);
@@ -443,11 +444,8 @@ function RoleBuilderScreen() {
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       {header}
 
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView
+      <KeyboardAvoider>
+        <KeyboardScrollView
           ref={scrollRef}
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{
@@ -691,8 +689,8 @@ function RoleBuilderScreen() {
               />
             ) : null}
           </Section>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardScrollView>
+      </KeyboardAvoider>
 
       {/* Keyed on the slot so reopening always stages from the committed
           list — a Modal that keeps its state would hand the producer back

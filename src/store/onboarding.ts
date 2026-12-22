@@ -8,9 +8,10 @@ import {
   type TalentBasicsDraft,
   type TalentOnboardingProgress,
 } from '../lib/onboarding-progress';
+import { TALENT_SETUP_STEPS } from '../lib/setup-flow';
 
 // =============================================================================
-// Talent onboarding store (T-05).
+// Talent setup store (T-05): the step and the Basics draft.
 // -----------------------------------------------------------------------------
 // Shaped like `session.ts` rather than read with an effect, because
 // `app/index.tsx` decides where to send the user during render and cannot
@@ -27,8 +28,8 @@ function queueWrite(write: () => Promise<unknown>): void {
   pendingWrite = pendingWrite.then(write).then(() => undefined, () => undefined);
 }
 
-/** The wizard's step list length — see app/talent-onboarding.tsx. */
-export const TALENT_ONBOARDING_STEPS = 3;
+/** The setup's step list length (src/lib/setup-flow.ts). */
+const TALENT_ONBOARDING_STEPS = TALENT_SETUP_STEPS.length;
 
 let state: TalentOnboardingProgress | null = null;
 let hydrated = false;

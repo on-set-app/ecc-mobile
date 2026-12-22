@@ -37,6 +37,7 @@ export {
   type FloatingActionSecondary,
 } from './FloatingActionBar';
 export { FieldError, FieldFootnote, FormMessage } from './FormErrors';
+export { FormCard, FormCardInput } from './FormCard';
 export { FormSheet, SheetSectionLabel, type FormSheetProps, type FormSheetVerb } from './FormSheet';
 export { HeaderTextButton } from './HeaderTextButton';
 export { Hero, type HeroProps } from './Hero';
@@ -55,6 +56,8 @@ export { MediaPanel } from './MediaPanel';
 export { NativeHeader, type HeaderAction } from './NativeHeader';
 export {
   KeyboardAvoider,
+  KeyboardScrollView,
+  type KeyboardScrollViewProps,
   useKeyboardVisible,
   useSheetBottomPadding,
 } from './KeyboardAvoider';
@@ -94,8 +97,8 @@ export {
   type SkillProficiencyLevel,
 } from './SkillProficiencyChip';
 export { StatusBarBackdrop } from './StatusBarBackdrop';
-export { Stack } from './Stack';
 export { SuccessMark } from './SuccessMark';
+export { Stack } from './Stack';
 export { Surface } from './Surface';
 export { TabBar, type TabBarItem } from './TabBar';
 export { Tag, type TagProps, type TagSize, type TagTone } from './Tag';

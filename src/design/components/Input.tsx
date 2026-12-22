@@ -1,4 +1,4 @@
-import { forwardRef, useState, type ReactNode } from 'react';
+import { forwardRef, useState, type ReactNode, type Ref } from 'react';
 import {
   Platform,
   Text as RNText,
@@ -6,17 +6,18 @@ import {
   type TextInputInstance,
   type TextInputProps,
   View,
+  type HostInstance,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { inputTextAlign } from '../../i18n/direction';
+import { FIELD_MIN_HEIGHT, INPUT_MAX_FONT_SCALE, ROW_VALUE_MIN_HEIGHT, inputTextLayout } from '../input-text';
 import { useLayoutDirection } from '../../i18n/layout-direction-context';
 import { fontFamilyFor, radius, space, typography } from '../tokens';
 import { useTheme } from '../theme';
 import { FieldFootnote } from './FormErrors';
 import { Text } from './Text';
 
-const FIELD_MIN_HEIGHT = 50;
 const MULTILINE_MIN_HEIGHT = 72;
 
 interface Props extends TextInputProps {
@@ -40,6 +41,15 @@ interface Props extends TextInputProps {
    * field's Show / Hide). It brings its own 44 pt hit area.
    */
   trailing?: ReactNode;
+  /**
+   * 'box' (default): the outlined field. 'row': a row of a form card
+   * (FormCard / FormCardInput): no outline or fill, a small label that
+   * turns `danger` on error and `primary` while focused. The label is then
+   * hidden from screen readers; give the text box `accessibilityLabel`.
+   */
+  appearance?: 'box' | 'row';
+  /** useFormErrors' `errorRef(field)`, for screen-reader focus on the message. */
+  errorRef?: Ref<HostInstance>;
 }
 
 export const Input = forwardRef<TextInputInstance, Props>(function Input(
@@ -51,6 +61,8 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
     prefixVariant = 'label',
     disabled,
     trailing,
+    appearance = 'box',
+    errorRef,
     style,
     onFocus,
     onBlur,
@@ -67,6 +79,12 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
   // centred), so a caller's taller input overflowed it and the placeholder
   // spilled above the border. Multiline grows the box and top-aligns text.
   const multiline = rest.multiline === true;
+  const locale = i18n.language === 'en' ? 'en' : 'ar';
+  // Single line: no line height (it pushes iOS text off centre); the input
+  // fills the box and the platform centres it. Multiline: the language's
+  // line height, text from the top (src/design/input-text.ts).
+  const textLayout = inputTextLayout(multiline, locale);
+  const row = appearance === 'row';
 
   // ON-SET 2: the outline identifies the control (borderControl, 1.5 pt,
   // 3:1 on every ground). Focus and error thicken it to 2 pt.
@@ -74,41 +92,56 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
   const borderWidth = focused || error ? 2 : 1.5;
 
   return (
-    <View style={{ gap: 6 }}>
-      {label ? (
+    <View style={{ gap: row ? 2 : 6 }}>
+      {label && row ? (
+        <Text
+          variant="footnote"
+          weight={focused || error ? '600' : undefined}
+          tone={error ? 'danger' : focused ? 'primary' : 'secondary'}
+          // The text box carries the label; read once.
+          aria-hidden
+        >
+          {label}
+        </Text>
+      ) : label ? (
         <Text variant="subhead" tone="secondary">
           {label}
         </Text>
       ) : null}
       <View
-        style={{
-          flexDirection: 'row',
-          alignItems: multiline ? 'stretch' : 'center',
-          borderRadius: radius.md,
-          borderColor,
-          borderWidth,
-          // Keep the text in place when the border thickens on focus.
-          paddingHorizontal: space[4] - (borderWidth - 1.5),
-          paddingVertical: multiline ? space[3] : 0,
-          minHeight: FIELD_MIN_HEIGHT,
-          backgroundColor: theme.surface,
-          ...(disabled ? { backgroundColor: theme.chip, borderColor: theme.border } : null),
-        }}
+        style={
+          row
+            ? // The card draws the field; the row only lays out the value and its control.
+              { flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: ROW_VALUE_MIN_HEIGHT }
+            : {
+                flexDirection: 'row',
+                alignItems: multiline ? 'stretch' : 'center',
+                borderRadius: radius.md,
+                borderColor,
+                borderWidth,
+                // Keep the text in place when the border thickens on focus.
+                paddingHorizontal: space[4] - (borderWidth - 1.5),
+                paddingVertical: multiline ? space[3] : 0,
+                minHeight: FIELD_MIN_HEIGHT,
+                backgroundColor: theme.surface,
+                ...(disabled ? { backgroundColor: theme.chip, borderColor: theme.border } : null),
+              }
+        }
       >
         {prefix ? (
           // Render prefix as a raw RNText (not the design Text variant) so we
-          // can set fontSize/fontWeight/lineHeight/paddingVertical to EXACTLY
-          // match the TextInput. Variant inheritance was making the prefix
-          // sit on a slightly different baseline + a different effective
-          // weight than the user-typed digits, which read as a noticeable
-          // misalignment on real devices.
+          // can set fontSize/fontWeight/paddingVertical to EXACTLY match the
+          // TextInput. Variant inheritance was making the prefix sit on a
+          // slightly different baseline + a different effective weight than
+          // the user-typed digits, which read as a noticeable misalignment
+          // on real devices. Like the single-line input it has no line
+          // height of its own: both are the font's line, centred in the row.
           <RNText
-            maxFontSizeMultiplier={1.6}
+            maxFontSizeMultiplier={INPUT_MAX_FONT_SCALE}
             style={{
               marginEnd: prefixVariant === 'inline-content' ? space[1] : space[2],
-              fontFamily: fontFamilyFor(i18n.language === 'en' ? 'en' : 'ar'),
+              fontFamily: fontFamilyFor(locale),
               fontSize: typography.scale.callout.size,
-              lineHeight: typography.scale.callout.lineHeight,
               color:
                 prefixVariant === 'inline-content'
                   ? theme.text.primary
@@ -140,14 +173,13 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
             onBlur?.(e);
           }}
           placeholderTextColor={theme.text.tertiary}
-          maxFontSizeMultiplier={1.6}
-          textAlignVertical={multiline ? 'top' : rest.textAlignVertical}
+          maxFontSizeMultiplier={INPUT_MAX_FONT_SCALE}
           style={[
             {
               flex: 1,
-              fontFamily: fontFamilyFor(i18n.language === 'en' ? 'en' : 'ar'),
+              ...textLayout,
+              fontFamily: fontFamilyFor(locale),
               fontSize: typography.scale.callout.size,
-              lineHeight: typography.scale.callout.lineHeight,
               color: theme.text.primary,
               // A TextInput aligns physically, and unset it follows the
               // device language on iOS — pin it to the app's start side.
@@ -164,7 +196,7 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
         />
         {trailing}
       </View>
-      <FieldFootnote error={error} helper={helper} />
+      <FieldFootnote error={error} helper={helper} errorRef={errorRef} />
     </View>
   );
 });

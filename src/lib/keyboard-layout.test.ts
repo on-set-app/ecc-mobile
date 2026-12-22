@@ -1,5 +1,6 @@
 import {
-  keyboardOffsetFromWindowTop,
+  FIELD_REVEAL_MARGIN,
+  revealScrollOffset,
   sheetBottomPadding,
   SHEET_MIN_BOTTOM_GAP,
 } from './keyboard-layout';
@@ -22,14 +23,39 @@ describe('sheetBottomPadding', () => {
   });
 });
 
-describe('keyboardOffsetFromWindowTop', () => {
-  it('passes a measured window y through, rounded', () => {
-    expect(keyboardOffsetFromWindowTop(119.6)).toBe(120);
+describe('revealScrollOffset', () => {
+  // A form scrolled to the top whose visible area shrank to 400 above the
+  // keyboard (or the bar riding on it).
+  const base = { scrollY: 0, viewportHeight: 400, margin: FIELD_REVEAL_MARGIN };
+
+  it('leaves a field that is already in view alone', () => {
+    expect(revealScrollOffset({ ...base, fieldTop: 100, fieldHeight: 50 })).toBeNull();
   });
 
-  it('clamps missing, negative and non-finite measurements to 0', () => {
-    expect(keyboardOffsetFromWindowTop(undefined)).toBe(0);
-    expect(keyboardOffsetFromWindowTop(-5)).toBe(0);
-    expect(keyboardOffsetFromWindowTop(Number.NaN)).toBe(0);
+  it('lifts a field under the keyboard to sit the margin above it', () => {
+    // Bottom 650 → 650 + 24 − 400.
+    expect(revealScrollOffset({ ...base, fieldTop: 600, fieldHeight: 50 })).toBe(274);
+  });
+
+  it('treats a field inside the margin as hidden', () => {
+    // Bottom 390 is in view but closer than 24 to the keyboard.
+    expect(revealScrollOffset({ ...base, fieldTop: 340, fieldHeight: 50 })).toBe(14);
+  });
+
+  it('brings a field scrolled off the top back down to the margin', () => {
+    expect(revealScrollOffset({ ...base, scrollY: 500, fieldTop: 200, fieldHeight: 50 })).toBe(176);
+  });
+
+  it('never returns a negative offset', () => {
+    expect(revealScrollOffset({ ...base, scrollY: 50, fieldTop: 10, fieldHeight: 50 })).toBe(0);
+  });
+
+  it('shows the bottom of a field taller than the viewport, where the caret is', () => {
+    expect(revealScrollOffset({ ...base, fieldTop: 100, fieldHeight: 600 })).toBe(324);
+  });
+
+  it('does nothing before the scroll view is measured or on bad numbers', () => {
+    expect(revealScrollOffset({ ...base, viewportHeight: 0, fieldTop: 600, fieldHeight: 50 })).toBeNull();
+    expect(revealScrollOffset({ ...base, fieldTop: Number.NaN, fieldHeight: 50 })).toBeNull();
   });
 });

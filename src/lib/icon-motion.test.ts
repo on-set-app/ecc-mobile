@@ -7,7 +7,6 @@ import {
   iconSelectMotion,
   iconTriggerMotion,
   IconMotions,
-  entrancePlaysOnMount,
   isTabSelected,
   nextSelectTrigger,
   type IconEffect,
@@ -381,19 +380,5 @@ describe('effect × glyph coverage', () => {
         }
       }
     }
-  });
-});
-
-describe('entrancePlaysOnMount', () => {
-  it('plays the first time the art is shown', () => {
-    expect(entrancePlaysOnMount({ entrance: true, shownBefore: false })).toBe(true);
-  });
-
-  it('does not replay when the art remounts (rotate, text size, error view and back)', () => {
-    expect(entrancePlaysOnMount({ entrance: true, shownBefore: true })).toBe(false);
-  });
-
-  it('never plays when the case has no entrance', () => {
-    expect(entrancePlaysOnMount({ entrance: false, shownBefore: false })).toBe(false);
   });
 });

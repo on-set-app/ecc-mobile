@@ -31,7 +31,7 @@ import { oneTimeCodeIssueKey } from './one-time-code';
 export const EMAIL_PASSWORD_FIELDS = ['email', 'password'] as const;
 export type EmailPasswordField = (typeof EMAIL_PASSWORD_FIELDS)[number];
 
-/** Create account, top to bottom (the ticks are checked apart: signUpTicksIssueKey). */
+/** Create account's card, top to bottom (the consent tick is checked apart: signUpConsentIssueKey). */
 export const SIGN_UP_FIELDS = ['fullName', 'email', 'password'] as const;
 export type SignUpField = (typeof SIGN_UP_FIELDS)[number];
 
@@ -50,7 +50,7 @@ export const AUTH_FORM_ERROR_KEYS = {
   emailInUse: 'auth.form.errors.emailInUse',
   weakPassword: 'auth.form.errors.weakPassword',
   invalidCredentials: 'auth.signIn.errors.invalidCredentials',
-  ticksRequired: 'auth.signUp.errors.ticks',
+  consentRequired: 'auth.signUp.errors.consent',
   resetCodeInvalid: 'auth.reset.errors.codeInvalid',
 } as const;
 
@@ -126,12 +126,12 @@ export function signUpFormIssues(input: { email: string; password: string }): Fi
 }
 
 /**
- * The two ticks on Create account, Terms and "I am 18 or older": both are
- * required: no account is made without them, for the email form and for
- * Apple / Google alike. Null once both are ticked.
+ * The one consent tick on Create account ("I'm 18 or older and I agree to
+ * the Terms and the Privacy Policy."): required, for the email form and for
+ * Apple / Google alike; no account is made without it. Null once ticked.
  */
-export function signUpTicksIssueKey(input: { terms: boolean; adult: boolean }): string | null {
-  return input.terms && input.adult ? null : AUTH_FORM_ERROR_KEYS.ticksRequired;
+export function signUpConsentIssueKey(agreed: boolean): string | null {
+  return agreed ? null : AUTH_FORM_ERROR_KEYS.consentRequired;
 }
 
 export function signInFormIssues(input: {
@@ -168,16 +168,14 @@ export function weakPasswordKey(error: unknown): string {
 }
 
 /**
- * POST /auth/password/signup refused. `offerSignIn`: the address has an
- * account; offer Sign in with it filled in. The sign-up carries no referral
- * code any more (B1: it goes with the account type), so no referral refusal
- * can come back here.
+ * POST /auth/password/signup refused. EMAIL_IN_USE is said under the email
+ * and nothing more: no button in the middle of the form. The sign-up
+ * carries no referral code any more (B1: it goes with the account type), so
+ * no referral refusal can come back here.
  */
-export function signUpErrorPlacement(
-  error: unknown,
-): AuthErrorPlacement<SignUpField> & { offerSignIn?: true } {
+export function signUpErrorPlacement(error: unknown): AuthErrorPlacement<SignUpField> {
   if (isAuthError(error, AUTH_ERROR_CODES.EmailInUse)) {
-    return { fields: { email: AUTH_FORM_ERROR_KEYS.emailInUse }, messageKey: null, offerSignIn: true };
+    return { fields: { email: AUTH_FORM_ERROR_KEYS.emailInUse }, messageKey: null };
   }
   if (isAuthError(error, AUTH_ERROR_CODES.WeakPassword)) {
     return { fields: { password: weakPasswordKey(error) }, messageKey: null };
