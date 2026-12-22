@@ -41,10 +41,16 @@ import {
 } from '@/src/lib/project-submit-check';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import { lookSummaryParts } from '@/src/lib/role-look';
-import { isDeletableDraft } from '@/src/lib/project-lifecycle';
+import {
+  archivedDraftAwaitsOwner,
+  mayDeleteDraft,
+  maySubmitProject,
+  submitInvalidTransitionKey,
+} from '@/src/lib/project-lifecycle';
+import { isProjectTeamRefusal, projectAllows } from '@/src/lib/project-team';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
-import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { CONSENT_TICKS_FOR, isConsentRefusal } from '@/src/lib/consent-ticks';
 import { ConsentTicks, useConsentTicks } from '@/src/screens/consents/ConsentTicks';
 import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
@@ -95,6 +101,13 @@ import { useProjectTypeDisplay } from '@/src/store/project-types';
 // "Before publishing" (the go-live note), and the bottom bar: the form
 // message, Submit, and "Edit details" under it. UI/UX step 7 adds its
 // consent tick to the bar, at the marked spot above Submit (contract B5).
+//
+// UX phase B6 (project team): Submit only for those whose permission allows
+// it, and on an archived draft only for the owner (an editor's submit there
+// answers 403 PROJECT_PERMISSION_DENIED; the bar says the owner publishes
+// it instead). Edit details only with PROJECT_EDIT. A team refusal (403) is
+// said in the calm shared line and the project read again; a 409 wrong state
+// is re-read and said as "already submitted" or "changed meanwhile".
 // =============================================================================
 
 type Load =
@@ -148,7 +161,7 @@ function ReviewScreen() {
     isEditing: false,
     enabled: loaded !== null,
     deletableProjectId:
-      loaded && loaded.status === 'DRAFT' && isDeletableDraft(loaded) ? loaded.id : null,
+      loaded && loaded.status === 'DRAFT' && mayDeleteDraft(loaded) ? loaded.id : null,
   });
 
   const refresh = useCallback(async () => {
@@ -193,7 +206,7 @@ function ReviewScreen() {
 
   const onSubmit = useCallback(async () => {
     if (!id || submitting || !castingTick.complete) return;
-    if (load.status !== 'ready') return;
+    if (load.status !== 'ready' || !maySubmitProject(load.project)) return;
     setFormMessage(null);
     // The server would refuse these; say so without the round trip. Every
     // blocker is already said on its row (round 4, G/F): bring the first
@@ -255,8 +268,26 @@ function ReviewScreen() {
             ],
           });
         } else if (err.code === PROJECT_ERROR_CODES.InvalidTransition) {
-          setFormMessage(t('projects.review.errors.alreadySubmitted'));
-          AccessibilityInfo.announceForAccessibility(t('projects.review.errors.alreadySubmitted'));
+          // Re-read: it went out already (another device), or it is still
+          // a draft that changed under the request (B6: the owner archived
+          // it while an editor's submit was in flight). The screen then
+          // shows it as it is (no Submit for an editor on an archived draft).
+          const now = await getProject(id).catch(() => null);
+          if (now) setLoad({ status: 'ready', project: now });
+          const message = t(submitInvalidTransitionKey(now));
+          setFormMessage(message);
+          AccessibilityInfo.announceForAccessibility(message);
+        } else if (isProjectTeamRefusal(err)) {
+          // B6: the caller's standing changed (their permission, or the
+          // owner's account on hold): the calm line, then a re-read so the
+          // bar offers only what is left.
+          const message = apiErrorCopy(err, t, {
+            fallbackKey: 'projects.review.errors.submit',
+            audience: API_ERROR_AUDIENCES.PRODUCER,
+          });
+          setFormMessage(message);
+          AccessibilityInfo.announceForAccessibility(message);
+          void refresh();
         } else if (isConsentRefusal(err)) {
           // Said above Submit, next to the tick it is about.
           const message = apiErrorCopy(err, t, { fallbackKey: 'projects.review.errors.submit' });
@@ -328,6 +359,14 @@ function ReviewScreen() {
   // brings the missing part into view and says what it is. It waits only
   // for the casting tick above it (contract B5).
   const canSubmit = !submitting && castingTick.complete;
+  // UX phase B6: Submit for those whose permission allows it; only the owner
+  // publishes an archived draft again (an editor there is told so). Edit
+  // details for those who may edit.
+  const maySubmit = maySubmitProject(project);
+  const mayEdit = projectAllows(project, 'PROJECT_EDIT');
+  const noSubmitLine = maySubmit
+    ? null
+    : t(archivedDraftAwaitsOwner(project) ? 'projects.detail.archivedBodyTeam' : 'projects.review.teamCannotSubmit');
   // Back to the step already in the stack (popping Roles and Review), so
   // Save & continue walks forward again instead of stacking a second copy.
   // Opened from the project page, there is none: it replaces this step.
@@ -344,28 +383,38 @@ function ReviewScreen() {
         // The step's one committing action, in the bottom bar.
         <BottomBar style={{ gap: space[2] }}>
           <FormMessage message={formMessage} />
-          {/* UI/UX step 7: the stored casting tick (contract B5), above Submit. */}
-          <ConsentTicks ticks={castingTick} disabled={submitting} />
-          <Button
-            label={submitting ? t('projects.review.submitting') : t('projects.review.submitCta')}
-            variant="primary"
-            size="lg"
-            fullWidth
-            loading={submitting}
-            disabled={!canSubmit}
-            accessibilityHint={castingTick.complete ? undefined : t('consents.tickToContinue')}
-            onPress={onSubmit}
-          />
-          <Button
-            label={t('projects.review.editDetails')}
-            variant="ghost"
-            size="md"
-            fullWidth
-            disabled={submitting}
-            onPress={() =>
-              router.push({ pathname: '/projects/new', params: { id: project.id } } as never)
-            }
-          />
+          {maySubmit ? (
+            <>
+              {/* UI/UX step 7: the stored casting tick (contract B5), above Submit. */}
+              <ConsentTicks ticks={castingTick} disabled={submitting} />
+              <Button
+                label={submitting ? t('projects.review.submitting') : t('projects.review.submitCta')}
+                variant="primary"
+                size="lg"
+                fullWidth
+                loading={submitting}
+                disabled={!canSubmit}
+                accessibilityHint={castingTick.complete ? undefined : t('consents.tickToContinue')}
+                onPress={onSubmit}
+              />
+            </>
+          ) : (
+            <Text variant="callout" tone="secondary" align="center">
+              {noSubmitLine}
+            </Text>
+          )}
+          {mayEdit ? (
+            <Button
+              label={t('projects.review.editDetails')}
+              variant="ghost"
+              size="md"
+              fullWidth
+              disabled={submitting}
+              onPress={() =>
+                router.push({ pathname: '/projects/new', params: { id: project.id } } as never)
+              }
+            />
+          ) : null}
         </BottomBar>
       }
     >

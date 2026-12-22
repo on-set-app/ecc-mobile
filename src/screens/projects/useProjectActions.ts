@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useConfirmSheet, useToast } from '@/src/design/components';
 import { ApiError } from '@/src/lib/api';
-import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolate } from '@/src/lib/bidi';
 import { listProducerBookings } from '@/src/lib/booking-client';
 import {
@@ -16,6 +16,7 @@ import { archiveProject, closeProject, deleteProject, getProject } from '@/src/l
 import { invalidTransitionMoved, lifecycleRefusal } from '@/src/lib/project-lifecycle';
 import type { ProjectSegment } from '@/src/lib/project-segments';
 import { deleteDraftErrorKey } from '@/src/lib/project-submit-check';
+import { isProjectTeamRefusal } from '@/src/lib/project-team';
 import type { ProjectView } from '@/src/shared/dto/project';
 
 // =============================================================================
@@ -28,8 +29,10 @@ import type { ProjectView } from '@/src/shared/dto/project';
 // A state the server will not move from (409 PROJECT_INVALID_TRANSITION) is
 // re-read: if the project moved meanwhile the toast says so, and if it is
 // where it was, that it cannot be finished or archived yet; then a refresh.
-// A 404 (gone, or a server without the route) is localized copy. Done, the
-// producer lands on the Projects shelf the project moved to.
+// A 404 (gone, or a server without the route) is localized copy. A team
+// refusal (403, UX phase B6: Archive, Finish and Delete are the owner's) is
+// the shared calm line and a re-read. Done, the producer lands on the
+// Projects shelf the project moved to.
 // =============================================================================
 
 /** One page of live bookings is enough to name the blockers (server max 50). */
@@ -97,6 +100,16 @@ export function useProjectActions({ onChanged }: { onChanged: () => Promise<void
                   toast.showSuccess(t('projects.detail.deleteDraft.done'));
                   toShelf('drafts');
                 } catch (err) {
+                  if (isProjectTeamRefusal(err)) {
+                    // B6: the caller's standing changed: the calm line, then
+                    // a re-read so the screen offers only what is left.
+                    toast.showError(
+                      apiErrorCopy(err, t, { fallbackKey: 'common.errorGeneric', audience: API_ERROR_AUDIENCES.PRODUCER }),
+                    );
+                    setBusy(false);
+                    await onChanged();
+                    return;
+                  }
                   // Went live between load and tap, or was ever published /
                   // holds applications: each says Finish instead.
                   toast.showError(t(deleteDraftErrorKey(err instanceof ApiError ? err : null)));
@@ -109,7 +122,7 @@ export function useProjectActions({ onChanged }: { onChanged: () => Promise<void
         cancelLabel: t('common.cancel'),
       });
     },
-    [confirmSheet, t, toShelf, toast],
+    [confirmSheet, onChanged, t, toShelf, toast],
   );
 
   // Name the bookings in the way: a bare "couldn't finish" would leave the
@@ -194,10 +207,20 @@ export function useProjectActions({ onChanged }: { onChanged: () => Promise<void
                     ),
                   );
                   await onChanged();
+                } else if (refusal.kind === 'team') {
+                  // B6: Archive and Finish are the owner's; a stale screen
+                  // (the owner changed this member's permission, or their
+                  // account is on hold) hears the calm line and re-reads.
+                  toast.showError(
+                    apiErrorCopy(err, t, { fallbackKey: 'common.errorGeneric', audience: API_ERROR_AUDIENCES.PRODUCER }),
+                  );
+                  await onChanged();
                 } else if (refusal.kind === 'not-found') {
                   toast.showError(t('projects.lifecycle.notFound'));
                 } else {
-                  toast.showError(apiErrorCopy(err, t, { fallbackKey: 'common.errorGeneric' }));
+                  toast.showError(
+                    apiErrorCopy(err, t, { fallbackKey: 'common.errorGeneric', audience: API_ERROR_AUDIENCES.PRODUCER }),
+                  );
                 }
               } finally {
                 setBusy(false);

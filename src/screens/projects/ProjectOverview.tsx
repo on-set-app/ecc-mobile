@@ -30,7 +30,12 @@ import { listClientLinks } from '@/src/lib/client-link-client';
 import { projectRowSubtitle } from '@/src/lib/client-links';
 import { locationLabel } from '@/src/lib/location-labels';
 import { getProject, getProjectStats } from '@/src/lib/project-client';
-import { hasProjectSettings, isArchivedDraft, projectStatusKey } from '@/src/lib/project-lifecycle';
+import {
+  hasProjectSettings,
+  isArchivedDraft,
+  maySubmitProject,
+  projectStatusKey,
+} from '@/src/lib/project-lifecycle';
 import { projectAllows, projectPermissionOf } from '@/src/lib/project-team';
 import {
   hasProjectLocation,
@@ -74,8 +79,10 @@ import { useProjectTypeDisplay } from '@/src/store/project-types';
 // floating dock.
 //
 // UX phase B6 (project team): each action shows only where the caller's
-// permission allows it (src/lib/project-team.ts): edits and the dock need
-// PROJECT_EDIT / ROLE_EDIT, client links CLIENT_LINK_MANAGE.
+// permission allows it (src/lib/project-team.ts, project-lifecycle.ts):
+// edits need PROJECT_EDIT / ROLE_EDIT, Submit PROJECT_SUBMIT (and, on an
+// archived draft, the owner), client links CLIENT_LINK_MANAGE. Settings is
+// hidden when it has nothing for the caller (a reviewer or a viewer).
 // =============================================================================
 
 type Load =
@@ -192,6 +199,8 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
   const facts = [typeDisplay.label, dateRange, locationText].filter(Boolean).join(' · ');
   const archived = isArchivedDraft(project);
   const mayEdit = can('PROJECT_EDIT');
+  // B6 addendum: only the owner publishes an archived draft again.
+  const maySubmit = maySubmitProject(project);
 
   // One neutral status sentence per state; the tag above carries the word.
   const statusLine =
@@ -200,7 +209,7 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
       : project.status === 'PENDING_REVIEW'
         ? t('projects.detail.pendingReviewBody')
         : archived
-          ? t('projects.detail.archivedBody')
+          ? t(maySubmit ? 'projects.detail.archivedBody' : 'projects.detail.archivedBodyTeam')
           : null;
 
   // Production round 1: a role is editable from here wherever the builder
@@ -234,8 +243,9 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
   const showLinks = hasFunnel && can('CLIENT_LINK_MANAGE');
   const hasTeams = project.myPermission !== undefined;
   const roleStats = new Map<string, RoleStats>((stats?.roles ?? []).map((r) => [r.roleId, r]));
-  // The dock: for those who may edit (B6).
-  const hasDock = isDraft && mayEdit;
+  // The dock: the next missing step for those who may edit, then Submit for
+  // those who may submit (an editor on an archived draft gets no Submit).
+  const hasDock = isDraft && mayEdit && (!draftComplete || maySubmit);
   const onDraftContinue = () => {
     if (draftComplete) go('/projects/[id]/review');
     else if (!hasLogistics) go('/projects/[id]/logistics');

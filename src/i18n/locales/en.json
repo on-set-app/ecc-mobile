@@ -1907,6 +1907,7 @@
       },
       "title": "Project details",
       "archivedBody": "Archived: talent can't see it. Submit it for review to publish it again.",
+      "archivedBodyTeam": "Archived: talent can't see it. Only the project's owner can publish it again.",
       "briefLabel": "Project brief",
       "manage": "Manage project",
       "settingsSubtitle": "Edit, finish or archive"
@@ -1916,6 +1917,7 @@
       "subtitle": "Make sure everything looks right before sending to our moderators.",
       "submitCta": "Submit for review",
       "submitting": "Submitting…",
+      "teamCannotSubmit": "Your role on this project doesn't include submitting it for review.",
       "sectionIdentity": "Project",
       "sectionLogistics": "Dates & location",
       "sectionRoles": "Roles ({{count}})",

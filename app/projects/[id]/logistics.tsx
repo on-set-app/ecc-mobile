@@ -45,7 +45,7 @@ import {
   type ProjectLocationForm,
 } from '@/src/lib/project-location-form';
 import { projectSaveFormErrors } from '@/src/lib/project-save-error';
-import { isDeletableDraft } from '@/src/lib/project-lifecycle';
+import { mayDeleteDraft } from '@/src/lib/project-lifecycle';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import {
@@ -221,7 +221,7 @@ function LogisticsScreen() {
     isEditing: isEditMode,
     enabled: loaded !== null,
     deletableProjectId:
-      loaded && loaded.status === 'DRAFT' && isDeletableDraft(loaded) ? loaded.id : null,
+      loaded && loaded.status === 'DRAFT' && mayDeleteDraft(loaded) ? loaded.id : null,
   });
 
   const refresh = useCallback(async () => {
