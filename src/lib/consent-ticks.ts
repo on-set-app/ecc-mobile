@@ -22,7 +22,6 @@ export const CONSENT_TICKS_FOR = {
   projectSubmit: [ConsentTickKinds.ProjectLegitimateCasting],
   offer: [ConsentTickKinds.OfferNoPaymentsOrContracts],
   report: [ConsentTickKinds.ReportGoodFaith],
-  plan: [ConsentTickKinds.PlanConfirmation],
 } as const satisfies Record<string, readonly ConsentTickKind[]>;
 
 /**

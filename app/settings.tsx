@@ -18,14 +18,12 @@ import { ApiError, apiRequest } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isDarkModeOn, preferenceForDarkMode } from '@/src/lib/dark-mode-switch';
 import { motionEffectsState, MotionEffectsStates } from '@/src/lib/motion';
-import { planCopyKeys } from '@/src/lib/plan';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import { SUPPORT_EMAIL } from '@/src/lib/support-requests';
 import { usePushPermission } from '@/src/lib/use-push-permission';
 import { VERIFY_IDENTITY_ROUTE, VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
-import { useAccountPlan } from '@/src/screens/plan/use-account-plan';
 import { PrivacySwitchRow } from '@/src/screens/privacy/PrivacySwitchRow';
 import { SettingsPage } from '@/src/screens/settings/SettingsPage';
 import { usePushSwitch } from '@/src/screens/settings/use-push-switch';
@@ -67,8 +65,6 @@ import { useSession } from '@/src/store/session';
 //                           safety for both).
 //   Identity verification — the account's state, from the same sources as
 //                           the Account tab; opens its status page.
-//   Plan                  — FREE or PRO (contract B4), opens /plan. No
-//                           charge.
 //   Help & support, Terms & privacy, Your agreements (every stored tick and
 //   legal acceptance, read-only, contract B5), Sign out (asks first, on
 //   /sign-out).
@@ -93,7 +89,6 @@ function SettingsScreen() {
   const session = useSession();
   const role = session.status === 'signed-in' ? session.pair.user.role : null;
   const isProducer = role === Roles.PRODUCER;
-  const plan = useAccountPlan();
   const pushPermission = usePushPermission();
   const pushSwitch = usePushSwitch();
   const verificationLine = useVerificationLineKey(
@@ -242,13 +237,6 @@ function SettingsScreen() {
             title={t('settings.verification')}
             subtitle={t(verificationLine ?? 'settings.verificationHint')}
             onPress={() => go(isProducer ? VERIFY_PRODUCER_ROUTE : VERIFY_IDENTITY_ROUTE)}
-          />
-          {/* Plan (contract B4): FREE or PRO, for both roles; nothing is charged. */}
-          <ListRow
-            icon="star"
-            title={t('plan.title')}
-            subtitle={t(planCopyKeys(plan).name)}
-            onPress={() => go('/plan')}
           />
           <ListRow
             icon="questionmark.circle"
