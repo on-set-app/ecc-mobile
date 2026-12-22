@@ -351,6 +351,9 @@ function RootStack() {
       <Stack.Screen name="profile-measurements" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="profile-availability" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="profile-intro-video" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="profile-look-details" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="profile-work-preferences" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="profile-specialties" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="producer-profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       {/* Verification: the status pages are pushed; the producer form is a sheet over its page. */}
       <Stack.Screen name="verify-producer/index" options={{ animation: forwardAnimation }} />

@@ -52,6 +52,7 @@ import { RoleRequirements } from '@/src/screens/search/RoleRequirements';
 import type { ProducerPublicProfile } from '@/src/shared/dto/credits';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import { formatEgp, payDisplayOf } from '@/src/lib/pay-display';
+import { talentCategoryLabel } from '@/src/lib/talent-types';
 import { useProjectTypeDisplay } from '@/src/store/project-types';
 
 // =============================================================================
@@ -528,7 +529,7 @@ function RoleDetailScreen() {
         {/* The lead card: the talent type, the role, its project, the match. */}
         <Surface padding={4} style={{ gap: space[3] }}>
           <Tag
-            label={t(`projects.role.categoryOptions.${role.category}`, { defaultValue: role.category })}
+            label={talentCategoryLabel(t, role.category)}
             tone="accent"
             alignSelf="flex-start"
           />

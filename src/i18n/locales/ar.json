@@ -348,23 +348,7 @@
     },
     "categories": {
       "title": "إيه تخصصك؟",
-      "subtitle": "اختار التخصصات اللي تناسبك (لحد {{max}}).",
-      "options": {
-        "ACTOR": "ممثل",
-        "MODEL": "موديل (أي نوع)",
-        "EXTRA": "كومبارس",
-        "CONTENT_CREATOR": "صانع محتوى / UGC",
-        "COMMERCIAL_TALENT": "وجه إعلاني",
-        "FASHION_MODEL": "موديل فاشون / إديتوريال",
-        "BEAUTY_MODEL": "موديل بيوتي",
-        "FITNESS_MODEL": "موديل فيتنس / رياضة",
-        "PARTS_MODEL": "موديل أجزاء",
-        "VOICE_OVER": "تمثيل صوتي",
-        "DANCER": "راقص",
-        "SINGER": "مطرب",
-        "PRESENTER": "مقدم",
-        "PROMOTER": "مروج"
-      }
+      "subtitle": "اختار التخصصات اللي تناسبك (لحد {{max}})."
     },
     "skills": {
       "title": "مهاراتك ولغاتك",
@@ -1026,7 +1010,9 @@
           "sizes": "مقاس اللبس والجزمة",
           "digitals": "4 صور ديجيتالز",
           "measurements": "الصدر والوسط والهيبس"
-        }
+        },
+        "modelingKind": "ما نوع عملك كموديل؟",
+        "modelingKindHint": "اختياري. اختر نوعًا أو أكثر ليجدك المنتجون في الأدوار المناسبة لك."
       },
       "availability": {
         "intro": "المنتجين بيشوفوا ده في ملفك ولما يدوّروا.",
@@ -1065,6 +1051,15 @@
       },
       "summarySet": "مُضافة",
       "summaryNone": "غير مُضافة"
+    },
+    "talentProfileTitle": "بروفايل الموهبة",
+    "shareTalentA11y": "مشاركة بروفايل {{name}}",
+    "modelingKind": {
+      "MODEL": "أي نوع",
+      "FASHION_MODEL": "أزياء / تحريري",
+      "BEAUTY_MODEL": "تجميل",
+      "FITNESS_MODEL": "لياقة / رياضة",
+      "PARTS_MODEL": "أجزاء الجسم"
     },
     "talentProfileTitle": "ملف الموهبة",
     "shareTalentA11y": "مشاركة بروفايل {{name}}",
@@ -1663,7 +1658,7 @@
         "deleteCta": "امسح الدور"
       },
       "titleLabel": "عنوان الدور",
-      "titlePlaceholder": "مثال: بطل / كومبارس / مقدمة برنامج",
+      "titlePlaceholder": "مثال: بطل / دور مساعد / مقدم برنامج",
       "headcountLabel": "العدد المطلوب",
       "headcountHelper": "محتاج كام شخص للدور ده؟",
       "genderLabel": "النوع",
@@ -1680,19 +1675,10 @@
       "categoryLabel": "التخصص",
       "categoryOptions": {
         "ACTOR": "ممثل",
-        "MODEL": "موديل (أي نوع)",
-        "EXTRA": "كومبارس",
-        "CONTENT_CREATOR": "صانع محتوى / UGC",
         "COMMERCIAL_TALENT": "وجه إعلاني",
-        "FASHION_MODEL": "موديل فاشون / إديتوريال",
-        "BEAUTY_MODEL": "موديل بيوتي",
-        "FITNESS_MODEL": "موديل فيتنس / رياضة",
-        "PARTS_MODEL": "موديل أجزاء",
-        "VOICE_OVER": "تمثيل صوتي",
-        "DANCER": "راقص",
-        "SINGER": "مطرب",
-        "PRESENTER": "مقدم",
-        "PROMOTER": "مروج"
+        "MODEL": "موديل",
+        "CONTENT_CREATOR": "صانع محتوى",
+        "VOICE_OVER": "مؤدي صوتي"
       },
       "skills": {
         "requiredLabel": "مهارات مطلوبة",
@@ -3506,16 +3492,16 @@
       "notNowHint": "الكارت ده هيختفي من على كل أجهزتك.",
       "saveError": "ماقدرناش نحفظ إجابتك. جرّب تاني.",
       "modelingKind": {
-        "title": "بتشتغل موديل في أنهي نوع؟",
-        "body": "الموديلينج بقى 4 أنواع. اختار نوعك علشان المنتجين يلاقوك في الأدوار المناسبة ليك.",
+        "title": "ما نوع عملك كموديل؟",
+        "body": "اختر نوعك ليجدك المنتجون في الأدوار المناسبة لك.",
         "optionsA11y": "أنواع الموديلينج",
         "cta": "احفظ",
         "pickOne": "اختار نوع واحد على الأقل."
       },
       "voiceActing": {
-        "title": "التمثيل الصوتي رجع",
-        "body": "ضيفه لتخصصاتك علشان المنتجين اللي بيدوروا على أصوات يلاقوك.",
-        "cta": "ضيف التمثيل الصوتي"
+        "title": "عادت فئة المؤدي الصوتي",
+        "body": "أضفها إلى فئاتك ليجدك المنتجون الذين يبحثون عن أصوات.",
+        "cta": "أضف فئة المؤدي الصوتي"
       }
     },
     "title": "النهارده",
@@ -4231,6 +4217,151 @@
       "title": "وثّق حسابك أولًا",
       "discoverBody": "البحث عن المواهب متاح للمنتجين الموثَّقين. بدء التوثيق يستغرق دقائق.",
       "cta": "ابدأ التوثيق"
+    }
+  },
+  "profileFields": {
+    "values": {
+      "facialHair": {
+        "NONE": "حليق",
+        "STUBBLE": "لحية نابتة",
+        "SHORT_BEARD": "لحية قصيرة",
+        "FULL_BEARD": "لحية كاملة",
+        "MOUSTACHE": "شارب",
+        "GOATEE": "لحية الذقن"
+      },
+      "workSchedule": {
+        "FLEXIBLE": "مرنة",
+        "WEEKDAYS": "أيام الأسبوع",
+        "WEEKENDS": "عطلات نهاية الأسبوع",
+        "EVENINGS": "الفترات المسائية"
+      },
+      "experienceLevel": {
+        "BEGINNER": "مبتدئ",
+        "INTERMEDIATE": "متوسط",
+        "ADVANCED": "متقدم"
+      },
+      "specialization": {
+        "FILM_TV": "السينما والتلفزيون",
+        "THEATRE": "المسرح",
+        "COMEDY": "الكوميديا",
+        "COMMERCIAL_ACTING": "التمثيل الإعلاني",
+        "PRODUCT_DEMO": "عرض المنتجات",
+        "TESTIMONIAL": "شهادات العملاء",
+        "PRESENTING": "التقديم"
+      },
+      "actingGenre": {
+        "DRAMA": "دراما",
+        "COMEDY": "كوميديا",
+        "THRILLER": "إثارة",
+        "ACTION": "حركة",
+        "ROMANCE": "رومانسي",
+        "HORROR": "رعب",
+        "HISTORICAL": "تاريخي",
+        "FAMILY": "عائلي"
+      },
+      "rolePreference": {
+        "LEAD": "رئيسي",
+        "SUPPORTING": "مساعد",
+        "SPEAKING": "ناطق",
+        "NON_SPEAKING": "غير ناطق",
+        "BACKGROUND": "أدوار خلفية / مجاميع"
+      },
+      "modelingPreference": {
+        "ECOMMERCE": "التجارة الإلكترونية",
+        "LOOKBOOK": "كتالوجات الأزياء",
+        "STREETWEAR": "أزياء الشارع",
+        "FASHION_CAMPAIGN": "حملات الأزياء",
+        "EDITORIAL": "التصوير التحريري"
+      },
+      "industry": {
+        "FOOD_DRINKS": "الأغذية والمشروبات",
+        "TELECOM": "الاتصالات",
+        "BANKING": "الخدمات المصرفية",
+        "CARS": "السيارات",
+        "BEAUTY": "التجميل",
+        "FASHION": "الأزياء",
+        "TECH": "التكنولوجيا",
+        "RETAIL": "تجارة التجزئة",
+        "HOSPITALITY": "الضيافة",
+        "OTHER": "أخرى"
+      },
+      "contentType": {
+        "UGC": "محتوى المستخدمين (UGC)",
+        "PRODUCT_PRESENTATION": "عرض المنتجات",
+        "LIFESTYLE": "أسلوب الحياة",
+        "REVIEW": "المراجعات",
+        "TUTORIAL": "الشروحات",
+        "LIVE": "البث المباشر"
+      },
+      "creditBilling": {
+        "LEAD": "دور رئيسي",
+        "SUPPORTING": "دور مساعد",
+        "FEATURED": "ظهور مميز",
+        "BACKGROUND": "دور خلفي"
+      }
+    },
+    "rows": {
+      "nationality": "الجنسية",
+      "facialHair": "شعر الوجه",
+      "remoteWork": "العمل عن بُعد",
+      "remoteAvailable": "متاح",
+      "remoteUnavailable": "غير متاح",
+      "schedule": "مواعيد العمل",
+      "experienceActing": "التمثيل",
+      "experienceModeling": "عرض الأزياء",
+      "experienceCommercial": "الإعلانات",
+      "experience": "الخبرة",
+      "specialization": "التخصص",
+      "genres": "الأنواع الدرامية",
+      "rolePreferences": "تفضيلات الأدوار",
+      "commercialSkills": "مهارات الإعلانات",
+      "onCameraSpeaking": "التحدث أمام الكاميرا",
+      "industries": "القطاعات المفضلة",
+      "contentCreator": "صناعة المحتوى / UGC",
+      "preferences": "التفضيلات"
+    },
+    "editors": {
+      "clearHint": "اضغط على الإجابة المختارة مرة أخرى لمسحها.",
+      "look": {
+        "title": "الجنسية والمظهر",
+        "intro": "يرى المنتجون والمشرفون جنسيتك، ولا تظهر أبدًا على الرابط العام.",
+        "nationality": "الجنسية",
+        "nationalityNone": "غير محددة",
+        "nationalityA11y": "الجنسية: {{country}}. يفتح قائمة الدول.",
+        "nationalitySearch": "ابحث عن دولة",
+        "nationalityNoMatch": "لا توجد دولة بهذا الاسم.",
+        "nationalityClear": "مسح الجنسية",
+        "facialHair": "شعر الوجه"
+      },
+      "work": {
+        "title": "تفضيلات العمل",
+        "intro": "تظهر في قسم التوفر والسفر في ملفك.",
+        "remoteWork": "العمل عن بُعد",
+        "remoteYes": "متاح للعمل عن بُعد",
+        "remoteNo": "غير متاح للعمل عن بُعد",
+        "schedule": "مواعيد العمل"
+      },
+      "specialties": {
+        "title": "الخبرة والتفضيلات",
+        "intro": "أجب عمّا يناسب عملك. لا يظهر في ملفك إلا ما تجيب عنه.",
+        "acting": "التمثيل",
+        "commercial": "الإعلانات",
+        "modeling": "عرض الأزياء",
+        "content": "صناعة المحتوى / UGC",
+        "experience": "الخبرة",
+        "specialization": "التخصص",
+        "genres": "الأنواع الدرامية",
+        "rolePreferences": "تفضيلات الأدوار",
+        "onCameraSpeaking": "التحدث أمام الكاميرا",
+        "industries": "القطاعات المفضلة",
+        "contentTypes": "أنواع المحتوى",
+        "modelingPreferences": "تفضيلات عرض الأزياء"
+      }
+    },
+    "credit": {
+      "format": "نوع العمل",
+      "billing": "دورك",
+      "formatInvalid": "لم يعد هذا النوع متاحًا. اختر نوعًا آخر أو اتركه فارغًا."
     }
   }
 }

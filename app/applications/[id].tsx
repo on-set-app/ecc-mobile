@@ -92,6 +92,7 @@ import { BookingStatuses, type ApplicationStatus, type BookingStatus } from '@/s
 import { isolate, numberRange } from '@/src/lib/bidi';
 import { firstName, noteCountLabel } from '@/src/lib/applicant-notes';
 import { onNoteCountChanged } from '@/src/lib/applicant-notes-events';
+import { displayTalentCategories, talentCategoryLabel } from '@/src/lib/talent-types';
 import { LockGlyph } from '@/src/screens/applicant-notes/NoteGlyphs';
 
 // =============================================================================
@@ -646,7 +647,7 @@ function ProducerApplicationDetailScreen() {
 
   // Lists use the locale's comma ("، " in Arabic).
   const categories = joinList(
-    talent.categories.map((c) => t(`projects.role.categoryOptions.${c}`, { defaultValue: c })),
+    displayTalentCategories(talent.categories).map((c) => talentCategoryLabel(t, c)),
     lang,
   );
   const skills = joinList(skillLabels(skillIndex, talent.highlightSkills, lang), lang);

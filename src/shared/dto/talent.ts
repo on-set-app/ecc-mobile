@@ -2,24 +2,32 @@ import { z } from 'zod';
 import { TRUST_LADDER_MAX } from '../constants/trust';
 import { CALENDAR_DAY_PATTERN, PLATFORM_TIMEZONE } from '../constants/schedule';
 import {
+  ActingGenreValues,
   AvailabilityStatusInputValues,
   BloodTypeValues,
   BodyBuildValues,
   BrandCategoryValues,
   ClothingSizeValues,
+  ContentTypeValues,
+  CreditBillingValues,
   DialectValues,
   EducationLevelValues,
+  ExperienceLevelValues,
   EyeColorValues,
   EyewearValues,
+  FacialHairValues,
   GenderIdentityValues,
   GenderValues,
   HairColorValues,
   HairLengthValues,
   HairTextureValues,
+  IndustryValues,
   LocationPrecisionValues,
   MaritalStatusValues,
+  ModelingPreferenceValues,
   ProfileTabValues,
   ProfileVisibilityInputValues,
+  RolePreferenceValues,
   SkinToneValues,
   StoredGenderValues,
   SocialPlatformValues,
@@ -27,12 +35,15 @@ import {
   TalentCategoryInputValues,
   TalentCategoryValues,
   TalentPromptValues,
+  TalentSpecializationValues,
   TravelReadinessInputValues,
+  WorkScheduleValues,
   type SocialPlatform,
 } from '../enums';
 
 import { EgyptGovernorates } from '../taxonomy/egypt';
 import { FEAR_CHIPS, LOOK_CHANGE_CHIPS } from '../taxonomy/attributes';
+import { isCountryCode } from '../taxonomy/countries';
 import { NOT_OPEN_TO_CHIPS } from '../taxonomy/profile';
 import { TalentCategoryField } from './category';
 import { GuardianConsentStatusValues } from './guardian';
@@ -313,6 +324,42 @@ export const TalentValueListFields = {
   topSize: z.enum(ClothingSizeValues).nullish(),
 } as const;
 
+// =============================================================================
+// Design profile fields (UX phase B9) — the talent profile fields the new
+// design shows that the API lacked. Optional on every write: absent leaves
+// the stored value, null erases it (a list stores []). A list replaces the
+// stored list and is deduplicated. On read, nationality goes to the owner
+// and casting viewers (producers, admins) and is null for everyone else;
+// every other field goes to every audience, like eyeColor.
+// =============================================================================
+
+/** A list of one value set: at most every value once. */
+const valueList = <T extends readonly [string, ...string[]]>(values: T) =>
+  z.array(z.enum(values)).max(values.length).transform(dedupe).nullish();
+
+export const TalentDesignFields = {
+  // ISO 3166-1 alpha-2 (shared COUNTRY_CODES), any case in, upper case out.
+  nationality: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine(isCountryCode, { message: 'must be an ISO 3166-1 alpha-2 code' })
+    .nullish(),
+  facialHair: z.enum(FacialHairValues).nullish(),
+  remoteWork: z.boolean().nullish(),
+  workSchedule: z.enum(WorkScheduleValues).nullish(),
+  actingExperience: z.enum(ExperienceLevelValues).nullish(),
+  commercialExperience: z.enum(ExperienceLevelValues).nullish(),
+  modelingExperience: z.enum(ExperienceLevelValues).nullish(),
+  specializations: valueList(TalentSpecializationValues),
+  actingGenres: valueList(ActingGenreValues),
+  rolePreferences: valueList(RolePreferenceValues),
+  modelingPreferences: valueList(ModelingPreferenceValues),
+  onCameraSpeaking: z.boolean().nullish(),
+  preferredIndustries: valueList(IndustryValues),
+  contentTypes: valueList(ContentTypeValues),
+} as const;
+
 const PLATFORM_DAY_FORMAT = new Intl.DateTimeFormat('en-US', {
   timeZone: PLATFORM_TIMEZONE,
   year: 'numeric',
@@ -560,6 +607,11 @@ export const ExternalCreditInput = z.object({
   year: z.number().int().min(1950).max(2100).optional(),
   client: z.string().trim().min(1).max(80).optional(),
   note: z.string().trim().min(1).max(200).optional(),
+  // Design profile fields (B9): the credit's format, a key of the live
+  // project type list (GET /v1/taxonomy/project-types; 400
+  // PROJECT_TYPE_INVALID for an unknown or archived one), and the billing.
+  projectTypeKey: z.string().trim().min(1).max(80).optional(),
+  billing: z.enum(CreditBillingValues).optional(),
 });
 export type ExternalCreditInput = z.infer<typeof ExternalCreditInput>;
 
@@ -570,6 +622,9 @@ export const ExternalCreditView = z.object({
   year: z.number().int().nullable(),
   client: z.string().nullable(),
   note: z.string().nullable(),
+  // Design profile fields (B9), optional on the wire: older servers send none.
+  projectTypeKey: z.string().nullable().optional(),
+  billing: z.enum(CreditBillingValues).nullable().optional(),
 });
 export type ExternalCreditView = z.infer<typeof ExternalCreditView>;
 
@@ -636,6 +691,8 @@ export const TalentProfileFields = z.object({
   ...TalentProfilePhaseFields,
   // UX phase B3a / B3b.
   ...TalentValueListFields,
+  // UX phase B9 (design profile fields).
+  ...TalentDesignFields,
 });
 export const CreateTalentProfileInput = TalentProfileFields.superRefine(
   checkTalentProfilePhaseFields,
@@ -957,6 +1014,23 @@ export const TalentPublicView = z.object({
   topSize: z.enum(ClothingSizeValues).nullable().optional(),
   // B3b: the one voice sample (AUDIO), withheld with the profile.
   voiceSample: MediaAssetView.nullable().optional(),
+  // B9 (design profile fields), optional on the wire: a server before B9
+  // sends none. nationality: the owner and casting viewers only (null for
+  // everyone else); the rest go to every audience.
+  nationality: z.string().nullable().optional(),
+  facialHair: z.enum(FacialHairValues).nullable().optional(),
+  remoteWork: z.boolean().nullable().optional(),
+  workSchedule: z.enum(WorkScheduleValues).nullable().optional(),
+  actingExperience: z.enum(ExperienceLevelValues).nullable().optional(),
+  commercialExperience: z.enum(ExperienceLevelValues).nullable().optional(),
+  modelingExperience: z.enum(ExperienceLevelValues).nullable().optional(),
+  specializations: z.array(z.enum(TalentSpecializationValues)).optional(),
+  actingGenres: z.array(z.enum(ActingGenreValues)).optional(),
+  rolePreferences: z.array(z.enum(RolePreferenceValues)).optional(),
+  modelingPreferences: z.array(z.enum(ModelingPreferenceValues)).optional(),
+  onCameraSpeaking: z.boolean().nullable().optional(),
+  preferredIndustries: z.array(z.enum(IndustryValues)).optional(),
+  contentTypes: z.array(z.enum(ContentTypeValues)).optional(),
   // B4, owner view: the checklist of each of the talent's tabs, in tab
   // order, and when each "answer none" section was last saved.
   readiness: z.array(TabReadinessView).optional(),

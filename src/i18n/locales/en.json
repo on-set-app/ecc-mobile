@@ -340,23 +340,7 @@
     },
     "categories": {
       "title": "What do you do?",
-      "subtitle": "Pick up to {{max}} categories.",
-      "options": {
-        "ACTOR": "Actor",
-        "MODEL": "Modeling (any type)",
-        "EXTRA": "Extra / Background",
-        "CONTENT_CREATOR": "Content Creator / UGC",
-        "COMMERCIAL_TALENT": "Commercial Talent",
-        "FASHION_MODEL": "Fashion / editorial modeling",
-        "BEAUTY_MODEL": "Beauty modeling",
-        "FITNESS_MODEL": "Fitness / sports modeling",
-        "PARTS_MODEL": "Parts modeling",
-        "VOICE_OVER": "Voice acting",
-        "DANCER": "Dancer",
-        "SINGER": "Singer",
-        "PRESENTER": "Presenter",
-        "PROMOTER": "Promoter"
-      }
+      "subtitle": "Pick up to {{max}} categories."
     },
     "skills": {
       "title": "Your skills & languages",
@@ -988,7 +972,9 @@
           "sizes": "Clothing and shoe size",
           "digitals": "Four digitals",
           "measurements": "Chest, waist and hips"
-        }
+        },
+        "modelingKind": "What kind of modeling?",
+        "modelingKindHint": "Optional. Pick one or more so producers find you for the right roles."
       },
       "availability": {
         "intro": "Producers see this on your profile and when they search.",
@@ -1030,6 +1016,13 @@
     },
     "talentProfileTitle": "Talent profile",
     "shareTalentA11y": "Share {{name}}'s profile",
+    "modelingKind": {
+      "MODEL": "Any kind",
+      "FASHION_MODEL": "Fashion / editorial",
+      "BEAUTY_MODEL": "Beauty",
+      "FITNESS_MODEL": "Fitness / sports",
+      "PARTS_MODEL": "Parts"
+    },
     "book": {
       "meet": "Meet {{name}}.",
       "introVideo": "Introduction video",
@@ -1609,7 +1602,7 @@
         "deleteCta": "Delete role"
       },
       "titleLabel": "Role title",
-      "titlePlaceholder": "e.g. Lead / Extra / Show host",
+      "titlePlaceholder": "e.g. Lead / Supporting / Show host",
       "headcountLabel": "Headcount",
       "headcountHelper": "How many people for this role?",
       "genderLabel": "Gender",
@@ -1626,19 +1619,10 @@
       "categoryLabel": "Category",
       "categoryOptions": {
         "ACTOR": "Actor",
-        "MODEL": "Modeling (any type)",
-        "EXTRA": "Extra / Background",
-        "CONTENT_CREATOR": "Content Creator / UGC",
         "COMMERCIAL_TALENT": "Commercial Talent",
-        "FASHION_MODEL": "Fashion / editorial modeling",
-        "BEAUTY_MODEL": "Beauty modeling",
-        "FITNESS_MODEL": "Fitness / sports modeling",
-        "PARTS_MODEL": "Parts modeling",
-        "VOICE_OVER": "Voice acting",
-        "DANCER": "Dancer",
-        "SINGER": "Singer",
-        "PRESENTER": "Presenter",
-        "PROMOTER": "Promoter"
+        "MODEL": "Model",
+        "CONTENT_CREATOR": "Content Creator",
+        "VOICE_OVER": "Voice Talent"
       },
       "skills": {
         "requiredLabel": "Must have",
@@ -3303,15 +3287,15 @@
       "saveError": "Couldn't save your answer. Try again.",
       "modelingKind": {
         "title": "What kind of modeling do you do?",
-        "body": "Modeling is now four types. Pick yours so producers find you for the right roles.",
+        "body": "Pick yours so producers find you for the right roles.",
         "optionsA11y": "Modeling types",
         "cta": "Save",
         "pickOne": "Pick at least one type."
       },
       "voiceActing": {
-        "title": "Voice acting is back",
+        "title": "Voice Talent is back",
         "body": "Add it to your types so producers casting voice roles can find you.",
-        "cta": "Add voice acting"
+        "cta": "Add Voice Talent"
       }
     },
     "title": "Today",
@@ -3955,6 +3939,151 @@
       "title": "Verify your account first",
       "discoverBody": "Talent search opens to verified producers. Verification takes a few minutes to start.",
       "cta": "Start verification"
+    }
+  },
+  "profileFields": {
+    "values": {
+      "facialHair": {
+        "NONE": "Clean-shaven",
+        "STUBBLE": "Stubble",
+        "SHORT_BEARD": "Short beard",
+        "FULL_BEARD": "Full beard",
+        "MOUSTACHE": "Moustache",
+        "GOATEE": "Goatee"
+      },
+      "workSchedule": {
+        "FLEXIBLE": "Flexible",
+        "WEEKDAYS": "Weekdays",
+        "WEEKENDS": "Weekends",
+        "EVENINGS": "Evenings"
+      },
+      "experienceLevel": {
+        "BEGINNER": "Beginner",
+        "INTERMEDIATE": "Intermediate",
+        "ADVANCED": "Advanced"
+      },
+      "specialization": {
+        "FILM_TV": "Film & TV",
+        "THEATRE": "Theatre",
+        "COMEDY": "Comedy",
+        "COMMERCIAL_ACTING": "Commercial acting",
+        "PRODUCT_DEMO": "Product demonstration",
+        "TESTIMONIAL": "Testimonials",
+        "PRESENTING": "Presenting"
+      },
+      "actingGenre": {
+        "DRAMA": "Drama",
+        "COMEDY": "Comedy",
+        "THRILLER": "Thriller",
+        "ACTION": "Action",
+        "ROMANCE": "Romance",
+        "HORROR": "Horror",
+        "HISTORICAL": "Historical",
+        "FAMILY": "Family"
+      },
+      "rolePreference": {
+        "LEAD": "Lead",
+        "SUPPORTING": "Supporting",
+        "SPEAKING": "Speaking",
+        "NON_SPEAKING": "Non-speaking",
+        "BACKGROUND": "Background / crowd"
+      },
+      "modelingPreference": {
+        "ECOMMERCE": "E-commerce",
+        "LOOKBOOK": "Lookbook",
+        "STREETWEAR": "Streetwear",
+        "FASHION_CAMPAIGN": "Fashion campaigns",
+        "EDITORIAL": "Editorial"
+      },
+      "industry": {
+        "FOOD_DRINKS": "Food & drinks",
+        "TELECOM": "Telecom",
+        "BANKING": "Banking",
+        "CARS": "Cars",
+        "BEAUTY": "Beauty",
+        "FASHION": "Fashion",
+        "TECH": "Technology",
+        "RETAIL": "Retail",
+        "HOSPITALITY": "Hospitality",
+        "OTHER": "Other"
+      },
+      "contentType": {
+        "UGC": "UGC",
+        "PRODUCT_PRESENTATION": "Product presentations",
+        "LIFESTYLE": "Lifestyle",
+        "REVIEW": "Reviews",
+        "TUTORIAL": "Tutorials",
+        "LIVE": "Live streams"
+      },
+      "creditBilling": {
+        "LEAD": "Lead role",
+        "SUPPORTING": "Supporting role",
+        "FEATURED": "Featured",
+        "BACKGROUND": "Background"
+      }
+    },
+    "rows": {
+      "nationality": "Nationality",
+      "facialHair": "Facial hair",
+      "remoteWork": "Remote work",
+      "remoteAvailable": "Available",
+      "remoteUnavailable": "Not available",
+      "schedule": "Schedule",
+      "experienceActing": "Acting",
+      "experienceModeling": "Modeling",
+      "experienceCommercial": "Commercial",
+      "experience": "Experience",
+      "specialization": "Specialization",
+      "genres": "Genres",
+      "rolePreferences": "Role preferences",
+      "commercialSkills": "Commercial skills",
+      "onCameraSpeaking": "On-camera speaking",
+      "industries": "Preferred industries",
+      "contentCreator": "Content creator / UGC",
+      "preferences": "Preferences"
+    },
+    "editors": {
+      "clearHint": "Tap a chosen answer again to clear it.",
+      "look": {
+        "title": "Nationality & look",
+        "intro": "Producers and admins see your nationality. It never shows on a public link.",
+        "nationality": "Nationality",
+        "nationalityNone": "Not set",
+        "nationalityA11y": "Nationality: {{country}}. Opens the list of countries.",
+        "nationalitySearch": "Search countries",
+        "nationalityNoMatch": "No country matches that name.",
+        "nationalityClear": "Clear nationality",
+        "facialHair": "Facial hair"
+      },
+      "work": {
+        "title": "Work preferences",
+        "intro": "Shown under Availability & travel on your profile.",
+        "remoteWork": "Remote work",
+        "remoteYes": "Available for remote work",
+        "remoteNo": "Not available for remote work",
+        "schedule": "Schedule"
+      },
+      "specialties": {
+        "title": "Experience & preferences",
+        "intro": "Answer what fits your work. Only what you answer shows on your profile.",
+        "acting": "Acting",
+        "commercial": "Commercial",
+        "modeling": "Modeling",
+        "content": "Content creator / UGC",
+        "experience": "Experience",
+        "specialization": "Specialization",
+        "genres": "Genres",
+        "rolePreferences": "Role preferences",
+        "onCameraSpeaking": "On-camera speaking",
+        "industries": "Preferred industries",
+        "contentTypes": "Content types",
+        "modelingPreferences": "Modeling preferences"
+      }
+    },
+    "credit": {
+      "format": "Format",
+      "billing": "Your role",
+      "formatInvalid": "That format is no longer offered. Pick another, or none."
     }
   }
 }

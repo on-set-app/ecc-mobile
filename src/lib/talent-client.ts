@@ -16,6 +16,7 @@ import { ROLE_CRITERIA } from '../shared/dto/role-criteria';
 import type { TalentPrompt } from '../shared/enums';
 import { noteOwnTalentProfile } from '../store/talent-types';
 import { apiRequest } from './api';
+import { talentCategoryFilterValue } from './talent-types';
 
 export function createTalentProfile(input: CreateTalentProfileInput): Promise<TalentPublicView> {
   return apiRequest<TalentPublicView>('/talents/me', { method: 'POST', body: input });
@@ -89,7 +90,9 @@ export function searchTalent(
   query: Partial<TalentSearchQuery> = {},
 ): Promise<TalentSearchResult> {
   const search = new URLSearchParams();
-  if (query.category) search.set('category', query.category);
+  // The shown category (the design's 5): Model goes as MODEL, which the
+  // server matches against every modeling type (§1.2).
+  if (query.category) search.set('category', talentCategoryFilterValue(query.category));
   if (query.gender) search.set('gender', query.gender);
   if (query.governorate) search.set('governorate', query.governorate);
   if (query.ageMin !== undefined) search.set('ageMin', String(query.ageMin));
