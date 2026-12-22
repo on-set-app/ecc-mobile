@@ -547,7 +547,11 @@ function RoleBuilderScreen() {
             <AgeGroupField
               options={ageGroupOptions}
               value={form.ageGroup}
-              onChange={(group) => setField('ageGroup', group)}
+              onChange={(group) => {
+                // The verify offer was for the other choice.
+                setOfferVerify(false);
+                setField('ageGroup', group);
+              }}
               disabled={submitting}
             />
             <RangeField

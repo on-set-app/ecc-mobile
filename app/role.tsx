@@ -42,7 +42,7 @@ export default function ChooseAccountTypeScreen() {
   const router = useRouter();
   const guardianMinors = useGuardianMinors();
   const choices = accountTypeChoices(guardianMinors);
-  const [picked, setSelected] = useState<AccountTypeChoice | null>(null);
+  const [picked, setPicked] = useState<AccountTypeChoice | null>(null);
   // A pick of a type that closed meanwhile (the switch went off) is no pick.
   const selected = choices.some((row) => row.type === picked && row.available) ? picked : null;
   const [submitting, setSubmitting] = useState(false);
@@ -141,7 +141,7 @@ export default function ChooseAccountTypeScreen() {
             disabled={!available || submitting}
             trailing={available ? undefined : <Tag label={t('auth.accountType.comingSoon')} />}
             onPress={() => {
-              setSelected(type);
+              setPicked(type);
               setMessage(null);
             }}
           />

@@ -19,7 +19,7 @@ The guardian makes their child's profile. The guardian, not the child, holds the
 
 ## Actions & navigation out
 - Continue → `POST /v1/talents/me/guardian-setup {guardianName, displayName, dob, gender, governorate, consents:[{kind:"GUARDIAN_CONSENT", version:"2026-12-21"}]}`. A 201, or a 200 repeat of the same body, is a success: the profile is marked present and the root gate takes over.
-- `GUARDIAN_CHILD_AGE_INVALID` → under the date of birth. `CONSENT_REQUIRED` / `CONSENT_VERSION_UNKNOWN` → under the tick. `GUARDIAN_ACCOUNT_REQUIRED` → the form message. `TALENT_PROFILE_EXISTS` → an info toast, then on as a success. Field issues from the body echo go under their fields.
+- `GUARDIAN_CHILD_AGE_INVALID` → under the date of birth. `CONSENT_REQUIRED` → under the tick. `CONSENT_VERSION_UNKNOWN` → the form message (update the app). `GUARDIAN_ACCOUNT_REQUIRED` → the form message. `TALENT_PROFILE_EXISTS` → an info toast, then on as a success. Field issues from the body echo go under their fields.
 - 403 `ACCOUNT_TYPE_UNAVAILABLE` (the switch went off) → the switch is marked off and re-read; the screen shows its closed state.
 
 ## States
