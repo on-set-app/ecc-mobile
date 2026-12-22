@@ -18,6 +18,7 @@ import { ChevronGlyph, EyeGlyph, PencilGlyph, SettingsGlyph } from '@/src/design
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { roundButtonMetrics, RoundButtonSizes } from '@/src/lib/floating-chrome';
+import { showsGuardianMark } from '@/src/lib/guardian-minors';
 import {
   PROFILE_TAB_LABEL_KEYS,
   resolveProfileTab,
@@ -39,9 +40,11 @@ import {
   type ProfileMode,
   type ProfileViewInput,
 } from '@/src/lib/profile-view-model';
+import { GuardianProfileCard } from '@/src/screens/guardian/GuardianProfileCard';
 import { ReelViewer } from '@/src/screens/media/ReelViewer';
 import type { CreditView } from '@/src/shared/dto/credits';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
+import { useGuardianMinors } from '@/src/store/public-features';
 
 import { ActingTab } from './ActingTab';
 import { CommercialTab } from './CommercialTab';
@@ -128,6 +131,8 @@ export function TalentProfileView({
 }: TalentProfileViewProps) {
   const { t } = useTranslation();
   const theme = useTheme();
+  // B7: a guardian-managed child's profile, while the guardian switch is on.
+  const guardianMark = showsGuardianMark(profile, useGuardianMinors());
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
@@ -242,7 +247,11 @@ export function TalentProfileView({
         profile={profile}
         photos={photos}
         onChangeAvailability={owner ? onChangeAvailability : undefined}
+        guardianMark={guardianMark}
       />
+
+      {/* B7: the guardian's own view says who manages it and the consent. */}
+      {owner && guardianMark ? <GuardianProfileCard profile={profile} /> : null}
 
       <ProfileStatsCard cells={statCells(input)} />
 
