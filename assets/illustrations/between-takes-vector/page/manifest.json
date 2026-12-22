@@ -597,36 +597,6 @@
       "sha256": "3a19a4a3dcaeacf526a8df55522344b39f08c477acc100d8a2b075fad8d63e32"
     },
     {
-      "id": "viewfinder",
-      "theme": "light",
-      "name": "Framing the search",
-      "file": "assets/illustrations/between-takes-vector/page/viewfinder-light.svg",
-      "bytes": 1318,
-      "layers": [
-        "ground",
-        "cards",
-        "viewfinder",
-        "grip",
-        "tab"
-      ],
-      "sha256": "e6cadb976e8f24fd3a14c4e9aedbb6eee09adbbdcc43740cd28915e53fb4fc66"
-    },
-    {
-      "id": "viewfinder",
-      "theme": "dark",
-      "name": "Framing the search",
-      "file": "assets/illustrations/between-takes-vector/page/viewfinder-dark.svg",
-      "bytes": 1318,
-      "layers": [
-        "ground",
-        "cards",
-        "viewfinder",
-        "grip",
-        "tab"
-      ],
-      "sha256": "228040889f15d43a6031ba83a3e229374c9fb84c4f86fc5474167784e41b03d7"
-    },
-    {
       "id": "notebook",
       "theme": "light",
       "name": "Notes from the floor",

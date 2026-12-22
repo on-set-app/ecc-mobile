@@ -4,6 +4,10 @@ import {
   pushTapRoute,
   RETIRED_APPLICATIONS_TAB_ROUTE,
   RETIRED_CALENDAR_ROUTE,
+  RETIRED_SAVED_SEARCH_NOTICE_TYPE,
+  RETIRED_SAVED_SEARCHES_ROUTE,
+  RETIRED_SAVED_SEARCHES_SEGMENT_ROUTE,
+  SAVED_ROLES_ROUTE,
 } from './notice-route';
 import { INVITE_FRIENDS_ROUTE } from './referral-routes';
 import { RETIRED_TAPES_ROUTE } from './retired-tape-routes';
@@ -166,6 +170,53 @@ describe('retired tape notices', () => {
     expect(noticeRoute('/applications/a1')).toBe('/applications/a1');
     expect(noticeRoute('/tapes-archive')).toBe('/tapes-archive');
     expect(bellRowRoute({ type: 'BOOKING_ISSUED', actionRoute: '/bookings/b1' })).toBe('/bookings/b1');
+  });
+});
+
+// Saved searches were removed (talents keep Saved roles). Old notices stay
+// in the bell and old links exist: each opens Saved roles.
+describe('retired saved-search notices and links', () => {
+  it('are the strings old notices and builds carry', () => {
+    expect(RETIRED_SAVED_SEARCH_NOTICE_TYPE).toBe('SAVED_SEARCH_MATCH');
+    expect(RETIRED_SAVED_SEARCHES_ROUTE).toBe('/saved-searches');
+    expect(RETIRED_SAVED_SEARCHES_SEGMENT_ROUTE).toBe('/saved?seg=searches');
+  });
+
+  it('land on Saved roles, a screen that exists', () => {
+    expect(SAVED_ROLES_ROUTE).toBe('/saved');
+    expect(existsSync(join(APP, 'saved.tsx'))).toBe(true);
+  });
+
+  it('a SAVED_SEARCH_MATCH push or bell row opens Saved roles whatever its route', () => {
+    for (const actionRoute of [null, '/saved?seg=searches', '/saved-searches/edit?id=s1', '/(tabs)/explore']) {
+      expect(pushTapRoute({ type: 'SAVED_SEARCH_MATCH', actionRoute })).toBe('/saved');
+      expect(bellRowRoute({ type: 'SAVED_SEARCH_MATCH', subjectType: 'saved_search', subjectId: 's1', actionRoute })).toBe(
+        '/saved',
+      );
+    }
+  });
+
+  it.each(['/saved?seg=searches', '/saved-searches', '/saved-searches/edit', '/saved-searches/edit?id=s1'])(
+    'an old saved-search route %s opens Saved roles, with or without a type',
+    (actionRoute) => {
+      expect(noticeRoute(actionRoute)).toBe('/saved');
+      expect(pushTapRoute({ actionRoute })).toBe('/saved');
+      expect(bellRowRoute({ type: 'ROLE_MATCHED', actionRoute })).toBe('/saved');
+    },
+  );
+
+  it('leaves Saved roles and look-alike routes alone', () => {
+    expect(noticeRoute('/saved')).toBe('/saved');
+    expect(noticeRoute('/saved-talent')).toBe('/saved-talent');
+    expect(noticeRoute('/saved-searches-archive')).toBe('/saved-searches-archive');
+  });
+
+  it('keeps the old routes answering with a redirect, for links that skip this fold', () => {
+    expect(existsSync(join(APP, 'saved-searches', 'edit.tsx'))).toBe(false);
+    for (const file of ['index.tsx', '[...rest].tsx']) {
+      const source = readFileSync(join(APP, 'saved-searches', file), 'utf8');
+      expect(source).toMatch(/\bRetiredSavedSearchRedirect\b/);
+    }
   });
 });
 

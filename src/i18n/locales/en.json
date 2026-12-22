@@ -3413,56 +3413,6 @@
     "undo": "Undo",
     "browse": "Browse roles"
   },
-  "savedSearches": {
-    "segRoles": "Roles",
-    "segSearches": "Searches",
-    "allRoles": "All roles",
-    "saveSearch": "Save search",
-    "saveSearchA11y": "Save this search and get alerts",
-    "frequency": {
-      "instantRow": "Instant alerts",
-      "dailyRow": "Daily summary",
-      "offRow": "Alerts off",
-      "instant": "Instant",
-      "instantHint": "As soon as a role is posted",
-      "daily": "Daily summary",
-      "dailyHint": "One message at 9 AM",
-      "off": "Off"
-    },
-    "newCount_one": "{{count}} new",
-    "newCount_other": "{{count}} new",
-    "optionsA11y": "Search options",
-    "menuEdit": "Edit alert",
-    "menuDelete": "Delete search",
-    "deleted": "Search deleted",
-    "showing": "Showing: {{name}}",
-    "emptyTitle": "No saved searches",
-    "emptyBody": "Save a search to get alerts for new roles.",
-    "emptyAction": "Search roles",
-    "footnote": "Change alert frequency any time. We never alert you about paid placements; there aren't any.",
-    "sheet": {
-      "titleNew": "Save search",
-      "titleEdit": "Edit search",
-      "save": "Save",
-      "name": "Name",
-      "alerts": "Alerts",
-      "pushNotice": "Push alerts need notifications on.",
-      "pushTurnOn": "Turn on",
-      "deleteCta": "Delete search",
-      "deleteTitle": "Delete this search?",
-      "deleteBody": "You'll stop getting alerts for {{name}}.",
-      "saved": "Search saved",
-      "updated": "Alert updated",
-      "open": "Open"
-    },
-    "errors": {
-      "load": "Couldn't load your saved searches.",
-      "save": "Couldn't save the search. Try again.",
-      "delete": "Couldn't delete the search. Try again.",
-      "limit": "You've saved as many searches as you can. Delete one to save another.",
-      "missing": "This search isn't saved any more."
-    }
-  },
   "search": {
     "title": "Roles",
     "allRoles": "All roles",

@@ -27,6 +27,10 @@ import { VERIFICATION_STATUS_ROUTES } from './verification-routes';
 // Self-tapes were removed (retired-tape-routes.ts). A tape notice — any TAPE_*
 // type, or any route under /tapes, /tape-requests or /(tabs)/tapes — opens
 // the /tapes redirect, which lands on Applications for the viewer's role.
+//
+// Saved searches were removed (talents keep Saved roles). A saved-search
+// notice — SAVED_SEARCH_MATCH, or its /saved?seg=searches route — and any
+// route under /saved-searches open Saved roles.
 // =============================================================================
 
 /**
@@ -44,9 +48,29 @@ export const RETIRED_CALENDAR_ROUTE = '/calendar';
  */
 export const RETIRED_APPLICATIONS_TAB_ROUTE = '/(tabs)/applications';
 
+/** Saved roles: where every retired saved-search link and notice lands. */
+export const SAVED_ROLES_ROUTE = '/saved';
+
+/**
+ * The saved-search sheet (/saved-searches/edit), removed 2026-12-22. The
+ * route still redirects (app/saved-searches/*), for links that skip this.
+ */
+export const RETIRED_SAVED_SEARCHES_ROUTE = '/saved-searches';
+
+/** The Searches segment of Saved, which the saved-search notice opened. */
+export const RETIRED_SAVED_SEARCHES_SEGMENT_ROUTE = `${SAVED_ROLES_ROUTE}?seg=searches`;
+
+/**
+ * The saved-search alert the backend may still send, and old ones stay in
+ * the bell. The app no longer knows it as a type (NotificationTypes).
+ */
+export const RETIRED_SAVED_SEARCH_NOTICE_TYPE = 'SAVED_SEARCH_MATCH';
+
 const RETIRED_ROUTES: readonly { route: string; landing: string; keepQuery?: boolean }[] = [
   { route: RETIRED_CALENDAR_ROUTE, landing: homeHrefForRole(Roles.TALENT) },
   { route: RETIRED_APPLICATIONS_TAB_ROUTE, landing: TALENT_APPLICATIONS_ROUTE, keepQuery: true },
+  { route: RETIRED_SAVED_SEARCHES_ROUTE, landing: SAVED_ROLES_ROUTE },
+  { route: RETIRED_SAVED_SEARCHES_SEGMENT_ROUTE, landing: SAVED_ROLES_ROUTE },
 ];
 
 function isRouteOrUnder(route: string, base: string): boolean {
@@ -75,10 +99,12 @@ function statusRouteFor(route: string): string | null {
  * friends, from a bell row (which has the type) and from a push that carries
  * it. The backend also sends `actionRoute: '/invite-friends'`
  * (INVITE_FRIENDS_ROUTE) on the stored row and in the push data, which a
- * push without the type follows like any other route.
+ * push without the type follows like any other route. The retired
+ * SAVED_SEARCH_MATCH opens Saved roles, whatever route it carries.
  */
 const TYPE_ROUTES: Readonly<Record<string, string>> = {
   [NotificationTypes.ReferralSeatEarned]: INVITE_FRIENDS_ROUTE,
+  [RETIRED_SAVED_SEARCH_NOTICE_TYPE]: SAVED_ROLES_ROUTE,
 };
 
 /** The in-app route for a notice's `actionRoute`, or null when it has none. */

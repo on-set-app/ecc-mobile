@@ -368,23 +368,6 @@ PAGE_SCENES = {
     <path id="grille" d="M104 164 H154 M104 178 H154 M104 192 H144" fill="none" stroke="{paper}" stroke-width="4" stroke-linecap="round"/>
   </g>''',
     },
-    'viewfinder': {
-        'name': 'Framing the search',
-        'layers': ['ground', 'cards', 'viewfinder', 'grip', 'tab'],
-        'body': GROUND + '''
-  <g id="cards" stroke="{ink}" stroke-linejoin="round">
-    <rect x="56" y="54" width="104" height="72" rx="6" fill="{muted}" stroke-width="3.5" transform="rotate(-10 108 90)"/>
-    <rect x="82" y="44" width="104" height="72" rx="6" fill="{muted}" stroke-width="3.5" transform="rotate(5 134 80)"/>
-    <path d="M100 66 H150 M100 80 H136" fill="none" stroke-width="4" stroke-linecap="round" transform="rotate(5 134 80)"/>
-  </g>
-  <g id="viewfinder" transform="rotate(-6 128 150)" stroke-linejoin="round">
-    <path id="grip" d="M160 176 H184 L196 220 Q198 228 190 228 H180 Q174 228 172 222Z" fill="{ink}"/>
-    <rect id="tab" x="150" y="96" width="26" height="14" rx="4" fill="{amber}"/>
-    <rect x="58" y="106" width="140" height="86" rx="16" fill="{paper}" stroke="{ink}" stroke-width="4"/>
-    <rect x="76" y="122" width="104" height="54" rx="7" fill="{muted}" stroke="{ink}" stroke-width="4"/>
-    <path d="M86 140 V132 H96 M170 140 V132 H160 M86 158 V166 H96 M170 158 V166 H160" fill="none" stroke="{ink}" stroke-width="3.5" stroke-linecap="round"/>
-  </g>''',
-    },
     'notebook': {
         'name': 'Notes from the floor',
         'layers': ['ground', 'notebook', 'spiral', 'band'],

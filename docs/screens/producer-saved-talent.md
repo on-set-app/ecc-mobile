@@ -30,7 +30,7 @@ The talent a producer bookmarked (talent profile phase, M4; backend B5). Newest 
 - Near the end → the next page (`limit: 20`) with `cursor`; pages are deduped by talent id.
 - Tap a row → `/profiles/talent/[id]`. A profile that went away since the list loaded shows the profile route's own not-found / unavailable state.
 - Remove from saved, three ways: swipe the row toward its start edge (left in English, right in Arabic; the other direction does nothing), the "Remove from saved" VoiceOver / TalkBack action, or a long press (menu with "Remove from saved").
-  - The house delete-with-Undo (`src/lib/deferred-commit.ts`, the same as Saved searches): the row goes at once and an info toast "Removed <name> from saved" offers **Undo**. The `DELETE /v1/talents/:id/save` is sent only when the window closes (`UNDO_COMMIT_DELAY_MS`).
+  - The house delete-with-Undo (`src/lib/deferred-commit.ts`): the row goes at once and an info toast "Removed <name> from saved" offers **Undo**. The `DELETE /v1/talents/:id/save` is sent only when the window closes (`UNDO_COMMIT_DELAY_MS`).
   - Undo cancels it; nothing is sent. Removing the same talent again starts a fresh window.
   - A failed DELETE brings the row back with the error toast ("Couldn't remove this talent from your saved list. Try again.").
   - A second remove of a row already on its way out is ignored; a refused swipe slides the row back.

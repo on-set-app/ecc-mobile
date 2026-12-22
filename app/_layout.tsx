@@ -356,7 +356,6 @@ function RootStack() {
       <Stack.Screen name="projects/[id]/applications" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="applications/[id]" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="applications/[id]/notes" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="saved-searches/edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="projects/[id]/client-links/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       <Stack.Screen name="projects/[id]/client-links" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/team" options={{ animation: forwardAnimation }} />
@@ -409,6 +408,9 @@ function RootStack() {
       <Stack.Screen name="tapes/[...rest]" options={{ animation: 'none' }} />
       <Stack.Screen name="tape-requests/index" options={{ animation: 'none' }} />
       <Stack.Screen name="tape-requests/[...rest]" options={{ animation: 'none' }} />
+      {/* Retired saved-search links: redirects to Saved roles, no screen of their own. */}
+      <Stack.Screen name="saved-searches/index" options={{ animation: 'none' }} />
+      <Stack.Screen name="saved-searches/[...rest]" options={{ animation: 'none' }} />
       {/* Read-only trust sheet (P-12) and the notifications primer (A-16). */}
       <Stack.Screen name="trust-checks" options={{ presentation: 'modal' }} />
       <Stack.Screen
