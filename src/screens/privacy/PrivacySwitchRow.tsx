@@ -14,7 +14,8 @@ import { size, space } from '@/src/design/tokens';
 
 interface PrivacySwitchRowProps {
   title: string;
-  hint: string;
+  /** One line on what it does; leave out when the title says it all. */
+  hint?: string;
   value: boolean;
   disabled?: boolean;
   /** A leading icon box, as on the other rows of a Settings list. */
@@ -39,9 +40,11 @@ export function PrivacySwitchRow({ title, hint, value, disabled = false, icon, o
       {icon ? <IconBox name={icon} /> : null}
       <View style={{ flex: 1, gap: 2 }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <Text variant="rowTitle">{title}</Text>
-        <Text variant="subhead" tone="secondary">
-          {hint}
-        </Text>
+        {hint ? (
+          <Text variant="subhead" tone="secondary">
+            {hint}
+          </Text>
+        ) : null}
       </View>
       <Switch
         value={value}

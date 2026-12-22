@@ -1168,9 +1168,7 @@
     "messages": {
       "title": "Know when a new message arrives"
     },
-    "settingsRow": "Notifications on this device",
-    "statusOn": "On",
-    "statusOff": "Off"
+    "settingsRow": "Notifications on this device"
   },
   "producerWizard": {
     "steps": {
@@ -2833,6 +2831,7 @@
     "off": "Off",
     "languageHint": "Switches the app to {{language}}",
     "darkMode": "Dark mode",
+    "darkModeStopsMatching": "Switching it stops following your phone",
     "matchDevice": "Match device",
     "matchDeviceHint": "Light or dark, as your phone is set",
     "privacySecurity": "Privacy & security",
@@ -3500,7 +3499,7 @@
     },
     "errors": {
       "failed": "Couldn't update the block. Try again.",
-      "limit": "You've blocked as many producers as you can. Unblock one in Settings, Blocked accounts, to block someone else.",
+      "limit": "You've blocked as many producers as you can. Unblock one in Settings → Privacy & security → Blocked accounts to block someone else.",
       "noteRequired": "Tell us what happened."
     }
   },

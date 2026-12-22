@@ -53,13 +53,13 @@ function NotificationTiersScreen() {
     <ListRow
       icon="bell"
       title={t('notifTip.settingsRow')}
-      value={t('notifTip.statusOff')}
+      value={t('settings.off')}
       accessibilityHint={t(TIP_BUTTON_KEY[pushTip.decision.button])}
       disabled={pushTip.busy}
       onPress={pushTip.onAction}
     />
   ) : pushPermission?.status === 'granted' ? (
-    <ListRow icon="bell" title={t('notifTip.settingsRow')} value={t('notifTip.statusOn')} />
+    <ListRow icon="bell" title={t('notifTip.settingsRow')} value={t('settings.on')} />
   ) : null;
 
   return (

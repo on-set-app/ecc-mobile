@@ -13,7 +13,6 @@ import { WithPageIllustration } from '@/src/design/illustrations/PageIllustratio
 import { useMotionEffectsSwitch } from '@/hooks/use-motion-effects';
 import { useAccessibilitySettings } from '@/hooks/use-accessibility-settings';
 import { useTheme, useThemePreference } from '@/src/design/theme';
-import { verificationStateMeta } from '@/src/design/verification-state';
 import { setAppLocale, type AppLocale } from '@/src/i18n';
 import { ApiError, apiRequest } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -28,11 +27,10 @@ import { safeBack } from '@/src/lib/safe-back';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import { SUPPORT_EMAIL } from '@/src/lib/support-mail';
 import { usePushPermission } from '@/src/lib/use-push-permission';
-import type { VerificationSummaryState } from '@/src/lib/verification-checks';
 import { VERIFY_IDENTITY_ROUTE, VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import { PrivacySwitchRow } from '@/src/screens/privacy/PrivacySwitchRow';
 import { SettingsPage } from '@/src/screens/settings/SettingsPage';
-import { useVerificationState } from '@/src/screens/settings/use-verification-state';
+import { useVerificationLineKey } from '@/src/screens/settings/use-verification-line';
 import { Roles } from '@/src/shared/enums';
 import { setMotionEffects } from '@/src/store/motion-effects';
 import { useSession } from '@/src/store/session';
@@ -58,7 +56,8 @@ import { useSession } from '@/src/store/session';
 //                           switch says; the second line says which applies.
 //   Privacy & security    — /privacy (visibility and blocks for talent,
 //                           safety for both).
-//   Identity verification — the account's state; opens its status page.
+//   Identity verification — the account's state, from the same sources as
+//                           the Account tab; opens its status page.
 //   Help & support, Terms & privacy, Sign out (asks first, on /sign-out).
 // Then, alone and red: Delete my account (confirm sheet → DELETE /v1/me →
 // toast + sign out).
@@ -68,14 +67,6 @@ import { useSession } from '@/src/store/session';
 const ME_PATH = '/me';
 /** Server error code for a suspended account trying to delete itself. */
 const ACCOUNT_SUSPENDED_CODE = 'ACCOUNT_SUSPENDED';
-
-/** The verification row's second line: Verified / Not verified, else the state in words. */
-function verificationLineKey(state: VerificationSummaryState | null): string {
-  if (state === null) return 'settings.verificationHint';
-  if (state === 'approved') return 'settings.verified';
-  if (state === 'notSubmitted') return 'settings.notVerified';
-  return verificationStateMeta(state).labelKey;
-}
 
 function SettingsScreen() {
   const { t, i18n } = useTranslation();
@@ -90,7 +81,7 @@ function SettingsScreen() {
   const role = session.status === 'signed-in' ? session.pair.user.role : null;
   const isProducer = role === Roles.PRODUCER;
   const pushPermission = usePushPermission();
-  const verification = useVerificationState(
+  const verificationLine = useVerificationLineKey(
     role === Roles.PRODUCER ? 'producer' : role === Roles.TALENT ? 'talent' : null,
   );
 
@@ -201,7 +192,8 @@ function SettingsScreen() {
           <PrivacySwitchRow
             icon="moon"
             title={t('settings.darkMode')}
-            hint={t(appearance.dark ? 'settings.on' : 'settings.off')}
+            // While the app follows the phone, say what touching this does.
+            hint={appearance.matchDevice ? t('settings.darkModeStopsMatching') : undefined}
             value={appearance.dark}
             onValueChange={(next) => setPreference(preferenceForDarkMode(next))}
           />
@@ -228,10 +220,9 @@ function SettingsScreen() {
           <ListRow
             icon="checkmark.seal.fill"
             title={t('settings.verification')}
-            subtitle={t(verificationLineKey(verification))}
+            subtitle={t(verificationLine ?? 'settings.verificationHint')}
             onPress={() => go(isProducer ? VERIFY_PRODUCER_ROUTE : VERIFY_IDENTITY_ROUTE)}
           />
-          {/* UI/UX step 7: the Subscription row goes here. */}
           <ListRow
             icon="questionmark.circle"
             title={t('settings.support')}

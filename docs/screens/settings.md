@@ -13,11 +13,12 @@ One list of rows, each with its icon box and a second line saying where it stand
 | Profile / account | Edit account information | `/profile-edit` (talent) or `/producer-profile-edit` (producer) |
 | Notifications | On / Off (the device permission; none where the API is missing) | `/notification-tiers` |
 | Language | the current language | switches to the other language at once (layout direction included); the hint names the target |
-| Dark mode (switch) | On / Off | pins dark or light |
+| Dark mode (switch) | while Match device is on: switching it stops following the phone; otherwise none | pins dark or light |
 | Match device (switch) | Light or dark, as your phone is set | on = follow the phone; off pins what is showing (`src/lib/appearance-switches.ts`) |
 | Motion effects (switch) | On (· Liquid Glass where glass is drawn), Reduced · still backgrounds, or reduced by the device's Reduce Motion | `src/store/motion-effects.ts`, with a toast |
 | Privacy & security | Control profile visibility (talent) / Safety and reporting (producer) | `/privacy` |
-| Identity verification | Verified / Not verified / the check's state, read on focus (`use-verification-state.ts`) | `/verify-identity` (talent) or `/verify-producer` (producer) |
+| Identity verification | Verified / Not verified / the state in words, read on focus from the same sources as the Account tab (`src/lib/settings-verification.ts`: producers the verification summary, else the checks and the profile flag) | `/verify-identity` (talent) or `/verify-producer` (producer) |
+| *(Subscription: the plan row, added by the plans work, goes here)* | | |
 | Help & support | FAQs and contact | `/support` |
 | Terms & privacy | Platform rules | `/legal?tab=terms` |
 | Sign out | End session | `/sign-out` |
@@ -30,7 +31,7 @@ Switch rows (`PrivacySwitchRow` with an icon) put the label and the hint on the 
 
 **Route:** `/notification-tiers` · **File:** `app/notification-tiers.tsx`
 
-- This device's permission as a row: On, or Off and tappable — it does the most direct thing the OS still allows (our primer, the OS prompt, or the system Settings page; `src/lib/notification-tip.ts`).
+- This device's permission as a row (On / Off, as on the Settings row): On, or Off and tappable — it does the most direct thing the OS still allows (our primer, the OS prompt, or the system Settings page; `src/lib/notification-tip.ts`).
 - The three tiers (Time-sensitive, Updates, Quiet), read-only, with the footer pointing at the bell and the phone's settings. No per-tier switches, on purpose (see the file header).
 
 ## Privacy & security
@@ -52,7 +53,7 @@ Switch rows (`PrivacySwitchRow` with an icon) put the label and the hint on the 
 
 **Route:** `/report` · **File:** `app/report.tsx`
 
-- Reason chips (radio group): Suspicious casting, Harassment or inappropriate contact, Misleading profile, Privacy concern, Other; then Describe the concern.
+- Reason chips (a radio group labelled "Reason", each chip announced checked or not): Suspicious casting, Harassment or inappropriate contact, Misleading profile, Privacy concern, Other; then Describe the concern.
 - Submit report (enabled once both are filled) opens the email app, addressed to support, the subject naming the reason. Sending confirms good faith, said in one sentence under the action.
 - A concern about one profile, project or message is reported from that screen (the report sheet and `POST /reports`); the page says so.
 
