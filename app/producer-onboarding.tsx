@@ -2,16 +2,13 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   View,
   type ScrollViewInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FunnelHeader from '@/src/components/FunnelHeader';
-import { SCREEN_EDGES_ABOVE_BOTTOM_BAR, useToast } from '@/src/design/components';
+import { KeyboardAvoider, KeyboardScrollView, SCREEN_EDGES_ABOVE_BOTTOM_BAR, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { space } from '@/src/design/tokens';
@@ -435,10 +432,7 @@ export default function ProducerOnboardingScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView edges={SCREEN_EDGES_ABOVE_BOTTOM_BAR} style={{ flex: 1 }}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={{ flex: 1 }}
-        >
+        <KeyboardAvoider>
           {/* Wizard chrome: Sign out on the first step (nothing is behind
               it), Back on the type and profile steps, neither on
               verification (the profile is saved); one labelled step bar. */}
@@ -452,7 +446,7 @@ export default function ProducerOnboardingScreen() {
             }}
           />
 
-          <ScrollView
+          <KeyboardScrollView
             ref={scrollRef}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{
@@ -487,7 +481,7 @@ export default function ProducerOnboardingScreen() {
                 }}
               />
             ) : null}
-          </ScrollView>
+          </KeyboardScrollView>
 
           <WizardActions
             step={step}
@@ -502,7 +496,7 @@ export default function ProducerOnboardingScreen() {
             onSubmitProfile={() => void createProfile()}
             onFinish={finish}
           />
-        </KeyboardAvoidingView>
+        </KeyboardAvoider>
       </SafeAreaView>
     </View>
   );

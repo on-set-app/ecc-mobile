@@ -847,10 +847,10 @@ function ThreadDetailScreen() {
       />
       <ThreadContextBar thread={thread} lang={lang} viewerRole={viewerRole} onPress={openContext} />
 
-      {/* One keyboard strategy for both platforms — see KeyboardAvoider.
-          The offset is measured, not guessed; the SafeAreaView's bottom
-          inset sits under the keyboard while it is open, so there is no
-          double gap above the composer. */}
+      {/* The keyboard rule (DESIGN.md, Keyboard): the list shrinks above
+          the keyboard and the composer, pinned under it, rides on it. The
+          SafeAreaView's bottom inset sits under the keyboard while it is
+          open, so there is no double gap above the composer. */}
       <KeyboardAvoider>
         <Animated.FlatList
           data={entries}
@@ -1711,7 +1711,9 @@ function Composer({
             fontSize: type.size,
             lineHeight: locale === 'en' ? type.lineHeight : type.arLineHeight,
             textAlign: inputTextAlign(direction),
-            textAlignVertical: 'center',
+            // Multiline: text from the top (Android); the pill centres the
+            // field itself while it is one line tall.
+            textAlignVertical: 'top',
           }}
         />
       </View>

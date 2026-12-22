@@ -18,6 +18,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState, Platform, View } from 'react-native';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -262,6 +263,8 @@ function RootLayoutInner() {
 
   return (
     <SafeAreaProvider>
+    {/* The keyboard rule's engine (KeyboardAvoider, KeyboardScrollView). */}
+    <KeyboardProvider>
     <AccessibilitySettingsProvider>
     <ThemeProvider value={navTheme}>
       <LayoutDirectionProvider>
@@ -274,6 +277,7 @@ function RootLayoutInner() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
     </ThemeProvider>
     </AccessibilitySettingsProvider>
+    </KeyboardProvider>
     </SafeAreaProvider>
   );
 }

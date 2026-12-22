@@ -2,8 +2,6 @@ import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  KeyboardAvoidingView,
-  Platform,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,7 +11,7 @@ import { SIGNED_OUT_ENTRY_ROUTE, TALENT_FUNNEL_ROUTES } from '@/src/lib/auth-rou
 import { initialTalentOnboardingStep } from '@/src/lib/onboarding-progress';
 import { talentOnboardingEntryRoute } from '@/src/lib/signup-flow';
 import FunnelHeader from '@/src/components/FunnelHeader';
-import { SCREEN_EDGES_ABOVE_BOTTOM_BAR } from '@/src/design/components';
+import { KeyboardAvoider, SCREEN_EDGES_ABOVE_BOTTOM_BAR } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { BasicsStep } from '@/src/screens/talent-wizard/BasicsStep';
 import {
@@ -146,10 +144,7 @@ function TalentWizard({ userId, profileExists }: { userId: string; profileExists
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <SafeAreaView edges={SCREEN_EDGES_ABOVE_BOTTOM_BAR} style={{ flex: 1 }}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={{ flex: 1 }}
-        >
+        <KeyboardAvoider>
           {/* Wizard chrome (pilot A-09…A-12): Back on every step — from
               the first it returns to the skills step. One labelled step
               bar; no "Step n of 3" caption. */}
@@ -176,7 +171,7 @@ function TalentWizard({ userId, profileExists }: { userId: string; profileExists
             />
           ) : null}
           {step === 'verify' ? <VerifyChecklistStep onDone={clearTalentOnboarding} /> : null}
-        </KeyboardAvoidingView>
+        </KeyboardAvoider>
       </SafeAreaView>
     </View>
   );

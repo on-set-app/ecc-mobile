@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, View, type HostInstance, type ScrollViewInstance } from 'react-native';
+import { View, type HostInstance, type ScrollViewInstance } from 'react-native';
 
 import {
   BottomBar,
@@ -10,6 +10,7 @@ import {
   FieldError,
   FormMessage,
   Input,
+  KeyboardScrollView,
   Segment,
   Stack,
   Text,
@@ -282,7 +283,7 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView
+      <KeyboardScrollView
         ref={scrollRef}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
@@ -418,7 +419,7 @@ export function BasicsStep({ onDone }: BasicsStepProps) {
         </View>
 
         <ReferralCodeField field={referral.field} disabled={submitting} />
-      </ScrollView>
+      </KeyboardScrollView>
 
       <BottomBar>
         <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
