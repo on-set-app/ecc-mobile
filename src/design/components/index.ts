@@ -48,7 +48,8 @@ export {
   type ListGroupCellProps,
   type ListRowProps,
 } from './ListGroup';
-export { MotionBackdrop, type MotionBackdropProps } from './MotionBackdrop';
+export { DriftView, MotionBackdrop, type MotionBackdropProps } from './MotionBackdrop';
+export { MediaPanel } from './MediaPanel';
 export { NativeHeader, type HeaderAction } from './NativeHeader';
 export {
   KeyboardAvoider,

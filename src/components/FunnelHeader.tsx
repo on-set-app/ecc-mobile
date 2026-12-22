@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { BackLink, HeaderTextButton, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { MIN_TOUCH_TARGET, radius, size, space } from '@/src/design/tokens';
-import { setAppLocale, type AppLocale } from '@/src/i18n';
+import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import {
   TALENT_SIGNUP_STEP_ORDER,
   talentSignupStepIndex,
@@ -22,13 +21,12 @@ import {
 //              grammar: Cancel on step 1, Back after; never Back and X). The
 //              first signed-in step of sign-up has nothing behind it, so its
 //              one way out is "Sign out", as on /role.
-//   trailing — a plain text action ("Skip") or the language button (Welcome
-//              places `LanguageButton` itself, in its top corner).
+//   trailing — a plain text action ("Skip").
 //   below    — the labelled step bar (`FunnelSteps`), when the screen is a
 //              step of a flow.
 //
-// The language toggle switches language and layout direction in place — no
-// reload (src/i18n/index.ts) — so the screen keeps its state.
+// No language toggle: before sign-in the app follows the phone's language or
+// the one already chosen; switching lives in Settings.
 // =============================================================================
 
 export interface FunnelHeaderProps {
@@ -40,8 +38,6 @@ export interface FunnelHeaderProps {
   onSignOut?: () => void;
   /** Trailing bar text action ("Skip"). */
   trailing?: { label: string; onPress: () => void; disabled?: boolean };
-  /** Show the language button (email entry and account type). */
-  showLanguage?: boolean;
   /** Step bar under the row. */
   steps?: FunnelStepsProps;
 }
@@ -51,7 +47,6 @@ export default function FunnelHeader({
   onCancel,
   onSignOut,
   trailing,
-  showLanguage = false,
   steps,
 }: FunnelHeaderProps) {
   const { t } = useTranslation();
@@ -79,51 +74,10 @@ export default function FunnelHeader({
             disabled={trailing.disabled}
             emphasized
           />
-        ) : showLanguage ? (
-          <LanguageButton />
         ) : null}
       </View>
       {steps ? <FunnelSteps {...steps} /> : null}
     </View>
-  );
-}
-
-// -----------------------------------------------------------------------------
-// LanguageButton — gray capsule (36 visual, 48 hit) naming the OTHER language
-// in its own script ("العربية" while in EN, "English" while in AR). Plain
-// text, no glyph.
-// -----------------------------------------------------------------------------
-export function LanguageButton() {
-  const { t, i18n } = useTranslation();
-  const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
-
-  const toggleLocale = async () => {
-    const next: AppLocale = i18n.language === 'en' ? 'ar' : 'en';
-    await setAppLocale(next);
-  };
-
-  return (
-    <Pressable
-      onPress={() => void toggleLocale()}
-      accessibilityRole="button"
-      style={{ minHeight: MIN_TOUCH_TARGET, justifyContent: 'center' }}
-    >
-      {({ pressed }) => (
-        <View
-          style={{
-            minHeight: size.controlSm,
-            justifyContent: 'center',
-            paddingHorizontal: space[4],
-            borderRadius: radius.pill,
-            backgroundColor: pressed ? theme.pressedFill : theme.chip,
-          }}
-        >
-          <Text variant="label" compact maxFontSizeMultiplier={1.6}>
-            {t('locale.toggle')}
-          </Text>
-        </View>
-      )}
-    </Pressable>
   );
 }
 

@@ -145,9 +145,6 @@
       "notPast": "The application deadline must be today or later."
     }
   },
-  "locale": {
-    "toggle": "العربية"
-  },
   "auth": {
     "signup": {
       "title": "What's your name?",
@@ -168,7 +165,7 @@
         "body": "Get discovered for your talent, wherever you are in Egypt."
       },
       "slide2": {
-        "title": "Some are what's missing",
+        "title": "Some are what’s missing",
         "body": "Explore film, advertising, modeling and creative projects across Egypt."
       },
       "slide3": {

@@ -49,6 +49,14 @@
 
 // A still-or-drifting photo behind a welcome or empty screen (still with motion off).
 <MotionBackdrop source={{ uri: reel }} stillSource={{ uri: still }} />
+// The drift alone, on anything decorative (Welcome's masked photos).
+<DriftView style={box}>{photo}</DriftView>
+
+// The frosted panel on a photo (Welcome), with its media buttons inside.
+<MediaPanel>
+  …
+  <Button label={signIn} variant="media" fullWidth />
+</MediaPanel>
 ```
 
 ## Noise budget
@@ -78,7 +86,7 @@
 
 Glass is drawn on the surfaces people touch: cards, tiles, chips, segments, the search field, sheets, buttons, round buttons, the tab bar and the floating dock. The primary button is the gold gradient, not glass.
 
-- **One component.** Every glass surface is a `MaterialSurface` (`components/ui/chrome-material.tsx`) with a **tone** from `color.glass`: `card`, `control`, `chip`, `chipAccent`, `chipSuccess`, `button`, `bar`, `sheet`. The gold primary is an `AccentSurface`. Screens use the shared parts, never the material directly.
+- **One component.** Every glass surface is a `MaterialSurface` (`components/ui/chrome-material.tsx`) with a **tone** from `color.glass`: `card`, `control`, `chip`, `chipAccent`, `chipSuccess`, `button`, `bar`, `sheet`, and the **media tones** for a photo — `mediaPanel` (`MediaPanel`), `mediaButton` (Button `media`) and `mediaPill` (Button `mediaPill`) — which are the same in light and dark, carry the white `onMedia` inks, draw their glass dark and press to their own solid twin. The gold primary is an `AccentSurface`. Screens use the shared parts, never the material directly.
 - **The decision** (`materialKind` in `src/lib/material.ts`, tested): **Glass** (Liquid Glass via `expo-glass-effect` under the tone's veil) on iOS 26+ with transparency allowed; **Veil** (the veil alone) for a surface inside another glass surface, because glass never sits on glass; **Solid** everywhere else.
 - **Glass per row: never.** A glass view is costly, so only floating and single parts own one: the tab bar, the dock, round buttons, overlay chips, sheets, the search field and segmented controls. Parts that repeat in rows and lists — `Button` (an Apply in every role row), cards (`Surface`), `Tile`, `ListGroup`, `Chip`, `Tag` — draw the veil alone where glass is allowed (`ownGlass={false}`), and the solid twin elsewhere. A lone card or button standing on a screen may ask for glass (`glass` on `Button`, `Surface` or `Tile`); never inside a list.
 - **Lifted off the canvas.** A surface not drawn on glass — the solid twin, or a veil with no glass beneath — carries its tone's shadow and a resting rim (`border` for the large neutral tones), so a veiled card is as defined as its solid twin. On glass, the rim is the tone's light edge and glass casts its own shadow. An inner view that clips to a surface's corners uses `cornerRadius - useRimWidth()`.
