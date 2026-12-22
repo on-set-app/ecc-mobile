@@ -157,6 +157,19 @@ describe('noticeRoute', () => {
     });
   });
 
+  // The trust checks page was retired with the profile redesign.
+  describe('the retired trust checks page', () => {
+    it("opens My profile, or the talent's profile it named", () => {
+      expect(noticeRoute('/trust-checks')).toBe('/(tabs)/me');
+      expect(pushTapRoute({ actionRoute: '/trust-checks?id=t1' })).toBe('/profiles/talent/t1');
+      expect(bellRowRoute({ actionRoute: '/trust-checks' })).toBe('/(tabs)/me');
+    });
+
+    it('leaves the old route answering, as a redirect, for links that skip this fold', () => {
+      expect(existsSync(join(APP, 'trust-checks.tsx'))).toBe(true);
+    });
+  });
+
   it('has nowhere to go without a route', () => {
     for (const value of [null, undefined, '', 42, {}]) expect(noticeRoute(value)).toBeNull();
   });

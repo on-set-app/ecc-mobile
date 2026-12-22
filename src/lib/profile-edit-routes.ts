@@ -54,3 +54,26 @@ export const PROFILE_EDIT_TARGET_ROUTES: Readonly<Record<ProfileEditTarget, Prof
 export function profileEditHandler(open: (route: ProfileEditRoute) => void): ProfileEditHandler {
   return (target) => () => open(PROFILE_EDIT_TARGET_ROUTES[target]);
 }
+
+/**
+ * The editors listed under Profile / account's "More profile details", in
+ * the profile's order. The profile page has no edit links, so this is the
+ * way into each. `phase`: only on a server that knows the talent profile
+ * phase (it would refuse the field otherwise).
+ */
+export const PROFILE_DETAIL_EDITORS: readonly {
+  readonly key: string;
+  readonly titleKey: string;
+  readonly route: string;
+  readonly phase: boolean;
+}[] = [
+  { key: 'workTypes', titleKey: 'profile.manage.workTypes', route: PROFILE_WORK_TYPES_ROUTE, phase: false },
+  { key: 'introVideo', titleKey: 'profile.book.introVideo', route: PROFILE_INTRO_VIDEO_ROUTE, phase: true },
+  { key: 'availability', titleKey: 'profile.book.availability', route: PROFILE_AVAILABILITY_ROUTE, phase: true },
+  { key: 'look', titleKey: 'profile.manage.look', route: PROFILE_HUB_ROUTE, phase: false },
+  { key: 'measurements', titleKey: 'profile.sections.measurements', route: PROFILE_MEASUREMENTS_ROUTE, phase: true },
+  { key: 'playingAge', titleKey: 'profile.stats.playingAge', route: PROFILE_PLAYING_AGE_ROUTE, phase: true },
+  { key: 'training', titleKey: 'profile.sections.training', route: PROFILE_TRAINING_ROUTE, phase: true },
+  { key: 'recentBrands', titleKey: 'profile.sections.recentBrands', route: PROFILE_BRANDS_ROUTE, phase: true },
+  { key: 'notOpenTo', titleKey: 'profile.sections.notOpenTo', route: PROFILE_NOT_OPEN_TO_ROUTE, phase: true },
+];

@@ -10,68 +10,65 @@ import {
 } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 
-import { OverlayChip, OverlayPill, RoundButton } from "@/src/design/components";
-import {
-  CameraGlyph,
-  ChevronGlyph,
-  PersonGlyph,
-} from "@/src/design/icons/glyphs";
+import { OverlayChip, RoundButton } from "@/src/design/components";
+import { ChevronGlyph, PersonGlyph } from "@/src/design/icons/glyphs";
 import { useTheme } from "@/src/design/theme";
 import { color, motion, radius, space } from "@/src/design/tokens";
 import { isRtlDirection, toLocaleChoice } from "@/src/i18n/direction";
 import { useLayoutDirection } from "@/src/i18n/layout-direction-context";
 import { claimsHeroSwipe, heroSwipeTarget } from "@/src/lib/hero-swipe";
+import { roundButtonMetrics, RoundButtonSizes } from "@/src/lib/floating-chrome";
 import {
   heroLabelText,
+  heroShotType,
   stepPhotoIndex,
   type HeroPhoto,
 } from "@/src/lib/profile-view-model";
 
-import { monthLabel, shotLabel } from "./profile-words";
+import { shotLabel } from "./profile-words";
 
 // =============================================================================
-// ProfileHeroPager — the photo at the top of the talent profile
-// (ProfileOverview, ProducerHero boards): one photo at a time with its shot
-// label and month, the "1/4" counter, previous / next arrows, page dots and,
-// for the owner, "Edit photos".
+// ProfileHeroPager — the photo at the top of the talent profile: one photo
+// at a time with ONE chip at the top-start corner ("Natural headshot ·
+// 1/4"), previous / next arrows at 45% of the height, and the page dots on
+// a dark pill (the current one a 20-wide bar).
 // -----------------------------------------------------------------------------
-// Width follows the screen; the height keeps the board's proportion (358 x
-// 420 on the owner's profile, 358 x 440 for a producer), corners 28.
-// The controls over the photo are floating chrome from the M1 kit (glass on
-// iOS 26+, solid elsewhere); the dots are a plain scrim pill (an indicator,
-// not a control). A sideways swipe pages too, in reading direction; the
+// Width follows the screen; the height is 4.4 / 4 of it in every mode, the
+// hero radius. The chip and arrows are floating chrome (glass on iOS 26+,
+// solid elsewhere); the dots are a plain scrim pill (an indicator, not a
+// control). A sideways swipe pages too, in reading direction; the
 // photo itself is an adjustable element for VoiceOver / TalkBack (swipe up
 // or down to page, double-tap to open full screen).
 // =============================================================================
 
-/** Board proportions: height over width. */
-export const HERO_ASPECT = { owner: 420 / 358, producer: 440 / 358 } as const;
+/** The design's proportion, height over width (4 : 4.4), in every mode. */
+export const HERO_ASPECT = 4.4 / 4;
 
 /** Inset of the overlay controls from the photo's edges (board: 14). */
 const OVERLAY_INSET = space[3];
 /** Past this many photos the dots stop fitting; the counter still says it. */
 const MAX_DOTS = 8;
 const DOT_SIZE = 6;
+/** Half the compact round button's hit box: the arrows centre on ARROW_LINE. */
+const ARROW_HALF = roundButtonMetrics(RoundButtonSizes.Compact).hitBox / 2;
+/** The current page's dot is a short bar. */
+const ACTIVE_DOT_WIDTH = 20;
+/** The arrows' centre line, from the top (the design: 45%). */
+const ARROW_LINE = '45%';
 const PERSON_GLYPH_SIZE = 72;
 const ARROW_GLYPH_SIZE = 18;
-const PILL_GLYPH_SIZE = 18;
 
 interface Props {
   readonly photos: readonly HeroPhoto[];
   readonly name: string;
-  readonly variant: keyof typeof HERO_ASPECT;
   /** Opens the full-screen viewer at a photo (only for gallery photos). */
   readonly onOpen?: (photo: HeroPhoto) => void;
-  /** Owner: "Edit photos" (or "Add photos" on an empty frame). */
-  readonly onEditPhotos?: () => void;
 }
 
 export function ProfileHeroPager({
   photos,
   name,
-  variant,
   onOpen,
-  onEditPhotos,
 }: Props) {
   const { t, i18n } = useTranslation();
   const lang = toLocaleChoice(i18n.language);
@@ -121,16 +118,14 @@ export function ProfileHeroPager({
   }, [prevUrl, nextUrl]);
 
   const label = photo
-    ? heroLabelText(photo, {
-        shot: (slot) => shotLabel(t, slot),
-        month: monthLabel(lang),
-      })
+    ? heroLabelText(photo, { index, total: count }, (slot) => shotLabel(t, slot))
     : null;
+  const shot = photo ? heroShotType(photo) : null;
   const position = t("profile.hero.counterA11y", {
     current: index + 1,
     total: count,
   });
-  const a11yValue = [count > 1 ? position : null, label]
+  const a11yValue = [count > 1 ? position : null, shot !== null ? shotLabel(t, shot) : null]
     .filter(Boolean)
     .join(". ");
   const canOpen =
@@ -160,8 +155,8 @@ export function ProfileHeroPager({
       onLayout={onLayout}
       style={{
         width: "100%",
-        height: width > 0 ? width * HERO_ASPECT[variant] : undefined,
-        aspectRatio: width > 0 ? undefined : 1 / HERO_ASPECT[variant],
+        height: width > 0 ? width * HERO_ASPECT : undefined,
+        aspectRatio: width > 0 ? undefined : 1 / HERO_ASPECT,
         borderRadius: radius.hero,
         overflow: "hidden",
         backgroundColor: theme.chip,
@@ -208,31 +203,15 @@ export function ProfileHeroPager({
         </View>
       )}
 
-      {/* Top: shot label at the leading edge, the counter at the trailing. */}
-      {label !== null || count > 1 ? (
+      {/* One chip at the leading top corner: the shot and the position. */}
+      {label !== null ? (
         <View
           pointerEvents="none"
-          style={{
-            position: "absolute",
-            top: OVERLAY_INSET,
-            start: OVERLAY_INSET,
-            end: OVERLAY_INSET,
-            flexDirection: "row",
-            alignItems: "flex-start",
-            gap: space[2],
-          }}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{ position: "absolute", top: OVERLAY_INSET, start: OVERLAY_INSET, end: OVERLAY_INSET }}
         >
-          <View style={{ flex: 1, alignItems: "flex-start" }}>
-            {label !== null ? (
-              <OverlayChip label={label} style={{ maxWidth: "100%" }} />
-            ) : null}
-          </View>
-          {count > 1 ? (
-            <OverlayChip
-              label={`${index + 1}/${count}`}
-              accessibilityLabel={position}
-            />
-          ) : null}
+          <OverlayChip label={label} style={{ maxWidth: "100%" }} />
         </View>
       ) : null}
 
@@ -242,10 +221,9 @@ export function ProfileHeroPager({
             pointerEvents="box-none"
             style={{
               position: "absolute",
-              top: 0,
-              bottom: 0,
+              top: ARROW_LINE,
               start: OVERLAY_INSET - space[1],
-              justifyContent: "center",
+              transform: [{ translateY: -ARROW_HALF }],
             }}
           >
             <RoundButton
@@ -264,10 +242,9 @@ export function ProfileHeroPager({
             pointerEvents="box-none"
             style={{
               position: "absolute",
-              top: 0,
-              bottom: 0,
+              top: ARROW_LINE,
               end: OVERLAY_INSET - space[1],
-              justifyContent: "center",
+              transform: [{ translateY: -ARROW_HALF }],
             }}
           >
             <RoundButton
@@ -292,7 +269,7 @@ export function ProfileHeroPager({
           importantForAccessibility="no-hide-descendants"
           style={{
             position: "absolute",
-            bottom: space[5],
+            bottom: space[3],
             start: 0,
             end: 0,
             alignItems: "center",
@@ -301,9 +278,10 @@ export function ProfileHeroPager({
           <View
             style={{
               flexDirection: "row",
-              gap: space[1] + 2,
-              paddingVertical: space[2] - 1,
-              paddingHorizontal: space[2] + 2,
+              alignItems: "center",
+              gap: space[2],
+              paddingVertical: space[2],
+              paddingHorizontal: space[3],
               borderRadius: radius.pill,
               backgroundColor: color.scrim.overlay,
             }}
@@ -312,7 +290,7 @@ export function ProfileHeroPager({
               <View
                 key={p.id}
                 style={{
-                  width: DOT_SIZE,
+                  width: i === index ? ACTIVE_DOT_WIDTH : DOT_SIZE,
                   height: DOT_SIZE,
                   borderRadius: DOT_SIZE / 2,
                   backgroundColor:
@@ -324,24 +302,6 @@ export function ProfileHeroPager({
         </View>
       ) : null}
 
-      {onEditPhotos ? (
-        <View
-          pointerEvents="box-none"
-          style={{ position: "absolute", bottom: space[2], end: OVERLAY_INSET }}
-        >
-          <OverlayPill
-            label={
-              count > 0
-                ? t("profile.hero.editPhotos")
-                : t("profile.hero.addPhotos")
-            }
-            icon={({ color: ink }) => (
-              <CameraGlyph size={PILL_GLYPH_SIZE} color={ink} />
-            )}
-            onPress={onEditPhotos}
-          />
-        </View>
-      ) : null}
     </View>
   );
 }

@@ -11,7 +11,7 @@ import {
   AvailabilityStatuses,
   MODELING_TALENT_CATEGORIES,
   type AvailabilityStatus,
-  type ProfileTab as WorkTypeTab,
+  type GenderIdentity,
   type ShotType,
   type TalentCategory,
   type TravelReadiness,
@@ -19,14 +19,17 @@ import {
 import {
   coerceTravelReadiness,
   effectiveAvailability,
+  viewGenderIdentity,
   type EffectiveAvailability,
 } from '../shared/enums/value-mapping';
-import { isReadinessItemKey, type ReadinessItemKey } from '../shared/taxonomy/profile';
-
-import { isTypedPhotoSlot, type TypedPhotoSlot } from './freshness';
+import {
+  freshnessState,
+  isTypedPhotoSlot,
+  oldestTypedSlotAgeMonths,
+  type TypedPhotoSlot,
+} from './freshness';
 import { LOCATION_PRECISION } from './profile-visibility';
-import { modelKinds, profileTabs, ProfileTabs, type ProfileScreenTab } from './profile-tabs';
-import { knowsProfileExtras } from './value-lists';
+import { modelKinds, ProfileTabs, type ProfileScreenTab } from './profile-tabs';
 
 // =============================================================================
 // Talent profile view model (talent profile phase, M2) — what the profile
@@ -34,19 +37,19 @@ import { knowsProfileExtras } from './value-lists';
 // React, no i18n. The screen turns the descriptors into words.
 // -----------------------------------------------------------------------------
 // Modes:
-//   owner     — the talent's own Profile tab: editable, empty states invite
-//               the next step.
-//   producer  — a producer viewing the talent: only what is filled in.
-//   preview   — the talent's "Preview profile": the producer layout with no
-//               actions, over what a producer would be sent.
+//   owner     — the talent's own Profile tab.
+//   producer  — a producer viewing the talent.
+//   preview   — the talent's "Producer preview": the producer layout with
+//               no actions, over what a producer would be sent.
+//
+// Every mode shows the same book: only what is filled in. There are no
+// empty prompts and no edit links on the profile; the talent edits from
+// Settings (owner decision, 2026-12). A row whose data the server does not
+// send is not drawn, and a block with no rows is not drawn either.
 //
 // The input is the TalentPublicView as the DTO parses it, including the
 // talent profile phase's fields (backend contract draft 1). Those are
-// optional: a server before the phase sends none of them, and then the
-// screen looks exactly as it did before (no owner empty states for data the
-// server cannot store). Once the server sends a key, its default is null or
-// [] (and OPEN for the status), so "the key is there" is how the owner's
-// empty states know the field can be filled in.
+// optional: a server before the phase sends none of them.
 // =============================================================================
 
 export const ProfileModes = {
@@ -109,8 +112,6 @@ export type ProfileViewInput = Pick<
   | 'shouldersCm'
   | 'topSize'
   | 'voiceSample'
-  | 'readiness'
-  | 'sectionsSavedAt'
 > & {
   /** ON-SET credits (completed bookings), when the screen has them. */
   readonly onSetCreditCount?: number;
@@ -313,12 +314,10 @@ export interface HeroPhoto {
 
 /**
  * Shot types with their own grid on a work-type tab: digitals on Modeling,
- * natural photos on Commercial.
+ * natural photos on Commercial. A tab shows whenever it has something, so
+ * these always have a home there.
  */
-const TAB_GRID_SHOTS: readonly { readonly shotType: ShotType; readonly tab: WorkTypeTab }[] = [
-  { shotType: 'DIGITALS', tab: 'MODELING' },
-  { shotType: 'NATURAL', tab: 'COMMERCIAL' },
-];
+const TAB_GRID_SHOTS: readonly ShotType[] = ['DIGITALS', 'NATURAL'];
 
 function photosOfShot(input: Pick<ProfileViewInput, 'media'>, shotType: ShotType): HeroPhoto[] {
   return input.media
@@ -338,15 +337,12 @@ export const COVER_ONLY_PHOTO_ID = 'cover';
 
 /**
  * The hero pager's photos: the cover first (always, whatever its slot), then
- * the gallery's other photos in the talent's order. Digitals have their own
- * grid on the Modeling tab and natural photos on the Commercial tab; a
- * talent without that tab gets them at the end of the hero instead, and with
- * it they join only when there is nothing else to show. Videos never page
- * here (they have their own sections).
+ * the gallery's other photos in the talent's order. Digitals and natural
+ * photos have their own grids on the Modeling and Commercial tabs, so they
+ * join only when there is nothing else to show. Videos never page here
+ * (they have their own tiles).
  */
-export function heroPhotos(
-  input: Pick<ProfileViewInput, 'media' | 'primaryPhotoUrl' | 'categories'>,
-): HeroPhoto[] {
+export function heroPhotos(input: Pick<ProfileViewInput, 'media' | 'primaryPhotoUrl'>): HeroPhoto[] {
   const images = input.media
     .map((m, index) => ({ m, index }))
     .filter(({ m }) => m.kind === 'IMAGE');
@@ -357,15 +353,8 @@ export function heroPhotos(
     capturedAt: m.capturedAt,
     mediaIndex: index,
   });
-  const tabs = profileTabs(input.categories);
-  const gridOf = (m: MediaAssetView) => TAB_GRID_SHOTS.find((grid) => grid.shotType === m.shotType);
-  const main = images.filter(({ m }) => gridOf(m) === undefined);
-  // Grid shots whose tab the talent does not have: at the end, in grid order.
-  const homeless = TAB_GRID_SHOTS.filter((grid) => !tabs.includes(grid.tab)).flatMap((grid) =>
-    images.filter(({ m }) => m.shotType === grid.shotType),
-  );
-  const shown = [...main, ...homeless];
-  const pool = shown.length > 0 ? shown : images;
+  const main = images.filter(({ m }) => m.shotType === null || !TAB_GRID_SHOTS.includes(m.shotType));
+  const pool = main.length > 0 ? main : images;
   const isCover = ({ m }: { m: MediaAssetView }) =>
     m.isPrimary || (input.primaryPhotoUrl !== null && m.url === input.primaryPhotoUrl);
   // Searched among every photo, so a cover that is a digitals shot still leads.
@@ -400,28 +389,26 @@ export function heroShotType(photo: Pick<HeroPhoto, 'shotType'>): LabelledShot |
 export const HERO_LABEL_SEPARATOR = ' · ';
 
 /**
- * The chip over a photo: "Headshot · Nov 2026", either half alone, or null
- * when the photo has neither (no chip).
+ * The one chip over a photo: "Natural headshot · 1/4", the shot label alone
+ * for a single photo, the position alone for an unlabelled one, or null
+ * (no chip) for a single unlabelled photo.
  */
 export function heroLabelText(
-  photo: Pick<HeroPhoto, 'shotType' | 'capturedAt'>,
-  words: {
-    readonly shot: (slot: LabelledShot) => string;
-    readonly month: (iso: string) => string;
-  },
+  photo: Pick<HeroPhoto, 'shotType'>,
+  position: { readonly index: number; readonly total: number },
+  shot: (slot: LabelledShot) => string,
 ): string | null {
   const slot = heroShotType(photo);
   const parts = [
-    slot !== null ? words.shot(slot) : null,
-    photo.capturedAt !== null ? words.month(photo.capturedAt) : null,
+    slot !== null ? shot(slot) : null,
+    position.total > 1 ? `${position.index + 1}/${position.total}` : null,
   ].filter((part): part is string => part !== null);
   return parts.length > 0 ? parts.join(HERO_LABEL_SEPARATOR) : null;
 }
 
 /**
- * "Photos from <month>": the OLDEST capture date among the hero photos, so
- * the line never makes a set look newer than it is. Null when no photo says
- * when it was taken.
+ * The OLDEST capture date among some photos, so a line never makes a set
+ * look newer than it is. Null when no photo says when it was taken.
  */
 export function photosFromDate(photos: readonly Pick<HeroPhoto, 'capturedAt'>[]): string | null {
   let oldest: { iso: string; time: number } | null = null;
@@ -444,68 +431,47 @@ export function stepPhotoIndex(index: number, delta: number, count: number): num
 // Rows (descriptors: the screen supplies the words)
 // -----------------------------------------------------------------------------
 
-export type LookPart =
-  | { readonly field: 'weightKg'; readonly value: number }
-  | { readonly field: 'build'; readonly value: NonNullable<TalentPublicView['build']> }
-  | { readonly field: 'clothingSize'; readonly value: NonNullable<TalentPublicView['clothingSize']> }
-  | { readonly field: 'topSize'; readonly value: NonNullable<TalentPublicView['topSize']> }
-  | { readonly field: 'shoeSizeEu'; readonly value: number }
+type HairPart =
   | { readonly field: 'hairColor'; readonly value: NonNullable<TalentPublicView['hairColor']> }
   | { readonly field: 'hairTexture'; readonly value: NonNullable<TalentPublicView['hairTexture']> }
-  | { readonly field: 'eyeColor'; readonly value: NonNullable<TalentPublicView['eyeColor']> }
-  | { readonly field: 'skinTone'; readonly value: NonNullable<TalentPublicView['skinTone']> };
+  | { readonly field: 'hairLength'; readonly value: NonNullable<TalentPublicView['hairLength']> };
 
-export type LookRowKey = 'weight' | 'clothingShoe' | 'hair' | 'eyesSkin';
+export type AppearanceRow =
+  | { readonly key: 'gender'; readonly value: GenderIdentity }
+  | { readonly key: 'eyes'; readonly value: NonNullable<TalentPublicView['eyeColor']> }
+  | { readonly key: 'hair'; readonly parts: readonly HairPart[] }
+  | { readonly key: 'skin'; readonly value: NonNullable<TalentPublicView['skinTone']> }
+  | { readonly key: 'build'; readonly value: NonNullable<TalentPublicView['build']> }
+  | { readonly key: 'height'; readonly cm: number };
 
-export interface LookRow {
-  readonly key: LookRowKey;
-  readonly parts: readonly LookPart[];
-}
+/** The gender answer that says nothing: no row. */
+const UNSAID_GENDER: GenderIdentity = 'PREFER_NOT_TO_SAY';
 
 /**
- * "Look & sizes" for producers: Weight · Build · Clothing · Top · Shoe · Hair
- * · Eyes · Skin. The top size (B3b) follows the clothing size: every
- * audience reads it, whatever the producer's verification.
+ * "Appearance": Gender, Eyes, Hair (colour · texture · length), Skin, Build,
+ * Height — the rows with an answer. Nationality and facial hair are not in
+ * the API yet (no rows).
  */
-export function lookRows(input: ProfileViewInput): LookRow[] {
-  const rows: { key: LookRowKey; parts: (LookPart | null)[] }[] = [
-    {
-      key: 'weight',
-      parts: [
-        input.weightKg !== null ? { field: 'weightKg', value: input.weightKg } : null,
-        input.build ? { field: 'build', value: input.build } : null,
-      ],
-    },
-    {
-      key: 'clothingShoe',
-      parts: [
-        input.clothingSize !== null ? { field: 'clothingSize', value: input.clothingSize } : null,
-        input.topSize != null ? { field: 'topSize', value: input.topSize } : null,
-        input.shoeSizeEu !== null ? { field: 'shoeSizeEu', value: input.shoeSizeEu } : null,
-      ],
-    },
-    {
-      key: 'hair',
-      parts: [
-        input.hairColor !== null ? { field: 'hairColor', value: input.hairColor } : null,
-        input.hairTexture !== null ? { field: 'hairTexture', value: input.hairTexture } : null,
-      ],
-    },
-    {
-      key: 'eyesSkin',
-      parts: [
-        input.eyeColor !== null ? { field: 'eyeColor', value: input.eyeColor } : null,
-        input.skinTone !== null ? { field: 'skinTone', value: input.skinTone } : null,
-      ],
-    },
-  ];
-  return rows
-    .map((row) => ({ key: row.key, parts: row.parts.filter((p): p is LookPart => p !== null) }))
-    .filter((row) => row.parts.length > 0);
+export function appearanceRows(
+  input: ProfileViewInput & Pick<TalentPublicView, 'hairLength' | 'genderIdentity' | 'gender'>,
+): AppearanceRow[] {
+  const rows: AppearanceRow[] = [];
+  const gender = viewGenderIdentity(input);
+  if (gender !== null && gender !== UNSAID_GENDER) rows.push({ key: 'gender', value: gender });
+  if (input.eyeColor !== null) rows.push({ key: 'eyes', value: input.eyeColor });
+  const hair: HairPart[] = [];
+  if (input.hairColor !== null) hair.push({ field: 'hairColor', value: input.hairColor });
+  if (input.hairTexture !== null) hair.push({ field: 'hairTexture', value: input.hairTexture });
+  if (input.hairLength != null) hair.push({ field: 'hairLength', value: input.hairLength });
+  if (hair.length > 0) rows.push({ key: 'hair', parts: hair });
+  if (input.skinTone !== null) rows.push({ key: 'skin', value: input.skinTone });
+  if (input.build) rows.push({ key: 'build', value: input.build });
+  if (input.heightCm !== null) rows.push({ key: 'height', cm: input.heightCm });
+  return rows;
 }
 
 export type AvailabilityRow =
-  | { readonly key: 'status'; readonly availability: ProfileAvailability }
+  | { readonly key: 'basedIn'; readonly governorate: string; readonly city: string | null }
   | {
       readonly key: 'travel';
       readonly readiness: TravelReadiness;
@@ -516,15 +482,16 @@ export type AvailabilityRow =
   | { readonly key: 'passport'; readonly hasPassport: boolean };
 
 /**
- * "Availability & travel": the work status (once the server sends it), how
- * far they travel (the readiness answer read on the new list, with the
- * chosen governorates; else the old open-to-travel switch when on) and the
- * passport answer.
+ * "Availability & travel": where they are based, how far they travel (the
+ * readiness answer read on the new list, with the chosen governorates; else
+ * the old open-to-travel switch when on) and the passport answer. The work
+ * status is the pill under the name, so it is not repeated here.
  */
-export function availabilityRows(input: ProfileViewInput, now: Date = new Date()): AvailabilityRow[] {
+export function availabilityRows(
+  input: ProfileViewInput & Pick<TalentPublicView, 'governorate' | 'city'>,
+): AvailabilityRow[] {
   const rows: AvailabilityRow[] = [];
-  const availability = availabilityOf(input, now);
-  if (availability !== null) rows.push({ key: 'status', availability });
+  if (input.governorate) rows.push({ key: 'basedIn', governorate: input.governorate, city: input.city });
   const readiness = coerceTravelReadiness(input.travelReadiness);
   if (readiness !== null) {
     const governorates = readiness === 'SELECTED_GOVERNORATES' ? (input.travelGovernorates ?? []) : [];
@@ -534,14 +501,58 @@ export function availabilityRows(input: ProfileViewInput, now: Date = new Date()
   return rows;
 }
 
+export type ExperienceRow = { readonly key: 'completedBookings'; readonly count: number };
+
+/**
+ * "Professional experience": the bookings completed on ON-SET. The
+ * experience level per field is not in the API yet (no rows).
+ */
+export function experienceRows(input: Pick<ProfileViewInput, 'onSetCreditCount'>): ExperienceRow[] {
+  const count = input.onSetCreditCount ?? 0;
+  return count > 0 ? [{ key: 'completedBookings', count }] : [];
+}
+
+export type TrustRow =
+  | { readonly key: 'identity'; readonly verified: boolean }
+  | { readonly key: 'reviews'; readonly average: number; readonly count: number }
+  | { readonly key: 'photos'; readonly recent: boolean; readonly oldest: string | null };
+
+/**
+ * "Reviews & trust": the ID check (always: verified or not is an answer),
+ * the rating once there is a review, and how recent the profile photos are
+ * (once a photo says when it was taken).
+ */
+export function trustRows(
+  input: ProfileViewInput & Pick<TalentPublicView, 'idVerifiedAt'>,
+  now: Date = new Date(),
+): TrustRow[] {
+  const rows: TrustRow[] = [{ key: 'identity', verified: input.idVerifiedAt !== null }];
+  if (input.ratingCount > 0 && input.ratingAvg !== null) {
+    rows.push({ key: 'reviews', average: input.ratingAvg, count: input.ratingCount });
+  }
+  const months = oldestTypedSlotAgeMonths(input.media, now);
+  const oldest = photosFromDate(heroPhotos(input));
+  if (months !== null || oldest !== null) {
+    rows.push({ key: 'photos', recent: months !== null && freshnessState(months) === 0, oldest });
+  }
+  return rows;
+}
+
+/** "Portfolio & links": the stage name (when it differs from the name) and the links. */
+export function stageNameOf(input: Pick<TalentPublicView, 'stageName' | 'displayName'>): string | null {
+  const stage = input.stageName?.trim() ?? '';
+  return stage.length > 0 && stage !== input.displayName.trim() ? stage : null;
+}
+
 export type BodyMeasurementKey = 'chest' | 'waist' | 'hips' | 'inseam' | 'shoulders';
 
 type ClothingSize = NonNullable<TalentPublicView['clothingSize']>;
 
 export type MeasurementRow =
-  | { readonly key: 'height' | BodyMeasurementKey; readonly cm: number | null }
-  | { readonly key: 'clothing' | 'topSize'; readonly size: ClothingSize | null }
-  | { readonly key: 'shoe'; readonly eu: number | null };
+  | { readonly key: 'height' | BodyMeasurementKey; readonly cm: number }
+  | { readonly key: 'weight'; readonly kg: number }
+  | { readonly key: 'clothing' | 'topSize'; readonly size: ClothingSize }
+  | { readonly key: 'shoe'; readonly eu: number };
 
 const BODY_MEASUREMENTS: readonly {
   readonly key: BodyMeasurementKey;
@@ -555,69 +566,39 @@ const BODY_MEASUREMENTS: readonly {
 ];
 
 /**
- * Modeling "Measurements": Height, Chest, Waist, Hips, Inseam, Shoulders,
- * Clothing, Top size, Shoe. The owner sees every row, an empty one with an
- * "Add"; a producer sees filled rows only. The rows are there once the
- * server sends their keys. Inseam and shoulders keep the chest / waist /
- * hips rule (a producer the server does not show them to gets null, so no
- * row); the top size follows the clothing size and reaches every producer.
+ * "Measurements", in the design's order where the API has the value:
+ * Height, Chest, Waist, Hips, Clothing, Top size, Shoes, Weight, Inseam,
+ * Shoulders. Filled cells only. Chest, waist, hips, inseam and shoulders
+ * reach only the owner and verified producers (null for anyone else, so no
+ * cell); the sizes reach every audience.
  */
-export function measurementRows(input: ProfileViewInput, mode: ProfileMode): MeasurementRow[] {
-  const rows: MeasurementRow[] = [{ key: 'height', cm: input.heightCm }];
-  for (const { key, field } of BODY_MEASUREMENTS) {
-    const cm = input[field];
-    if (cm !== undefined) rows.push({ key, cm });
-  }
-  rows.push({ key: 'clothing', size: input.clothingSize });
-  if (input.topSize !== undefined) rows.push({ key: 'topSize', size: input.topSize });
-  rows.push({ key: 'shoe', eu: input.shoeSizeEu });
-  return isProducerLayout(mode) ? rows.filter(isMeasurementFilled) : rows;
-}
-
-export function isMeasurementFilled(row: MeasurementRow): boolean {
-  switch (row.key) {
-    case 'clothing':
-    case 'topSize':
-      return row.size !== null;
-    case 'shoe':
-      return row.eu !== null;
-    default:
-      return row.cm !== null;
-  }
+export function measurementRows(input: ProfileViewInput): MeasurementRow[] {
+  const rows: MeasurementRow[] = [];
+  if (input.heightCm !== null) rows.push({ key: 'height', cm: input.heightCm });
+  const body = (key: BodyMeasurementKey) => {
+    const field = BODY_MEASUREMENTS.find((entry) => entry.key === key)?.field;
+    const cm = field ? input[field] : null;
+    if (typeof cm === 'number') rows.push({ key, cm });
+  };
+  body('chest');
+  body('waist');
+  body('hips');
+  if (input.clothingSize !== null) rows.push({ key: 'clothing', size: input.clothingSize });
+  if (input.topSize != null) rows.push({ key: 'topSize', size: input.topSize });
+  if (input.shoeSizeEu !== null) rows.push({ key: 'shoe', eu: input.shoeSizeEu });
+  if (input.weightKg !== null) rows.push({ key: 'weight', kg: input.weightKg });
+  body('inseam');
+  body('shoulders');
+  return rows;
 }
 
 // -----------------------------------------------------------------------------
-// Digitals
+// Photos and videos of the tabs
 // -----------------------------------------------------------------------------
 
-/** A server before the profile phase keeps ONE digitals photo (a new one supersedes it). */
-export const LEGACY_DIGITALS_CAPACITY = 1;
-
-/** How many digitals the grid holds: 4 since the profile phase (SHOT_TYPE_LIMITS). */
-export function digitalsCapacity(input: Pick<ProfileViewInput, 'availabilityStatus'>): number {
-  return knowsProfilePhase(input) ? SHOT_TYPE_LIMITS.DIGITALS : LEGACY_DIGITALS_CAPACITY;
-}
-
-export type DigitalsTile =
-  | { readonly kind: 'photo'; readonly photo: HeroPhoto }
-  | { readonly kind: 'add' };
-
-/**
- * Digitals, 2 across (up to 4 from the server). The owner gets one dashed
- * "Add" tile while the grid is not full.
- */
-export function digitalsTiles(
-  input: Pick<ProfileViewInput, 'media' | 'availabilityStatus'>,
-  mode: ProfileMode,
-  capacity: number = digitalsCapacity(input),
-): DigitalsTile[] {
-  const photos: DigitalsTile[] = photosOfShot(input, 'DIGITALS')
-    .slice(0, capacity)
-    .map((photo) => ({ kind: 'photo', photo }));
-  if (mode === ProfileModes.Owner && photos.length < capacity) {
-    return [...photos, { kind: 'add' }];
-  }
-  return photos;
+/** Digitals, 3 across on the Modeling tab (up to SHOT_TYPE_LIMITS.DIGITALS). */
+export function digitalsPhotos(input: Pick<ProfileViewInput, 'media'>): HeroPhoto[] {
+  return photosOfShot(input, 'DIGITALS').slice(0, SHOT_TYPE_LIMITS.DIGITALS);
 }
 
 /** Natural photos, 3 across on the Commercial tab, in the talent's order. */
@@ -646,12 +627,24 @@ export interface ProfileVideo {
   readonly mediaIndex: number;
 }
 
-/** The talent's videos other than the showreel and the intro, in gallery order. */
+/**
+ * The talent's videos other than the showreel and the intro, in gallery
+ * order: the Acting tab's "Performance samples".
+ */
 export function otherVideos(input: Pick<ProfileViewInput, 'media'>): ProfileVideo[] {
   return input.media
     .map((m, index) => ({ m, index }))
     .filter(({ m }) => m.kind === 'VIDEO' && !m.isShowreel && m.isIntro !== true)
     .map(({ m, index }) => ({ id: m.id, posterUrl: m.thumbUrl, durationMs: m.durationMs, mediaIndex: index }));
+}
+
+/**
+ * The voice sample (UX phase B3b), or null: absent on a server before it,
+ * and only an AUDIO asset with a URL counts.
+ */
+export function voiceSampleOf(input: Pick<ProfileViewInput, 'voiceSample'>): MediaAssetView | null {
+  const sample = input.voiceSample;
+  return sample && sample.kind === 'AUDIO' && sample.url ? sample : null;
 }
 
 // -----------------------------------------------------------------------------
@@ -692,54 +685,13 @@ export function availabilityTone(status: AvailabilityStatus): AvailabilityTone {
 }
 
 // -----------------------------------------------------------------------------
-// Readiness (owner, per work-type tab; contract B4)
-// -----------------------------------------------------------------------------
-
-export interface ReadinessCard {
-  readonly tab: WorkTypeTab;
-  readonly done: number;
-  readonly total: number;
-  readonly ready: boolean;
-  /** The first item still to do, in checklist order; null when ready (or unknown). */
-  readonly next: ReadinessItemKey | null;
-  /** Where the next item's hint leads; null when ready (or unknown). */
-  readonly nextTarget: ProfileEditTarget | null;
-}
-
-/**
- * The owner's "<Tab> profile · n of 4" card at the top of a work-type tab.
- * Producers never see it (their tabReady is for ranking only).
- */
-export function readinessCard(
-  input: Pick<ProfileViewInput, 'readiness'>,
-  tab: ProfileScreenTab,
-  mode: ProfileMode,
-): ReadinessCard | null {
-  if (mode !== ProfileModes.Owner || tab === ProfileTabs.Overview) return null;
-  const entry = input.readiness?.find((r) => r.tab === tab);
-  if (entry === undefined || entry.total <= 0) return null;
-  const pending = entry.ready
-    ? undefined
-    : entry.items.find((item) => !item.done && isReadinessItemKey(item.key));
-  const next = pending !== undefined && isReadinessItemKey(pending.key) ? pending.key : null;
-  const nextTarget = next === null ? null : READINESS_EDIT_TARGET[next];
-  return {
-    tab,
-    done: Math.min(entry.done, entry.total),
-    total: entry.total,
-    ready: entry.ready,
-    next,
-    nextTarget,
-  };
-}
-
-// -----------------------------------------------------------------------------
-// The owner's edit hooks
+// The owner's editors
 // -----------------------------------------------------------------------------
 
 /**
- * What an owner's "Edit" / "Add" opens. The screen maps each to its editor's
- * route (src/lib/profile-edit-routes.ts).
+ * The owner's editors. The profile itself opens only the availability
+ * editor (from the status pill); Profile / account in Settings lists the
+ * rest. The screens map each to its route (src/lib/profile-edit-routes.ts).
  */
 export const ProfileEditTargets = {
   IntroVideo: 'introVideo',
@@ -763,33 +715,15 @@ export type ProfileEditTarget = (typeof ProfileEditTargets)[keyof typeof Profile
 
 /**
  * The owner's way into an editor: the press handler for a target, or
- * undefined on a screen with no editors (producer, preview). With
- * undefined, the profile shows the empty-state line with no button, and a
- * readiness hint that is plain text.
+ * undefined on a screen with no editors (producer, preview).
  */
 export type ProfileEditHandler = (target: ProfileEditTarget) => (() => void) | undefined;
 
 /** A handler for screens with no editors (producer, preview). */
 export const NO_PROFILE_EDITOR: ProfileEditHandler = () => undefined;
 
-/** Where a readiness item's hint line takes the owner. */
-export const READINESS_EDIT_TARGET: Readonly<Record<ReadinessItemKey, ProfileEditTarget>> = {
-  playing_age: ProfileEditTargets.PlayingAge,
-  showreel: ProfileEditTargets.Showreel,
-  credit: ProfileEditTargets.Credits,
-  training: ProfileEditTargets.Training,
-  natural_photos: ProfileEditTargets.NaturalPhotos,
-  look_changes: ProfileEditTargets.LookChanges,
-  recent_brands: ProfileEditTargets.RecentBrands,
-  not_open_to: ProfileEditTargets.NotOpenTo,
-  model_kind: ProfileEditTargets.WorkTypes,
-  sizes: ProfileEditTargets.Sizes,
-  digitals: ProfileEditTargets.Digitals,
-  measurements: ProfileEditTargets.Measurements,
-};
-
 // -----------------------------------------------------------------------------
-// Training, recent brands, not open to
+// Training, recent brands
 // -----------------------------------------------------------------------------
 
 /** "Workshop · Cairo · 2024": the parts that are there. */
@@ -800,7 +734,7 @@ export function trainingParts(entry: { title: string; place: string | null; year
 }
 
 /**
- * "Brands in the last 12 months", newest month first. The owner is sent
+ * Brands in the last 12 months, newest month first. The owner is sent
  * every entry; only the window shows, as for producers. The brand name is
  * kept wherever the payload has it (a producer's payload has it only when
  * the talent chose to show it).
@@ -815,147 +749,126 @@ export function recentBrandRows(
     .sort((a, b) => (a.month < b.month ? 1 : a.month > b.month ? -1 : 0));
 }
 
-/** True when the talent saved this section with nothing in it (the answer "none"). */
-export function answeredNone(
-  input: Pick<ProfileViewInput, 'sectionsSavedAt'>,
-  section: 'recentBrands' | 'notOpenTo' | 'lookChanges',
-  values: readonly unknown[],
-): boolean {
-  return values.length === 0 && Boolean(input.sectionsSavedAt?.[section]);
-}
-
 // -----------------------------------------------------------------------------
-// Sections per tab and mode
+// Sections per tab
 // -----------------------------------------------------------------------------
 
 export const ProfileSections = {
-  Readiness: 'readiness',
+  // Overview
   IntroVideo: 'introVideo',
-  PlayingAge: 'playingAge',
-  Training: 'training',
-  NaturalPhotos: 'naturalPhotos',
-  RecentBrands: 'recentBrands',
-  NotOpenTo: 'notOpenTo',
   About: 'about',
-  Skills: 'skills',
-  Videos: 'videos',
-  VoiceSample: 'voiceSample',
-  Manage: 'manage',
   Languages: 'languages',
-  Look: 'look',
+  Skills: 'skills',
+  Appearance: 'appearance',
   Availability: 'availability',
+  Experience: 'experience',
   Reviews: 'reviews',
   Links: 'links',
+  // Acting
   Showreel: 'showreel',
+  ActingFacts: 'actingFacts',
+  PerformanceSamples: 'performanceSamples',
   Credits: 'credits',
-  LookChanges: 'lookChanges',
-  ModelKinds: 'modelKinds',
-  Digitals: 'digitals',
+  // Commercial
+  NaturalPhotos: 'naturalPhotos',
+  CommercialDetails: 'commercialDetails',
+  // Commercial and Modeling
   Measurements: 'measurements',
+  // Modeling
+  Digitals: 'digitals',
+  ModelingPreferences: 'modelingPreferences',
 } as const;
 
 export type ProfileSection = (typeof ProfileSections)[keyof typeof ProfileSections];
 
-/**
- * The voice sample (UX phase B3b), or null: absent on a server before it,
- * and only an AUDIO asset with a URL counts.
- */
-export function voiceSampleOf(input: Pick<ProfileViewInput, 'voiceSample'>): MediaAssetView | null {
-  const sample = input.voiceSample;
-  return sample && sample.kind === 'AUDIO' && sample.url ? sample : null;
-}
+/** Everything tabSections reads (the profile, with the screen's credits count). */
+export type ProfileBookInput = ProfileViewInput &
+  Pick<
+    TalentPublicView,
+    'hairLength' | 'genderIdentity' | 'gender' | 'governorate' | 'city' | 'idVerifiedAt' | 'stageName' | 'displayName'
+  >;
 
 function hasSkills(input: ProfileViewInput): boolean {
   return input.skillsDetailed.length > 0 || input.skills.length > 0;
 }
 
-/** Whether the talent's work types give them an Acting tab. */
-function hasActingTab(input: Pick<ProfileViewInput, 'categories'>): boolean {
-  return profileTabs(input.categories).includes(ProfileTabs.Acting);
-}
-
-function hasAnyCredits(input: ProfileViewInput): boolean {
+function hasAnyCredits(input: ProfileBookInput): boolean {
   return (input.onSetCreditCount ?? 0) > 0 || input.externalCredits.length > 0;
 }
 
+/** The Acting facts panel: playing age and training, when there. */
+export function hasActingFacts(input: ProfileViewInput): boolean {
+  return playingAgeRange(input) !== null || (input.training?.length ?? 0) > 0;
+}
+
+/** The Commercial details panel: brands, look changes, not open to. */
+export function hasCommercialDetails(input: ProfileViewInput, now: Date = new Date()): boolean {
+  return (
+    recentBrandRows(input, now).length > 0 || input.lookChanges.length > 0 || (input.notOpenTo?.length ?? 0) > 0
+  );
+}
+
 /**
- * The sections of one tab, in screen order. The owner gets a section with an
- * empty state where the producer would get nothing, so the owner always has
- * a way to fill it in; Overview's "Manage your profile" is owner-only and the
- * producer gets the facts as rows instead.
+ * The sections of one tab, in screen order — the same in every mode, and
+ * only those with something in them (owner decision: rows with data only).
  */
-export function tabSections(
-  tab: ProfileScreenTab,
-  mode: ProfileMode,
-  input: ProfileViewInput,
-): ProfileSection[] {
-  const owner = mode === ProfileModes.Owner;
+export function tabSections(tab: ProfileScreenTab, input: ProfileBookInput, now: Date = new Date()): ProfileSection[] {
   const out: ProfileSection[] = [];
   const add = (section: ProfileSection, when: boolean) => {
     if (when) out.push(section);
   };
-  const phase = knowsProfilePhase(input);
-  // The owner's ready card leads every work-type tab (with the server's checklist).
-  add(ProfileSections.Readiness, readinessCard(input, tab, mode) !== null);
   switch (tab) {
-    case ProfileTabs.Overview: {
-      // Without an Acting tab, the showreel and the credits live here, so
-      // they never vanish (shown when there is something, in both modes).
-      const actingHere = !hasActingTab(input);
-      add(ProfileSections.IntroVideo, (owner && phase) || introVideoOf(input) !== null);
-      add(ProfileSections.About, owner || Boolean(input.bio));
-      add(ProfileSections.Skills, owner || hasSkills(input));
-      add(ProfileSections.Showreel, actingHere && showreelOf(input) !== null);
-      add(ProfileSections.Videos, otherVideos(input).length > 0);
-      // The owner on a server with the voice sample gets it empty, to add one.
-      add(ProfileSections.VoiceSample, voiceSampleOf(input) !== null || (owner && knowsProfileExtras(input)));
-      add(ProfileSections.Manage, owner);
-      add(ProfileSections.Languages, !owner && (input.languages.length > 0 || input.dialects.length > 0));
-      add(ProfileSections.Look, !owner && lookRows(input).length > 0);
-      add(ProfileSections.Availability, !owner && availabilityRows(input).length > 0);
-      add(ProfileSections.Credits, actingHere && hasAnyCredits(input));
-      // Reviews & credits always has the trust checks row (the owner's too).
-      add(ProfileSections.Reviews, true);
-      add(ProfileSections.Links, input.socialLinks.length > 0);
-      break;
-    }
-    case ProfileTabs.Acting:
+    case ProfileTabs.Overview:
+      add(ProfileSections.IntroVideo, introVideoOf(input) !== null);
+      add(ProfileSections.About, Boolean(input.bio?.trim()));
       add(
-        ProfileSections.PlayingAge,
-        (owner && input.playingAgeMin !== undefined) || playingAgeRange(input) !== null,
+        ProfileSections.Languages,
+        input.languages.length > 0 || input.dialects.length > 0 || voiceSampleOf(input) !== null,
       );
-      add(ProfileSections.Showreel, owner || showreelOf(input) !== null);
-      add(ProfileSections.Training, (owner && input.training !== undefined) || (input.training?.length ?? 0) > 0);
-      add(ProfileSections.Credits, owner || hasAnyCredits(input));
+      add(ProfileSections.Skills, hasSkills(input));
+      add(ProfileSections.Appearance, appearanceRows(input).length > 0);
+      add(ProfileSections.Availability, availabilityRows(input).length > 0);
+      add(ProfileSections.Experience, experienceRows(input).length > 0);
+      add(ProfileSections.Reviews, trustRows(input, now).length > 0);
+      add(ProfileSections.Links, stageNameOf(input) !== null || input.socialLinks.length > 0);
+      break;
+    case ProfileTabs.Acting:
+      add(ProfileSections.Showreel, showreelOf(input) !== null);
+      add(ProfileSections.ActingFacts, hasActingFacts(input));
+      add(ProfileSections.PerformanceSamples, otherVideos(input).length > 0);
+      add(ProfileSections.Credits, hasAnyCredits(input));
       break;
     case ProfileTabs.Commercial:
-      add(ProfileSections.NaturalPhotos, (owner && phase) || naturalPhotos(input).length > 0);
-      add(
-        ProfileSections.RecentBrands,
-        (owner && input.recentBrands !== undefined) || recentBrandRows(input).length > 0,
-      );
-      add(ProfileSections.LookChanges, owner || input.lookChanges.length > 0);
-      add(ProfileSections.NotOpenTo, (owner && input.notOpenTo !== undefined) || (input.notOpenTo?.length ?? 0) > 0);
+      add(ProfileSections.NaturalPhotos, naturalPhotos(input).length > 0);
+      add(ProfileSections.CommercialDetails, hasCommercialDetails(input, now));
+      // Measurements join a tab with something of its own (everyone has a
+      // height; it alone never opens a tab).
+      add(ProfileSections.Measurements, out.length > 0 && measurementRows(input).length > 0);
       break;
     case ProfileTabs.Modeling:
-      add(ProfileSections.ModelKinds, modelKinds(input.categories).length > 0);
-      add(ProfileSections.Digitals, digitalsTiles(input, mode).length > 0);
-      add(ProfileSections.Measurements, measurementRows(input, mode).length > 0);
+      add(ProfileSections.Digitals, digitalsPhotos(input).length > 0);
+      add(ProfileSections.ModelingPreferences, modelKinds(input.categories).length > 0);
+      add(ProfileSections.Measurements, out.length > 0 && measurementRows(input).length > 0);
       break;
   }
   return out;
 }
 
+/** The book's tabs in the design's order. */
+export const BOOK_TABS: readonly ProfileScreenTab[] = [
+  ProfileTabs.Overview,
+  ProfileTabs.Acting,
+  ProfileTabs.Commercial,
+  ProfileTabs.Modeling,
+];
+
 /**
- * The tabs on screen: Overview, then the talent's work-type tabs. A producer
- * never gets a tab with nothing in it; the owner keeps it, with its empty
- * states.
+ * The tabs on screen: Overview, Acting, Commercial, Modeling, in that order
+ * (the design's four), each one only while it has something to show. A tab
+ * with nothing in it would be an empty page with nothing to do there (the
+ * profile has no empty prompts), so it is left out; with Overview alone the
+ * tab bar is not drawn.
  */
-export function visibleTabs(mode: ProfileMode, input: ProfileViewInput): ProfileScreenTab[] {
-  return profileTabs(input.categories).filter(
-    (tab) =>
-      tab === ProfileTabs.Overview ||
-      mode === ProfileModes.Owner ||
-      tabSections(tab, mode, input).length > 0,
-  );
+export function visibleTabs(input: ProfileBookInput, now: Date = new Date()): ProfileScreenTab[] {
+  return BOOK_TABS.filter((tab) => tab === ProfileTabs.Overview || tabSections(tab, input, now).length > 0);
 }

@@ -1,156 +1,204 @@
-import type { ReactNode } from 'react';
+import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { Button, Text } from '@/src/design/components';
+import { Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
+import { radius, space } from '@/src/design/tokens';
+import type { HeroPhoto } from '@/src/lib/profile-view-model';
+
+import { formatDuration, PlayGlyph } from './MediaBadges';
 
 // =============================================================================
-// Building blocks of the talent profile's tab content (ProfileOverview,
-// ProfileActing, ProfileCommercial, ProfileModeling boards). All solid:
-// glass stays on the floating controls (DESIGN.md, Materials).
-//   ProfileSection — a titled block, title 2, with the owner's "Edit".
-//   ProfileCard    — the white card a block's content sits in.
-//   InfoPills      — read-only pills (skills, look changes, model kinds).
-//                    Not Chips: chips are tappable filters (DESIGN.md).
-//   EmptyPrompt    — the owner's empty state: one line and one way to fill it.
+// Building blocks of the talent profile's book (the tab content). Titles are
+// the design system's Section; the panels and the accordions are ListGroup
+// and Disclosure. These are the pieces the design system has no part for:
+//   VideoTile  — a 16:9 poster with the round play mark, then the caption
+//                row: the video's name leading, "0:42 · Preview" trailing.
+//   PhotoGrid  — photos three across (natural photos, digitals); a tap
+//                opens one full screen.
+//   TagList    — read-only outlined tags (skills, model kinds).
 // =============================================================================
 
-export interface SectionAction {
-  readonly onPress: () => void;
-  /** Spoken label, e.g. "Edit skills". */
-  readonly accessibilityLabel: string;
-}
+const VIDEO_ASPECT = 16 / 9;
+const PLAY_SIZE = 56;
+const SMALL_PLAY_SIZE = 40;
+const GRID_COLUMNS = 3;
+/** The design's grid tile: 3 : 4 portrait. */
+const GRID_TILE_ASPECT = 3 / 4;
+const CAPTION_SEPARATOR = ' · ';
 
-export function ProfileSection({
+export function VideoTile({
+  posterUrl,
   title,
-  edit,
-  children,
+  durationMs,
+  onOpen,
+  compact = false,
 }: {
+  readonly posterUrl: string | null;
+  /** The caption's leading words ("Introduction video"). */
   readonly title: string;
-  /** The owner's "Edit" at the trailing end of the title row. */
-  readonly edit?: SectionAction;
-  readonly children: ReactNode;
+  readonly durationMs: number | null;
+  readonly onOpen: () => void;
+  /** Two across (Performance samples): a smaller play mark, the caption under it. */
+  readonly compact?: boolean;
 }) {
   const { t } = useTranslation();
-  return (
-    <View style={{ gap: space[2] }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-        <Text variant="title2" accessibilityRole="header" style={{ flex: 1 }}>
-          {title}
-        </Text>
-        {edit ? (
-          <Pressable
-            onPress={edit.onPress}
-            accessibilityRole="button"
-            accessibilityLabel={edit.accessibilityLabel}
-            style={({ pressed }) => ({
-              minHeight: MIN_TOUCH_TARGET,
-              minWidth: MIN_TOUCH_TARGET,
-              alignItems: 'flex-end',
-              justifyContent: 'center',
-              opacity: pressed ? 0.6 : 1,
-            })}
-          >
-            <Text variant="label" tone="accent">
-              {t('profile.editShort')}
-            </Text>
-          </Pressable>
-        ) : null}
-      </View>
-      {children}
-    </View>
-  );
-}
-
-export function ProfileCard({ children }: { readonly children: ReactNode }) {
   const theme = useTheme();
+  const meta = [durationMs !== null ? formatDuration(durationMs) : null, t('profile.video.preview')]
+    .filter(Boolean)
+    .join(CAPTION_SEPARATOR);
   return (
-    <View
-      style={{
-        backgroundColor: theme.surface,
-        borderRadius: radius.lg,
-        padding: space[4],
-        gap: space[3],
-      }}
+    <Pressable
+      onPress={onOpen}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${meta}`}
+      accessibilityHint={t('profile.video.playHint')}
+      style={({ pressed }) => ({ gap: space[2], opacity: pressed ? 0.85 : 1 })}
     >
-      {children}
-    </View>
+      <View
+        style={{
+          aspectRatio: compact ? GRID_TILE_ASPECT : VIDEO_ASPECT,
+          borderRadius: compact ? radius.media : radius.tile,
+          overflow: 'hidden',
+          backgroundColor: theme.chip,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {posterUrl ? (
+          <Image
+            source={{ uri: posterUrl }}
+            style={{ position: 'absolute', width: '100%', height: '100%' }}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            accessibilityIgnoresInvertColors
+          />
+        ) : null}
+        <PlayGlyph size={compact ? SMALL_PLAY_SIZE : PLAY_SIZE} />
+      </View>
+      {compact ? (
+        <View style={{ gap: 2 }}>
+          <Text variant="subhead" weight="600" numberOfLines={2}>
+            {title}
+          </Text>
+          <Text variant="footnote" tone="secondary">
+            {meta}
+          </Text>
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space[3] }}>
+          <Text variant="subhead" weight="700" style={{ flex: 1 }}>
+            {title}
+          </Text>
+          <Text variant="footnote" tone="secondary">
+            {meta}
+          </Text>
+        </View>
+      )}
+    </Pressable>
   );
 }
 
-export type InfoPillTone = 'neutral' | 'accent';
-
-export function InfoPills({
-  labels,
-  tone = 'neutral',
-}: {
-  readonly labels: readonly string[];
-  readonly tone?: InfoPillTone;
-}) {
-  const theme = useTheme();
-  const bg = tone === 'accent' ? theme.accentSoft : theme.chip;
-  const ink = tone === 'accent' ? theme.accentText : theme.text.primary;
+/** Two tiles across with the gap taken out of the row. */
+export function TwoAcross({ children }: { readonly children: readonly React.ReactNode[] }) {
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-      {labels.map((label, index) => (
-        <View
-          key={`${label}-${index}`}
-          style={{
-            paddingHorizontal: space[3],
-            paddingVertical: space[2],
-            borderRadius: radius.pill,
-            backgroundColor: bg,
-          }}
-        >
-          <Text variant="label" style={{ color: ink }}>
-            {label}
-          </Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[3] }}>
+      {children.map((child, index) => (
+        <View key={index} style={{ width: `${50 - 2}%`, flexGrow: 1, maxWidth: '50%' }}>
+          {child}
         </View>
       ))}
     </View>
   );
 }
 
-/** A dashed slot: what is missing, and the one action that fills it. */
-export function EmptyPrompt({
-  message,
-  actionLabel,
-  onPress,
+export function PhotoGrid({
+  photos,
+  label,
+  onOpen,
 }: {
-  readonly message: string;
-  readonly actionLabel: string;
-  /** No button while there is no editor for it yet: the line alone. */
-  readonly onPress: (() => void) | undefined;
+  readonly photos: readonly HeroPhoto[];
+  /** Spoken for each photo ("Natural photo"). */
+  readonly label: string;
+  readonly onOpen: (photo: HeroPhoto) => void;
 }) {
   const theme = useTheme();
   return (
-    <View
-      style={{
-        borderWidth: StyleSheet.hairlineWidth * 3,
-        borderStyle: 'dashed',
-        borderColor: theme.borderControl,
-        borderRadius: radius.lg,
-        padding: space[4],
-        gap: space[3],
-        alignItems: 'flex-start',
-      }}
-    >
-      <Text variant="subhead" tone="secondary">
-        {message}
-      </Text>
-      {onPress ? <Button label={actionLabel} variant="secondary" size="sm" onPress={onPress} /> : null}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+      {photos.map((photo) => (
+        <Pressable
+          key={photo.id}
+          onPress={() => onOpen(photo)}
+          accessibilityRole="imagebutton"
+          accessibilityLabel={label}
+          style={({ pressed }) => ({
+            width: `${100 / GRID_COLUMNS - 2}%`,
+            flexGrow: 1,
+            maxWidth: `${100 / GRID_COLUMNS}%`,
+            aspectRatio: GRID_TILE_ASPECT,
+            borderRadius: radius.media,
+            overflow: 'hidden',
+            backgroundColor: theme.chip,
+            opacity: pressed ? 0.85 : 1,
+          })}
+        >
+          <Image
+            source={{ uri: photo.url }}
+            style={{ width: '100%', height: '100%' }}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            accessibilityIgnoresInvertColors
+          />
+        </Pressable>
+      ))}
     </View>
   );
 }
 
-/** A row's trailing "Add" for an empty fact the owner can fill in. */
-export function AddValue() {
-  const { t } = useTranslation();
+export function TagList({ labels }: { readonly labels: readonly string[] }) {
   return (
-    <Text variant="callout" weight="600" tone="accent">
-      {t('profile.measure.add')}
-    </Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+      {labels.map((label, index) => (
+        <Tag key={`${label}-${index}`} label={label} variant="outline" size="md" />
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Measurements, three cells across inside their panel: the label over the
+ * value. Each cell is one element for a screen reader ("Chest, 94 cm").
+ */
+export function MeasurementCells({ cells }: { readonly cells: readonly { key: string; label: string; value: string }[] }) {
+  const theme = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], padding: space[3] + 2, paddingTop: space[2] }}>
+      {cells.map((cell) => (
+        <View
+          key={cell.key}
+          accessible
+          accessibilityLabel={`${cell.label}, ${cell.value}`}
+          style={{
+            width: `${100 / GRID_COLUMNS - 3}%`,
+            flexGrow: 1,
+            maxWidth: `${100 / GRID_COLUMNS}%`,
+            minHeight: 56,
+            borderRadius: radius.sm,
+            backgroundColor: theme.chip,
+            paddingHorizontal: space[2],
+            paddingVertical: space[2],
+            gap: 2,
+          }}
+        >
+          <Text variant="footnote" tone="secondary">
+            {cell.label}
+          </Text>
+          <Text variant="rowTitle" tabular>
+            {cell.value}
+          </Text>
+        </View>
+      ))}
+    </View>
   );
 }

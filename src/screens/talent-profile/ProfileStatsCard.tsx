@@ -3,16 +3,17 @@ import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { numberRange } from '@/src/lib/bidi';
 import type { StatCell } from '@/src/lib/profile-view-model';
 
 // =============================================================================
-// ProfileStatsCard — the white card of up to three figures under the name:
-// Height / cm · Playing age ("22–30", else the Age) · Rating ★ with the
-// review count. The cells come from statCells(); the card
-// splits evenly into however many there are and hides with none. Each cell
-// is one element for a screen reader ("Height 181 cm").
+// ProfileStatsCard — up to three figures under the name: Height / cm ·
+// Playing age ("22–30", else the Age) · Rating ★ with the review count.
+// On the profile page it is not a card: transparent, a hairline above and
+// below, hairlines between the cells. The cells come from statCells(); the
+// row splits evenly into however many there are and hides with none. Each
+// cell is one element for a screen reader ("Height 181 cm").
 // =============================================================================
 
 function cellWords(
@@ -58,10 +59,10 @@ export function ProfileStatsCard({ cells }: { readonly cells: readonly StatCell[
     <View
       style={{
         flexDirection: 'row',
-        backgroundColor: theme.surface,
-        borderRadius: radius.lg,
-        paddingVertical: space[4],
-        paddingHorizontal: space[2],
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderColor: theme.border,
+        paddingVertical: space[3],
       }}
     >
       {cells.map((cell, i) => {
