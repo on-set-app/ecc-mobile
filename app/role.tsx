@@ -29,9 +29,9 @@ import { markGuardianMinorsOff, refreshPublicFeatures, useGuardianMinors } from 
 //     it again, reads the switches afresh and says so calmly.
 //   * Continue: POST /auth/account-type. The answer is a new session, stored
 //     at once; then the gate decides (Verify your email, profile setup).
-//   * A talent's referral code (typed on Create account, or from an invite
-//     link) rides along unseen. When the server refuses it, the Referral code
-//     field appears here, saying why; it also shows when sign-ups need a code.
+//   * Talent shows the Referral code field (optional unless sign-ups need a
+//     code), pre-filled from an invite link; the code goes with Continue.
+//     When the server refuses it, the field says why.
 //   * 409 ACCOUNT_TYPE_ALREADY_SET (chosen on another device): refresh the
 //     session to read the type and let the gate go on.
 // Sign out trailing is the only way out: there is no Back here.
@@ -52,6 +52,8 @@ export default function ChooseAccountTypeScreen() {
     isTalent: selected === 'TALENT',
     lang: i18n.language === 'en' ? 'en' : 'ar',
     persistToDraft: true,
+    // A talent always sees the code here (it left Create account on 2026-12-22).
+    alwaysForTalent: true,
   });
 
   // VoiceOver does not read a new message by itself (use-form-errors does

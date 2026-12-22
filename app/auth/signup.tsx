@@ -25,18 +25,15 @@ import { FULL_NAME_MAX_LENGTH, LOGIN_EMAIL_MAX_LENGTH } from '@/src/shared/dto/a
 import { AuthAlternatives } from '@/src/screens/auth/AuthAlternatives';
 import { AuthScreen } from '@/src/screens/auth/AuthScreen';
 import { PasswordInput } from '@/src/screens/auth/PasswordInput';
-import { ReferralCodeRow } from '@/src/screens/auth/ReferralCodeField';
 import { type SocialProvider, useSocialAvailability } from '@/src/screens/auth/SocialButtons';
 import { AUTH_FINISH_ERROR_KEY, useAuthFinish } from '@/src/screens/auth/useAuthFinish';
 import { useLocalizedIssues } from '@/src/screens/auth/use-localized-issues';
-import { useReferralField } from '@/src/screens/auth/useReferralField';
 import { useSocialSignIn } from '@/src/screens/auth/useSocialSignIn';
 
 // =============================================================================
 // Create account (B1; minimal layout 2026-12-22) — /auth/signup. Back,
 // "Create account" and one grey line, then one card: Full
-// name, Email, Password (Show / Hide, 8–128) and the Referral code
-// (optional; pre-filled from an invite link). Under it the one consent tick,
+// name, Email and Password (Show / Hide, 8–128). Under it the one consent tick,
 // "I'm 18 or older and I agree to the Terms and the Privacy Policy." (the two
 // documents link), then Continue. Near the bottom: "or continue with", Apple
 // and Google, and "Already have an account? Sign in".
@@ -44,12 +41,10 @@ import { useSocialSignIn } from '@/src/screens/auth/useSocialSignIn';
 //     (no account is made without it); every sign-up sends it as `consent`
 //     with `ageConfirmationVersion`. It IS the agreement, so there is no
 //     separate "By continuing…" line.
-//   * No type here: B1 asks it next (Choose your account), and the referral
-//     code waits in the sign-up draft to go with Talent. It is not checked
-//     on submit: the sign-up does not carry it, so an invalid code is caught
-//     on Choose your account, where the field shows the refusal (B1 contract
-//     §3.3). The field stays on this card: Choose your account shows it only
-//     when the server requires a code or refused one.
+//   * No type and no referral code here: B1 asks both next, on Choose your
+//     account, where a Talent always sees the code field (pre-filled from an
+//     invite link) and it goes with POST /auth/account-type. The sign-up
+//     request never carried a code.
 //   * POST /auth/password/signup, then the name is saved (PATCH /me) and the
 //     root gate opens Choose your account, then Verify email.
 //   * One message per problem: EMAIL_IN_USE under the email (and nothing
@@ -75,7 +70,6 @@ export default function CreateAccountScreen() {
   const available = useSocialAvailability();
   const social = useSocialSignIn({ intent: 'signup' });
   const { finish, hasPending, retryPending } = useAuthFinish();
-  const referral = useReferralField({ isTalent: true, lang, persistToDraft: true, alwaysForTalent: true });
   const scrollRef = useRef<ScrollViewInstance>(null);
 
   const [fullName, setFullName] = useState('');
@@ -230,7 +224,6 @@ export default function CreateAccountScreen() {
           helper={t('auth.form.passwordHint')}
           error={form.errorFor('password')}
         />
-        {referral.visible ? <ReferralCodeRow field={referral} disabled={busy} /> : null}
       </FormCard>
 
       <ConsentCheckbox

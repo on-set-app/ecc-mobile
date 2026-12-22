@@ -7,11 +7,11 @@ import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 
 // =============================================================================
 // The frame every sign-in and sign-up screen shares (2026-12-22): the ON-SET
-// canvas with its enter animation (ScreenShell); a top row with the round
-// Back button at the start (a pushed signed-out screen) and, at the end, the
-// screen's own controls (Sign out on a signed-in step); then, in a scroll
-// view that keeps taps while the keyboard is up, a large bold title, one short grey line, generous room, and
-// the form.
+// canvas with its enter animation (ScreenShell), then one scroll view that
+// keeps taps while the keyboard is up: a top row with the round Back button
+// at the start (a pushed signed-out screen) and, at the end, the screen's own
+// controls (Sign out on a signed-in step), which scrolls with the page; a
+// large bold title, one short grey line, generous room, and the form.
 //   * `bottom` (Sign in, Create account: "or continue with", Apple and Google,
 //     the way to the other screen) sits near the bottom of the page: a spacer
 //     pushes it down while the form is short, and it scrolls with the form when
@@ -42,26 +42,6 @@ export function AuthScreen({ title, lead, onBack, actions, scrollRef, bottom, fo
   const hasTopRow = Boolean(onBack || actions);
   return (
     <ScreenShell>
-      {hasTopRow ? (
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            minHeight: MIN_TOUCH_TARGET,
-            paddingHorizontal: space[4],
-          }}
-        >
-          {onBack ? (
-            <RoundButton accessibilityLabel={t('common.back')} onPress={onBack} mirrored>
-              {({ color }) => <BackGlyph color={color} />}
-            </RoundButton>
-          ) : (
-            <View />
-          )}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>{actions}</View>
-        </View>
-      ) : null}
       <KeyboardAvoider>
         <ScrollView
           ref={scrollRef}
@@ -69,10 +49,32 @@ export function AuthScreen({ title, lead, onBack, actions, scrollRef, bottom, fo
           contentContainerStyle={{
             flexGrow: 1,
             paddingHorizontal: space[4],
-            paddingTop: space[5],
+            // The top row scrolls with the page, like ScreenHeader on the
+            // app's other pushed screens, so nothing passes under it.
+            paddingTop: hasTopRow ? space[2] : space[5],
             paddingBottom: space[6],
           }}
         >
+          {hasTopRow ? (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                minHeight: MIN_TOUCH_TARGET,
+                marginBottom: space[5],
+              }}
+            >
+              {onBack ? (
+                <RoundButton accessibilityLabel={t('common.back')} onPress={onBack} mirrored>
+                  {({ color }) => <BackGlyph color={color} />}
+                </RoundButton>
+              ) : (
+                <View />
+              )}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>{actions}</View>
+            </View>
+          ) : null}
           <Stack gap={2} style={{ marginBottom: space[8] }}>
             <Text variant="largeTitle" accessibilityRole="header">
               {title}
