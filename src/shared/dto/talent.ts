@@ -478,7 +478,7 @@ export type ExternalCreditView = z.infer<typeof ExternalCreditView>;
 
 // Q1.9 (QA F-04): the marketplace is adult-only until kid accounts ship —
 // a 12-year-old profile was accepted and then silently invisible. Enforced
-// at the boundary, like KID_TALENT is refused in SetRoleInput.
+// at the boundary, like a child's account type (Parent / guardian is not open).
 export const TALENT_MIN_AGE_YEARS = 18;
 export const TALENT_MAX_AGE_YEARS = 100;
 export function isAdultDob(iso: string, now: Date = new Date()): boolean {

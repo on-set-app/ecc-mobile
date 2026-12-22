@@ -5,7 +5,7 @@
 // =============================================================================
 
 export const REFERRAL_ERROR_CODES = {
-  /** 400 — POST /auth/role (TALENT) with the switch on and no code. */
+  /** 400 — POST /auth/account-type (TALENT) with the switch on and no code. */
   ReferralCodeRequired: 'REFERRAL_CODE_REQUIRED',
   /** 400 — the code can't be used; params `{ reason, pausedMessage? }`. */
   ReferralCodeInvalid: 'REFERRAL_CODE_INVALID',

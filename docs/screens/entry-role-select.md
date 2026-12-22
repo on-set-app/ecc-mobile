@@ -1,26 +1,23 @@
-# Role Select / Confirm
+# Choose your account
 
 **Route:** `/role` · **File:** `app/role.tsx`
-**Who sees it:** Signed-in users whose account has `roleConfirmed === false`
-
-## Purpose
-Commit the user's role (Talent or Producer) to the backend. Since the 2026-12-17 sign-up redesign every sign-up carries its role and answers `roleConfirmed: true`, so this screen is a safety net only (older accounts, a server that did not confirm the role).
+**Who sees it:** a signed-in account whose type is not chosen yet (`roleConfirmed === false`): every new account, right after sign-up (B1, 2026-12-21).
 
 ## Entry points
-- Redirect from `app/index.tsx` when the session's `pair.user.roleConfirmed` is false (an account that never confirmed a role).
+- The root gate (`app/index.tsx`) and every role guard send a typeless session here.
+- A 403 `ACCOUNT_TYPE_REQUIRED` from any call (`src/lib/account-type-required.ts`) marks the session typeless and reopens the root gate.
 
 ## UI structure
-- Header: "How will you use the app?" + "You can change this later." — or, if pre-selected from splash: "Is this right?" + "We pre-filled your choice."
-- Two selectable glass cards: "I'm a talent" (circle visual) and "I'm a producer" (grid visual); selected card gets accent border/glow.
-- Bottom: "Continue" primary button (disabled until a card is selected, spinner while submitting).
-
-## States
-- On mount, reads saved prelaunch role and pre-selects it (switches copy to confirm mode).
-- Submitting: button shows loading. Error: toast with server message or "Couldn't set your role. Try again."
+- Large title "Choose your account", Sign out trailing (the only way out; no back gesture).
+- Three rows: Talent (actor, model, creator or voice talent), Producer (cast and manage creative projects), Parent / guardian (manage a child profile safely) — drawn disabled with "Coming soon" until the guardian flow opens; it is never sent.
+- The Referral code field, for Talent, when the server requires a code or refused the one sent.
+- Continue, disabled until a row is chosen.
 
 ## Actions & navigation out
-- "Continue" → `POST /auth/role` (`setRole`) → `markRoleConfirmed(role)` locally → `router.replace('/')` so `app/index.tsx` decides between onboarding wizard (no profile) and `(tabs)` (profile exists).
+- Continue → `POST /v1/auth/account-type {type, referralCode?, deviceId?}`. A talent's call carries the code typed on Create account (kept in the sign-up draft) or from an invite link, and this install's id. The answer is a new session, stored at once; then `router.replace('/')` lets the root gate go on (Verify email, profile setup).
+- `REFERRAL_CODE_REQUIRED` / `_INVALID` / `REFERRAL_EMAIL_NOT_ALLOWED` → the field shows, saying why.
+- `ACCOUNT_TYPE_UNAVAILABLE` → a line above the button. `ACCOUNT_TYPE_ALREADY_SET` (chosen elsewhere) → refresh the session and go on.
 
 ## Notes
-- Deliberately routes to `/` rather than hard-coding a wizard route — returning users with an existing profile would otherwise be forced through onboarding again (and 409 on submit).
-- `markRoleConfirmed` is critical: the JWT is not reissued after setRole, so local session state must be patched or the user bounces back to `/role`.
+- The app no longer calls `POST /v1/auth/role`.
+- Decisions: `src/lib/code-auth.ts` (`ACCOUNT_TYPE_CHOICES`, `accountTypeOutcome`), `src/lib/referral-signup.ts` (`accountTypeReferralCode`).

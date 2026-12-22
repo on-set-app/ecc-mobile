@@ -1,20 +1,32 @@
 import { useNavigation, useRouter } from 'expo-router';
 import { useRef } from 'react';
 
-import { storeAuthSession } from '@/src/lib/auth-client';
+import { storeAuthSession, updateMyName } from '@/src/lib/auth-client';
 import { AUTH_ROUTES } from '@/src/lib/auth-routes';
-import { POST_AUTH_DESTINATIONS, pairForStorage, postAuthCleanup, postAuthDestination } from '@/src/lib/post-auth';
+import {
+  POST_AUTH_DESTINATIONS,
+  nameSaveOutcome,
+  pairForStorage,
+  postAuthCleanup,
+  postAuthDestination,
+} from '@/src/lib/post-auth';
 import { enterSignedIn } from '@/src/lib/sign-out';
-import { accountChoiceFromRole } from '@/src/lib/signup-flow';
 import type { TokenPair } from '@/src/shared/dto/auth';
-import { Roles } from '@/src/shared/enums';
+import { offerEmailVerify } from '@/src/store/email-verify-offer';
 import { clearFunnel, patchFunnel } from '@/src/store/funnel';
+import { setSessionFullName } from '@/src/store/session';
 
 // =============================================================================
 // What every sign-up and sign-in does once the server answered with a
-// TokenPair (2026-12-17): store the session (storeAuthSession), then the name
-// step for a new account or one with no name yet, else the root gate
-// (postAuthDestination). The decisions are in src/lib/post-auth.ts.
+// TokenPair (B1; 2026-12-17): store the session (storeAuthSession), then the
+// name step for a new account or one with no name yet, else the root gate
+// (postAuthDestination), which goes on to Choose your account, Verify email
+// and the profile setup (signedInStep). The decisions are in
+// src/lib/post-auth.ts.
+//   * Create account typed the name: it is saved here (PATCH /me) instead of
+//     on the name step. If that fails the name step opens with it filled in.
+//   * A password sign-up that is not verified yet is offered Verify email
+//     once its type is chosen (src/store/email-verify-offer.ts).
 // -----------------------------------------------------------------------------
 // A completion that throws (storage) keeps the pair: the server has already
 // made or signed in the account, so the screen's next press finishes it
@@ -25,8 +37,10 @@ import { clearFunnel, patchFunnel } from '@/src/store/funnel';
 export interface FinishOptions {
   /** This pair came from POST /auth/password/signup. */
   passwordSignUp?: boolean;
-  /** A name the sign-in itself gave (Apple, first sign-in only). */
+  /** A name the sign-in itself gave (Apple, first sign-in only): the name step starts with it. */
   fullName?: string;
+  /** Create account's name, saved now (cleaned, 2–120 characters). */
+  saveName?: string;
 }
 
 /** Storing the session or the draft failed; the account is fine. */
@@ -47,23 +61,39 @@ export function isAuthFinishError(value: unknown): value is AuthFinishError {
  */
 export const AUTH_FINISH_ERROR_KEY = 'auth.errors.generic';
 
+/** PATCH /me with Create account's name: true once the session holds it. */
+async function saveTypedName(name: string): Promise<boolean> {
+  try {
+    await updateMyName({ fullName: name });
+  } catch (error) {
+    // A server without PATCH /me lets the name stand on this device (the
+    // name step does the same); anything else reopens the step.
+    if (nameSaveOutcome(error) !== 'continue') return false;
+  }
+  await setSessionFullName(name);
+  return true;
+}
+
 export function useAuthFinish() {
   const router = useRouter();
   const navigation = useNavigation();
   const pending = useRef<{ pair: TokenPair; options: FinishOptions } | null>(null);
 
   async function complete(pair: TokenPair, options: FinishOptions): Promise<void> {
-    const destination = postAuthDestination({ pair, passwordSignUp: options.passwordSignUp });
+    let destination = postAuthDestination({ pair, passwordSignUp: options.passwordSignUp });
     await storeAuthSession(pairForStorage(pair, destination));
-    // A draft from an earlier attempt belongs to nobody once the role is
-    // confirmed; until then /role still reads its referral code.
+    if (options.passwordSignUp && pair.user.emailVerified === false) await offerEmailVerify(pair.user.id);
+    // A draft from an earlier attempt belongs to nobody once the type is
+    // confirmed; until then Choose your account still reads its referral code.
     if (postAuthCleanup(pair.user).clearFunnel) await clearFunnel();
+    if (destination === POST_AUTH_DESTINATIONS.Name && options.saveName) {
+      // The talent's profile wizard reads the name from the draft too.
+      await patchFunnel({ fullName: options.saveName });
+      if (await saveTypedName(options.saveName)) destination = POST_AUTH_DESTINATIONS.App;
+    } else if (destination === POST_AUTH_DESTINATIONS.Name) {
+      await patchFunnel({ fullName: options.fullName ?? pair.user.fullName ?? '' });
+    }
     if (destination === POST_AUTH_DESTINATIONS.Name) {
-      const role = pair.user.role === Roles.PRODUCER ? Roles.PRODUCER : Roles.TALENT;
-      await patchFunnel({
-        acct: accountChoiceFromRole(role),
-        fullName: options.fullName ?? pair.user.fullName ?? '',
-      });
       // The signed-out screens under it go: the name step is the first
       // screen of the signed-in account.
       if (router.canDismiss()) router.dismissAll();

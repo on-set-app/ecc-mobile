@@ -20,6 +20,13 @@ export const LEGAL_DOC_VERSIONS = {
 // consent record.
 export const KNOWN_LEGAL_VERSIONS: readonly string[] = ['2026-07-27-placeholder'];
 
+/**
+ * "I am 18 or older" on Create account (B1): sent as
+ * `consent.ageConfirmationVersion` with every sign-up; the server knows
+ * this version only (else 400 CONSENT_VERSION_UNKNOWN).
+ */
+export const AGE_CONFIRMATION_VERSION = '2026-12-21';
+
 export function isKnownLegalVersion(version: string): boolean {
   return KNOWN_LEGAL_VERSIONS.includes(version);
 }
