@@ -33,11 +33,6 @@ export function markGuardianMinorsOff(): void {
   store.markGuardianMinorsOff();
 }
 
-/** The guardian-managed minors switch, outside React. */
-export function getGuardianMinors(): boolean {
-  return store.getSnapshot().guardianMinors;
-}
-
 /** The guardian-managed minors switch; false until the server says on. */
 export function useGuardianMinors(): boolean {
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);

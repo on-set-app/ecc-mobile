@@ -17,8 +17,9 @@ import { SafeNameField } from './name';
 // Cache-Control: public, max-age=60.
 // -----------------------------------------------------------------------------
 
-export const PublicFeatures = z.object({ guardianMinors: z.boolean() });
-export type PublicFeatures = z.infer<typeof PublicFeatures>;
+export interface PublicFeatures {
+  readonly guardianMinors: boolean;
+}
 
 /** Every switch off: what the app assumes until the server says otherwise. */
 export const PUBLIC_FEATURES_OFF: PublicFeatures = { guardianMinors: false };

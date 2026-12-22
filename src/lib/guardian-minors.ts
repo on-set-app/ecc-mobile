@@ -18,13 +18,9 @@ import { isMinorApplicant } from './role-fit';
 // through it: applications, offers and messages. Nobody contacts the child.
 // =============================================================================
 
-export const GUARDIAN_ERROR_CODES = {
+const GUARDIAN_ERROR_CODES = {
   /** 409 from POST /talents/me: a guardian account makes its profile by guardian setup. */
   SetupRequired: 'GUARDIAN_SETUP_REQUIRED',
-  /** 403 from guardian setup: this is not a guardian account. */
-  AccountRequired: 'GUARDIAN_ACCOUNT_REQUIRED',
-  /** 400 from guardian setup, `params.field "dob"`: not under 18, or in the future. */
-  ChildAgeInvalid: 'GUARDIAN_CHILD_AGE_INVALID',
   /** 403 from either guardian route while the switch is off. */
   Unavailable: 'ACCOUNT_TYPE_UNAVAILABLE',
 } as const satisfies Record<string, string>;

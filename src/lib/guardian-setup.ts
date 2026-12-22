@@ -60,7 +60,6 @@ export const GUARDIAN_SETUP_KEYS = {
   consent: 'guardian.setup.errors.consent',
   consentVersion: 'guardian.setup.errors.consentVersion',
   notGuardian: 'guardian.setup.errors.notGuardian',
-  unavailable: 'guardian.setup.errors.unavailable',
   exists: 'guardian.setup.exists',
 } as const;
 

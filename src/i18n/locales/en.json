@@ -3596,7 +3596,6 @@
         "consent": "Tick the box to confirm you're the parent or legal guardian.",
         "consentVersion": "This version of the app has older consent wording. Update the app, then try again.",
         "notGuardian": "This account isn't a parent / guardian account, so it can't set up a child's profile.",
-        "unavailable": "Guardian-managed profiles aren't open right now. Nothing was saved.",
         "submit": "Couldn't set up the profile. Try again."
       }
     },
