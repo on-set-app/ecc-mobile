@@ -6,34 +6,27 @@ All of these use the same frame, `SettingsPage` (`src/screens/settings/SettingsP
 
 **Route:** `/settings` · **File:** `app/settings.tsx` · **Who:** any signed-in user. **Entry:** the settings round button on the Profile / Account tab.
 
-One list of rows, each with its icon box and a second line saying where it stands:
+The design's grouped icon rows: each row has its icon box (41, amber ink on a warm tint), the title, a second line saying where it stands, and a chevron. Groups, in order:
 
 | Row | Second line | Does |
 |---|---|---|
 | Profile / account | Edit account information | `/profile-edit` (talent) or `/producer-profile-edit` (producer) |
-| Notifications (switch) | When off, everything still shows up under the bell in the app (the hint, also read by the switch) | the account's push switch (below) |
-| Notifications on this device | On / Off (the device permission; none where the API is missing) | `/notification-tiers` |
-| Language | the current language | switches to the other language at once (layout direction included); the hint names the target |
+| Availability (talent) | Work status, dates and travel | `/profile-availability` |
+| Portfolio (talent) | Photos and video | `/profile-edit?section=gallery` |
+| Notifications | On / Off: On when the account's push switch is on and this device may show them (`src/lib/settings-notifications.ts`); none while neither is known | `/notification-tiers` (below) |
+| Language | the current language | switches to the other language at once (layout direction included); the hint names the target. The app's only language switcher |
 | Dark mode (switch) | On / Off (shown only; the switch announces its state, so there is no hint) | one switch showing the scheme on screen. Until it is touched the app follows the phone (the stored preference stays System); once flipped, Light or Dark is stored and holds, and nothing in the UI returns to following the phone (the owner's choice). A device that already stored Light or Dark keeps it (`src/lib/dark-mode-switch.ts`) |
-| Privacy & security | Control profile visibility (talent) / Safety and reporting (producer) | `/privacy` |
+| Privacy & security | Control profile visibility (talent) / Password, reporting and your account (producer) | `/privacy` |
+| Blocked accounts (talent) | Producers you blocked | `/blocked-accounts` |
 | Identity verification | Verified / Not verified / the state in words, read on focus from the same sources as the Account tab (`src/lib/settings-verification.ts`: producers the verification summary, else the checks and the profile flag) | `/verify-identity` (talent) or `/verify-producer` (producer) |
-| Plan | the current plan's name, FREE or PRO (read on focus, `useAccountPlan`) | `/plan` (see [account-plan](account-plan.md)) |
+| Invite friends (talent, once `GET /v1/me/referrals` answered) | the invites left; the Founding Talent tag trailing when earned | `/invite-friends` |
+| Share my profile (talent) | The link opens your comp card without signing up. | the system share sheet. Only while the public web page is live (`IS_PUBLIC_PROFILE_WEB_LIVE`, off today) and the profile is Public; nothing is read while the page is off |
 | Help & support | FAQs and contact | `/support` |
 | Terms & privacy | Platform rules | `/legal?tab=terms` |
-| Your agreements | *(none)* | `/agreements`: every stored tick and Terms / Privacy acceptance, read-only (see [account-agreements](account-agreements.md)) |
+| Your agreements | Terms and ticks you agreed to | `/agreements`: every stored tick and Terms / Privacy acceptance, read-only (see [account-agreements](account-agreements.md)) |
 | Sign out | End session | `/sign-out` |
 
-No contact details row.
-
-### The push switch
-
-The Notifications switch is the account's push setting (`GET` / `PATCH /v1/me/notification-settings` `{ pushEnabled }`, contract B8; `src/lib/push-switch.ts`, wired by `src/screens/settings/use-push-switch.ts`). With it off the server sends no push of any kind to the account; bell notifications, the unread count and the badge go on as before, and the device stays registered, so switching back on pushes again at once.
-
-- Read on every focus of Settings. A flip shows at once and is sent; the server's answer stands. The switch is disabled while a change is on its way, and a read that started before a change, or while it was saving, never overwrites it.
-- A refused change puts the switch back with a toast: the suspended line for `ACCOUNT_SUSPENDED`, otherwise what went wrong ("Couldn't change notifications. Try again.").
-- Until the first read answers, when it fails, and on a server without the route (the read answers 404, JSON or not), there is no switch: one Notifications row with the device's On / Off opens `/notification-tiers`, as before B8. With the switch, that row follows it as "Notifications on this device", so the notification page (the device permission and its turn-on action) is still one tap away.
-
-Then, alone and red with no chevron: **Delete my account** → confirm sheet → `DELETE /v1/me` → toast and sign out. A suspended account gets a sheet pointing to support (`ACCOUNT_SUSPENDED`).
+No plan row (plans are hidden), no motion row (motion follows the system Reduce Motion setting), no contact details row. Delete my account is in Privacy & security.
 
 Switch rows (`PrivacySwitchRow` with an icon) put the label and the hint on the switch itself, so VoiceOver and TalkBack read it as a switch with its state.
 
@@ -41,15 +34,26 @@ Switch rows (`PrivacySwitchRow` with an icon) put the label and the hint on the 
 
 **Route:** `/notification-tiers` · **File:** `app/notification-tiers.tsx`
 
-- This device's permission as a row (On / Off, as on the Settings row): On, or Off and tappable — it does the most direct thing the OS still allows (our primer, the OS prompt, or the system Settings page; `src/lib/notification-tip.ts`).
+- The account's push switch (below), with the hint "When off, everything still shows up under the bell in the app."
+- This device's permission as a row (On / Off): On, or Off and tappable — it does the most direct thing the OS still allows (our primer, the OS prompt, or the system Settings page; `src/lib/notification-tip.ts`).
 - The three tiers (Time-sensitive, Updates, Quiet), read-only, with the footer pointing at the bell and the phone's settings. No per-tier switches, on purpose (see the file header).
+
+### The push switch
+
+The Notifications switch is the account's push setting (`GET` / `PATCH /v1/me/notification-settings` `{ pushEnabled }`, contract B8; `src/lib/push-switch.ts`, wired by `src/screens/settings/use-push-switch.ts`). With it off the server sends no push of any kind to the account; bell notifications, the unread count and the badge go on as before, and the device stays registered, so switching back on pushes again at once.
+
+- Read on every focus of Settings and of this page. A flip shows at once and is sent; the server's answer stands. The switch is disabled while a change is on its way, and a read that started before a change, or while it was saving, never overwrites it.
+- A refused change puts the switch back with a toast: the suspended line for `ACCOUNT_SUSPENDED`, otherwise what went wrong ("Couldn't change notifications. Try again.").
+- Until the first read answers, when it fails, and on a server without the route (the read answers 404, JSON or not), there is no switch; the device row stays.
 
 ## Privacy & security
 
 **Route:** `/privacy` · **File:** `app/privacy.tsx`
 
-- Talent: Profile visibility (`/share-visibility`) and Blocked accounts (`/blocked-accounts`). Producers have neither.
-- Safety (both roles): Report a concern (`/report`).
+- Talent, a form (`src/screens/privacy/use-privacy-form.ts`): **Profile visibility**, a select showing the current choice and what it means (a tap opens the choices as a menu sheet: Public, Verified producers only, Hidden; a server before B3a is offered Public and Hidden, and Hidden over the old stored HIDDEN sends APPLICATIONS_ONLY); **What producers see**, the Hide my age (on and locked for a minor) and Show governorate only switches, when the server sends them; **Save preferences**, one `PATCH /v1/talents/me/privacy` with only what changed (`privacyFormPatch`), enabled once something changed. Saved: a toast; refused: the choices stay and a toast says why (an admin-hidden profile: only support can change it). The form is read on every focus unless it holds unsaved changes. Producers have no visibility.
+- Safety (both roles): Report a concern (`/report`) and Change password (the B1 reset-code flow, `/auth/forgot` with the account's email filled in; the auth stack lets a signed-in account open Forgot and Reset password, `src/lib/auth-stack-access.ts`).
+- Then, alone and red with no chevron: **Delete my account** (App Store Review Guideline 5.1.1(v)) → confirm sheet (a producer is also told about project teams) → `DELETE /v1/me` → toast and sign out. A suspended account gets a sheet pointing to support (`ACCOUNT_SUSPENDED`). `src/screens/settings/use-delete-account.ts`.
+- `/share-visibility` (Share & visibility) is retired: it redirects here, and stored notices naming it are folded here (`src/lib/notice-route.ts`).
 
 ## Help & support
 
@@ -100,12 +104,12 @@ Refusals:
 
 **Route:** `/sign-out` · **File:** `app/sign-out.tsx`
 
-- One lone card: "Sign out of ON-SET?" / "You can sign in again at any time."
-- Sign out (red) → `signOutToWelcome` (undo-window deletes flushed, stack reset to the signed-out entry). Cancel goes back.
+- The auth glass style: the moving ivory texture behind the page (the amber one at 0.45 in dark; still under Reduce Motion), one glass card: "Sign out of ON-SET?" / "You can sign in again at any time."
+- Sign out (the soft red button) → `signOutToWelcome` (undo-window deletes flushed, stack reset to the signed-out entry). Cancel goes back.
 
 ## Terms & privacy
 
-**Route:** `/legal` (modal) · **File:** `app/legal.tsx`
+**Route:** `/legal` (pushed) · **File:** `app/legal.tsx`
 
-- Read-only modal with Done; title "Terms & privacy"; the sticky Terms / Privacy Policy segment.
-- The Terms tab opens with the Platform principles card, then the last-updated date, the section index and the document.
+- The header drawn in the page: round Back, "Terms & privacy". Back pops; with no history it goes to `from`, else home.
+- The Platform principles card, then the sticky Terms of Service / Privacy Policy segment, the last-updated date, the section index and the document, and a Back button at the end.

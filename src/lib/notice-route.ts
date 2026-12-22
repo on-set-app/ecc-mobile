@@ -25,7 +25,8 @@ import { VERIFICATION_STATUS_ROUTES } from './verification-routes';
 // Those are folded to a screen that exists instead of landing on +not-found.
 //
 // Plans are hidden (Pro will be sold through the app stores later): a notice
-// naming /plan or anything under it opens Settings.
+// naming /plan or anything under it opens Settings. Share & visibility was
+// folded into Privacy & security: /share-visibility opens /privacy.
 //
 // Self-tapes were removed (retired-tape-routes.ts). A tape notice — any TAPE_*
 // type, or any route under /tapes, /tape-requests or /(tabs)/tapes — opens
@@ -76,6 +77,14 @@ export const RETIRED_SAVED_SEARCH_NOTICE_TYPE = 'SAVED_SEARCH_MATCH';
  */
 export const RETIRED_PLAN_ROUTE = '/plan';
 export const RETIRED_PLAN_LANDING = '/settings';
+/**
+ * Share & visibility (/share-visibility), folded into Privacy & security
+ * with the Settings redesign: who can see the profile and what producers
+ * see are saved there now. The route still redirects (app/share-visibility.tsx),
+ * for links that skip this.
+ */
+export const RETIRED_SHARE_VISIBILITY_ROUTE = '/share-visibility';
+export const PRIVACY_ROUTE = '/privacy';
 
 const RETIRED_ROUTES: readonly { route: string; landing: string; keepQuery?: boolean }[] = [
   { route: RETIRED_CALENDAR_ROUTE, landing: homeHrefForRole(Roles.TALENT) },
@@ -83,6 +92,7 @@ const RETIRED_ROUTES: readonly { route: string; landing: string; keepQuery?: boo
   { route: RETIRED_SAVED_SEARCHES_ROUTE, landing: SAVED_ROLES_ROUTE },
   { route: RETIRED_SAVED_SEARCHES_SEGMENT_ROUTE, landing: SAVED_ROLES_ROUTE },
   { route: RETIRED_PLAN_ROUTE, landing: RETIRED_PLAN_LANDING },
+  { route: RETIRED_SHARE_VISIBILITY_ROUTE, landing: PRIVACY_ROUTE },
 ];
 
 function isRouteOrUnder(route: string, base: string): boolean {

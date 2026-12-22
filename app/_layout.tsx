@@ -322,7 +322,7 @@ function RootStack() {
       <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
       <Stack.Screen name="funnel/cats" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="funnel/skills" options={{ animation: forwardAnimation }} />
-      <Stack.Screen name="legal" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="legal" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="auth" />
       <Stack.Screen name="role" options={{ animation: 'fade', gestureEnabled: false }} />
       <Stack.Screen name="verify-email" options={{ animation: forwardAnimation, gestureEnabled: false }} />

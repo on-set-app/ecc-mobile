@@ -22,6 +22,9 @@ import { space } from '@/src/design/tokens';
 //
 // These pages hide the native bar (the root stack's default), so Back reads
 // first for screen readers and the edge swipe still pops the stack.
+//
+// `backdrop` draws a moving texture behind the page (Sign out, in the auth
+// glass style); the canvas colour stays under it.
 // =============================================================================
 
 export interface SettingsPageProps {
@@ -35,6 +38,8 @@ export interface SettingsPageProps {
   scrollRef?: Ref<ScrollViewInstance>;
   /** Replaces the scrolling body (a loading or error state). */
   state?: ReactNode;
+  /** Drawn behind the whole page, over the canvas (a TextureBackdrop). */
+  backdrop?: ReactNode;
   children?: ReactNode;
 }
 
@@ -45,10 +50,12 @@ export function SettingsPage({
   scrollProps,
   scrollRef,
   state,
+  backdrop,
   children,
 }: SettingsPageProps) {
-  return (
-    <ScreenShell>
+  const theme = useTheme();
+  const page = (
+    <ScreenShell style={backdrop ? { backgroundColor: 'transparent' } : undefined}>
       <ScreenHeader
         title={title}
         onBack={onBack}
@@ -73,6 +80,13 @@ export function SettingsPage({
         </KeyboardAvoider>
       )}
     </ScreenShell>
+  );
+  if (!backdrop) return page;
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      {backdrop}
+      {page}
+    </View>
   );
 }
 
