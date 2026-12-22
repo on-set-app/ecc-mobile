@@ -129,7 +129,7 @@ export function TalentCard({ row, reel, filterCategory, width, singleColumn, onP
               numberOfLines={singleColumn ? undefined : GRID_NAME_LINES}
               style={{ flexShrink: 1 }}
             >
-              {age ? `${isolate(row.displayName)}, ${age}` : row.displayName}
+              {age ? t('profile.nameAge', { name: isolate(row.displayName), age }) : row.displayName}
             </Text>
             {row.verified ? <VerifiedCheck size={VERIFIED_SIZE} /> : null}
           </View>
