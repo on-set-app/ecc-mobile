@@ -15,7 +15,6 @@ function AppliedScreen() {
   const router = useRouter();
   return (
     <SuccessScreen
-      heading={t('roles.applied.heading')}
       title={t('applications.applySuccess')}
       body={t('roles.applied.body')}
       action={{

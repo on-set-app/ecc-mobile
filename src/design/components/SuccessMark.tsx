@@ -1,39 +1,22 @@
-import { useEffect } from 'react';
-import { useWindowDimensions } from 'react-native';
-import Animated, {
-  Easing,
-  useAnimatedProps,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withTiming,
-} from 'react-native-reanimated';
+import { useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { useAccessibilitySettings } from '@/hooks/use-accessibility-settings';
 
-import {
-  SUCCESS_CHECK,
-  SUCCESS_MARK_HALOS,
-  successMarkEntrance,
-  successMarkMetrics,
-} from '../success-moment';
+import { SUCCESS_CHECK, SUCCESS_MARK_HALOS, successMarkMetrics } from '../success-moment';
 import { color, size as sizes } from '../tokens';
 import { useTheme } from '../theme';
 
 // =============================================================================
 // SuccessMark — the ivory glass circle with a check (DESIGN.md, Shared
-// parts; the rules are src/design/success-moment.ts). The circle pops in and
-// the check draws itself, once, when it mounts; under the system Reduce
-// Motion setting it is simply there. Under Reduce
-// Transparency and Increase Contrast it is its solid twin: an opaque ivory
-// disc without the halo rings, outlined under Increase Contrast.
+// parts; the rules are src/design/success-moment.ts). It is still: the
+// screen fades it in with its title (QuietFadeIn), nothing else moves. Under
+// Reduce Transparency and Increase Contrast it is its solid twin: an opaque
+// ivory disc without the halo rings, outlined under Increase Contrast.
 //
 // Decorative: the screen's title says what happened, so the mark is hidden
 // from screen readers. Never mirrored: a check reads the same both ways.
 // =============================================================================
-
-const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 /** The CSS radial gradient's reach: from 30% / 20% to the farthest corner. */
 const GRADIENT_CENTRE = { x: 0.3, y: 0.2 };
@@ -47,63 +30,32 @@ const PAD = DROP.offset + DROP.spread;
 export function SuccessMark() {
   const theme = useTheme();
   const { height } = useWindowDimensions();
-  const { reduceMotion, reduceTransparency, increaseContrast } = useAccessibilitySettings();
-  const entrance = successMarkEntrance({ reduceMotion });
+  const { reduceTransparency, increaseContrast } = useAccessibilitySettings();
   const { size, checkSize, gapBelow } = successMarkMetrics(height);
   const solid = reduceTransparency || increaseContrast;
   const tones = color.successMoment;
   const outer = SUCCESS_MARK_HALOS[1];
   const box = size + PAD * 2;
 
-  // Set once, at mount: a mark already shown never replays.
-  const pop = useSharedValue(entrance ? 0 : 1);
-  const draw = useSharedValue(entrance ? 0 : 1);
-  useEffect(() => {
-    if (!entrance) return;
-    pop.value = withTiming(1, {
-      duration: entrance.pop.duration,
-      easing: Easing.bezier(...entrance.pop.easing),
-    });
-    draw.value = withDelay(
-      entrance.draw.delay,
-      withTiming(1, { duration: entrance.draw.duration, easing: Easing.bezier(...entrance.draw.easing) }),
-    );
-    // Mount only: the entrance is decided by the settings at that moment.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const fromScale = entrance?.pop.fromScale ?? 1;
-  const fromOpacity = entrance?.pop.fromOpacity ?? 1;
-  const popStyle = useAnimatedStyle(() => ({
-    opacity: fromOpacity + (1 - fromOpacity) * pop.value,
-    transform: [{ scale: fromScale + (1 - fromScale) * pop.value }],
-  }));
-  const checkProps = useAnimatedProps(() => ({
-    strokeDashoffset: SUCCESS_CHECK.length * (1 - draw.value),
-  }));
-
   const r = size / 2;
   const centre = box / 2;
   return (
-    <Animated.View
+    <View
       accessible={false}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       pointerEvents="none"
-      style={[
-        {
-          width: box,
-          height: box,
-          // The halos and the drop reach past the circle; only the circle
-          // takes space.
-          marginHorizontal: -PAD,
-          marginTop: -PAD,
-          marginBottom: gapBelow - PAD,
-          alignItems: 'center',
-          justifyContent: 'center',
-        },
-        popStyle,
-      ]}
+      style={{
+        width: box,
+        height: box,
+        // The halos and the drop reach past the circle; only the circle
+        // takes space.
+        marginHorizontal: -PAD,
+        marginTop: -PAD,
+        marginBottom: gapBelow - PAD,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
     >
       <Svg width={box} height={box} style={{ position: 'absolute' }}>
         <Defs>
@@ -150,16 +102,14 @@ export function SuccessMark() {
       </Svg>
       {/* Positioned too, so it paints above the circle on the web as well. */}
       <Svg width={checkSize} height={checkSize} viewBox="0 0 24 24" fill="none" style={{ position: 'absolute' }}>
-        <AnimatedPath
+        <Path
           d={SUCCESS_CHECK.path}
           stroke={tones.check[theme.scheme]}
           strokeWidth={SUCCESS_CHECK.stroke}
           strokeLinecap="round"
           strokeLinejoin="round"
-          strokeDasharray={SUCCESS_CHECK.length}
-          animatedProps={checkProps}
         />
       </Svg>
-    </Animated.View>
+    </View>
   );
 }

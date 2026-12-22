@@ -2,12 +2,8 @@ import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, SuccessMark, Text, TextureBackdrop } from '@/src/design/components';
-import {
-  SUCCESS_ACTION_MAX_WIDTH,
-  SUCCESS_BODY_MAX_WIDTH,
-  successBackdrop,
-} from '@/src/design/success-moment';
+import { Button, QuietFadeIn, SuccessMark, Text } from '@/src/design/components';
+import { SUCCESS_ACTION_MAX_WIDTH, SUCCESS_BODY_MAX_WIDTH } from '@/src/design/success-moment';
 import { useTheme } from '@/src/design/theme';
 import { color, space } from '@/src/design/tokens';
 
@@ -15,13 +11,14 @@ import { color, space } from '@/src/design/tokens';
 // SuccessScreen — the moment after something is done (an application sent,
 // an offer accepted, a project sent for review; DESIGN.md, Shared parts).
 // -----------------------------------------------------------------------------
-// The header names the event ("Application submitted"), start-aligned, with
-// no Back. Below it, centred: the ivory glass circle with its check
-// (SuccessMark), the result as the title ("Application sent"), one line on
-// what happens next, and ONE gold button to the next place worth going.
-// Behind it the moving ivory texture, or the amber one at 0.45 in dark; still
-// without motion. `notes` carries a screen's own notices above the button.
-// The page scrolls, so large text never pushes the button off screen.
+// No header and no Back: the result is said once, centred. The ivory glass
+// circle with its check (SuccessMark), the result as the title ("Application
+// sent", the screen's heading for screen readers), one line on what happens
+// next, and ONE gold button to the next place worth going. The plain canvas
+// behind it; the mark and the title fade in once, quietly (QuietFadeIn), and
+// are simply there under Reduce Motion. `notes` carries a screen's own
+// notices above the button. The page scrolls, so large text never pushes the
+// button off screen.
 // =============================================================================
 
 interface Action {
@@ -30,14 +27,11 @@ interface Action {
 }
 
 export function SuccessScreen({
-  heading,
   title,
   body,
   action,
   notes,
 }: {
-  /** The event, in the header: "Application submitted". */
-  heading: string;
   /** The result: "Application sent". */
   title: string;
   /** What happens next, in a sentence or two. */
@@ -47,16 +41,9 @@ export function SuccessScreen({
   notes?: ReactNode;
 }) {
   const theme = useTheme();
-  const backdrop = successBackdrop(theme.scheme);
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <TextureBackdrop texture={backdrop.texture} opacity={backdrop.opacity} />
       <SafeAreaView style={{ flex: 1 }}>
-        <View style={{ paddingHorizontal: space[4], paddingTop: space[2], paddingBottom: space[2] }}>
-          <Text variant="title2" accessibilityRole="header">
-            {heading}
-          </Text>
-        </View>
         <ScrollView
           contentContainerStyle={{
             flexGrow: 1,
@@ -67,10 +54,12 @@ export function SuccessScreen({
             paddingBottom: space[8],
           }}
         >
-          <SuccessMark />
-          <Text variant="hero" align="center" style={{ marginBottom: space[3] + 2 }}>
-            {title}
-          </Text>
+          <QuietFadeIn style={{ alignItems: 'center', alignSelf: 'stretch' }}>
+            <SuccessMark />
+            <Text variant="hero" align="center" accessibilityRole="header" style={{ marginBottom: space[3] + 2 }}>
+              {title}
+            </Text>
+          </QuietFadeIn>
           <Text
             variant="body"
             align="center"

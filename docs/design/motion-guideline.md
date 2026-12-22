@@ -11,7 +11,7 @@ Motion marks a **state change the person just caused or needs to notice**. These
 | --- | --- | --- |
 | Tab select | a tab becomes the selected tab | one bounce / scale on the icon |
 | Tile select | a press picks a category tile, an account-type card, a checkbox, a radio, a bookmark | one bounce / scale on the tile's icon (or its box) |
-| Success | a verification is submitted or approved, a booking is accepted, a project is sent for review | one bounce / scale on the confirming icon, or the success screen's circle popping in with its check drawing itself |
+| Success | a verification is submitted or approved, a booking is accepted, a project is sent for review | one quiet fade-in (`QuietFadeIn`, opacity only) on the confirming icon, or on the success screen's mark and title |
 | New badge | an unread count appears where there was none | one bounce / scale on the badge's icon |
 
 Where each one is wired today is in [Where it plays](#where-it-plays).
@@ -36,14 +36,14 @@ Rules:
 | --- | --- | --- |
 | iOS, SF Symbols | SF Symbol effect through `expo-symbols` `animationSpec` | `bounce`, played once (system timing) |
 | Android, and any custom glyph | Reanimated transform on the icon | scale `0.86 → 1`, spring, 200 ms, damping ratio `0.6` |
-| Success mark (`SuccessMark`), any platform | Reanimated opacity + scale, then the check's stroke offset | the circle: opacity `0 → 1`, scale `0.7 → 1`, 650 ms on `motion.easing.spring`; the check draws 130 ms later over 700 ms, ease (`src/design/success-moment.ts`) |
+| Success (`QuietFadeIn`), any platform | Reanimated opacity, once, on mount | opacity `0 → 1`, `motion.duration.base`, `motion.easing.standard`; no scale, no spring, no stroke drawing, nothing moving behind (`src/design/success-moment.ts`) |
 | Entrance (the remaining page art), any platform | Reanimated opacity + scale | opacity `0 → 1`, scale `0.96 → 1`, `motion.duration.base` (220 ms), `motion.easing.standard` |
 | Fades (cross-platform, non-icon) | Reanimated opacity | `motion.duration.base` (220 ms), `motion.easing.standard` |
 
 Web plays no icon motion.
 
 - `expo-symbols` (58.0.x, the installed version) supports three effect types: `bounce`, `pulse`,
-  `scale`. Use `bounce` for select / success / new badge. `pulse` and anything with
+  `scale`. Use `bounce` for select / new badge. `pulse` and anything with
   `repeating: true` are not allowed. There is no `appear` or `drawOn` effect in this version, so
   entrances are always the Reanimated fade, even for an SF Symbol.
 - Almost every icon in the app is our own SVG or a Material icon, not an SF Symbol, so on iOS too
@@ -83,7 +83,7 @@ Every animated icon goes through one primitive, `AnimatedIcon`
 | Prop | Meaning |
 | --- | --- |
 | `trigger` | Plays when it changes to an "on" value. `null`, `undefined` and `false` are "off": changing to them is silent (deselect). The same value again (a re-render) is silent. A counter works: every bump plays. |
-| `effect` | `IconEffects.Bounce` (default; select, success) or `IconEffects.Appear` (entrance). |
+| `effect` | `IconEffects.Bounce` (default; select, new badge) or `IconEffects.Appear` (entrance). |
 | `playOnMount` | Also play when it first mounts. Only for arrivals that are the change (a success screen). Off by default. |
 | `symbol` | `{ name, size, color }` of an SF Symbol: iOS plays the native bounce. |
 | children | Any other glyph (SVG, Material icon, a checkbox box): Reanimated spring everywhere. |
@@ -100,12 +100,15 @@ Every animated icon goes through one primitive, `AnimatedIcon`
      (optimistically, if it then calls the server). The icon plays once if the render after the
      press shows `selected` on. The arm is one-shot, so restored picks, refreshes, and a later
      selection after a press that selected nothing (a list at its cap, a failed save) stay silent.
-   - **Success on an icon that stays on screen:** a pure function that maps the state to the
-     trigger, `null` for states that are not a success (e.g. `verificationSuccessTrigger`).
+   - **Success on an icon that stays on screen:** not `AnimatedIcon`. A pure function maps the
+     state to the trigger, `null` for states that are not a success (e.g.
+     `verificationSuccessTrigger`), and the icon sits in a `QuietFadeIn` remounted on each change
+     into a success (`successFadePlays`).
    - **Success art:** `effect={IconEffects.Appear}` and `playOnMount`, set only when the art is
      news. If the host can hide the art and show it again (big text, rotation), spread
      `useFirstEntrance(entrance)` onto `AnimatedIcon` instead, so the entrance plays only the first
-     time. A new success screen uses `SuccessScreen`, whose mark plays its own entrance.
+     time. A new success screen uses `SuccessScreen`, whose mark and title fade in through
+     `QuietFadeIn`.
 4. Wrap the glyph so the wrapper hugs it (`alignSelf: 'flex-start'` in a stretched column), or
    the scale will pull it toward the middle of its row.
 5. Put any new decision in a pure, tested function (`src/lib`, `src/design`), never inline.
@@ -136,7 +139,8 @@ again).
 | Tile select | `src/screens/client-links/PersonPickRow.tsx` (circle) | press or VoiceOver activate ticks the person |
 | Tile select | `src/screens/search/RoleTile.tsx` `BookmarkButton` (bookmark, outline → filled) | press saves the role (the role page saves from the floating action bar instead) |
 | Success | `src/screens/verification/VerificationStateIcon.tsx` with `playOnSuccess` (verification status page: summary and rows) | state changes into in review (just submitted) or approved |
-| Success | `src/screens/detail/SuccessScreen.tsx` `SuccessMark` (application sent, offer accepted, project sent for review, account ready at the end of the talent and producer setup) | the screen opens (it only opens after the action) |
+| Success | `src/screens/detail/SuccessScreen.tsx`, mark and title in `QuietFadeIn` (application sent, offer accepted, project sent for review or published, account ready at the end of the talent and producer setup) | the screen opens (it only opens after the action) |
+| Success | `src/screens/referral/SeatEarnedNote.tsx` (Invite friends), in `QuietFadeIn` | a seat was earned since the last visit |
 
 Not animated, on purpose: toasts (they already have their own entrance and no icon), rows whose
 check only appears on the picked row in a picker sheet (the sheet usually closes on pick, and a
@@ -146,8 +150,8 @@ every focus refresh).
 
 ## Checklist for review
 
-- Goes through `AnimatedIcon`; no hand-rolled `Animated.View` springs for icons. The one exception
-  is `SuccessMark`, whose check draws itself, which `AnimatedIcon` does not do.
+- Goes through `AnimatedIcon`; no hand-rolled `Animated.View` springs for icons. A success moment
+  goes through `QuietFadeIn` instead: opacity only, and `SuccessMark` itself never moves.
 - Fires once per change; not on mount (unless it is a success arrival),
   re-render, deselect, or a selection the person did not press for.
 - Reduce Motion: no movement at all, state still obvious.
