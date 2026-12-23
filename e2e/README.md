@@ -37,7 +37,9 @@ touches production.
 - **On other app pull requests:** the quick set (02, 05, 06, 07, 12) on one Mac, once, when the
   pull request is opened as ready or marked ready.
 - **By hand:** Actions → E2E regression → Run workflow. You can pick the backend ref, all flows
-  or the quick set, and a fresh native build.
+  or the quick set, and a fresh native build. `only` runs just the flows you name by number (for
+  example `13 15`), in English and, for those that have one, Arabic: for working on a few flows.
+  Such a run never counts as a pass of all flows.
 - A run that failed because GitHub never found a Mac for a job is started again by
   `e2e-restart.yml`, up to three times. A real test failure is never restarted that way.
 
@@ -56,12 +58,20 @@ touches production.
 | 09-producer-sees-answers | The producer finds an accepted offer under Booked and a declined one under "Cancelled and declined", then cancels the booking with a reason |
 | 10-call-time-and-notes | The producer shares a call time and notes (a time already past is refused); the talent sees both |
 | 11-after-the-shoot | After the shoot the producer marks the booking complete; the talent answers "paid on time" once, then reviews the producer |
-| 12-messages | Unread mark, send, a quoted reply, pin, and a search with no result |
+| 12-messages | Unread mark, send, a quoted reply, pin, and a search with no result. A sent bubble shows at once, so each send must also lose its "Sending" and show no "Not sent" |
+| 13-talent-setup | A new talent account sets up: each empty field's message, then gone once filled (the display name pasted, in Arabic in the Arabic run); no date of birth under 18 can be picked; talent types (none picked says so); photos skipped; Account ready, then Today |
+| 14-producer-setup | A new producer account sets up: the missing fields' messages, a number already on another account refused under the number, then Account ready and Projects with no projects |
+| 15-auth-errors | Create account without the tick, a wrong password, a wrong reset code, a too-short password: each message alone and gone once fixed, with the button tapped while the keyboard is open |
+| 16-sign-out-and-return | Sign out asks first (Cancel keeps the session), Sign out, sign in again; closing and opening the app keeps the session |
 
-- Arabic runs 01–07 and 12.
+- Arabic runs 01–07, 12, 13 and 14.
 - **Accounts:** seeded demo accounts only. The set-up script picks each flow's talents (an unused
   one where the flow needs a fresh start) and gives them the run's password. The producer is
   `studio@demo.on-set.app`.
+- 13 and 14 start from a new account the set-up script makes through the local API as the app
+  does (Create account, a name, Choose your account, the email verified with the fixed code), at a
+  new `@demo.on-set.app` address on every try. Phone numbers come from the seed's demo block
+  (`+201000000…`).
 
 ## Selecting elements
 
@@ -83,6 +93,11 @@ Where text alone can't pick the right element, the control carries a `testID`:
 | `booking-status` | The booking's status tag (`app/bookings/[id].tsx`, `src/screens/booking/TalentBookingBody.tsx`) |
 | `messages-unread` | An unread conversation's row in Messages (`app/(tabs)/messages.tsx`) |
 | `accept-offer-confirm` | The confirm button in the accept-offer sheet (`src/screens/booking/AcceptOfferSheet.tsx`) |
+| `setup-display-name` | Display name in the talent setup (`src/screens/talent-wizard/BasicsStep.tsx`); its label reads the same |
+| `setup-dob` | Date of birth in the talent setup (`BasicsStep.tsx`); its label reads the same |
+| `setup-location` | Governorate / city in the talent setup and City in the producer setup (`BasicsStep.tsx`, `app/producer-onboarding.tsx`, through `src/screens/location/LocationField.tsx`); their labels read the same |
+| `setup-account-type` | Account type in the producer setup (`src/screens/setup/AccountTypeField.tsx`); its label reads the same |
+| `setup-company-name` | The company or professional name in the producer setup (`app/producer-onboarding.tsx`); its label changes with the account type |
 
 Keep these IDs when redesigning those screens.
 
@@ -100,7 +115,7 @@ What the flows meet after a sign-in or a saved reset (`flows/common/after-sign-i
 - **Your name:** an account with no name is asked for one first (`app/auth/name.tsx`). The seeded demo accounts have none, so the first sign-in of each in a run fills it.
 - **The notification primer:** a full screen on the first arrival at home while the OS permission is undetermined (`app/notification-primer.tsx`). The flows find it by its footnote and choose "Not now" (a talent's Today can show its own "Not now", on the modeling type card).
 
-The simulator keeps an English keyboard in both languages: Maestro types through the keyboard, and an Arabic keyboard drops Latin letters. For the same reason the flows type only Latin text (the role search uses the seeded projects' "[E2E]" tag).
+The simulator keeps an English keyboard in both languages: Maestro types through the keyboard, and an Arabic keyboard drops Latin letters. For the same reason the flows type only Latin text (the role search uses the seeded projects' "[E2E]" tag). The one exception is 13's Arabic display name, set with `setClipboard` and `pasteText`; Maestro types pasted text through the keyboard too, so the flow checks the name in the field before going on.
 
 Each flow is its own Maestro run (`scripts/run.sh`). When one fails, the job log shows the screen it stopped on and its last steps with how long each took (`scripts/failed-steps.py`), so a failure can be read without the uploaded screenshots.
 

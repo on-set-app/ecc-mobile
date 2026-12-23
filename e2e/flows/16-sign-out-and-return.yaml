@@ -1,0 +1,78 @@
+# A demo talent (scripts/setup.mjs) signs out and back in. Profile → Settings → Sign out asks
+# first, and Cancel goes back with the session kept; Sign out then lands on Welcome, and signing
+# in again opens Today. Closing the app and opening it again keeps the session: Today, not
+# Welcome.
+appId: ${APP_ID}
+name: 16-sign-out-and-return
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "16"
+- tapOn: "${TAB_PROFILE}"
+- extendedWaitUntil:
+    visible: "${SETTINGS}"
+    timeout: 20000
+- tapOn: "${SETTINGS}"
+# Settings rows read "title, subtitle"; Sign out is the last.
+- scrollUntilVisible:
+    element: "${SETTINGS_SIGN_OUT}, .*"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: ${LANG}-16-settings
+
+# Sign out, then Cancel: back on Settings, still signed in.
+- tapOn: "${SETTINGS_SIGN_OUT}, .*"
+- extendedWaitUntil:
+    visible: "${SIGN_OUT_QUESTION}"
+    timeout: 10000
+- takeScreenshot: ${LANG}-16-sign-out-question
+- tapOn: "${CANCEL}"
+- extendedWaitUntil:
+    visible: "${SETTINGS_SIGN_OUT}, .*"
+    timeout: 10000
+- assertNotVisible: "${SIGN_OUT_QUESTION}"
+- assertNotVisible: "${SIGN_IN}"
+
+# Sign out for real: the page's own button, below the question (its header reads "Sign out" too).
+- tapOn: "${SETTINGS_SIGN_OUT}, .*"
+- extendedWaitUntil:
+    visible: "${SIGN_OUT_QUESTION}"
+    timeout: 10000
+- tapOn:
+    text: "${SETTINGS_SIGN_OUT}"
+    below: "${SIGN_OUT_QUESTION}"
+- extendedWaitUntil:
+    visible: "${SIGN_IN}"
+    timeout: 20000
+- assertNotVisible: "${TAB_TODAY}"
+- takeScreenshot: ${LANG}-16-signed-out
+
+# Sign in again.
+- runFlow:
+    file: common/sign-in-form.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+- runFlow:
+    file: common/after-sign-in.yaml
+    env:
+      TAB: ${TAB_TODAY}
+      SHOT: 16-again
+- takeScreenshot: ${LANG}-16-signed-in-again
+
+# Close the app and open it again, its data kept: the stored session opens Today, not Welcome.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "${TAB_TODAY}|${PRIMER_NOTE}|${SIGN_IN}"
+    timeout: 60000
+- assertNotVisible: "${SIGN_IN}"
+- runFlow:
+    file: common/after-sign-in.yaml
+    env:
+      TAB: ${TAB_TODAY}
+      SHOT: 16-relaunch
+- assertNotVisible: "${NAME_TITLE}"
+- takeScreenshot: ${LANG}-16-after-relaunch

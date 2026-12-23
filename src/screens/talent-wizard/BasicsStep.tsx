@@ -156,6 +156,9 @@ export function BasicsStep({ draft, onChange, onDone, onSignOut }: BasicsStepPro
       actions={<HeaderTextButton label={t('common.signOut')} onPress={onSignOut} />}
     >
       <Input
+        // The end-to-end flows find these fields by id: each label reads the
+        // same as its control (e2e/README.md).
+        testID="setup-display-name"
         label={t('setup.basics.displayName')}
         value={draft.displayName}
         onChangeText={(v) => patch('displayName', v)}
@@ -177,6 +180,7 @@ export function BasicsStep({ draft, onChange, onDone, onSignOut }: BasicsStepPro
           onChange={(iso) => patch('dob', iso.slice(0, 10))}
           error={form.errorFor('dob')}
           maxDate={latestAdultDob()}
+          testID="setup-dob"
         />
       </View>
 
@@ -205,6 +209,7 @@ export function BasicsStep({ draft, onChange, onDone, onSignOut }: BasicsStepPro
             onChange({ ...draft, governorate: picked.governorate, city: picked.city })
           }
           error={form.errorFor('governorate')}
+          testID="setup-location"
         />
       </View>
 

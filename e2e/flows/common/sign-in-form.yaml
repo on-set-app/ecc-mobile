@@ -1,0 +1,18 @@
+# From Welcome: Sign in with email and the run's password, then the Sign in button. What opens
+# next is the caller's to wait for (a setup, or common/after-sign-in.yaml). Needs EMAIL.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible: "${SIGN_IN}"
+    timeout: 60000
+- tapOn: "${SIGN_IN}"
+- extendedWaitUntil:
+    visible: "${SIGN_IN_LEAD}"
+    timeout: 15000
+- tapOn: "${EMAIL_PH}"
+- inputText: ${EMAIL}
+- tapOn: "${PASSWORD_PH}"
+- inputText: ${PASSWORD_VALUE}
+- tapOn:
+    text: "${SIGN_IN}"
+    below: "${FORGOT}"

@@ -10,12 +10,14 @@
 //   * the seeded "[E2E]" projects are moved forward when their shoot is less than 30 days away,
 //     so their roles never close under the flows as the calendar moves on.
 // Then the flow's own starting point is made through the backend's API as the real accounts
-// would make it (apply, shortlist, offer, accept, decline, messages). The database is written
-// directly only for those counters and dates, and for flow 11's shoot moved into the past.
+// would make it (sign up, apply, shortlist, offer, accept, decline, messages). The database is
+// written directly only for those counters and dates, and for flow 11's shoot moved into the past.
 //
 // Local only: the API and the database must be on this machine; anything else is refused.
 // Demo accounts and demo data only; the repository and the run's artifacts are public.
 import { execFileSync } from 'node:child_process';
+import { randomBytes, randomInt } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 const API = process.env.E2E_API ?? 'http://localhost:3000/v1';
 const DB = process.env.E2E_DATABASE_URL ?? '';
@@ -72,6 +74,18 @@ const EXTRAS = 'كومبارس مشاهد السوق';
 // Its roles seat one talent each and accept is refused on a full role, so flow 11 takes the first
 // with a free seat (a second try, or a second run on the same backend, takes the next).
 const SERIES = '[E2E] مسلسل رمضان مغامرات';
+// The seed's own block of demo numbers (+201000000…). Its accounts use 001 to 099; the numbers
+// the flows type are 100 to 899, checked unused first.
+const DEMO_PHONE_BLOCK = '1000000';
+
+// ── What the app sends with a sign-up (src/shared/constants/legal.ts) ──────────────────────
+const legal = readFileSync(new URL('../../src/shared/constants/legal.ts', import.meta.url), 'utf8');
+const legalVersion = (re) => legal.match(re)?.[1] ?? fail(`no ${re} in src/shared/constants/legal.ts`);
+const SIGNUP_CONSENT = {
+  termsVersion: legalVersion(/TERMS:\s*'([^']+)'/),
+  privacyVersion: legalVersion(/PRIVACY:\s*'([^']+)'/),
+  ageConfirmationVersion: legalVersion(/AGE_CONFIRMATION_VERSION\s*=\s*'([^']+)'/),
+};
 
 // ── Database (local, for counters, dates and lookups) ────────────────────────────────────────
 const sqlText = (value) => `'${String(value).replace(/'/g, "''")}'`;
@@ -143,6 +157,22 @@ function freshTalents(role, count) {
   return picked;
 }
 
+/** Digits after +20 for a mobile number no account has, from the seed's demo block. */
+function freePhone() {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const digits = `${DEMO_PHONE_BLOCK}${randomInt(100, 900)}`;
+    if (sql(`SELECT 1 FROM "User" WHERE phone = ${sqlText(`+20${digits}`)}`).length === 0) return digits;
+  }
+  fail('no free demo phone number');
+}
+
+/** The number on an account, as typed after the app's "+20 ". */
+function phoneOf(email) {
+  const rows = sql(`SELECT phone FROM "User" WHERE email = ${sqlText(email)} AND phone LIKE '+20%'`);
+  if (rows.length !== 1) fail(`${email} has no +20 phone number`);
+  return rows[0][0].slice(3);
+}
+
 /** A finished shoot: yesterday and the day before, in the past. */
 function moveShootIntoPast(projectTitle) {
   sql(`
@@ -186,6 +216,35 @@ async function signIn(email) {
   }
   tokens.set(email, pair.accessToken);
   return pair.accessToken;
+}
+
+/**
+ * A demo address for an account a flow creates, new on every try: the run (or the time), the
+ * language and a random part, so a second try, a rerun or the other language never meets it.
+ */
+function newEmail(prefix, lang) {
+  const run = process.env.GITHUB_RUN_ID || Date.now().toString(36);
+  return `${prefix}-${run}${lang}${randomBytes(3).toString('hex')}@demo.on-set.app`;
+}
+
+/**
+ * A new account made as the app makes one: Create account (with the consent the app sends), the
+ * name, Choose your account, then Verify your email with the local fixed code. It has the run's
+ * password and no profile yet, so signing in opens its setup.
+ */
+async function newAccount(email, lang, type, fullName) {
+  const signedUp = await call('POST', '/auth/password/signup', null, {
+    email,
+    password: PASSWORD,
+    consent: { ...SIGNUP_CONSENT, locale: lang },
+  });
+  await call('PATCH', '/me', signedUp.accessToken, { fullName });
+  // Fresh tokens: the first ones still say "no type".
+  const { accessToken } = await call('POST', '/auth/account-type', signedUp.accessToken, { type });
+  await call('POST', '/auth/email/verify/send', accessToken);
+  const verified = await call('POST', '/auth/email/verify', accessToken, { code: CODE });
+  if (!verified?.emailVerified) fail(`${email} is not verified`);
+  log(`new ${type.toLowerCase()} account: ${email}`);
 }
 
 const apply = async (talent, role) =>
@@ -235,6 +294,15 @@ function cairoDay(offsetDays = 0) {
   return { y: day.getUTCFullYear(), m: day.getUTCMonth(), d: day.getUTCDate() };
 }
 const dayCell = ({ y, m, d }) => `.* ${d} ${MONTHS[m]} ${y}.*`;
+
+// The date-of-birth calendar's last day: 18 years before today, made in UTC and shown in the
+// device's time zone (latestAdultDob in src/lib/talent-setup-form.ts, dateToYmd in DateField).
+// The simulator runs on this machine, so the same time zone. Days after it are disabled.
+function latestAdultDay() {
+  const now = new Date();
+  const latest = new Date(Date.UTC(now.getUTCFullYear() - 18, now.getUTCMonth(), now.getUTCDate()));
+  return { y: latest.getFullYear(), m: latest.getMonth(), d: latest.getDate() };
+}
 
 // ── Flows ────────────────────────────────────────────────────────────────────────────────────
 const named = (lang) => ({ TALENT_EMAIL: NAMED_TALENT[lang].email, TALENT_NAME: NAMED_TALENT[lang].name });
@@ -328,6 +396,48 @@ const FLOWS = {
     const text = lang === 'ar' ? 'مرحبا من فريق التصوير E2E' : 'Hello from the casting team E2E';
     await call('POST', `/threads/${thread}/messages`, await signIn(PRODUCER), { body: text });
     return { TALENT_EMAIL: talent.email, TALENT_NAME: pattern(talent.name), PRODUCER_MESSAGE: pattern(text) };
+  },
+
+  // A new talent account with no profile; the flow sets it up. The display name it pastes (an
+  // Arabic one in the Arabic run), a free number, the calendar's last date of birth and the day
+  // after it (too young), or "none" when that day is on the next month's page.
+  '13-talent-setup': async (lang) => {
+    const email = newEmail('setup13', lang);
+    await newAccount(email, lang, 'TALENT', 'E2E Talent Setup');
+    const latest = latestAdultDay();
+    const next = new Date(latest.y, latest.m, latest.d + 1);
+    const displayName = lang === 'ar' ? 'موهبة تجريبية' : 'E2E Talent Setup';
+    if (pattern(displayName) !== displayName) fail('the display name must read the same as a pattern');
+    return {
+      ACCOUNT_EMAIL: email,
+      DISPLAY_NAME: displayName,
+      PHONE: freePhone(),
+      DOB_LATEST: dayCell(latest),
+      DOB_TOO_YOUNG:
+        next.getMonth() === latest.m ? dayCell({ y: next.getFullYear(), m: next.getMonth(), d: next.getDate() }) : 'none',
+    };
+  },
+
+  // A new producer account with no profile; the flow sets it up. The seeded studio's number (taken)
+  // and a free one.
+  '14-producer-setup': async (lang) => {
+    const email = newEmail('setup14', lang);
+    await newAccount(email, lang, 'PRODUCER', 'E2E Producer Setup');
+    return { ACCOUNT_EMAIL: email, TAKEN_PHONE: phoneOf(PRODUCER), PHONE: freePhone() };
+  },
+
+  // A demo talent with the run's password, and a code that is not the local fixed code.
+  '15-auth-errors': async () => {
+    const [talent] = freshTalents(roleId(FILM, EXTRAS), 1);
+    await signIn(talent.email);
+    return { TALENT_EMAIL: talent.email, WRONG_CODE: CODE === '111111' ? '222222' : '111111' };
+  },
+
+  // A demo talent with the run's password.
+  '16-sign-out-and-return': async () => {
+    const [talent] = freshTalents(roleId(FILM, EXTRAS), 1);
+    await signIn(talent.email);
+    return { TALENT_EMAIL: talent.email };
   },
 };
 
