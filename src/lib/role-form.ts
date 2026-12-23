@@ -161,8 +161,8 @@ export function roleViewToForm(role: RoleView): RoleFormState {
 export const ROLE_FORM_FIELDS = [
   'title',
   'category',
-  'headcount',
   'gender',
+  'headcount',
   'ageMin',
   'ageMax',
   'heightMin',
