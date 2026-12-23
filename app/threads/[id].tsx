@@ -1660,6 +1660,13 @@ function Composer({
   const theme = useTheme(locale);
   const direction = useLayoutDirection();
   const canSend = !disabled && !sending && value.trim().length > 0;
+  // While a message sends, keystrokes are refused (the controlled field
+  // snaps back to `value`): the send clears the box when it lands, which
+  // used to wipe whatever was typed meanwhile. The field stays editable so
+  // the keyboard stays up between sends (editable={false} would drop it).
+  const onChangeText = (next: string) => {
+    if (!sending) onChange(next);
+  };
   const type = typography.scale.body;
   return (
     <View
@@ -1678,7 +1685,8 @@ function Composer({
           <TextInput
             ref={inputRef}
             value={value}
-            onChangeText={onChange}
+            onChangeText={onChangeText}
+            accessibilityState={{ disabled, busy: sending }}
             placeholder={placeholder}
             placeholderTextColor={theme.text.tertiary}
             accessibilityLabel={placeholder}
