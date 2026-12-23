@@ -326,6 +326,8 @@ jobs:
       E2E_LANGUAGES: ${{ matrix.shard.lang }}
       E2E_FLOWS: ${{ matrix.shard.flows }}
       E2E_SHARD: ${{ matrix.shard.name }}
+      # Intel Macs run the flows about half as fast, with slower spells: three times the waits.
+      E2E_WAIT_SCALE: ${{ needs.plan.outputs.mac == 'macos-26-intel' && '3' || '1' }}
       MAESTRO_VERSION: 2.13.0
       MAESTRO_CLI_NO_ANALYTICS: "1"
       MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: "true"

@@ -14,6 +14,23 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 flows="$here/../flows"
 status=0
+
+# Slower Macs (GitHub's Intel ones) get longer waits: E2E_WAIT_SCALE multiplies every `timeout:`
+# in the flows. Maestro then runs a scaled copy (with ../media, which flows add photos from), so
+# the flow files stay as written. A wait ends as soon as its screen shows, so a passing flow takes
+# no longer; only a wait that fails takes longer to fail.
+wait_scale="${E2E_WAIT_SCALE:-1}"
+case "$wait_scale" in
+  '' | *[!0-9]* | 0) echo "::error::E2E_WAIT_SCALE must be a whole number from 1, not '$wait_scale'"; exit 1 ;;
+esac
+if [ "$wait_scale" -gt 1 ]; then
+  scaled="$(mktemp -d)"
+  cp -R "$flows" "$here/../media" "$scaled/"
+  find "$scaled/flows" -name '*.yaml' -exec env WS="$wait_scale" \
+    perl -pi -e 's/^(\s*timeout:\s*)(\d+)(\s*)$/$1 . ($2 * $ENV{WS}) . $3/e' {} +
+  flows="$scaled/flows"
+  echo "Waits in the flows: $wait_scale times as long"
+fi
 summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
 shard="${E2E_SHARD:-$E2E_LANGUAGES}"
 

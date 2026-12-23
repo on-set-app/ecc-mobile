@@ -56,6 +56,10 @@ by hand can also pick either one for itself.
 - **About half as fast:** each flow takes about twice as long. The first native build on Intel
   takes about an hour; after that, builds reuse it and take minutes. The time limits are longer
   on Intel to match.
+- **Three times the waits.** On Intel, a screen sometimes takes longer than a flow's wait for it
+  (a first launch over a minute; a sign-up step over 20 seconds), so `run.sh` runs a copy of the
+  flows with every `timeout:` multiplied by `E2E_WAIT_SCALE` (3 on Intel, 1 otherwise). A wait
+  ends as soon as its screen shows, so a passing flow takes no longer.
 - **Postgres and Redis come from elsewhere.** Homebrew has no ready-made packages for Intel on
   macOS 26 and would compile them, so on Intel the run takes PostgreSQL 16 from Postgres.app
   (v2.9.7, its size checked) and builds Redis 7.2.17 without TLS.
