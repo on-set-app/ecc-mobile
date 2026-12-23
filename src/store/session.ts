@@ -17,6 +17,39 @@ const TOKEN_KEY = 'ecc.session.v1';
 const ONBOARDED_KEY = 'ecc.onboarded.v1';
 /** Left by builds before B1 (the pre-auth role pick); removed on sign-out. */
 const ORPHANED_PRELAUNCH_ROLE_KEY = 'ecc.prelaunch.role';
+/**
+ * The last profile check's "a profile exists" for the stored account, kept
+ * beside the session (same store) so the next launch opens at once from it
+ * and checks with the server behind it. Removed on sign-out (and so on
+ * account deletion, which signs out) and whenever the server says otherwise.
+ */
+const PROFILE_CHECK_KEY = 'ecc.profile-check.v1';
+
+/** What is remembered: only a confirmed profile, for one account and type. */
+interface RememberedProfile {
+  readonly userId: string;
+  readonly role: UserRole;
+  readonly status: 'present';
+}
+
+function parseRememberedProfile(raw: string | null): RememberedProfile | null {
+  if (!raw) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (typeof value !== 'object' || value === null) return null;
+    const { userId, role, status } = value as Record<string, unknown>;
+    if (typeof userId !== 'string' || typeof role !== 'string' || status !== 'present') return null;
+    return { userId, role: role as UserRole, status };
+  } catch {
+    return null;
+  }
+}
+
+/** The remembered answer holds for this account only while its type is the same and confirmed. */
+function rememberedFor(remembered: RememberedProfile | null, user: TokenPair['user']): boolean {
+  return remembered !== null && user.roleConfirmed === true &&
+    remembered.userId === user.id && remembered.role === user.role;
+}
 
 export type ProfileStatus = 'loading' | 'missing' | 'present' | 'error';
 
@@ -28,6 +61,13 @@ export type SessionState =
       pair: TokenPair;
       onboarded: true;
       profileStatus: ProfileStatus;
+      /**
+       * True while `profileStatus` is the answer remembered from an earlier
+       * run and this run's check has not answered yet (the app opened from
+       * it). Cleared by the server's answer; the root layout re-runs the
+       * gate if that answer overturns it (src/lib/launch-recheck.ts).
+       */
+      profileRemembered?: boolean;
     };
 
 let state: SessionState = { status: 'loading' };
@@ -98,16 +138,23 @@ async function hydrateOnboarding(userId: string | null): Promise<void> {
 }
 
 export async function hydrateSession(): Promise<void> {
-  const [rawPair, rawOnboarded] = await Promise.all([
+  const [rawPair, rawOnboarded, rawProfile] = await Promise.all([
     AsyncStorage.getItem(TOKEN_KEY),
     AsyncStorage.getItem(ONBOARDED_KEY),
+    AsyncStorage.getItem(PROFILE_CHECK_KEY),
   ]);
   const onboarded = rawOnboarded === '1';
   if (rawPair) {
     const pair = parseStoredPair(rawPair);
     if (pair) {
       await hydrateOnboarding(pair.user.id);
-      state = { status: 'signed-in', pair, onboarded: true, profileStatus: 'loading' };
+      // A profile this account was last seen to have: open from it at once,
+      // and check with the server behind it. Else wait for the check, as on
+      // a first launch.
+      const remembered = rememberedFor(parseRememberedProfile(rawProfile), pair.user);
+      state = remembered
+        ? { status: 'signed-in', pair, onboarded: true, profileStatus: 'present', profileRemembered: true }
+        : { status: 'signed-in', pair, onboarded: true, profileStatus: 'loading' };
       emit();
       void probeProfile();
       return;
@@ -115,6 +162,8 @@ export async function hydrateSession(): Promise<void> {
     // Unreadable (corrupt, or not a session at all): start signed out.
     await AsyncStorage.removeItem(TOKEN_KEY);
   }
+  // Nothing to open: what was remembered for an account is of no use.
+  if (rawProfile) await AsyncStorage.removeItem(PROFILE_CHECK_KEY);
   await hydrateOnboarding(null);
   state = { status: 'signed-out', onboarded };
   emit();
@@ -153,10 +202,14 @@ async function storePair(incoming: TokenPair): Promise<void> {
     previous.pair.user.roleConfirmed === pair.user.roleConfirmed;
   // Memory first, then the same pair is saved (writes are queued, so a
   // later write such as setSessionUser always reads this pair).
-  state = {
-    status: 'signed-in', pair, onboarded: true,
-    profileStatus: sameType ? previous.profileStatus : 'loading',
-  };
+  state = sameType
+    ? {
+        status: 'signed-in', pair, onboarded: true,
+        profileStatus: previous.profileStatus,
+        // A token refresh before the launch check answers keeps it pending.
+        ...(previous.profileRemembered ? { profileRemembered: true } : null),
+      }
+    : { status: 'signed-in', pair, onboarded: true, profileStatus: 'loading' };
   emit();
   await AsyncStorage.setItem(TOKEN_KEY, JSON.stringify(pair));
   await AsyncStorage.setItem(ONBOARDED_KEY, '1');
@@ -182,6 +235,8 @@ async function removeSession(options: { resetOnboarding?: boolean }): Promise<vo
   clearProducerOnboarding();
   await hydrateOnboarding(null);
   await AsyncStorage.removeItem(TOKEN_KEY);
+  // The last profile check goes with the session it was for.
+  await AsyncStorage.removeItem(PROFILE_CHECK_KEY);
   await AsyncStorage.removeItem(ORPHANED_PRELAUNCH_ROLE_KEY);
   // "Verify your email" is offered to the account that signed up here only.
   await clearEmailVerifyOffer();
@@ -216,8 +271,7 @@ export async function markOnboarded(): Promise<void> {
 export function markProfilePresent(): void {
   ++profileProbeVersion;
   if (state.status === 'signed-in') {
-    state = { ...state, profileStatus: 'present' };
-    emit();
+    updateProfileStatus('present');
   }
 }
 
@@ -248,6 +302,7 @@ export function markAccountTypeRequired(refusedAccessToken?: string | null): Pro
     if (!pair.user.roleConfirmed) return null;
     if (refusedAccessToken && pair.accessToken !== refusedAccessToken) return null;
     ++profileProbeVersion;
+    void forgetProfile();
     return { pair: { ...pair, user: { ...pair.user, roleConfirmed: false } }, profileStatus: 'missing' };
   });
 }
@@ -272,6 +327,10 @@ async function probeProfile(): Promise<void> {
   const apply = (next: ProfileStatus) => {
     if (version !== profileProbeVersion || state.status !== 'signed-in' ||
         state.pair.user.id !== id || state.pair.user.role !== role) return;
+    // Opened from a remembered profile: a check that could not answer (a
+    // timeout, offline, the server) is no reason to take the app away; the
+    // next launch checks again. Any real answer replaces it.
+    if (next === 'error' && state.profileRemembered) return;
     updateProfileStatus(next);
   };
   if (!roleConfirmed) {
@@ -320,8 +379,26 @@ function profileProbePath(role: UserRole): string | null {
 
 function updateProfileStatus(next: ProfileStatus): void {
   if (state.status !== 'signed-in') return;
-  state = { ...state, profileStatus: next };
+  const { profileRemembered: _remembered, ...signedIn } = state;
+  state = { ...signedIn, profileStatus: next };
   emit();
+  // Remember a confirmed profile for the next launch; forget anything else.
+  if (next === 'present') void rememberProfile(state.pair.user);
+  else if (next === 'missing') void forgetProfile();
+}
+
+/** Queued with the session's writes, so none lands after a sign-out removed it. */
+function rememberProfile(user: TokenPair['user']): Promise<void> {
+  return enqueueWrite(async () => {
+    if (clearing || state.status !== 'signed-in' || state.pair.user.id !== user.id) return;
+    if (!user.roleConfirmed) return;
+    const value: RememberedProfile = { userId: user.id, role: user.role, status: 'present' };
+    await AsyncStorage.setItem(PROFILE_CHECK_KEY, JSON.stringify(value));
+  });
+}
+
+function forgetProfile(): Promise<void> {
+  return enqueueWrite(() => AsyncStorage.removeItem(PROFILE_CHECK_KEY));
 }
 
 export function useSession(): SessionState {

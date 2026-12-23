@@ -77,8 +77,10 @@ describe('Edit profile saves what changed, and only that', () => {
     expect(source).not.toMatch(/=== '' \? undefined/);
   });
 
-  test('a height or weight the server cannot clear yet is said under the field', () => {
-    expect(source).toMatch(/blocked\.includes\('heightCm'\)/);
-    expect(source).toMatch(/blocked\.includes\('weightKg'\)/);
+  test('a cleared height or weight is saved, not held back', () => {
+    // The server erases them with null (profileEditPatch); nothing on this
+    // screen blocks Save for an emptied height or weight any more.
+    expect(source).not.toMatch(/CannotClear/);
+    expect(source).not.toMatch(/blockedClears/);
   });
 });

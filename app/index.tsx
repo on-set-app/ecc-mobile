@@ -40,6 +40,10 @@ export default function Index() {
   if (step === SIGNED_IN_STEPS.Name) return <Redirect href={AUTH_ROUTES.Name as never} />;
   if (step === SIGNED_IN_STEPS.AccountType) return <Redirect href={ROLE_PICKER_HREF as never} />;
   if (step === SIGNED_IN_STEPS.VerifyEmail) return <Redirect href={VERIFY_EMAIL_ROUTE as never} />;
+  // A launch with a remembered profile never waits here: the session opens
+  // as 'present' and checks with the server behind it; an answer that
+  // overturns it runs this gate again (src/lib/launch-recheck.ts). Only a
+  // first launch, or one with nothing remembered, holds for the check.
   if (profileStatus === 'loading') return holding;
   if (profileStatus === 'error') return <ProfileCheckState failed />;
   if (profileStatus === 'missing') {

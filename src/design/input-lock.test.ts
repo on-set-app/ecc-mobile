@@ -20,9 +20,8 @@ const { join } = require('path');
 // The shared Input spread the caller's props and then set
 // `editable={!disabled}`, so every `editable={!saving}` caller (the support,
 // report, notes, invite, client-link, offer and booking sheets) stayed open
-// while saving, and text typed then was lost. The chat composer, a raw
-// TextInput, kept taking keystrokes while a message sent, and the send then
-// cleared them.
+// while saving, and text typed then was lost. The chat composer is the
+// exception on purpose: it clears on Send and never waits for the answer.
 // =============================================================================
 
 const ROOT = join(__dirname, '..', '..');
@@ -115,10 +114,19 @@ describe('the chat composer', () => {
   const code = codeOf('app/threads/[id].tsx');
   const [tag] = textInputTags(code);
 
-  it('refuses keystrokes while a message sends', () => {
+  // Send clears the box at once and the message goes on in its own bubble
+  // (src/store/chat-sends.ts), so nothing a send's answer does can wipe what
+  // is typed next: the field takes every keystroke, sending or not.
+  it('takes typing while a message sends, and clears at once on Send', () => {
     expect(tag).toBeDefined();
-    expect(tag).toMatch(/onChangeText=\{onChangeText\}/);
-    expect(code).toMatch(/const onChangeText = \(next: string\) => \{\s*if \(!sending\) onChange\(next\);\s*\};/);
-    expect(tag).toMatch(/busy:\s*sending/);
+    expect(tag).toMatch(/onChangeText=\{onChange\}/);
+    expect(code).not.toMatch(/if \(!sending\) onChange/);
+    expect(tag).not.toMatch(/busy:\s*sending/);
+    // The clear sits in onSend itself, before the send is queued.
+    const onSend = code.slice(code.indexOf('const onSend = useCallback('));
+    const clear = onSend.indexOf("setDraft(id, '')");
+    const queue = onSend.indexOf('sendChatMessage(');
+    expect(clear).toBeGreaterThan(-1);
+    expect(queue).toBeGreaterThan(clear);
   });
 });
