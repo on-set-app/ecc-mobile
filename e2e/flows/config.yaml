@@ -1,0 +1,13 @@
+# Maestro workspace config: run these flows in this order; a failure is reported and the rest
+# still run (05 needs 04's password and 06 needs 05's application, so their failures cascade).
+flows:
+  - "*"
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - 01-welcome
+    - 02-sign-up
+    - 03-sign-up-existing-email
+    - 04-reset-password
+    - 05-talent-signs-in-and-applies
+    - 06-producer-reviews-and-offers

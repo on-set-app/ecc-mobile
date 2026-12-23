@@ -1,0 +1,212 @@
+name: E2E regression
+
+# End-to-end regression on the iOS simulator (2026-12-22). On one macOS runner:
+#   1. production's hosts are pointed at a dead address, so nothing can reach them;
+#   2. Postgres 16 and Redis (Homebrew) and a local ecc-backend (default: main) with its seeded
+#      demo producer and talents; NODE_ENV=development, so the fixed dev code (OTP_DEV_FIXED_CODE)
+#      works here and nowhere else (the backend refuses it in production);
+#   3. a Release simulator build of this app with EXPO_PUBLIC_API_URL=http://localhost:3000/v1,
+#      checked in the bundle before anything runs;
+#   4. the Maestro flows in e2e/flows, in English and then Arabic, with a screenshot of every
+#      screen they reach and a video per language, kept with the run (14 days).
+# Started by hand (Actions → E2E regression → Run workflow), on pull requests that change the
+# flows, and by testflight.yml before an upload (a failure stops the upload).
+#
+# The repository is public, so the run's artifacts can be seen by others: demo data only.
+# Nothing here uses a repository secret; the backend's secrets are random per run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      backend_ref:
+        description: ecc-backend branch, tag or commit to test against
+        default: main
+        type: string
+      languages:
+        description: Languages to run, space-separated (en ar)
+        default: en ar
+        type: string
+  workflow_call:
+    inputs:
+      backend_ref:
+        default: main
+        type: string
+      languages:
+        default: en ar
+        type: string
+  pull_request:
+    paths:
+      - e2e/**
+      - .github/workflows/e2e.yml
+
+concurrency:
+  # github.workflow is the caller's name when testflight.yml calls this, so a hand-started run
+  # never cancels the one guarding an upload.
+  group: e2e-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: iOS simulator (Maestro)
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      IOS_PROJECT: ONSET
+      BACKEND_REF: ${{ inputs.backend_ref || 'main' }}
+      E2E_LANGUAGES: ${{ inputs.languages || 'en ar' }}
+      MAESTRO_VERSION: 2.13.0
+      MAESTRO_CLI_NO_ANALYTICS: "1"
+      MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: "true"
+      MAESTRO_DISABLE_UPDATE_CHECK: "true"
+      # A freshly booted simulator on a hosted runner takes longer than Maestro's 2-minute default
+      # to start its XCTest driver (run 51068151080 timed out at 2m20s; the driver came up later).
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: "300000"
+      # The app talks to the local backend only. Release builds fall back to production when this
+      # is empty (src/lib/api-base-url.ts), so it is set here and checked in the bundle below.
+      EXPO_PUBLIC_API_URL: http://localhost:3000/v1
+      # No Google ids: the button is hidden; Apple and Google need real devices and accounts.
+      EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: ""
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ""
+      OUT: ${{ github.workspace }}/e2e-output
+      # The fixed code the local backend uses for every emailed code (login, sign-up, reset), and the
+      # password the flows give the seeded demo accounts. Demo data on a throwaway local backend.
+      E2E_CODE: "000000"
+      E2E_PASSWORD: e2e-demo-pass-1
+    steps:
+      - name: Cut off production
+        run: |
+          # Belt and braces next to EXPO_PUBLIC_API_URL: the simulator resolves names through the
+          # host, so these hosts are unreachable from the app and from every step below.
+          printf '0.0.0.0 %s\n' api.on-set.app admin.on-set.app media.on-set.app on-set.app \
+            | sudo tee -a /etc/hosts >/dev/null
+          sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder || true
+          if curl -s --max-time 5 -o /dev/null https://api.on-set.app/v1/health/live; then
+            echo "::error::api.on-set.app is still reachable"; exit 1
+          fi
+          echo "Production hosts are unreachable from this runner."
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: on-set-app/ecc-backend
+          ref: ${{ env.BACKEND_REF }}
+          path: e2e-backend
+          persist-credentials: false
+
+      - name: Start Postgres 16 and Redis
+        run: |
+          brew install postgresql@16 redis >/dev/null
+          brew services start postgresql@16
+          brew services start redis
+          PG="$(brew --prefix postgresql@16)/bin"
+          echo "$PG" >> "$GITHUB_PATH"
+          for i in $(seq 1 60); do "$PG/pg_isready" -h localhost -q && break; sleep 1; done
+          "$PG/createdb" -h localhost ecc_e2e
+          redis-cli ping
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Start the backend (seeded, local only)
+        run: |
+          # Outside the app's checkout: pnpm would otherwise take the app's pnpm-workspace.yaml as
+          # the workspace root and install the app instead of the backend.
+          mv "$GITHUB_WORKSPACE/e2e-backend" "$RUNNER_TEMP/ecc-backend"
+          cd "$RUNNER_TEMP/ecc-backend"
+          {
+            echo "NODE_ENV=development"
+            echo "PORT=3000"
+            echo "LOG_LEVEL=info"
+            echo "DATABASE_URL=postgresql://$(whoami)@localhost:5432/ecc_e2e?schema=public"
+            echo "REDIS_URL=redis://localhost:6379/0"
+            echo "JWT_ACCESS_SECRET=$(openssl rand -hex 32)"
+            echo "JWT_REFRESH_SECRET=$(openssl rand -hex 32)"
+            echo "OTP_HMAC_SECRET=$(openssl rand -hex 32)"
+            echo "OTP_DEV_FIXED_CODE=$E2E_CODE"
+            # The local file store at /v1/media/dev/* instead of R2.
+            echo "R2_ACCOUNT_ID=dev-placeholder"
+            echo "R2_ACCESS_KEY_ID=dev"
+            echo "R2_SECRET_ACCESS_KEY=dev"
+            echo "R2_BUCKET=e2e"
+            echo "R2_PUBLIC_BASE_URL=http://localhost:3000/v1/media/dev"
+            echo "CLIENT_LINK_BASE_URL=http://localhost:3000"
+          } > .env
+          npx -y pnpm@10.34.9 install --frozen-lockfile
+          npx -y pnpm@10.34.9 prisma generate --schema=prisma/schema.prisma
+          npx -y pnpm@10.34.9 build
+          set -a; . ./.env; set +a
+          npx -y pnpm@10.34.9 prisma migrate deploy --schema=prisma/schema.prisma
+          npx -y pnpm@10.34.9 db:seed
+          mkdir -p "$OUT"
+          nohup node dist/main.js > "$OUT/backend.log" 2>&1 &
+          for i in $(seq 1 90); do
+            curl -sf http://localhost:3000/v1/health/ready >/dev/null && break; sleep 1
+          done
+          curl -sf http://localhost:3000/v1/health/ready
+          echo; echo "Backend $(git rev-parse --short HEAD) is up on localhost:3000."
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 12.15.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Maestro ${{ env.MAESTRO_VERSION }}
+        run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          "$HOME/.maestro/bin/maestro" --version
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build the app for the simulator
+        run: |
+          pnpm exec expo prebuild --platform ios --clean
+          PLIST="ios/$IOS_PROJECT/Info.plist"
+          # http://localhost needs App Transport Security's local-networking exception.
+          /usr/libexec/PlistBuddy -c 'Set :NSAppTransportSecurity:NSAllowsLocalNetworking true' "$PLIST" \
+            || /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true' "$PLIST"
+          set -o pipefail
+          xcodebuild -workspace "ios/$IOS_PROJECT.xcworkspace" -scheme "$IOS_PROJECT" \
+            -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO build | tail -n 40
+          APP="build/dd/Build/Products/Release-iphonesimulator/$IOS_PROJECT.app"
+          # The bundle must carry the local URL: a release build without it talks to production.
+          grep -q "http://localhost:3000/v1" "$APP/main.jsbundle" \
+            || { echo "::error::The JS bundle does not carry EXPO_PUBLIC_API_URL"; exit 1; }
+          echo "APP=$GITHUB_WORKSPACE/$APP" >> "$GITHUB_ENV"
+          echo "APP_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" >> "$GITHUB_ENV"
+
+      - name: Boot a simulator
+        run: |
+          UDID=$(python3 e2e/scripts/pick-simulator.py)
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl list devices | grep "$UDID"
+
+      - name: Run the flows
+        run: e2e/scripts/run.sh
+
+      - name: Backend log on failure
+        if: failure()
+        run: tail -n 120 "$OUT/backend.log" || true
+
+      - name: Keep screenshots, videos and reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-ios-${{ github.run_number }}-${{ github.run_attempt }}
+          path: e2e-output
+          retention-days: 14
+          if-no-files-found: warn
