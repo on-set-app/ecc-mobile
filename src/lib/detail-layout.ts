@@ -151,7 +151,9 @@ export type RolePrimary =
   /** Inert: the shoot is over. */
   | 'ended'
   /** Inert: the apply-by date passed. */
-  | 'closed';
+  | 'closed'
+  /** Inert: the role was closed, or the server no longer serves it as open. */
+  | 'unavailable';
 
 export interface RoleDetailActions {
   readonly primary: RolePrimary;
@@ -172,7 +174,9 @@ export function roleDetailActions(input: {
         ? 'applied'
         : input.applyState === 'ended'
           ? 'ended'
-          : 'closed';
+          : input.applyState === 'closed'
+            ? 'unavailable'
+            : 'closed';
   return {
     primary,
     canWithdraw:

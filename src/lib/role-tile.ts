@@ -51,7 +51,9 @@ export function roleTileText(
   ]);
 
   let meta: string;
-  if (role.closedAt !== null) {
+  if (role.closedAt !== null || deadlineStateOf(role.project.applyDeadline, now)?.expired) {
+    // Closed by the producer, or its apply-by date has passed: a saved role
+    // keeps its card in the Closed group, labelled the same either way.
     meta = t('search.closed');
   } else if (hasShootEnded(role.project.shootEnd, now)) {
     meta = t('search.ended');

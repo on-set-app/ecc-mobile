@@ -10,7 +10,7 @@ import { isolate } from './bidi';
 import { bookingDates, bookingFee, bookingPlace, shootSpan } from './booking-facts';
 import { daysBetween, toCalendarDay } from './calendar-days';
 import { formatWeekdayDay, joinList, type DateLang } from './date-format';
-import { hasShootEnded } from './discover-chips';
+import { deadlineStateOf, hasShootEnded } from './discover-chips';
 import { cityLabel } from './location-labels';
 import { missingItemRoute, PROFILE_GALLERY_ROUTE } from './profile-edit-routes';
 import { shootWindowDays } from './shoot-window';
@@ -287,6 +287,7 @@ export function homeRoleSuggestions(
       (role) =>
         role.myApplicationStatus === null &&
         role.closedAt === null &&
+        deadlineStateOf(role.project.applyDeadline)?.expired !== true &&
         !hasShootEnded(role.project.shootEnd),
     )
     .slice(0, max);
