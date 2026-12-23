@@ -110,12 +110,13 @@ import {
   type ChatItem,
 } from '@/src/lib/chat-outbox';
 import {
-  isSendingIn,
+  newClientMessageId,
   outgoingFor,
   refusalPlan,
   removeChatMessage,
   retryChatMessage,
   sendChatMessage,
+  settleChatMessage,
   subscribeChatSends,
   type SendsChange,
 } from '@/src/store/chat-sends';
@@ -323,8 +324,13 @@ function ThreadDetailScreen() {
         listThreadMessages(id, { limit: MESSAGE_PAGE_SIZE }),
       ]);
       setThreadLoad({ status: 'ready', thread });
-      // Bubbles still only on this device (sending, failed) stay.
-      setMessages(withOutgoing(msgs.items, outgoingFor(myUserId, id), id, myUserId));
+      // Bubbles still only on this device (sending, failed) stay; one whose
+      // stored copy is listed now (a lost answer) is sent.
+      const reloaded = withOutgoing(msgs.items, outgoingFor(myUserId, id), id, myUserId);
+      setMessages(reloaded.list);
+      if (myUserId) {
+        for (const copy of reloaded.claimed) settleChatMessage(myUserId, id, copy.clientKey, copy.message);
+      }
       setOlderCursor(msgs.nextCursor);
       knownIds.current = new Set(msgs.items.map((m) => m.id));
       // Snapshot the ids that exist at first paint so they render
@@ -355,13 +361,23 @@ function ThreadDetailScreen() {
       const result = await listThreadMessages(id, { limit: 20 });
       // Merge any messages we don't already know about. listThreadMessages
       // returns newest-first, so we prepend new entries (FlatList is
-      // inverted so prepend = visually-bottom new bubble). The person's own
-      // message wait while one of theirs is sending: the send's answer
-      // brings it (chat-outbox.ts, mergePolled), so it never shows twice.
-      const fresh = admitPolled(result.items, knownIds.current, myUserId, isSendingIn(myUserId, id));
+      // inverted so prepend = visually-bottom new bubble). A bubble's stored
+      // copy (by its clientMessageId) turns that bubble into the sent
+      // message in place, so it never shows twice (chat-outbox.ts,
+      // admitPolled).
+      const { admitted: fresh, claimed } = admitPolled(
+        result.items,
+        knownIds.current,
+        myUserId,
+        outgoingFor(myUserId, id),
+      );
       fresh.forEach((m) => knownIds.current.add(m.id));
+      claimed.forEach((copy) => knownIds.current.add(copy.message.id));
+      if (myUserId) {
+        for (const copy of claimed) settleChatMessage(myUserId, id, copy.clientKey, copy.message);
+      }
       if (fresh.length > 0) {
-        setMessages((prev) => mergePolled(prev, fresh, myUserId));
+        setMessages((prev) => mergePolled(prev, fresh));
         // Also re-mark read since the user is actively viewing
         void markThreadRead(id).then(afterThreadRead, () => undefined);
         // A booking lifecycle narration means the thread's embedded
@@ -522,7 +538,16 @@ function ThreadDetailScreen() {
     if (sentQuote) clearQuote(sentQuote.id);
     sendChatMessage(
       myUserId,
-      optimisticMessage({ clientKey, threadId: id, body: trimmed, quote: sentQuote, fromId: myUserId, fromSide }),
+      optimisticMessage({
+        clientKey,
+        threadId: id,
+        body: trimmed,
+        quote: sentQuote,
+        fromId: myUserId,
+        fromSide,
+        // Made once, here, and sent with every try.
+        clientMessageId: newClientMessageId(),
+      }),
     );
   }, [body, clearQuote, id, myUserId, quote, setDraft, threadLoad]);
 
