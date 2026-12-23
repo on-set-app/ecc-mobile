@@ -15,7 +15,7 @@ name: E2E regression
 # When it runs:
 #   * before every TestFlight upload (testflight.yml calls it; a failure stops the upload): all
 #     flows, skipped when the same app and backend commits already passed all flows;
-#   * at night: all flows, only when the app or the backend changed since the last full pass;
+#   * at night (main): all flows, only when this app commit has not passed all flows yet;
 #   * on a pull request that changes e2e/ or these workflows: all flows, on every push;
 #   * on any other app pull request: the quick set, once, when it is opened as ready or marked
 #     ready (not on every push: macOS runners are scarce and each run builds the app);
