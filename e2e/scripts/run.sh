@@ -38,7 +38,10 @@ warm_driver() {
 # One try of one flow: set-up, then Maestro. $1 flow, $2 language, $3 try number.
 run_flow() {
   local flow="$1" lang="$2" try="$3" dir="$OUT/$2" tag="$1"
-  [ "$try" -gt 1 ] && tag="$flow-try$try"
+  # RUN names what a flow creates (02's sign-up email). A second try gets its own, or it
+  # would meet the account its first try already made ("already exists").
+  local run_id="${GITHUB_RUN_ID:-local}${lang}"
+  [ "$try" -gt 1 ] && tag="$flow-try$try" && run_id="${run_id}t$try"
   # The set-up names its accounts and titles as NUL-separated `-e NAME=value` arguments.
   local prepared="$dir/setup-$tag.args" arg
   local prep=()
@@ -48,7 +51,7 @@ run_flow() {
   fi
   while IFS= read -r -d '' arg; do [ -n "$arg" ] && prep+=("$arg"); done < <(cat "$prepared"; printf '\0')
   (cd "$dir/screens" && maestro --device "$UDID" test "$flows/$flow.yaml" \
-    -e APP_ID="$APP_ID" -e LANG="$lang" -e CODE="$E2E_CODE" -e RUN="${GITHUB_RUN_ID:-local}${lang}" \
+    -e APP_ID="$APP_ID" -e LANG="$lang" -e CODE="$E2E_CODE" -e RUN="$run_id" \
     -e PRODUCER_EMAIL=studio@demo.on-set.app -e PASSWORD_VALUE="$E2E_PASSWORD" \
     ${prep[@]+"${prep[@]}"} "${strings[@]}" \
     --format junit --output "$dir/report-$tag.xml" \

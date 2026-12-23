@@ -22,8 +22,8 @@ touches production.
    - Before each flow, `scripts/setup.mjs` prepares what it needs through the local API: fresh
      demo accounts, an offer, a booking, a message. So every flow starts by itself, in any order.
      It also clears the local sign-in counters and keeps the demo shoot dates ahead.
-   - A failed flow gets one clean second try (a new set-up and a fresh launch). The run's summary
-     names every flow that needed it.
+   - A failed flow gets one clean second try (a new set-up, a fresh launch, and its own `RUN`, so
+     02 signs up with a new email). The run's summary names every flow that needed it.
    - Screenshots, a video and Maestro's output are kept for 14 days, only when a job fails.
    - **The repository is public, so others can see those artifacts.** Keep everything in the
      flows to demo data.

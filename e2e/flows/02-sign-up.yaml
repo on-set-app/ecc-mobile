@@ -44,7 +44,16 @@ name: 02-sign-up
     timeout: 20000
 - tapOn:
     id: auth-code-input
+# Typing starts once the screen has settled; then the code must be in the box before Verify,
+# so a lost keystroke fails here and a refused code fails at the next step.
+- waitForAnimationToEnd:
+    timeout: 5000
 - inputText: ${CODE}
+- extendedWaitUntil:
+    visible:
+      id: auth-code-input
+      text: "${CODE}"
+    timeout: 5000
 - takeScreenshot: ${LANG}-02-verify-email
 - tapOn: "${VERIFY}"
 - extendedWaitUntil:
