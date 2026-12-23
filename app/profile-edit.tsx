@@ -50,8 +50,11 @@ import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-clien
 import { knowsValueLists, offeredValues, valueLabelKey } from '@/src/lib/value-lists';
 import {
   offeredDetailEditors,
+  PROFILE_EDIT_SECTIONS,
   PROFILE_GALLERY_ROUTE,
   PROFILE_SKILLS_ROUTE,
+  profileEditSectionOf,
+  type ProfileEditSection,
 } from '@/src/lib/profile-edit-routes';
 import { knowsDesignFields } from '@/src/lib/design-fields';
 import { SettingsPage, SettingsPageState } from '@/src/screens/settings/SettingsPage';
@@ -187,7 +190,7 @@ function mediaCountOf(profile: TalentPublicView): number {
   return profile.media.filter((m) => m.kind !== 'AUDIO').length;
 }
 
-function ProfileEditScreen() {
+function ProfileEditScreen({ section }: { readonly section: ProfileEditSection | null }) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const router = useRouter();
@@ -265,6 +268,17 @@ function ProfileEditScreen() {
   // The skills draft lives as long as this screen: saved or thrown away
   // with it.
   useEffect(() => () => skillsDraft.clear(), []);
+
+  // `?section=skills` (a "Add your skills" reminder): once the form and its
+  // skills draft are ready, the Skills page opens over it, once. Done there
+  // comes back here, where Save sends the picks.
+  const loaded = baseForm !== null;
+  const openedSection = useRef(false);
+  useEffect(() => {
+    if (!loaded || openedSection.current || section !== PROFILE_EDIT_SECTIONS.skills) return;
+    openedSection.current = true;
+    router.push(PROFILE_SKILLS_ROUTE as never);
+  }, [loaded, section, router]);
 
   // Back from Manage media: the cover and the count may have changed there.
   // The cover is not part of the PATCH, so the pristine copy follows it too.
@@ -486,6 +500,7 @@ function ProfileEditScreen() {
           {/* IDENTITY — name, height, travel */}
           <EditSection
             title={t('profile.editSections.identity')}
+            initiallyOpen={section === PROFILE_EDIT_SECTIONS.identity}
             summary={[
               form.displayName,
               form.heightCm.trim() !== '' ? t('profile.heightCm', { value: form.heightCm }) : null,
@@ -754,11 +769,13 @@ const ProfileEditPage = withScreenConfirmSheet(ProfileEditScreen);
 /**
  * `?section=gallery` (the old freshness banner and reminder links) opened
  * the gallery inside this form; it now has its own page, Manage media.
+ * `?section=skills` and `?section=identity` (the profile reminders) land on
+ * that part of the form (PROFILE_EDIT_SECTIONS).
  */
 function ProfileEditRoute() {
   const { section } = useLocalSearchParams<{ section?: string }>();
   if (section === 'gallery') return <Redirect href={PROFILE_GALLERY_ROUTE as never} />;
-  return <ProfileEditPage />;
+  return <ProfileEditPage section={profileEditSectionOf(section)} />;
 }
 
 // It hosts its own confirm sheet (withScreenConfirmSheet), as when it was a modal.

@@ -306,6 +306,39 @@ describe('upNextRows', () => {
     );
     expect(unknown[0].title).toBe('Finish your profile');
   });
+
+  describe('the profile row opens the editor that adds what it names', () => {
+    const routeFor = (missingItems: string[]) => {
+      const rows = upNextRows({ ...NOTHING, profile: { completeness: 60, missingItems } }, 'en', tEn, NOW);
+      const row = rows[0];
+      if (row?.kind !== 'profile') throw new Error('no profile row');
+      return { title: row.title, route: row.route };
+    };
+
+    it('"Add 2 photos" opens Manage media', () => {
+      expect(routeFor(['headshot', 'bio', 'full_body'])).toEqual({
+        title: 'Add 2 photos to your profile',
+        route: '/profile-media',
+      });
+    });
+
+    it.each([
+      [['showreel', 'bio'], 'Add a showreel', '/profile-media'],
+      [['headshot', 'bio'], 'Add a headshot', '/profile-media'],
+      [['primary_photo'], 'Pick a cover photo', '/profile-media'],
+      [['skills', 'headshot'], 'Add your skills', '/profile-edit?section=skills'],
+      [['height'], 'Add your height', '/profile-edit?section=identity'],
+      [['languages', 'height'], 'Add your languages', '/profile-edit?section=identity'],
+      [['display_name'], 'Add your name', '/profile-edit?section=identity'],
+      [['categories'], 'Pick your categories', '/profile-work-types'],
+      [['bio'], 'Add a short bio', '/profile-complete'],
+      [['social_links'], 'Add your social links', '/profile-complete'],
+      [['attributes'], 'Add your appearance details', '/profile-complete'],
+      [['new_item'], 'Finish your profile', '/profile-complete'],
+    ])('%j: "%s" opens %s', (missing, title, route) => {
+      expect(routeFor(missing)).toEqual({ title, route });
+    });
+  });
 });
 
 describe('roles for you', () => {

@@ -35,8 +35,9 @@ import { useSession } from '@/src/store/session';
 //                        only, Hidden; a server before B3a is offered Public
 //                        and Hidden).
 //   What producers see — Hide my age (on and locked for a minor) and Show
-//                        governorate only, when the server sends them.
-//   Save preferences   — one PATCH with what changed; waits for a change.
+//                        governorate only, when the server sends them; each
+//                        saved on its tap, put back with a toast if refused.
+//   Save preferences   — the visibility pick; waits for a change.
 // Producers have no visibility: their page starts at Safety.
 // Safety, for both: Report a concern (/report; a concern about a given
 // profile, project or message is reported from that screen instead) and
@@ -107,15 +108,15 @@ function PrivacyScreen() {
                   title={t('visibility.hideAge.title')}
                   hint={t(form.ageLocked ? 'visibility.hideAge.minorBody' : 'visibility.hideAge.body')}
                   value={form.ageLocked || form.draft.prefs.hideAge}
-                  disabled={form.ageLocked || form.saving}
-                  onValueChange={(next) => form.setPref({ hideAge: next })}
+                  disabled={form.ageLocked || form.saving || form.prefSaving}
+                  onValueChange={(next) => void form.setPref({ hideAge: next })}
                 />
                 <PrivacySwitchRow
                   title={t('visibility.governorateOnly.title')}
                   hint={t('visibility.governorateOnly.body')}
                   value={form.draft.prefs.governorateOnly}
-                  disabled={form.saving}
-                  onValueChange={(next) => form.setPref({ governorateOnly: next })}
+                  disabled={form.saving || form.prefSaving}
+                  onValueChange={(next) => void form.setPref({ governorateOnly: next })}
                 />
               </ListGroup>
             ) : null}
