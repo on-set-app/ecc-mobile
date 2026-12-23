@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 
 import { Text, VerifiedMark } from '@/src/design/components';
 import { CheckGlyph } from '@/src/design/icons/glyphs';
@@ -19,21 +18,6 @@ import { size, space } from '@/src/design/tokens';
 export function VerifiedCheck({ size: glyph = 16 }: { size?: number }) {
   const { t } = useTranslation();
   return <VerifiedMark size={glyph} label={t('applications.trust.verified')} />;
-}
-
-/** "Up" / "down" chevron for the applicant pager in the navigation bar (Mail idiom). */
-export function PagerChevron({ direction, color }: { direction: 'up' | 'down'; color: string }) {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-      <Path
-        d={direction === 'up' ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}
-        stroke={color}
-        strokeWidth={2.2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
 }
 
 /**

@@ -714,7 +714,9 @@
       "label": "شريط الأعمال",
       "set": "تعيينه شريط الأعمال",
       "badge": "شريط الأعمال",
-      "setFailed": "تعذّر تعيينه شريط الأعمال."
+      "setFailed": "تعذّر تعيينه شريط الأعمال.",
+      "pill": "شريط الأعمال {{duration}}",
+      "playHint": "يشغّل شريط الأعمال"
     },
     "spec": {
       "height": "الطول",
@@ -2042,7 +2044,6 @@
     "rejectSuccess": "نُقل إلى «ليس هذه المرة».",
     "rejectedBanner": "اخترت «ليس هذه المرة» لهذا المتقدم.",
     "withdrawnBanner": "سحب المتقدم طلبه.",
-    "coverNoteLabel": "خطاب التغطية",
     "attachmentsLabel": "المرفقات",
     "attachmentsCount": "المرفقات: {{count}}",
     "minor": "قاصر",
@@ -2080,7 +2081,17 @@
       "ageAbove": "كتب المنتج هذا الدور لعمر حتى {{bound}}، وعمرك {{age}}.",
       "height": "كتب المنتج هذا الدور لطول {{range}}، وطولك في ملفك {{value}} سم.",
       "weight": "كتب المنتج هذا الدور لوزن {{range}}، ووزنك في ملفك {{value}} كجم.",
-      "applyAnyway": "التقديم على أي حال"
+      "applyAnyway": "التقديم على أي حال",
+      "fits_age": "العمر مناسب للدور",
+      "fits_height": "الطول مناسب للدور",
+      "fits_weight": "الوزن مناسب للدور",
+      "fits_ageHeight": "العمر والطول مناسبان للدور",
+      "fits_ageWeight": "العمر والوزن مناسبان للدور",
+      "fits_heightWeight": "الطول والوزن مناسبان للدور",
+      "fitsAll": "العمر والطول والوزن مناسبة للدور",
+      "outside_age": "خارج نطاق العمر المطلوب",
+      "outside_height": "خارج نطاق الطول المطلوب",
+      "outside_weight": "خارج نطاق الوزن المطلوب"
     },
     "applySuccessRedacted": "تم التقديم. أخفينا بيانات التواصل الواردة في ملاحظتك، وستُشارك عند قبول الحجز.",
     "rejectConfirmTitle": "«ليس هذه المرة» لـ{{name}}؟",
@@ -2088,13 +2099,7 @@
     "appliedFor": "متقدم لدور {{role}}",
     "roleAgeRange": "عمر الدور {{range}}",
     "attachmentsUnavailable": "ملفات لا يمكن عرضها هنا: {{count}}",
-    "attachmentPhotoA11y": "فتح الصورة المرفقة رقم {{index}}",
-    "attachmentVideoA11y": "تشغيل الفيديو المرفق رقم {{index}}",
-    "attachmentVideoBadge": "فيديو",
     "closedProjectHint": "أُغلق هذا المشروع، فلا يمكن إضافة أحد إلى قائمة المرشحين.",
-    "outsideAgeRange": "خارج العمر المطلوب",
-    "outsideHeightRange": "خارج الطول المطلوب",
-    "outsideWeightRange": "خارج الوزن المطلوب",
     "producer": {
       "switchRoleTitle": "عرض المتقدمين لـ",
       "switchRoleHint": "يغيّر الدور",
@@ -2122,7 +2127,6 @@
         "usageTooLong": "يجب ألا يزيد عدد الأحرف على {{max}}.",
         "usageInvalid": "راجع هذا النص وحاول مرة أخرى."
       },
-      "viewFullProfile": "عرض الملف كاملًا",
       "headshotA11y": "صورة الوجه لـ{{name}}",
       "select": {
         "cta": "تحديد",
@@ -2157,7 +2161,19 @@
         "bulkSkipped_few": "تعذّر تغيير حالة {{count}} أشخاص.",
         "bulkSkipped_many": "تعذّر تغيير حالة {{count}} شخصًا.",
         "bulkSkipped_other": "تعذّر تغيير حالة {{count}} شخص.",
-        "bulkUncertain": "تعذّر التأكد من التغيير. تُظهر القائمة وضع كل شخص الآن."
+        "bulkUncertain": "تعذّر التأكد من التغيير. تُظهر القائمة وضع كل شخص الآن.",
+        "shortlistDone_zero": "لم يُرشَّح أحد.",
+        "shortlistDone_one": "رُشِّح شخص واحد.",
+        "shortlistDone_two": "رُشِّح شخصان.",
+        "shortlistDone_few": "رُشِّح {{count}} أشخاص.",
+        "shortlistDone_many": "رُشِّح {{count}} شخصًا.",
+        "shortlistDone_other": "رُشِّح {{count}} شخص.",
+        "shortlistFailed_zero": "لا يوجد من تعذّر ترشيحه.",
+        "shortlistFailed_one": "تعذّر ترشيح شخص واحد.",
+        "shortlistFailed_two": "تعذّر ترشيح شخصين.",
+        "shortlistFailed_few": "تعذّر ترشيح {{count}} أشخاص.",
+        "shortlistFailed_many": "تعذّر ترشيح {{count}} شخصًا.",
+        "shortlistFailed_other": "تعذّر ترشيح {{count}} شخص."
       },
       "compare": {
         "title": "مقارنة المواهب",
@@ -2188,11 +2204,7 @@
       "profileSection": "الطلب",
       "offerTerms": "الشروط",
       "offerDates": "مواعيد التصوير",
-      "decisionSection": "قرار الطلب",
-      "factRole": "الدور المتقدَّم له",
-      "factRoleAge": "العمر التمثيلي للدور",
-      "factFit": "المطابقة",
-      "nameAge": "{{name}}، {{age}}"
+      "appliedFor": "التقديم لدور {{role}}"
     },
     "segment": {
       "all": "الكل",
@@ -2204,7 +2216,13 @@
     "segmentOlder": "لا يوجد شيء هنا بين طلباتك الأخيرة.",
     "loadOlder": "عرض الطلبات الأقدم",
     "archivedProjectHint": "هذا المشروع مؤرشف، لذا يتوقف الترشيح والعروض حتى يُعاد نشره.",
-    "rowOffer": "عرض"
+    "rowOffer": "عرض",
+    "decision": {
+      "movedShortlist": "نُقل {{name}} إلى قائمة المرشحين",
+      "movedNotThisTime": "نُقل {{name}} إلى «ليس هذه المرة»",
+      "notThisTimeFailed": "تعذّر نقل {{name}} إلى «ليس هذه المرة». أُعيد إلى القائمة.",
+      "undoFailed": "تعذّر التراجع. ما زال في قائمة المرشحين."
+    }
   },
   "applicantNotes": {
     "title": "ملاحظات · {{name}}",
