@@ -37,9 +37,28 @@ touches production.
 - **On other app pull requests:** the quick set (02, 05, 06, 07, 12) on one Mac, once, when the
   pull request is opened as ready or marked ready.
 - **By hand:** Actions → E2E regression → Run workflow. You can pick the backend ref, all flows
-  or the quick set, and a fresh native build.
+  or the quick set, a fresh native build, and which Macs.
 - A run that failed because GitHub never found a Mac for a job is started again by
   `e2e-restart.yml`, up to three times. A real test failure is never restarted that way.
+
+### Which Macs
+
+By default every run uses GitHub's Apple-silicon Macs (`macos-26`). When those are short (GitHub's
+note on a queued job: "Due to capacity constraints, jobs targeting macOS arm64 runners may
+experience longer queue times"), set the repository variable `E2E_MAC` to `macos-26-intel`
+(Settings → Secrets and variables → Actions → Variables). Every run after that uses GitHub's
+Intel Macs, including pull requests and TestFlight's check, until the variable is removed. A run
+by hand can also pick either one for itself.
+
+- **Same Xcode (26.6) and the same flows.** The build and its testers always use the same kind
+  of Mac, because a simulator app runs only on the chip it was built for. The cached native app
+  is kept per chip.
+- **About half as fast:** each flow takes about twice as long. The first native build on Intel
+  takes about an hour; after that, builds reuse it and take minutes. The time limits are longer
+  on Intel to match.
+- **Postgres and Redis come from elsewhere.** Homebrew has no ready-made packages for Intel on
+  macOS 26 and would compile them, so on Intel the run takes PostgreSQL 16 from Postgres.app
+  (v2.9.7, its size checked) and builds Redis 7.2.17 without TLS.
 
 ## The flows
 
