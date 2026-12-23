@@ -1,5 +1,6 @@
 # The seeded verified producer sets a password by reset code, opens the "[E2E] Cairo 2040" film,
-# shortlists the applicant from 05 and sends an offer.
+# shortlists a new applicant (scripts/setup.mjs applies TALENT_NAME to its extras role) and
+# sends an offer.
 appId: ${APP_ID}
 name: 06-producer-reviews-and-offers
 ---

@@ -1,19 +1,31 @@
 name: E2E regression
 
-# End-to-end regression on the iOS simulator (2026-12-22). On one macOS runner:
-#   1. production's hosts are pointed at a dead address, so nothing can reach them;
-#   2. Postgres 16 and Redis (Homebrew) and a local ecc-backend (default: main) with its seeded
-#      demo producer and talents; NODE_ENV=development, so the fixed dev code (OTP_DEV_FIXED_CODE)
-#      works here and nowhere else (the backend refuses it in production);
-#   3. a Release simulator build of this app with EXPO_PUBLIC_API_URL=http://localhost:3000/v1,
-#      checked in the bundle before anything runs;
-#   4. the Maestro flows in e2e/flows, in English and then Arabic, with a screenshot of every
-#      screen they reach and a video per language, kept with the run (14 days).
-# Started by hand (Actions → E2E regression → Run workflow), on pull requests that change the
-# flows, and by testflight.yml before an upload (a failure stops the upload).
+# End-to-end regression on the iOS simulator (since 2026-12-22).
+#   plan   (Linux)  decides what runs: all flows, the quick set, or nothing (below);
+#   build  (1 Mac)  builds a Release simulator app with EXPO_PUBLIC_API_URL=http://localhost:3000/v1,
+#                   checked in the bundle, and hands it to the test jobs;
+#   test   (Macs)   each starts its own local ecc-backend (default: main) on Postgres 16 and Redis
+#                   with the seeded demo accounts, points production's hosts at a dead address,
+#                   and runs its share of e2e/flows. All flows: two Macs share English, one runs
+#                   Arabic. Quick set: one Mac, English.
+# Each flow starts by itself: e2e/scripts/setup.mjs prepares its accounts, offers and bookings
+# through the local API first. A failed flow gets one clean second try, and the run's summary
+# names every flow that needed it. Screenshots and videos are kept only when a job fails (14 days).
+#
+# When it runs:
+#   * before every TestFlight upload (testflight.yml calls it; a failure stops the upload): all
+#     flows, skipped when the same app and backend commits already passed all flows;
+#   * at night: all flows, only when the app or the backend changed since the last full pass;
+#   * on a pull request that changes e2e/ or these workflows: all flows, on every push;
+#   * on any other app pull request: the quick set, once, when it is opened as ready or marked
+#     ready (not on every push: macOS runners are scarce and each run builds the app);
+#   * by hand (Actions → E2E regression → Run workflow).
+# A run that GitHub failed because no Mac ever picked a job up is started again by
+# e2e-restart.yml, up to three times; a real test failure is never restarted that way.
 #
 # The repository is public, so the run's artifacts can be seen by others: demo data only.
-# Nothing here uses a repository secret; the backend's secrets are random per run.
+# Nothing here uses a repository secret; the backend's secrets are random per run, and the dev
+# login code works only in that local backend (it refuses it in production).
 
 on:
   workflow_dispatch:
@@ -22,41 +34,270 @@ on:
         description: ecc-backend branch, tag or commit to test against
         default: main
         type: string
-      languages:
-        description: Languages to run, space-separated (en ar)
-        default: en ar
-        type: string
+      set:
+        description: Which flows (all, or quick = 02 05 06 07 12 in English)
+        default: all
+        type: choice
+        options: [all, quick]
+      fresh_build:
+        description: Build the native app even if a cached one matches (no JavaScript-only reuse)
+        default: false
+        type: boolean
   workflow_call:
     inputs:
       backend_ref:
         default: main
         type: string
-      languages:
-        default: en ar
-        type: string
+      # Tells this workflow it was called (github.event_name is then the caller's event).
+      called:
+        default: true
+        type: boolean
   pull_request:
-    paths:
-      - e2e/**
-      - .github/workflows/e2e.yml
+    types: [opened, synchronize, reopened, ready_for_review]
+  schedule:
+    # 01:23 UTC (03:23 in Cairo): after the day's merges, before the morning.
+    - cron: "23 1 * * *"
 
 concurrency:
   # github.workflow is the caller's name when testflight.yml calls this, so a hand-started run
   # never cancels the one guarding an upload.
   group: e2e-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A pull request's next push waits for the running check instead of cancelling it: on an app
+  # pull request that push runs nothing, and cancelling would lose the quick set's result.
+  cancel-in-progress: ${{ github.event_name != 'pull_request' }}
 
+# Also all a TestFlight caller grants (testflight.yml), so nothing here may ask for more.
 permissions:
   contents: read
 
+env:
+  # The quick set: the flows that touch the most screens. The plan also names 17, 21 and 35,
+  # which are not written yet; they join here when they are.
+  QUICK_FLOWS: 02-sign-up 05-talent-signs-in-and-applies 06-producer-reviews-and-offers 07-talent-accepts-offer 12-messages
+
 jobs:
-  ios:
-    name: iOS simulator (Maestro)
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      set: ${{ steps.plan.outputs.set }}
+      shards: ${{ steps.plan.outputs.shards }}
+      backend_sha: ${{ steps.backend.outputs.sha }}
+      pass_key: ${{ steps.backend.outputs.pass_key }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: e2e/flows/config.yaml
+          # A pull request's changed files come from git (commits and trees, no file contents).
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+          filter: blob:none
+          persist-credentials: false
+      - name: Which backend commit
+        id: backend
+        env:
+          REF: ${{ inputs.backend_ref || 'main' }}
+        run: |
+          sha=$(git ls-remote https://github.com/on-set-app/ecc-backend "refs/heads/$REF" "refs/tags/$REF" | head -1 | cut -f1)
+          # A commit id is used as given.
+          [ -n "$sha" ] || sha="$REF"
+          echo "Backend $REF = $sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "pass_key=e2e-pass-$GITHUB_SHA-$sha" >> "$GITHUB_OUTPUT"
+      # A pass marker, saved after every run of all flows that passed, keyed by both commits.
+      - name: Did these commits already pass all flows?
+        id: passed
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .e2e-pass
+          key: ${{ steps.backend.outputs.pass_key }}
+          # The night run asks only whether this app commit passed, with any backend.
+          restore-keys: e2e-pass-${{ github.sha }}-
+          lookup-only: true
+      - name: Decide
+        id: plan
+        env:
+          MODE: ${{ inputs.called && 'call' || github.event_name }}
+          ACTION: ${{ github.event.action }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SET_INPUT: ${{ inputs.set }}
+          ALREADY_PASSED: ${{ steps.passed.outputs.cache-hit }}
+          APP_PASSED_KEY: ${{ steps.passed.outputs.cache-matched-key }}
+        run: |
+          set -euo pipefail
+          set_=none
+          case "$MODE" in
+            workflow_dispatch) set_="${SET_INPUT:-all}" ;;
+            call)
+              # Before an upload: skipped only when these same app and backend commits passed.
+              if [ "${ALREADY_PASSED:-}" = true ]; then
+                echo "::notice::These app and backend commits already passed all flows: nothing to run."
+              else
+                set_=all
+              fi ;;
+            schedule)
+              # At night: only when the app changed since its last full pass (any backend).
+              if [ -n "${APP_PASSED_KEY:-}" ]; then
+                echo "::notice::This app commit already passed all flows ($APP_PASSED_KEY): nothing to run."
+              else
+                set_=all
+              fi ;;
+            pull_request)
+              changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+              if grep -qE '^(e2e/|\.github/workflows/e2e(-restart)?\.yml$)' <<<"$changed"; then
+                set_=all
+              elif ! grep -qvE '(\.md$|^docs/|^\.github/)' <<<"$changed"; then
+                echo "::notice::Only docs or workflows changed: nothing to run."
+              elif [ "${DRAFT:-}" != true ] && { [ "${ACTION:-}" = ready_for_review ] || [ "${ACTION:-}" = opened ]; }; then
+                set_=quick
+              else
+                echo "::notice::A draft, or a later push to an app pull request: the quick set runs when it is marked ready."
+              fi ;;
+          esac
+          order=$(sed -n '/flowsOrder:/,$p' e2e/flows/config.yaml | sed -n 's/^ *- *//p' | tr '\n' ' ')
+          pick() { tr ' ' '\n' <<<"$order" | grep -E "$1" | tr '\n' ' ' | sed 's/ *$//'; }
+          en1=$(pick '^0[1-6]-')
+          en2=$(pick '^(0[7-9]|[1-9][0-9])-')
+          # Arabic: 01 to 07 and 12.
+          ar=$(pick '^(0[1-7]|12)-')
+          case "$set_" in
+            all) shards=$(jq -cn --arg a "$en1" --arg b "$en2" --arg c "$ar" \
+                   '[{name:"en-1",lang:"en",flows:$a},{name:"en-2",lang:"en",flows:$b},{name:"ar",lang:"ar",flows:$c}]') ;;
+            quick) shards=$(jq -cn --arg a "$QUICK_FLOWS" '[{name:"quick",lang:"en",flows:$a}]') ;;
+            # Nothing runs, but a matrix may not be empty even on a skipped job.
+            *) shards='[{"name":"none","lang":"en","flows":""}]' ;;
+          esac
+          echo "Set: $set_"; echo "Shards: $shards"
+          {
+            echo "run=$([ "$set_" = none ] && echo false || echo true)"
+            echo "set=$set_"
+            echo "shards=$shards"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build the app (simulator)
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
     runs-on: macos-26
-    timeout-minutes: 120
+    timeout-minutes: 60
     env:
       IOS_PROJECT: ONSET
-      BACKEND_REF: ${{ inputs.backend_ref || 'main' }}
-      E2E_LANGUAGES: ${{ inputs.languages || 'en ar' }}
+      # The app talks to the local backend only. Release builds fall back to production when this
+      # is empty (src/lib/api-base-url.ts), so it is set here and checked in the bundle below.
+      EXPO_PUBLIC_API_URL: http://localhost:3000/v1
+      # No Google ids: the button is hidden; Apple and Google need real devices and accounts.
+      EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: ""
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ""
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 12.15.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # JavaScript-only reuse. The native app is cached under its fingerprint (@expo/fingerprint:
+      # native packages, app config, native modules, plugins) and the Xcode version. When both
+      # match, the cached app gets this commit's JavaScript and images, bundled and compiled with
+      # the cached app's own hermesc, as Xcode's bundle step does; the native build is skipped.
+      # Not before a TestFlight upload: that gate always tests a full build.
+      - name: Native fingerprint
+        id: native
+        run: |
+          fp=$(pnpm exec fingerprint fingerprint:generate --platform ios | jq -r .hash)
+          xc=$(xcodebuild -version | tr '\n' ' ' | shasum | cut -c1-12)
+          echo "key=e2e-native-$xc-$fp" >> "$GITHUB_OUTPUT"
+          echo "Native fingerprint $fp, Xcode $(xcodebuild -version | head -1)"
+      - name: Cached native app
+        id: cached
+        if: ${{ !inputs.called && !inputs.fresh_build }}
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: build/native
+          key: ${{ steps.native.outputs.key }}
+
+      - name: Reuse the native app (JavaScript only)
+        if: steps.cached.outputs.cache-hit == 'true'
+        run: |
+          set -o pipefail
+          APP="build/native/$IOS_PROJECT.app"
+          entry=$(node -e "require('expo/scripts/resolveAppEntry')" "$PWD" ios absolute | tail -n 1)
+          cli=$(node --print "require.resolve('@expo/cli', { paths: [require.resolve('expo/package.json')] })")
+          node "$cli" export:embed --entry-file "$entry" --platform ios --dev false --reset-cache \
+            --bundle-output "$RUNNER_TEMP/main.jsbundle.js" --assets-dest "$APP" --minify false
+          build/native/hermesc -emit-binary -max-diagnostic-width=80 -O \
+            -out "$APP/main.jsbundle" "$RUNNER_TEMP/main.jsbundle.js"
+          echo "::notice::Reused the native app ($(du -sh "$APP" | cut -f1)); rebuilt only its JavaScript."
+
+      - name: Build
+        if: steps.cached.outputs.cache-hit != 'true'
+        run: |
+          pnpm exec expo prebuild --platform ios --clean
+          PLIST="ios/$IOS_PROJECT/Info.plist"
+          # http://localhost needs App Transport Security's local-networking exception.
+          /usr/libexec/PlistBuddy -c 'Set :NSAppTransportSecurity:NSAllowsLocalNetworking true' "$PLIST" \
+            || /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true' "$PLIST"
+          set -o pipefail
+          xcodebuild -workspace "ios/$IOS_PROJECT.xcworkspace" -scheme "$IOS_PROJECT" \
+            -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO build | tail -n 40
+          # Kept for JavaScript-only reuse: the app and the hermesc that compiled its bundle.
+          mkdir -p build/native
+          ditto "build/dd/Build/Products/Release-iphonesimulator/$IOS_PROJECT.app" "build/native/$IOS_PROJECT.app"
+          hermesc="ios/Pods/hermes-engine/destroot/bin/hermesc"
+          [ -f "$hermesc" ] || hermesc=$(node --print "require('path').join(require('path').dirname(require.resolve('hermes-compiler/package.json', {paths: [require('path').dirname(require.resolve('react-native/package.json'))]})), 'hermesc', 'osx-bin', 'hermesc')")
+          cp "$hermesc" build/native/hermesc
+      - name: Save the native app for reuse
+        if: steps.cached.outputs.cache-hit != 'true' && !inputs.called
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: build/native
+          key: ${{ steps.native.outputs.key }}
+
+      - name: Check and pack the app
+        run: |
+          APP="build/native/$IOS_PROJECT.app"
+          # The bundle must carry the local URL: a release build without it talks to production.
+          grep -q "http://localhost:3000/v1" "$APP/main.jsbundle" \
+            || { echo "::error::The JS bundle does not carry EXPO_PUBLIC_API_URL"; exit 1; }
+          mkdir -p build/out
+          ditto -c -k --keepParent "$APP" build/out/app.zip
+
+      # Only between this run's jobs, for a day: every test Mac installs exactly this build. Named
+      # by the run, not the attempt: a restarted test job (e2e-restart.yml) finds the first build.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-app-${{ github.run_id }}
+          path: build/out/app.zip
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+
+  test:
+    name: Flows (${{ matrix.shard.name }})
+    needs: [plan, build]
+    if: needs.plan.outputs.run == 'true'
+    runs-on: macos-26
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    env:
+      IOS_PROJECT: ONSET
+      BACKEND_SHA: ${{ needs.plan.outputs.backend_sha }}
+      E2E_LANGUAGES: ${{ matrix.shard.lang }}
+      E2E_FLOWS: ${{ matrix.shard.flows }}
+      E2E_SHARD: ${{ matrix.shard.name }}
       MAESTRO_VERSION: 2.13.0
       MAESTRO_CLI_NO_ANALYTICS: "1"
       MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: "true"
@@ -64,22 +305,17 @@ jobs:
       # A freshly booted simulator on a hosted runner takes longer than Maestro's 2-minute default
       # to start its XCTest driver (run 51068151080 timed out at 2m20s; the driver came up later).
       MAESTRO_DRIVER_STARTUP_TIMEOUT: "300000"
-      # The app talks to the local backend only. Release builds fall back to production when this
-      # is empty (src/lib/api-base-url.ts), so it is set here and checked in the bundle below.
-      EXPO_PUBLIC_API_URL: http://localhost:3000/v1
-      # No Google ids: the button is hidden; Apple and Google need real devices and accounts.
-      EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: ""
-      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ""
       OUT: ${{ github.workspace }}/e2e-output
       # The fixed code the local backend uses for every emailed code (login, sign-up, reset), and the
-      # password the flows give the seeded demo accounts. Demo data on a throwaway local backend.
+      # password the flows give the demo accounts. Demo data on a throwaway local backend.
       E2E_CODE: "000000"
       E2E_PASSWORD: e2e-demo-pass-1
+      E2E_API: http://localhost:3000/v1
     steps:
       - name: Cut off production
         run: |
-          # Belt and braces next to EXPO_PUBLIC_API_URL: the simulator resolves names through the
-          # host, so these hosts are unreachable from the app and from every step below.
+          # The simulator resolves names through the host, so these hosts are unreachable from the
+          # app and from every step below.
           printf '0.0.0.0 %s\n' api.on-set.app admin.on-set.app media.on-set.app on-set.app \
             | sudo tee -a /etc/hosts >/dev/null
           sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder || true
@@ -89,10 +325,15 @@ jobs:
           echo "Production hosts are unreachable from this runner."
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            e2e
+            src/i18n/locales
+          persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: on-set-app/ecc-backend
-          ref: ${{ env.BACKEND_REF }}
+          ref: ${{ env.BACKEND_SHA }}
           path: e2e-backend
           persist-credentials: false
 
@@ -103,9 +344,10 @@ jobs:
           brew services start redis
           PG="$(brew --prefix postgresql@16)/bin"
           echo "$PG" >> "$GITHUB_PATH"
-          for i in $(seq 1 60); do "$PG/pg_isready" -h localhost -q && break; sleep 1; done
+          for _ in $(seq 1 60); do "$PG/pg_isready" -h localhost -q && break; sleep 1; done
           "$PG/createdb" -h localhost ecc_e2e
           redis-cli ping
+          echo "E2E_DATABASE_URL=postgresql://$(whoami)@localhost:5432/ecc_e2e" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -121,7 +363,7 @@ jobs:
             echo "NODE_ENV=development"
             echo "PORT=3000"
             echo "LOG_LEVEL=info"
-            echo "DATABASE_URL=postgresql://$(whoami)@localhost:5432/ecc_e2e?schema=public"
+            echo "DATABASE_URL=$E2E_DATABASE_URL?schema=public"
             echo "REDIS_URL=redis://localhost:6379/0"
             echo "JWT_ACCESS_SECRET=$(openssl rand -hex 32)"
             echo "JWT_REFRESH_SECRET=$(openssl rand -hex 32)"
@@ -143,48 +385,33 @@ jobs:
           npx -y pnpm@10.34.9 db:seed
           mkdir -p "$OUT"
           nohup node dist/main.js > "$OUT/backend.log" 2>&1 &
-          for i in $(seq 1 90); do
+          for _ in $(seq 1 90); do
             curl -sf http://localhost:3000/v1/health/ready >/dev/null && break; sleep 1
           done
           curl -sf http://localhost:3000/v1/health/ready
           echo; echo "Backend $(git rev-parse --short HEAD) is up on localhost:3000."
 
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-        with:
-          version: 12.15.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
       - uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
         with:
           distribution: temurin
           java-version: "17"
-
       - name: Install Maestro ${{ env.MAESTRO_VERSION }}
         run: |
           curl -fsSL https://get.maestro.mobile.dev | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
           "$HOME/.maestro/bin/maestro" --version
 
-      - run: pnpm install --frozen-lockfile
-
-      - name: Build the app for the simulator
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: e2e-app-${{ github.run_id }}
+          path: ${{ runner.temp }}/app
+      - name: Unpack the app
         run: |
-          pnpm exec expo prebuild --platform ios --clean
-          PLIST="ios/$IOS_PROJECT/Info.plist"
-          # http://localhost needs App Transport Security's local-networking exception.
-          /usr/libexec/PlistBuddy -c 'Set :NSAppTransportSecurity:NSAllowsLocalNetworking true' "$PLIST" \
-            || /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true' "$PLIST"
-          set -o pipefail
-          xcodebuild -workspace "ios/$IOS_PROJECT.xcworkspace" -scheme "$IOS_PROJECT" \
-            -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO build | tail -n 40
-          APP="build/dd/Build/Products/Release-iphonesimulator/$IOS_PROJECT.app"
-          # The bundle must carry the local URL: a release build without it talks to production.
+          ditto -x -k "$RUNNER_TEMP/app/app.zip" "$RUNNER_TEMP/app"
+          APP="$RUNNER_TEMP/app/$IOS_PROJECT.app"
           grep -q "http://localhost:3000/v1" "$APP/main.jsbundle" \
             || { echo "::error::The JS bundle does not carry EXPO_PUBLIC_API_URL"; exit 1; }
-          echo "APP=$GITHUB_WORKSPACE/$APP" >> "$GITHUB_ENV"
+          echo "APP=$APP" >> "$GITHUB_ENV"
           echo "APP_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" >> "$GITHUB_ENV"
 
       - name: Boot a simulator
@@ -202,11 +429,26 @@ jobs:
         if: failure()
         run: tail -n 120 "$OUT/backend.log" || true
 
+      # Public repository: screenshots and videos only when something failed.
       - name: Keep screenshots, videos and reports
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: e2e-ios-${{ github.run_number }}-${{ github.run_attempt }}
+          name: e2e-${{ matrix.shard.name }}-${{ github.run_number }}-${{ github.run_attempt }}
           path: e2e-output
           retention-days: 14
           if-no-files-found: warn
+
+  # Every shard passed all flows: remember these commits, so TestFlight and the night run skip them.
+  passed:
+    name: Remember the pass
+    needs: [plan, test]
+    if: needs.plan.outputs.set == 'all' && needs.test.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: mkdir -p .e2e-pass && date -u > .e2e-pass/at
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .e2e-pass
+          key: ${{ needs.plan.outputs.pass_key }}

@@ -1,0 +1,128 @@
+# An accepted booking on a series role whose shoot has ended (scripts/setup.mjs moves the
+# series into the past). The producer marks it complete; the talent answers "paid on time"
+# once (the question then turns into the answer) and reviews the producer.
+appId: ${APP_ID}
+name: 11-after-the-shoot
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${PRODUCER_EMAIL}
+      TAB: ${TAB_PROJECTS}
+      SHOT: "11"
+# The series: its card opens the project page (a "Needs you" row may open the booking or board).
+- scrollUntilVisible:
+    element: ".*مسلسل رمضان مغامرات.*"
+    direction: DOWN
+    timeout: 20000
+- tapOn: ".*مسلسل رمضان مغامرات.*"
+- extendedWaitUntil:
+    visible: "(${PROJECT_MENU}|${BOARD_MENU}|${BOOKING_TITLE})"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "${PROJECT_MENU}"
+    commands:
+      - scrollUntilVisible:
+          element: "${PROJECT_BOOKINGS}, .*"
+          direction: DOWN
+          timeout: 20000
+      - tapOn: "${PROJECT_BOOKINGS}, .*"
+- runFlow:
+    when:
+      visible: "${BOARD_MENU}"
+    commands:
+      - tapOn: "${SEG_BOOKED}"
+      - extendedWaitUntil:
+          visible: ".*${TALENT_NAME}.*"
+          timeout: 20000
+      - tapOn: ".*${TALENT_NAME}.*"
+- extendedWaitUntil:
+    visible: "${BOOKING_TITLE}"
+    timeout: 20000
+- assertVisible: ".*${TALENT_NAME}.*"
+- scrollUntilVisible:
+    element: "${COMPLETE_CTA}"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "${COMPLETE_CTA}"
+- extendedWaitUntil:
+    visible: "${COMPLETE_CONFIRM_TITLE}"
+    timeout: 15000
+- tapOn: "${COMPLETE_CONFIRM}"
+- extendedWaitUntil:
+    visible:
+      id: booking-status
+      text: "${STATUS_COMPLETED}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-11-completed
+# The talent: Roles → My applications → the application → its booking.
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "11-talent"
+- tapOn: "${TAB_ROLES}"
+- extendedWaitUntil:
+    visible: "${MY_APPLICATIONS}"
+    timeout: 20000
+- tapOn: "${MY_APPLICATIONS}"
+# Rows read "role · project, status".
+- scrollUntilVisible:
+    element: ".*${ROLE_TITLE}.*مسلسل رمضان مغامرات.*"
+    direction: DOWN
+    timeout: 20000
+- tapOn: ".*${ROLE_TITLE}.*مسلسل رمضان مغامرات.*"
+- extendedWaitUntil:
+    visible: "${STAGE_OUTCOME}.*"
+    timeout: 20000
+- tapOn: "${STAGE_OUTCOME}.*"
+- extendedWaitUntil:
+    visible:
+      id: booking-status
+      text: "${STATUS_COMPLETED}"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "${PAID_QUESTION}"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: ${LANG}-11-paid-question
+- tapOn: "${PAID_YES}"
+- extendedWaitUntil:
+    visible: "${PAID_ANSWERED_YES}"
+    timeout: 15000
+- assertNotVisible: "${PAID_YES}"
+- assertNotVisible: "${PAID_QUESTION}"
+# The review row reads the ratings after the booking, so it comes a moment later.
+- scrollUntilVisible:
+    element: "${REVIEW_TITLE}, .*"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: ${LANG}-11-answered
+- tapOn: "${REVIEW_TITLE}, .*"
+- extendedWaitUntil:
+    visible: "${RATE_STAR}"
+    timeout: 15000
+# Five stars (the fifth "Rate n out of 5").
+- tapOn:
+    text: "${RATE_STAR}"
+    index: 4
+- tapOn: "${REVIEW_PH}"
+- inputText: E2E clear call sheet and on time
+- hideKeyboard
+- takeScreenshot: ${LANG}-11-review
+- scrollUntilVisible:
+    element: "${SUBMIT_REVIEW}"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "${SUBMIT_REVIEW}"
+- extendedWaitUntil:
+    visible: "${STATUS_COMPLETED}"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "${YOUR_RATING}"
+    direction: DOWN
+    timeout: 20000
+- assertNotVisible: "${REVIEW_TITLE}, .*"
+- takeScreenshot: ${LANG}-11-reviewed

@@ -67,6 +67,8 @@ export function AcceptOfferSheet({
           loading={busy}
           disabled={busy}
           onPress={onAccept}
+          // The page under the sheet has its own "Accept offer", which opened it.
+          testID="accept-offer-confirm"
         />
       }
     >

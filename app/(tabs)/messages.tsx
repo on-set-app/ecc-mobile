@@ -599,6 +599,9 @@ const ThreadRow = memo(function ThreadRow({
     <Pressable
       onPress={() => onOpen(thread.id)}
       onLongPress={() => onMenu(thread)}
+      // The unread mark (the count pill below) sits inside this one accessible row, so the
+      // row carries the id that tests look for.
+      testID={isUnread ? 'messages-unread' : undefined}
       accessibilityRole="button"
       accessibilityLabel={[
         t('messaging.openThreadA11y', { name: isolate(thread.counterparty.displayName) }),

@@ -1,0 +1,58 @@
+# The talent has an offer (scripts/setup.mjs: applied, shortlisted and offered by the producer).
+# Today shows it; its page says Pending; Accept opens the confirm sheet; accepting says "You're
+# booked", the page says Booked, and the offer has left Today.
+appId: ${APP_ID}
+name: 07-talent-accepts-offer
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "07"
+- extendedWaitUntil:
+    visible: ".*كومبارس مشاهد السوق.*"
+    timeout: 20000
+- takeScreenshot: ${LANG}-07-today-offer
+- tapOn: "${OFFER_CTA}"
+- extendedWaitUntil:
+    visible: "${OFFER_TITLE}"
+    timeout: 20000
+- assertVisible:
+    id: booking-status
+    text: "${STATUS_PENDING}"
+- takeScreenshot: ${LANG}-07-offer
+# Accept is in the "Confirm the terms" block at the end of the page.
+- scrollUntilVisible:
+    element: "${ACCEPT_OFFER}"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "${ACCEPT_OFFER}"
+- extendedWaitUntil:
+    visible: "${WHEN_YOU_ACCEPT}"
+    timeout: 15000
+- assertVisible: "${ACCEPT_TITLE}"
+- takeScreenshot: ${LANG}-07-accept-sheet
+- tapOn:
+    id: accept-offer-confirm
+- extendedWaitUntil:
+    visible: "${YOU_ARE_BOOKED}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-07-booked
+- tapOn: "${VIEW_SHOOT}"
+- extendedWaitUntil:
+    visible: "${SHOOT_TITLE}"
+    timeout: 20000
+- assertVisible:
+    id: booking-status
+    text: "${STATUS_BOOKED}"
+- takeScreenshot: ${LANG}-07-shoot-details
+# Back on Today the offer is gone (Today reads the offers again when it shows).
+- tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${TAB_TODAY}"
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: "${OFFER_CTA}"
+    timeout: 15000
+- takeScreenshot: ${LANG}-07-today-after

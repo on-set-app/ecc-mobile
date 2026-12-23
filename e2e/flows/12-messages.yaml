@@ -1,0 +1,72 @@
+# The talent was shortlisted (scripts/setup.mjs), which opened a conversation, and the producer
+# wrote PRODUCER_MESSAGE. The inbox marks it unread; the talent reads it, sends a message, replies
+# to the producer's with a quote; the unread mark is gone; the talent pins the conversation and
+# finds it under Pinned; a search for something that is not there says so.
+appId: ${APP_ID}
+name: 12-messages
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "12"
+- tapOn: "${TAB_MESSAGES}"
+# The conversation about the film's extras role: the talent's only one about that role.
+- extendedWaitUntil:
+    visible:
+      id: messages-unread
+      text: "${OPEN_THREAD}.*كومبارس مشاهد السوق.*"
+    timeout: 20000
+- takeScreenshot: ${LANG}-12-inbox-unread
+- tapOn: "${OPEN_THREAD}.*كومبارس مشاهد السوق.*"
+- extendedWaitUntil:
+    visible: ".*${PRODUCER_MESSAGE}.*"
+    timeout: 20000
+- tapOn: "${COMPOSER_PH}"
+- inputText: E2E hello from the talent
+- tapOn: "${SEND}"
+- extendedWaitUntil:
+    visible: ".*E2E hello from the talent.*"
+    timeout: 15000
+# Reply with a quote: hold the producer's message.
+- longPressOn: ".*${PRODUCER_MESSAGE}.*"
+- extendedWaitUntil:
+    visible: "${CANCEL_REPLY}"
+    timeout: 10000
+- inputText: E2E quoted reply
+- takeScreenshot: ${LANG}-12-replying
+- tapOn: "${SEND}"
+- extendedWaitUntil:
+    visible: "${IN_REPLY_TO}.*E2E quoted reply.*"
+    timeout: 15000
+- assertNotVisible: "${CANCEL_REPLY}"
+- takeScreenshot: ${LANG}-12-thread
+- hideKeyboard
+- tapOn: "${BACK}"
+# Read now: no unread mark on it. Then pin it by holding the row.
+- extendedWaitUntil:
+    visible: "${OPEN_THREAD}.*كومبارس مشاهد السوق.*"
+    timeout: 15000
+- assertNotVisible:
+    id: messages-unread
+    text: "${OPEN_THREAD}.*كومبارس مشاهد السوق.*"
+- longPressOn: "${OPEN_THREAD}.*كومبارس مشاهد السوق.*"
+- tapOn: "${PIN}"
+- extendedWaitUntil:
+    visible: "${OPEN_THREAD}, ${PINNED_MARK}.*كومبارس مشاهد السوق.*"
+    timeout: 15000
+- tapOn: "${FILTER_PINNED}"
+- extendedWaitUntil:
+    visible: "${OPEN_THREAD}, ${PINNED_MARK}.*كومبارس مشاهد السوق.*"
+    timeout: 15000
+- takeScreenshot: ${LANG}-12-pinned
+- tapOn: "${FILTER_ALL}"
+# A search with no result.
+- tapOn: "${MSG_SEARCH_PH}"
+- inputText: zzqx no such thing
+- extendedWaitUntil:
+    visible: "${MSG_EMPTY_SEARCH}"
+    timeout: 15000
+- assertVisible: ".*zzqx no such thing.*"
+- takeScreenshot: ${LANG}-12-search-empty

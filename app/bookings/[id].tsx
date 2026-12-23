@@ -768,6 +768,7 @@ function BookingDetailScreen() {
                 label={t(`bookings.status.${booking.status.toLowerCase()}`, { defaultValue: booking.status })}
                 tone={bookingStatusTone(booking.status)}
                 alignSelf="flex-start"
+                testID="booking-status"
               />
             }
           >
