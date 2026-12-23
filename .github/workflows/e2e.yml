@@ -43,6 +43,10 @@ on:
         description: Build the native app even if a cached one matches (no JavaScript-only reuse)
         default: false
         type: boolean
+      only:
+        description: Only these flows, by number (for example "13 15"), in English and, where a flow has one, Arabic. Empty runs the set above. Never counts as a pass of all flows.
+        default: ""
+        type: string
   workflow_call:
     inputs:
       backend_ref:
@@ -124,13 +128,20 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           SET_INPUT: ${{ inputs.set }}
+          ONLY_INPUT: ${{ inputs.only }}
           ALREADY_PASSED: ${{ steps.passed.outputs.cache-hit }}
           APP_PASSED_KEY: ${{ steps.passed.outputs.cache-matched-key }}
         run: |
           set -euo pipefail
           set_=none
           case "$MODE" in
-            workflow_dispatch) set_="${SET_INPUT:-all}" ;;
+            workflow_dispatch)
+              set_="${SET_INPUT:-all}"
+              # Picked flows by number: for working on a few flows without a run of all of them.
+              if [ -n "${ONLY_INPUT// /}" ]; then
+                grep -qE '^[0-9 ]+$' <<<"$ONLY_INPUT" || { echo "::error::only: flow numbers separated by spaces"; exit 1; }
+                set_=pick
+              fi ;;
             call)
               # Before an upload: skipped only when these same app and backend commits passed.
               if [ "${ALREADY_PASSED:-}" = true ]; then
@@ -159,12 +170,22 @@ jobs:
           esac
           order=$(sed -n '/flowsOrder:/,$p' e2e/flows/config.yaml | sed -n 's/^ *- *//p' | tr '\n' ' ')
           pick() { tr ' ' '\n' <<<"$order" | { grep -E "$1" || true; } | tr '\n' ' ' | sed 's/ *$//'; }
-          en1=$(pick '^0[1-6]-')
-          en2=$(pick '^(0[7-9]|[1-9][0-9])-')
-          # Arabic: 01 to 07 and 12.
-          ar=$(pick '^(0[1-7]|12)-')
+          # English: every flow, in two halves of the order (the first half gets the odd one).
+          en=$(pick '^[0-9][0-9]-')
+          half=$(( ($(wc -w <<<"$en") + 1) / 2 ))
+          en1=$(tr ' ' '\n' <<<"$en" | head -n "$half" | tr '\n' ' ' | sed 's/ *$//')
+          en2=$(tr ' ' '\n' <<<"$en" | tail -n +"$((half + 1))" | tr '\n' ' ' | sed 's/ *$//')
+          # Arabic, right to left: 01 to 07, 12, 13, 14, 17 and 21.
+          ar_re='^(0[1-7]|1[2347]|21)-'
+          ar=$(pick "$ar_re")
+          if [ "$set_" = pick ]; then
+            nums=$(tr -s ' ' '\n' <<<"$ONLY_INPUT" | sed '/^$/d' | awk '{ printf "%02d\n", $1 }' | paste -sd '|' -)
+            en1=$(pick "^($nums)-"); en2=""
+            ar=$(tr ' ' '\n' <<<"$en1" | { grep -E "$ar_re" || true; } | tr '\n' ' ' | sed 's/ *$//')
+            [ -n "$en1" ] || { echo "::error::only: no flow numbered $ONLY_INPUT"; exit 1; }
+          fi
           case "$set_" in
-            all) shards=$(jq -cn --arg a "$en1" --arg b "$en2" --arg c "$ar" \
+            all|pick) shards=$(jq -cn --arg a "$en1" --arg b "$en2" --arg c "$ar" \
                    '[{name:"en-1",lang:"en",flows:$a},{name:"en-2",lang:"en",flows:$b},{name:"ar",lang:"ar",flows:$c}]
                     | map(select(.flows != ""))') ;;
             quick) shards=$(jq -cn --arg a "$QUICK_FLOWS" '[{name:"quick",lang:"en",flows:$a}]') ;;

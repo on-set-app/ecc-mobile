@@ -17,6 +17,10 @@ executionOrder:
     - 10-call-time-and-notes
     - 11-after-the-shoot
     - 12-messages
+    - 13-talent-setup
+    - 14-producer-setup
+    - 15-auth-errors
+    - 16-sign-out-and-return
     - 17-create-and-submit-project
     - 18-rejected-project
     - 19-manage-project

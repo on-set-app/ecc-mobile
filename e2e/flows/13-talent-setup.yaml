@@ -1,0 +1,166 @@
+# A new talent account (scripts/setup.mjs: Create account, a name, Choose your account: Talent, a
+# verified email, no profile yet) signs in and sets up. Continue with nothing filled shows every
+# field's message; each goes once its field is filled. The date-of-birth calendar offers no day
+# under 18, so its under-18 message can't be reached: the flow checks that the day after the last
+# one can't be picked and that the message never shows. The display name is pasted (an Arabic one
+# in the Arabic run). Talent types: none picked says so, then two. Photos skipped: Account ready,
+# then Today.
+appId: ${APP_ID}
+name: 13-talent-setup
+---
+- runFlow: common/launch-fresh.yaml
+- runFlow:
+    file: common/sign-in-form.yaml
+    env:
+      EMAIL: ${ACCOUNT_EMAIL}
+- extendedWaitUntil:
+    visible: "${SETUP_BASICS_TITLE}"
+    timeout: 60000
+- takeScreenshot: ${LANG}-13-basics
+# Continue is the last thing on the step.
+- scrollUntilVisible:
+    element: "${CONTINUE}"
+    direction: DOWN
+- tapOn: "${CONTINUE}"
+# Every missing field's message shows at once, and the page goes back up to the first: the display
+# name, which takes focus.
+- extendedWaitUntil:
+    visible: "${ERR_DISPLAY_NAME}"
+    timeout: 10000
+- takeScreenshot: ${LANG}-13-basics-empty
+
+# Display name: pasted from Maestro's clipboard. Maestro types pasted text through the keyboard
+# like inputText, so the name in the field is checked before going on.
+- tapOn:
+    id: setup-display-name
+- waitForAnimationToEnd:
+    timeout: 3000
+- setClipboard: ${DISPLAY_NAME}
+- pasteText
+- extendedWaitUntil:
+    visible:
+      id: setup-display-name
+      text: "${DISPLAY_NAME}"
+    timeout: 5000
+- assertNotVisible: "${ERR_DISPLAY_NAME}"
+# Return closes the keyboard.
+- pressKey: Enter
+
+# Date of birth: the calendar opens on its last day, 18 years ago today (scripts/setup.mjs). Done
+# stays off until a day is picked, and a later day (under 18) can't be picked.
+- assertVisible: "${ERR_DOB}"
+- tapOn:
+    id: setup-dob
+- extendedWaitUntil:
+    visible: "${DOB_LATEST}"
+    timeout: 10000
+- assertVisible:
+    text: "${DONE}"
+    enabled: false
+- runFlow:
+    when:
+      true: ${DOB_TOO_YOUNG != 'none'}
+    commands:
+      - tapOn: "${DOB_TOO_YOUNG}"
+      - assertVisible:
+          text: "${DONE}"
+          enabled: false
+      - takeScreenshot: ${LANG}-13-dob-under-18
+- tapOn: "${DOB_LATEST}"
+- assertVisible:
+    text: "${DONE}"
+    enabled: true
+- tapOn: "${DONE}"
+- extendedWaitUntil:
+    notVisible: "${DOB_LATEST}"
+    timeout: 10000
+- assertNotVisible: "${ERR_DOB}"
+- assertNotVisible: "${ERR_ADULTS_ONLY}"
+
+- scrollUntilVisible:
+    element: "${ERR_GENDER}"
+    direction: DOWN
+- tapOn: "${GENDER_FEMALE}"
+- assertNotVisible: "${ERR_GENDER}"
+
+# Governorate / city: Cairo, then Nasr City (place names from src/lib/location-labels.ts).
+- scrollUntilVisible:
+    element: "${ERR_GOVERNORATE}"
+    direction: DOWN
+- tapOn:
+    id: setup-location
+- extendedWaitUntil:
+    visible: "Cairo|القاهرة"
+    timeout: 10000
+- tapOn: "Cairo|القاهرة"
+- extendedWaitUntil:
+    visible: "Nasr City|مدينة نصر"
+    timeout: 10000
+- tapOn: "Nasr City|مدينة نصر"
+- extendedWaitUntil:
+    notVisible: "Nasr City|مدينة نصر"
+    timeout: 10000
+- assertNotVisible: "${ERR_GOVERNORATE}"
+
+# Mobile number: the field always reads "+20 " and the digits after it.
+- scrollUntilVisible:
+    element: "${ERR_PHONE}"
+    direction: DOWN
+- tapOn: "\\+20 .*"
+- inputText: ${PHONE}
+- extendedWaitUntil:
+    visible: "\\+20 ${PHONE}"
+    timeout: 5000
+# The number pad has no Return key: a tap on the field's label (plain text on the page; the field
+# reads the same label, after it) closes it.
+- tapOn:
+    text: "${PHONE_LABEL}"
+    index: 0
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertNotVisible: "${ERR_PHONE}"
+
+- scrollUntilVisible:
+    element: "${CONTINUE}"
+    direction: DOWN
+- takeScreenshot: ${LANG}-13-basics-filled
+- tapOn: "${CONTINUE}"
+
+# Talent types: Continue with none picked, then Actor and Voice Talent.
+- extendedWaitUntil:
+    visible: "${SETUP_TYPES_TITLE}"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "${CONTINUE}"
+    direction: DOWN
+- tapOn: "${CONTINUE}"
+- extendedWaitUntil:
+    visible: "${ERR_NO_TYPE}"
+    timeout: 10000
+- takeScreenshot: ${LANG}-13-types-none
+- tapOn: "${TYPE_ACTOR}"
+- assertNotVisible: "${ERR_NO_TYPE}"
+- tapOn: "${TYPE_VOICE}"
+- takeScreenshot: ${LANG}-13-types
+# Continue makes the profile.
+- tapOn: "${CONTINUE}"
+
+- extendedWaitUntil:
+    visible: "${PORTFOLIO_TITLE}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-13-portfolio
+- scrollUntilVisible:
+    element: "${SKIP_PORTFOLIO}"
+    direction: DOWN
+- tapOn: "${SKIP_PORTFOLIO}"
+- extendedWaitUntil:
+    visible: "${DONE_HEADLINE}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-13-account-ready
+- tapOn: "${OPEN_APP}"
+- runFlow:
+    file: common/after-sign-in.yaml
+    env:
+      TAB: ${TAB_TODAY}
+      SHOT: "13"
+- takeScreenshot: ${LANG}-13-today

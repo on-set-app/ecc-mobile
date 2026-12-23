@@ -1,0 +1,144 @@
+# One message at a time on the signed-out screens: Create account without the consent tick; Sign
+# in with a wrong password; then Forgot password and the reset code: a wrong code, then a password
+# that is too short. Each message shows alone and is gone once its cause is fixed, before the next
+# one shows. Each submit button is checked on screen and tapped while the keyboard is still open.
+# The reset then saves and signs the demo talent (scripts/setup.mjs) in.
+appId: ${APP_ID}
+name: 15-auth-errors
+---
+- runFlow: common/launch-fresh.yaml
+- extendedWaitUntil:
+    visible: "${SKIP_A11Y}"
+    timeout: 60000
+- tapOn: "${SKIP_A11Y}"
+- extendedWaitUntil:
+    visible:
+      id: signup-full-name
+    timeout: 15000
+
+# Create account with everything but the tick: nothing is sent without it.
+- tapOn:
+    id: signup-full-name
+- inputText: E2E Consent
+- tapOn: "${EMAIL_PH}"
+- inputText: consent-${RUN}@demo.on-set.app
+- tapOn: "${PASSWORD_PH}"
+- inputText: ${PASSWORD_VALUE}
+- assertVisible:
+    text: "${CONTINUE}"
+    below:
+      id: signup-consent
+- tapOn:
+    text: "${CONTINUE}"
+    below:
+      id: signup-consent
+- extendedWaitUntil:
+    visible: "${ERR_CONSENT}"
+    timeout: 10000
+- takeScreenshot: ${LANG}-15-consent
+- tapOn:
+    id: signup-consent
+- assertNotVisible: "${ERR_CONSENT}"
+# On to Sign in: a tap on the page title (plain text in the scroll view) closes the keyboard, and
+# "Already have an account? Sign in" is at the bottom.
+- scrollUntilVisible:
+    element: "${SIGNUP_TITLE}"
+    direction: UP
+- tapOn: "${SIGNUP_TITLE}"
+- waitForAnimationToEnd:
+    timeout: 3000
+- scrollUntilVisible:
+    element: "${HAVE_ACCOUNT} ${SIGN_IN}"
+    direction: DOWN
+- tapOn: "${HAVE_ACCOUNT} ${SIGN_IN}"
+- extendedWaitUntil:
+    visible: "${SIGN_IN_LEAD}"
+    timeout: 15000
+
+# Sign in with a wrong password.
+- tapOn: "${EMAIL_PH}"
+- inputText: ${TALENT_EMAIL}
+- tapOn: "${PASSWORD_PH}"
+- inputText: e2e-wrong-password
+- assertVisible:
+    text: "${SIGN_IN}"
+    below: "${FORGOT}"
+- tapOn:
+    text: "${SIGN_IN}"
+    below: "${FORGOT}"
+- extendedWaitUntil:
+    visible: "${ERR_INVALID_CREDENTIALS}"
+    timeout: 20000
+- assertNotVisible: "${ERR_CONSENT}"
+- takeScreenshot: ${LANG}-15-wrong-password
+# The message names the way out: Forgot password? takes the typed address along.
+- tapOn: "${FORGOT}"
+- extendedWaitUntil:
+    visible: "${SEND_RESET}"
+    timeout: 15000
+- assertNotVisible: "${ERR_INVALID_CREDENTIALS}"
+- tapOn: "${SEND_RESET}"
+- extendedWaitUntil:
+    visible: "${SAVE_PASSWORD}"
+    timeout: 20000
+
+# A wrong code (the server's answer, under the code).
+- tapOn:
+    id: auth-code-input
+- waitForAnimationToEnd:
+    timeout: 5000
+- inputText: ${WRONG_CODE}
+- extendedWaitUntil:
+    visible:
+      id: auth-code-input
+      text: "${WRONG_CODE}"
+    timeout: 5000
+- tapOn: "${PASSWORD_PH}"
+- inputText: ${PASSWORD_VALUE}
+- assertVisible: "${SAVE_PASSWORD}"
+- tapOn: "${SAVE_PASSWORD}"
+- extendedWaitUntil:
+    visible: "${ERR_CODE_INVALID}"
+    timeout: 20000
+- assertNotVisible: "${ERR_INVALID_CREDENTIALS}"
+- takeScreenshot: ${LANG}-15-wrong-code
+# The right code: the message goes as the code changes. Wherever the tap leaves the caret, the
+# field keeps the first six digits typed, so the check below is of the right code.
+- tapOn:
+    id: auth-code-input
+- eraseText: 10
+- inputText: ${CODE}
+- extendedWaitUntil:
+    visible:
+      id: auth-code-input
+      text: "${CODE}"
+    timeout: 5000
+- assertNotVisible: "${ERR_CODE_INVALID}"
+
+# A password that is too short (checked in the app, before anything is sent). The field is found
+# by its label. iOS empties a password field on the first key after it is focused again, and
+# eraseText empties it either way.
+- tapOn: "${NEW_PASSWORD}"
+- eraseText: 64
+- inputText: short1
+- assertVisible: "${SAVE_PASSWORD}"
+- tapOn: "${SAVE_PASSWORD}"
+- extendedWaitUntil:
+    visible: "${ERR_PASSWORD_SHORT}"
+    timeout: 10000
+- assertNotVisible: "${ERR_CODE_INVALID}"
+- takeScreenshot: ${LANG}-15-short-password
+# The run's password: the message goes, and Save password signs the talent in.
+- tapOn: "${NEW_PASSWORD}"
+- eraseText: 64
+- inputText: ${PASSWORD_VALUE}
+- assertNotVisible: "${ERR_PASSWORD_SHORT}"
+- assertVisible: "${SAVE_PASSWORD}"
+- tapOn: "${SAVE_PASSWORD}"
+- runFlow:
+    file: common/after-sign-in.yaml
+    env:
+      TAB: ${TAB_TODAY}
+      SHOT: "15"
+- assertNotVisible: "${ERR_PASSWORD_SHORT}"
+- takeScreenshot: ${LANG}-15-talent-today

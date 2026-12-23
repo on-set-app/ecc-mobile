@@ -29,6 +29,14 @@ name: 12-messages
 - extendedWaitUntil:
     visible: ".*E2E hello from the talent.*"
     timeout: 15000
+# The bubble shows at once, before the server has it: it was delivered once its "Sending" goes
+# and no "Not sent" line shows.
+- extendedWaitUntil:
+    notVisible: ".*E2E hello from the talent.*${MSG_SENDING}.*"
+    timeout: 20000
+- assertNotVisible: ".*E2E hello from the talent.*${MSG_FAILED}.*"
+- assertNotVisible:
+    id: chat-send-failed
 # Reply with a quote: hold the producer's message.
 - longPressOn: ".*${PRODUCER_MESSAGE}.*"
 - extendedWaitUntil:
@@ -40,6 +48,14 @@ name: 12-messages
 - extendedWaitUntil:
     visible: "${IN_REPLY_TO}.*E2E quoted reply.*"
     timeout: 15000
+# The bubble shows at once, before the server has it: it was delivered once its "Sending" goes
+# and no "Not sent" line shows.
+- extendedWaitUntil:
+    notVisible: ".*E2E quoted reply.*${MSG_SENDING}.*"
+    timeout: 20000
+- assertNotVisible: ".*E2E quoted reply.*${MSG_FAILED}.*"
+- assertNotVisible:
+    id: chat-send-failed
 - assertNotVisible: "${CANCEL_REPLY}"
 - takeScreenshot: ${LANG}-12-thread
 # Back sits above the keyboard and closes it with the thread (Maestro's hideKeyboard can't close

@@ -31,7 +31,7 @@ name: 21-search-talent
     visible: "${TALENT_SEARCH_PH}"
     timeout: 10000
 # By filters: the Actor type (the segment), then Female (the sheet).
-- tapOn: "${TYPE_ACTOR}"
+- tapOn: "${SEARCH_TYPE_ACTOR}"
 - extendedWaitUntil:
     visible: "${REMOVE_FILTER}"
     timeout: 15000
