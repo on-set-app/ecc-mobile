@@ -1,0 +1,26 @@
+# The system photo picker, opened from the app: allows access if iOS asks first (it can ask twice
+# for full access), then picks PHOTO (scripts/setup.mjs: the demo image the flow added today).
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible: "Allow Full Access|Allow Access to All Photos|${PHOTO}"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "Allow Full Access|Allow Access to All Photos"
+    commands:
+      - tapOn: "Allow Full Access|Allow Access to All Photos"
+      - extendedWaitUntil:
+          visible: "Allow Full Access|${PHOTO}"
+          timeout: 10000
+- runFlow:
+    when:
+      visible: "Allow Full Access"
+    commands:
+      - tapOn: "Allow Full Access"
+- extendedWaitUntil:
+    visible: "${PHOTO}"
+    timeout: 20000
+- tapOn:
+    text: "${PHOTO}"
+    index: 0

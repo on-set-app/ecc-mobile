@@ -1,0 +1,17 @@
+# The role form (app/projects/[id]/role-builder.tsx), open on a new role: a title (ROLE), Actor,
+# Female and a description. The rest keeps its defaults (one person, adult, paid with no figure).
+# Leaves the description's keyboard up: the form's bottom bar sits above it.
+appId: ${APP_ID}
+---
+- tapOn: "${ROLE_NAME_PH}"
+- inputText: ${ROLE}
+- hideKeyboard
+- tapOn: "${ROLE_ACTOR}"
+- tapOn: "${ROLE_FEMALE}"
+# A multiline field reads as its label and placeholder together.
+- scrollUntilVisible:
+    element: ".*${ROLE_DESC_PH}.*"
+    direction: DOWN
+    timeout: 20000
+- tapOn: ".*${ROLE_DESC_PH}.*"
+- inputText: E2E demo role for the app tests.

@@ -1,0 +1,109 @@
+# A live project of this try with two shortlisted talents, and an older client link on it that has
+# expired (scripts/setup.mjs). The producer makes a client link of the shortlist, NEW_LINK, with a
+# PIN: made, it is copied and offered to share (the share sheet is closed) and the PIN is said.
+# The producer turns it off and on again, then extends the expired one by 7 days.
+appId: ${APP_ID}
+name: 24-client-link
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${PRODUCER_EMAIL}
+      TAB: ${TAB_PROJECTS}
+      SHOT: "24"
+- tapOn: "${SEG_LIVE}"
+- scrollUntilVisible:
+    element:
+      id: project-card
+      text: "${PROJECT_TITLE}, ${PROJECT_LIVE}, .*"
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: project-card
+    text: "${PROJECT_TITLE}, ${PROJECT_LIVE}, .*"
+- scrollUntilVisible:
+    element: "${CLIENT_LINKS}.*"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "${CLIENT_LINKS}.*"
+- extendedWaitUntil:
+    visible: ".*${OLD_LINK}.*"
+    timeout: 20000
+- takeScreenshot: ${LANG}-24-links
+# A new link: the shortlist is picked already. Its name, and a PIN.
+- tapOn: "${CREATE_LINK}"
+- extendedWaitUntil:
+    visible: "${NEW_LINK_TITLE}"
+    timeout: 15000
+- tapOn: "${LINK_NAME}"
+- eraseText: 80
+- inputText: ${NEW_LINK}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "${ASK_PIN}"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "${ASK_PIN}"
+- takeScreenshot: ${LANG}-24-new-link
+- tapOn:
+    text: "${CREATE_LINK}"
+    below: "${ASK_PIN}"
+# Made: the link is copied and the system share sheet opens; closed, the toast says the PIN.
+- extendedWaitUntil:
+    visible: "Close"
+    timeout: 15000
+    optional: true
+- runFlow:
+    when:
+      visible: "Close"
+    commands:
+      - tapOn: "Close"
+- extendedWaitUntil:
+    visible: "${LINK_CREATED_PIN}"
+    timeout: 15000
+- takeScreenshot: ${LANG}-24-created
+# Its page shows the PIN: four digits.
+- tapOn: "${NEW_LINK}, .*"
+- extendedWaitUntil:
+    visible: "${LINK_PIN}, [0-9]{4}"
+    timeout: 15000
+- takeScreenshot: ${LANG}-24-link-page
+- tapOn: "${BACK}"
+# Turn it off, then on again (an inactive link's row offers it).
+- extendedWaitUntil:
+    visible: "${LINK_ACTIONS}: ${NEW_LINK}"
+    timeout: 15000
+- tapOn: "${LINK_ACTIONS}: ${NEW_LINK}"
+- tapOn: "${TURN_OFF_LINK}"
+- extendedWaitUntil:
+    visible: "${LINK_TURNED_OFF}"
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: "${LINK_ACTIONS}: ${NEW_LINK}"
+    timeout: 15000
+- takeScreenshot: ${LANG}-24-turned-off
+# Its toast (with Undo) goes first.
+- extendedWaitUntil:
+    notVisible: "${LINK_TURNED_OFF}"
+    timeout: 15000
+- tapOn: ".*${NEW_LINK}.*"
+- tapOn: "${TURN_ON_LINK}"
+- extendedWaitUntil:
+    visible: "${LINK_BACK_ON}"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "${LINK_ACTIONS}: ${NEW_LINK}"
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: "${LINK_BACK_ON}"
+    timeout: 15000
+# The expired one: its row offers Extend 7 days.
+- tapOn: ".*${OLD_LINK}.*"
+- tapOn: "${EXTEND_LINK}"
+- extendedWaitUntil:
+    visible: "${LINK_EXTENDED}"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "${LINK_ACTIONS}: ${OLD_LINK}"
+    timeout: 15000
+- takeScreenshot: ${LANG}-24-extended

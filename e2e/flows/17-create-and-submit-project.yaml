@@ -1,0 +1,155 @@
+# The verified demo producer makes a project in the app: name, type, place and brief, then a role.
+# Review says the shoot dates and the deadline are missing, and Submit stays on Review. The dates
+# go in through Edit details (scripts/setup.mjs picks days on the calendar's first page). Without
+# its role the project page offers Continue, not Submit. With the role back it goes to review, the
+# seed's admin approves it (scripts/approve-project.js, on the local backend) and its card is Live.
+# Typed values are Latin; the type and the place are named in the app's language (en and ar).
+appId: ${APP_ID}
+name: 17-create-and-submit-project
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${PRODUCER_EMAIL}
+      TAB: ${TAB_PROJECTS}
+      SHOT: "17"
+- tapOn: "${NEW_PROJECT}"
+- extendedWaitUntil:
+    visible: "${PROJECT_NAME_PH}"
+    timeout: 20000
+- tapOn: "${PROJECT_NAME_PH}"
+- inputText: ${PROJECT_TITLE}
+- hideKeyboard
+# The types come from the server.
+- extendedWaitUntil:
+    visible: "${PROJECT_TYPE}"
+    timeout: 20000
+- tapOn: "${PROJECT_TYPE}"
+- tapOn: "${PLACE_LABEL}.*"
+- extendedWaitUntil:
+    visible: "${PLACE_SEARCH_PH}"
+    timeout: 15000
+- tapOn: "${PLACE_SEARCH_PH}"
+- inputText: ${PLACE_QUERY}
+# A city's row reads "city, governorate".
+- extendedWaitUntil:
+    visible: "${PLACE_CITY}, .*"
+    timeout: 10000
+- tapOn: "${PLACE_CITY}, .*"
+- extendedWaitUntil:
+    notVisible: "${PLACE_SEARCH_PH}"
+    timeout: 10000
+- assertVisible: "${PLACE_LABEL}, .*${PLACE_CITY}.*"
+# No dates yet: a new project can be saved without them.
+- scrollUntilVisible:
+    element: ".*${PROJECT_BRIEF_PH}.*"
+    direction: DOWN
+    timeout: 20000
+- tapOn: ".*${PROJECT_BRIEF_PH}.*"
+- inputText: E2E rooftop scenes for the demo app.
+- takeScreenshot: ${LANG}-17-new-project
+# The bottom bar sits above the keyboard.
+- tapOn: "${NEXT_CREATE_ROLE}"
+# The first role.
+- extendedWaitUntil:
+    visible: "${ROLE_NAME_PH}"
+    timeout: 20000
+- runFlow:
+    file: common/add-role.yaml
+    env:
+      ROLE: ${ROLE_TITLE}
+- takeScreenshot: ${LANG}-17-role
+- tapOn: "${REVIEW_PROJECT}"
+# Review: the missing dates and deadline are said on the page, and Submit stays here.
+- extendedWaitUntil:
+    visible: "${MISSING_DATES}"
+    timeout: 20000
+- assertVisible: "${MISSING_DEADLINE}"
+- tapOn: "${TICK_CASTING}"
+- tapOn: "${SUBMIT_PROJECT}"
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertNotVisible: "${SUBMITTED_TITLE}"
+- assertVisible: "${MISSING_DATES}"
+- takeScreenshot: ${LANG}-17-review-missing-dates
+# Edit details: the shoot days, then the deadline.
+- tapOn: "${EDIT_DETAILS}"
+- runFlow:
+    file: common/project-dates.yaml
+- tapOn: "${SAVE_CHANGES}"
+- extendedWaitUntil:
+    visible: "${TICK_CASTING}"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: "${MISSING_DATES}"
+    timeout: 10000
+- assertNotVisible: "${MISSING_DEADLINE}"
+- takeScreenshot: ${LANG}-17-review-ready
+# A missing role stops it too: on the project page, with its one role deleted, the draft's next
+# step is Continue (to a new role) and Submit isn't offered. (Review itself can't be opened
+# without a role: Continue and Review project both lead through the role form.)
+- tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${PAGE_SUBMIT_PROJECT}"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "${DELETE_ROLE}: ${ROLE_TITLE}"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "${DELETE_ROLE}: ${ROLE_TITLE}"
+- tapOn: "${DELETE_ROLE_CONFIRM}"
+- extendedWaitUntil:
+    notVisible: "${DELETE_ROLE}: ${ROLE_TITLE}"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "${CONTINUE_DRAFT}"
+    direction: UP
+    timeout: 10000
+- assertNotVisible: "${PAGE_SUBMIT_PROJECT}"
+- takeScreenshot: ${LANG}-17-no-role
+# Continue opens a new role; then Review and Submit.
+- tapOn: "${CONTINUE_DRAFT}"
+- extendedWaitUntil:
+    visible: "${ROLE_NAME_PH}"
+    timeout: 20000
+- runFlow:
+    file: common/add-role.yaml
+    env:
+      ROLE: ${ROLE_TITLE}
+- tapOn: "${REVIEW_PROJECT}"
+- extendedWaitUntil:
+    visible: "${TICK_CASTING}"
+    timeout: 20000
+- assertNotVisible: "${MISSING_DATES}"
+- tapOn: "${TICK_CASTING}"
+- tapOn: "${SUBMIT_PROJECT}"
+- extendedWaitUntil:
+    visible: "${SUBMITTED_TITLE}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-17-submitted
+# The moderator approves it (as the seed's admin, through the local backend's admin API).
+- runScript:
+    file: scripts/approve-project.js
+    env:
+      API_URL: ${API_URL}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${PASSWORD_VALUE}
+      PROJECT_TITLE: ${PROJECT_TITLE}
+- tapOn: "${OPEN_PROJECT}"
+- extendedWaitUntil:
+    visible: "${PROJECT_MENU}"
+    timeout: 20000
+- tapOn: "${BACK}"
+# Projects keeps where it was scrolled to: back up to the segments first.
+- scrollUntilVisible:
+    element: "${SEG_LIVE}"
+    direction: UP
+    timeout: 15000
+- tapOn: "${SEG_LIVE}"
+- scrollUntilVisible:
+    element:
+      id: project-card
+      text: "${PROJECT_TITLE}, ${PROJECT_LIVE}, .*"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: ${LANG}-17-live

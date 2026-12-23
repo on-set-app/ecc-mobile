@@ -1,0 +1,108 @@
+# The unverified demo producer (nothing filed; scripts/setup.mjs) can't search talent yet. A
+# complete draft of this try reaches Review, whose note says it goes live only once the account is
+# verified. From the note: the National ID, both sides picked from the photo library (a plain
+# demo image, e2e/media/demo-document.png), sent; the verification is in review, and so says the
+# note on Review.
+appId: ${APP_ID}
+name: 26-unverified-producer
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${SECOND_EMAIL}
+      TAB: ${TAB_PROJECTS}
+      SHOT: "26"
+# Talent search is locked until a first project is live.
+- tapOn: "${TAB_TALENT}"
+- extendedWaitUntil:
+    visible: "${SEARCH_LOCKED}"
+    timeout: 20000
+- assertVisible: "${SEARCH_LOCKED_CTA}"
+- assertNotVisible: "${TALENT_SEARCH_PH}"
+- takeScreenshot: ${LANG}-26-search-locked
+# The draft's Review: the go-live note.
+- tapOn: "${TAB_PROJECTS}"
+- tapOn: "${SEG_DRAFTS}"
+- scrollUntilVisible:
+    element:
+      id: project-card
+      text: "${DRAFT_TITLE}, .*"
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: project-card
+    text: "${DRAFT_TITLE}, .*"
+- extendedWaitUntil:
+    visible: "${PAGE_SUBMIT_PROJECT}"
+    timeout: 20000
+- tapOn: "${PAGE_SUBMIT_PROJECT}"
+- extendedWaitUntil:
+    visible: "${TICK_CASTING}"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "${GO_LIVE_NOTE}"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: "${BEFORE_PUBLISHING}"
+- takeScreenshot: ${LANG}-26-go-live-note
+- tapOn: "${GO_LIVE_NOTE_CTA}"
+# Verification: the National ID, not sent yet.
+- extendedWaitUntil:
+    visible: "${NATIONAL_ID}, ${STATE_NOT_SUBMITTED}.*"
+    timeout: 20000
+- takeScreenshot: ${LANG}-26-verification
+- tapOn: "${NATIONAL_ID}, ${STATE_NOT_SUBMITTED}.*"
+- extendedWaitUntil:
+    visible: "${CHOOSE_FROM_LIBRARY}"
+    timeout: 20000
+# Both sides from the photo library: the demo image, added to it now.
+- addMedia:
+    - "../media/demo-document.png"
+- tapOn:
+    text: "${CHOOSE_FROM_LIBRARY}"
+    index: 0
+- runFlow:
+    file: common/pick-photo.yaml
+- extendedWaitUntil:
+    visible: "${DOC_FRONT}, ${DOC_CAPTURED}"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      text: "${CHOOSE_FROM_LIBRARY}"
+      index: 1
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    text: "${CHOOSE_FROM_LIBRARY}"
+    index: 1
+- runFlow:
+    file: common/pick-photo.yaml
+- extendedWaitUntil:
+    visible: "${DOC_BACK}, ${DOC_CAPTURED}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-26-document
+- scrollUntilVisible:
+    element: "${SUBMIT_VERIFICATION}"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "${SUBMIT_VERIFICATION}"
+- extendedWaitUntil:
+    visible: "${VERIFICATION_SENT}"
+    timeout: 30000
+# Back on Verification: in review.
+- extendedWaitUntil:
+    visible: "${VERIFY_SUMMARY_IN_REVIEW}"
+    timeout: 20000
+- assertVisible: "${NATIONAL_ID}.*${STATE_IN_REVIEW}.*"
+- takeScreenshot: ${LANG}-26-in-review
+# And Review's note says so.
+- tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${TICK_CASTING}"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "${GO_LIVE_NOTE_IN_REVIEW}"
+    direction: DOWN
+    timeout: 20000
+- assertNotVisible: "${GO_LIVE_NOTE}"
+- takeScreenshot: ${LANG}-26-go-live-note-in-review

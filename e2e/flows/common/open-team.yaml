@@ -1,0 +1,22 @@
+# The signed-in owner, on Projects, opens the draft PROJECT_TITLE (Drafts) and its Project team
+# (the "Team & collaborators" row, under Manage, below the fold).
+appId: ${APP_ID}
+---
+- tapOn: "${SEG_DRAFTS}"
+- scrollUntilVisible:
+    element:
+      id: project-card
+      text: "${PROJECT_TITLE}, .*"
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: project-card
+    text: "${PROJECT_TITLE}, .*"
+- scrollUntilVisible:
+    element: "${PROJECT_TEAM}, .*"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "${PROJECT_TEAM}, .*"
+- extendedWaitUntil:
+    visible: "${TEAM_TITLE}"
+    timeout: 15000

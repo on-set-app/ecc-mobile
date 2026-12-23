@@ -57,11 +57,28 @@ touches production.
 | 10-call-time-and-notes | The producer shares a call time and notes (a time already past is refused); the talent sees both |
 | 11-after-the-shoot | After the shoot the producer marks the booking complete; the talent answers "paid on time" once, then reviews the producer |
 | 12-messages | Unread mark, send, a quoted reply, pin, and a search with no result |
+| 17-create-and-submit-project | The producer makes a project and a role; Review names the missing dates and deadline and Submit stays put; without a role the draft offers Continue, not Submit; with dates and a role it goes to review, the seed's admin approves it (local admin API) and its card is Live |
+| 18-rejected-project | The seeded rejected film shows the moderator's reason; Try again, dates and a deadline, a role, then Submit: in review |
+| 19-manage-project | On a live project: a new deadline, a role closed, then Finish (it moves to Finished); another live project archived (Drafts, Archived); a draft deleted |
+| 21-search-talent | Talent search by name (pasted), then the Actor type and Female, one filter removed by its chip, a filter that finds no one, and Clear filters |
+| 22-saved-talent | Save a talent from their profile; on Saved talent, remove and Undo, remove again: the list is empty, also when opened again |
+| 23-invitations | The producer invites a talent to apply to two roles; the talent declines one invitation and applies to the other from it |
+| 24-client-link | A client link of the shortlist with a PIN (the share sheet is closed; the PIN shows on its page); turned off, turned on, and an expired link extended by 7 days |
+| 25-project-team | The owner invites the second producer as a Viewer; they accept and see no project menu and no Add role; the owner removes them |
+| 26-unverified-producer | The unverified producer: talent search locked, the go-live note on Review, the National ID's two sides from the photo library, then In review on Verification and in the note |
 
 - Arabic runs 01–07 and 12.
 - **Accounts:** seeded demo accounts only. The set-up script picks each flow's talents (an unused
   one where the flow needs a fresh start) and gives them the run's password. The producer is
-  `studio@demo.on-set.app`.
+  `studio@demo.on-set.app`; 25 and 26 also use the unverified `newproducer@demo.on-set.app`.
+- **Projects:** 19, 23, 24 and 25 get projects made for that try alone, so a second try never meets
+  the first one's changes. 18 puts the seeded rejected film back as the seed made it.
+- **Moderation:** the seed's admin (`admin@onset.dev`) approves projects through the local admin
+  API: the set-up's own projects, and 17's from the flow (`flows/scripts/approve-project.js`). A
+  seed made without `SEED_ADMIN_PASSWORD` leaves the admin with no password; the set-up then gives
+  it the run's.
+- **Photo library:** 26 adds `media/demo-document.png` (a plain colour, no photo of anyone) to the
+  simulator's library and picks it for both sides of an ID.
 
 ## Selecting elements
 
@@ -83,6 +100,8 @@ Where text alone can't pick the right element, the control carries a `testID`:
 | `booking-status` | The booking's status tag (`app/bookings/[id].tsx`, `src/screens/booking/TalentBookingBody.tsx`) |
 | `messages-unread` | An unread conversation's row in Messages (`app/(tabs)/messages.tsx`) |
 | `accept-offer-confirm` | The confirm button in the accept-offer sheet (`src/screens/booking/AcceptOfferSheet.tsx`) |
+| `project-card` | A project's card on Projects (`src/screens/projects/ProjectRow.tsx`); "Needs you" rows can name a project too |
+| `shoot-dates` | The shoot dates field in Edit project (`src/screens/projects/ProjectForm.tsx`); it is named "Shoot dates", like its heading |
 
 Keep these IDs when redesigning those screens.
 
@@ -100,7 +119,7 @@ What the flows meet after a sign-in or a saved reset (`flows/common/after-sign-i
 - **Your name:** an account with no name is asked for one first (`app/auth/name.tsx`). The seeded demo accounts have none, so the first sign-in of each in a run fills it.
 - **The notification primer:** a full screen on the first arrival at home while the OS permission is undetermined (`app/notification-primer.tsx`). The flows find it by its footnote and choose "Not now" (a talent's Today can show its own "Not now", on the modeling type card).
 
-The simulator keeps an English keyboard in both languages: Maestro types through the keyboard, and an Arabic keyboard drops Latin letters. For the same reason the flows type only Latin text (the role search uses the seeded projects' "[E2E]" tag).
+The simulator keeps an English keyboard in both languages: Maestro types through the keyboard, and an Arabic keyboard drops Latin letters. For the same reason the flows type only Latin text (the role search uses the seeded projects' "[E2E]" tag). Arabic text, such as a seeded talent's name for a search, goes in with `setClipboard` and `pasteText`.
 
 Each flow is its own Maestro run (`scripts/run.sh`). When one fails, the job log shows the screen it stopped on and its last steps with how long each took (`scripts/failed-steps.py`), so a failure can be read without the uploaded screenshots.
 

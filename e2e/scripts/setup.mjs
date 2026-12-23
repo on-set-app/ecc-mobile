@@ -10,12 +10,18 @@
 //   * the seeded "[E2E]" projects are moved forward when their shoot is less than 30 days away,
 //     so their roles never close under the flows as the calendar moves on.
 // Then the flow's own starting point is made through the backend's API as the real accounts
-// would make it (apply, shortlist, offer, accept, decline, messages). The database is written
-// directly only for those counters and dates, and for flow 11's shoot moved into the past.
+// would make it (apply, shortlist, offer, accept, decline, messages, projects, client links;
+// the seed's admin approves projects). The database is written directly only for those counters
+// and dates, for flow 11's shoot moved into the past, and for demo data an API can't put back:
+//   * the seed's admin gets the run's password when the seed gave it none (17, 19, 23, 24);
+//   * flow 18's seeded rejected film goes back to how the seed made it;
+//   * flow 24's older client link is made to have expired;
+//   * flow 26's unverified producer loses what it filed, so it starts with nothing sent.
 //
 // Local only: the API and the database must be on this machine; anything else is refused.
 // Demo accounts and demo data only; the repository and the run's artifacts are public.
 import { execFileSync } from 'node:child_process';
+import { randomBytes, scryptSync } from 'node:crypto';
 
 const API = process.env.E2E_API ?? 'http://localhost:3000/v1';
 const DB = process.env.E2E_DATABASE_URL ?? '';
@@ -72,6 +78,16 @@ const EXTRAS = 'كومبارس مشاهد السوق';
 // Its roles seat one talent each and accept is refused on a full role, so flow 11 takes the first
 // with a free seat (a second try, or a second run on the same backend, takes the next).
 const SERIES = '[E2E] مسلسل رمضان مغامرات';
+// The second demo producer: unverified, nothing filed, an independent producer (flows 25, 26).
+const SECOND_PRODUCER = 'newproducer@demo.on-set.app';
+// The seed's back-office account, which approves projects (flows 17, 19, 23, 24).
+const ADMIN = 'admin@onset.dev';
+// Flow 18's film: rejected with this reason, with no shoot dates and no roles.
+const REJECTED_FILM = '[E2E] فيلم تجريبي مرفوض';
+const REJECTED_FILM_BRIEF = 'فيلم تجريبي تم رفضه لاختبار عرض سبب الرفض في واجهة المنتج.';
+const REJECTED_REASON = 'الوصف ينقصه تفاصيل عن جدول التصوير ونوع الإنتاج.';
+// The place flow 17 picks: typed in Latin, listed in the app's language (src/lib/location-labels.ts).
+const PLACE = { en: 'Zamalek', ar: 'الزمالك' };
 
 // ── Database (local, for counters, dates and lookups) ────────────────────────────────────────
 const sqlText = (value) => `'${String(value).replace(/'/g, "''")}'`;
@@ -236,6 +252,162 @@ function cairoDay(offsetDays = 0) {
 }
 const dayCell = ({ y, m, d }) => `.* ${d} ${MONTHS[m]} ${y}.*`;
 
+// ── Flow 17's days, on the page the calendar opens on (the flow never turns a page) ───────────
+// A month page starts on Saturday (the app's firstDay) and its last row shows the next month's
+// first days; a tap on one of those turns the page to that month (DateRangeField).
+const sameMonth = (a, b) => a.y === b.y && a.m === b.m;
+const nextMonthOf = ({ y, m }) => (m === 11 ? { y: y + 1, m: 0 } : { y, m: m + 1 });
+const addDays = ({ y, m, d }, n) => {
+  const day = new Date(Date.UTC(y, m, d + n));
+  return { y: day.getUTCFullYear(), m: day.getUTCMonth(), d: day.getUTCDate() };
+};
+function monthPage({ y, m }) {
+  const lead = (new Date(Date.UTC(y, m, 1)).getUTCDay() + 1) % 7;
+  const days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return { days, trailing: (7 - ((lead + days) % 7)) % 7 };
+}
+const onPage = (page, day) =>
+  sameMonth(page, day) || (sameMonth(nextMonthOf(page), day) && day.d <= monthPage(page).trailing);
+
+/**
+ * The shoot starts three days ahead, so the "3 days before shoot" deadline is offered, and ends the
+ * next day. When neither this month's page nor its last row holds that start (a month whose last
+ * day ends the week, in its last three days), the shoot is this month's last day and the deadline
+ * is picked on the calendar as today.
+ */
+function flow17Days() {
+  const today = cairoDay(0);
+  let start = cairoDay(3);
+  let customDeadline = false;
+  if (!onPage(today, start)) {
+    start = { ...today, d: monthPage(today).days };
+    customDeadline = true;
+  }
+  const next = addDays(start, 1);
+  return { today, start, end: onPage(start, next) ? next : start, customDeadline };
+}
+
+// ── The seed's admin, who approves projects ──────────────────────────────────────────────────
+/** A password hash as the backend writes it (ecc-backend src/common/crypto/password.ts). */
+function passwordHash(plain) {
+  const N = 2 ** 16;
+  const r = 8;
+  const p = 2;
+  const salt = randomBytes(16);
+  const key = scryptSync(plain, salt, 32, { N, r, p, maxmem: 128 * N * r * 2 });
+  return ['scrypt', N, r, p, salt.toString('base64url'), key.toString('base64url')].join('$');
+}
+
+/**
+ * The admin signs in with the run's password. A seed made without SEED_ADMIN_PASSWORD (as the
+ * workflow's is) leaves it with none, and then it gets the run's. One with another password is
+ * left as it is, and its sign-in below fails with what to do.
+ */
+function ensureAdminPassword() {
+  const rows = sql(`SELECT ("passwordHash" IS NULL)::text FROM "User"
+    WHERE email = ${sqlText(ADMIN)} AND role = 'ADMIN' AND "deletedAt" IS NULL`);
+  if (rows.length !== 1) fail(`the seed's admin ${ADMIN} is missing`);
+  if (rows[0][0] === 'true') {
+    sql(`UPDATE "User" SET "passwordHash" = ${sqlText(passwordHash(PASSWORD))}
+      WHERE email = ${sqlText(ADMIN)} AND role = 'ADMIN' AND "passwordHash" IS NULL`);
+    log("the seed's admin signs in with the run's password from now on");
+  }
+}
+
+let adminToken = null;
+async function adminSignIn() {
+  if (adminToken) return adminToken;
+  ensureAdminPassword();
+  const res = await fetch(`${API}/admin/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: ADMIN, password: PASSWORD }),
+  });
+  if (!res.ok) {
+    fail(`the seed's admin could not sign in (${res.status}): seed the backend with SEED_ADMIN_PASSWORD unset or set to E2E_PASSWORD`);
+  }
+  adminToken = (await res.json()).accessToken;
+  return adminToken;
+}
+
+// ── Projects made for one flow ───────────────────────────────────────────────────────────────
+/** Differs on every set-up, so a second try (or another run on the same backend) makes new titles. */
+const runTag = () => Date.now().toString(36).slice(-6);
+/** A Cairo day as the app sends it: that day's midnight, UTC (shootDayToIso). */
+const isoDay = ({ y, m, d }) =>
+  `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}T00:00:00.000Z`;
+
+/**
+ * One of `owner`'s projects: shooting in two months, applications closing ten days before, with
+ * these roles (open to anyone the flows pick). `live`: submitted, then approved by the seed's
+ * admin. The "[E2E]" tag keeps its dates ahead (keepDatesAhead). Returns { id, title, roles }.
+ */
+async function makeProject(owner, title, roleTitles, { live = false } = {}) {
+  const token = await signIn(owner);
+  const project = await call('POST', '/projects', token, {
+    title,
+    typeKey: 'FILM',
+    description: 'E2E demo project made by the test set-up.',
+    city: 'Giza',
+    governorate: 'Giza',
+    shootStart: isoDay(cairoDay(60)),
+    shootEnd: isoDay(cairoDay(62)),
+    applyDeadline: isoDay(cairoDay(50)),
+  });
+  const roles = [];
+  for (const roleTitle of roleTitles) {
+    const role = await call('POST', `/projects/${project.id}/roles`, token, {
+      title: roleTitle,
+      headcount: 3,
+      gender: 'FEMALE',
+      category: 'ACTOR',
+      payStatus: 'UNPAID',
+      description: 'E2E demo role made by the test set-up.',
+    });
+    roles.push({ id: role.id, title: roleTitle });
+  }
+  if (live) {
+    await call('POST', `/projects/${project.id}/submit`, token, {});
+    await call('POST', `/admin/projects/${project.id}/approve`, await adminSignIn(), {});
+  }
+  log(`project made: ${title}${live ? ' (live)' : ''}`);
+  return { id: project.id, title, roles };
+}
+
+/** A project type the picker offers, as its chip reads in this language (the server holds the labels). */
+function projectTypeLabel(lang) {
+  const keys = ['COMMERCIAL', 'SHORT_FILM', 'FILM'];
+  const rows = sql(`SELECT key, "labelEn", "labelAr" FROM "ProjectTypeEntry"
+    WHERE key IN (${keys.map(sqlText).join(', ')}) AND "archivedAt" IS NULL`);
+  const labels = new Map(rows.map(([key, en, ar]) => [key, lang === 'ar' ? ar : en]));
+  const key = keys.find((k) => labels.has(k));
+  if (!key) fail('none of the seeded project types is offered');
+  return labels.get(key);
+}
+
+/** A seeded demo talent by email: { email, name }. */
+function demoTalent(email) {
+  const rows = sql(`SELECT tp."displayName" FROM "User" u JOIN "TalentProfile" tp ON tp."userId" = u.id
+    WHERE u.email = ${sqlText(email)}`);
+  if (rows.length !== 1) fail(`demo talent ${email} not found`);
+  return { email, name: rows[0][0] };
+}
+
+/**
+ * Flow 18's film back as the seed made it: rejected with its reason, no shoot dates, no roles (an
+ * earlier try fixed it and sent it to review). Its roles' rows go with them (cascade).
+ */
+function resetRejectedFilm() {
+  const film = `title = ${sqlText(REJECTED_FILM)} AND "deletedAt" IS NULL`;
+  if (sql(`SELECT id FROM "Project" WHERE ${film}`).length !== 1) fail(`"${REJECTED_FILM}" not found`);
+  sql(`DELETE FROM "Role" WHERE "projectId" IN (SELECT id FROM "Project" WHERE ${film})`);
+  sql(`UPDATE "Project" SET status = 'REJECTED', description = ${sqlText(REJECTED_FILM_BRIEF)},
+      "rejectionReason" = ${sqlText(REJECTED_REASON)}, "moderatedAt" = now(), "moderatedBy" = NULL,
+      "submittedAt" = NULL, "rolesFrozen" = false, "shootMode" = 'RANGE', "shootDays" = '{}',
+      "shootStart" = NULL, "shootEnd" = NULL, "applyDeadline" = NULL, "archivedAt" = NULL
+    WHERE ${film}`);
+}
+
 // ── Flows ────────────────────────────────────────────────────────────────────────────────────
 const named = (lang) => ({ TALENT_EMAIL: NAMED_TALENT[lang].email, TALENT_NAME: NAMED_TALENT[lang].name });
 
@@ -328,6 +500,166 @@ const FLOWS = {
     const text = lang === 'ar' ? 'مرحبا من فريق التصوير E2E' : 'Hello from the casting team E2E';
     await call('POST', `/threads/${thread}/messages`, await signIn(PRODUCER), { body: text });
     return { TALENT_EMAIL: talent.email, TALENT_NAME: pattern(talent.name), PRODUCER_MESSAGE: pattern(text) };
+  },
+
+  // ── 17-26: the producer's own work ──
+
+  // The verified producer makes a project in the app; the flow's own script then approves it as
+  // the seed's admin (scripts/approve-project.js), so the admin must be able to sign in. Days: see
+  // flow17Days. Typed values are Latin; the type and the place are named in the app's language.
+  '17-create-and-submit-project': async (lang) => {
+    ensureAdminPassword();
+    await signIn(PRODUCER);
+    const tag = runTag();
+    const { today, start, end, customDeadline } = flow17Days();
+    return {
+      PROJECT_TITLE: `E2E Rooftop ${tag}`,
+      ROLE_TITLE: `E2E Lead ${tag}`,
+      PROJECT_TYPE: pattern(projectTypeLabel(lang)),
+      PLACE_QUERY: PLACE.en,
+      PLACE_CITY: pattern(PLACE[lang]),
+      SHOOT_START: dayCell(start),
+      SHOOT_END: dayCell(end),
+      DEADLINE_TODAY: dayCell(today),
+      DEADLINE_CUSTOM: customDeadline ? 'yes' : 'no',
+      API_URL: API,
+      ADMIN_EMAIL: ADMIN,
+    };
+  },
+
+  // The seeded rejected film, back as the seed made it.
+  '18-rejected-project': async () => {
+    resetRejectedFilm();
+    await signIn(PRODUCER);
+    const { start, end, customDeadline, today } = flow17Days();
+    return {
+      FILM_TITLE: pattern(REJECTED_FILM),
+      REJECTED_REASON: pattern(REJECTED_REASON),
+      ROLE_TITLE: `E2E Crowd ${runTag()}`,
+      SHOOT_START: dayCell(start),
+      SHOOT_END: dayCell(end),
+      DEADLINE_TODAY: dayCell(today),
+      DEADLINE_CUSTOM: customDeadline ? 'yes' : 'no',
+    };
+  },
+
+  // New projects for this try alone: a live one to edit, close a role of and finish, a live one to
+  // archive, and a draft to delete. The seeded projects are left as they are.
+  '19-manage-project': async () => {
+    const tag = runTag();
+    const live = await makeProject(PRODUCER, `[E2E] Manage live ${tag}`, [`Lead ${tag}`, `Extras ${tag}`], {
+      live: true,
+    });
+    const archived = await makeProject(PRODUCER, `[E2E] Manage archive ${tag}`, [`Host ${tag}`], { live: true });
+    const draft = await makeProject(PRODUCER, `[E2E] Manage draft ${tag}`, []);
+    return {
+      LIVE_TITLE: pattern(live.title),
+      CLOSE_ROLE_TITLE: pattern(live.roles[0].title),
+      ARCHIVE_PROJECT: pattern(archived.title),
+      DRAFT_TITLE: pattern(draft.title),
+    };
+  },
+
+  // A seeded talent to find by name (pasted: Arabic can't be typed). The no-results step filters on
+  // Non-binary, which no seeded talent is: a talent stored so would make it find someone.
+  '21-search-talent': async () => {
+    const [nonBinary] = sql(`SELECT count(*) FROM "TalentProfile" WHERE gender = 'NON_BINARY'`);
+    if (nonBinary[0] !== '0') fail('a talent profile is Non-binary: flow 21 counts on none being so');
+    await signIn(PRODUCER);
+    const talent = demoTalent(TALENTS[0]);
+    return { TALENT_NAME: talent.name, TALENT_NAME_RE: pattern(talent.name) };
+  },
+
+  // The producer's saved list starts empty (anything an earlier try left is removed).
+  '22-saved-talent': async () => {
+    const token = await signIn(PRODUCER);
+    for (let page = 0; page < 20; page++) {
+      const { items } = await call('GET', '/producers/me/saved-talent?limit=50', token);
+      if (items.length === 0) break;
+      for (const item of items) await call('DELETE', `/talents/${item.id}/save`, token);
+    }
+    const talent = demoTalent(TALENTS[1]);
+    return { TALENT_NAME: talent.name, TALENT_NAME_RE: pattern(talent.name) };
+  },
+
+  // A live project of this try with two open roles, and a talent with a password who is on
+  // neither: the producer invites them to both in the app.
+  '23-invitations': async () => {
+    const tag = runTag();
+    const project = await makeProject(PRODUCER, `[E2E] Invite ${tag}`, [`Host ${tag}`, `Dancer ${tag}`], {
+      live: true,
+    });
+    const [talent] = freshTalents(project.roles[0].id, 1);
+    await signIn(talent.email);
+    return {
+      TALENT_EMAIL: talent.email,
+      TALENT_NAME: talent.name,
+      TALENT_NAME_RE: pattern(talent.name),
+      PROJECT_TITLE: pattern(project.title),
+      APPLY_ROLE: pattern(project.roles[0].title),
+      DECLINE_ROLE: pattern(project.roles[1].title),
+    };
+  },
+
+  // A live project of this try with two shortlisted talents on its role, and an older client link
+  // on it that has expired (made through the API, then its end moved into the past). The flow
+  // names the link it makes NEW_LINK.
+  '24-client-link': async () => {
+    const tag = runTag();
+    const project = await makeProject(PRODUCER, `[E2E] Client link ${tag}`, [`Extras ${tag}`], { live: true });
+    const role = project.roles[0];
+    const talents = freshTalents(role.id, 2);
+    const applications = [];
+    for (const talent of talents) {
+      const application = await apply(talent, role.id);
+      await shortlist(application);
+      applications.push(application);
+    }
+    const old = await call('POST', `/projects/${project.id}/client-links`, await signIn(PRODUCER), {
+      name: `E2E old link ${tag}`,
+      roleId: role.id,
+      applicationIds: [applications[0]],
+      includePhotos: true,
+      includeNotes: false,
+      requirePin: false,
+      expiresInDays: 1,
+    });
+    sql(`UPDATE "ClientLink" SET "expiresAt" = now() - interval '1 day' WHERE id = ${sqlText(old.id)}`);
+    // Both names are Latin letters, digits and spaces: typed as they are, and safe as patterns.
+    return {
+      PROJECT_TITLE: pattern(project.title),
+      NEW_LINK: `E2E pin link ${tag}`,
+      OLD_LINK: old.name,
+    };
+  },
+
+  // A draft of this try (one role) for the team, and the second producer with a password.
+  '25-project-team': async () => {
+    const tag = runTag();
+    const project = await makeProject(PRODUCER, `[E2E] Team ${tag}`, [`Lead ${tag}`]);
+    await signIn(SECOND_PRODUCER);
+    return {
+      PROJECT_TITLE: pattern(project.title),
+      SECOND_EMAIL: SECOND_PRODUCER,
+      SECOND_EMAIL_RE: pattern(SECOND_PRODUCER),
+    };
+  },
+
+  // The unverified producer with nothing filed (what an earlier try sent is removed) and a complete
+  // draft of this try, whose review step shows the go-live note. PHOTO names the system photo
+  // picker's cell for the demo image the flow adds to the library today ("Photo, Today, …" or
+  // "Photo, December 23, 2026, …"; the simulator keeps this machine's clock). The simulator's own
+  // sample photos are years old.
+  '26-unverified-producer': async () => {
+    sql(`DELETE FROM "Verification" WHERE "userId" = (SELECT id FROM "User" WHERE email = ${sqlText(SECOND_PRODUCER)})`);
+    const draft = await makeProject(SECOND_PRODUCER, `[E2E] Go live ${runTag()}`, ['Lead']);
+    const now = new Date();
+    const month = MONTHS[now.getMonth()];
+    return {
+      SECOND_EMAIL: SECOND_PRODUCER,
+      DRAFT_TITLE: pattern(draft.title),
+      PHOTO: `Photo, .*(Today|${month.slice(0, 3)}[a-z]* ${now.getDate()}, ${now.getFullYear()}).*`,
+    };
   },
 };
 

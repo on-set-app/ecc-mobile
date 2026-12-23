@@ -1,0 +1,25 @@
+# On a talent's profile, as a producer: Invite to project, pick the role ROLE (its project's roles
+# are grouped under the project's name, among the producer's other open roles) and send. Needs
+# ROLE and SHOT.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible: "${INVITE_TO_PROJECT}"
+    timeout: 20000
+- tapOn: "${INVITE_TO_PROJECT}"
+- extendedWaitUntil:
+    visible: "${INVITE_SHEET_TITLE}"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "${ROLE}.*"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "${ROLE}.*"
+- takeScreenshot: ${LANG}-23-${SHOT}
+- tapOn: "${SEND_INVITATION}"
+- extendedWaitUntil:
+    visible: "${INVITATION_SENT}"
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: "${INVITE_SHEET_TITLE}"
+    timeout: 15000

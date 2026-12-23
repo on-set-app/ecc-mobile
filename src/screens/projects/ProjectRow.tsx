@@ -74,6 +74,8 @@ export function ProjectRow({ project, onPress }: ProjectRowProps) {
         onPressOut={press.onPressOut}
         accessibilityRole="button"
         accessibilityLabel={[project.title, statusLabel, meta, shared].filter(Boolean).join(', ')}
+        // The e2e flows find a project's card by it ("Needs you" rows can name a project too).
+        testID="project-card"
       >
         {({ pressed }) => (
           <Surface

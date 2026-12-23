@@ -1,0 +1,77 @@
+# The seeded rejected film (scripts/setup.mjs puts it back as the seed made it: no dates, no roles)
+# shows the moderator's reason. The producer fixes it: Try again opens Edit project, where the
+# shoot dates and the deadline go in; saved, it is a draft again. Then a role, Review and Submit:
+# it is in review.
+appId: ${APP_ID}
+name: 18-rejected-project
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${PRODUCER_EMAIL}
+      TAB: ${TAB_PROJECTS}
+      SHOT: "18"
+- tapOn: "${SEG_DRAFTS}"
+- scrollUntilVisible:
+    element:
+      id: project-card
+      text: "${FILM_TITLE}, ${PROJECT_ACTION_NEEDED}, .*"
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: project-card
+    text: "${FILM_TITLE}, ${PROJECT_ACTION_NEEDED}, .*"
+- extendedWaitUntil:
+    visible: "${REJECTED_REASON}"
+    timeout: 20000
+- assertVisible: "${TRY_AGAIN}"
+- takeScreenshot: ${LANG}-18-rejected
+- tapOn: "${TRY_AGAIN}"
+- runFlow:
+    file: common/project-dates.yaml
+- takeScreenshot: ${LANG}-18-fixed
+- tapOn: "${SAVE_CHANGES}"
+# Saved: a draft again, with no role yet. Continue opens a new role.
+- extendedWaitUntil:
+    visible: "${CONTINUE_DRAFT}"
+    timeout: 20000
+- assertNotVisible: "${REJECTED_REASON}"
+- tapOn: "${CONTINUE_DRAFT}"
+- extendedWaitUntil:
+    visible: "${ROLE_NAME_PH}"
+    timeout: 20000
+- runFlow:
+    file: common/add-role.yaml
+    env:
+      ROLE: ${ROLE_TITLE}
+- tapOn: "${REVIEW_PROJECT}"
+- extendedWaitUntil:
+    visible: "${TICK_CASTING}"
+    timeout: 20000
+- assertNotVisible: "${MISSING_DATES}"
+- assertNotVisible: "${MISSING_DEADLINE}"
+- tapOn: "${TICK_CASTING}"
+- takeScreenshot: ${LANG}-18-review
+- tapOn: "${SUBMIT_PROJECT}"
+- extendedWaitUntil:
+    visible: "${SUBMITTED_TITLE}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-18-submitted
+- tapOn: "${OPEN_PROJECT}"
+- extendedWaitUntil:
+    visible: "${FILM_TITLE}"
+    timeout: 20000
+- tapOn: "${BACK}"
+# Projects keeps where it was scrolled to: back up to the segments first.
+- scrollUntilVisible:
+    element: "${SEG_DRAFTS}"
+    direction: UP
+    timeout: 15000
+- tapOn: "${SEG_DRAFTS}"
+- scrollUntilVisible:
+    element:
+      id: project-card
+      text: "${FILM_TITLE}, ${PROJECT_IN_REVIEW}, .*"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: ${LANG}-18-in-review

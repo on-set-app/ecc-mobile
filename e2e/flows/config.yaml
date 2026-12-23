@@ -17,3 +17,12 @@ executionOrder:
     - 10-call-time-and-notes
     - 11-after-the-shoot
     - 12-messages
+    - 17-create-and-submit-project
+    - 18-rejected-project
+    - 19-manage-project
+    - 21-search-talent
+    - 22-saved-talent
+    - 23-invitations
+    - 24-client-link
+    - 25-project-team
+    - 26-unverified-producer

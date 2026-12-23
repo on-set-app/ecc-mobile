@@ -1,0 +1,78 @@
+# The producer's saved list starts empty (scripts/setup.mjs). The producer finds TALENT_NAME by
+# name, opens the profile and saves them; they are on Saved talent. Removed from there, Undo puts
+# them back; removed again, the list says it is empty, and is still empty when opened again.
+appId: ${APP_ID}
+name: 22-saved-talent
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${PRODUCER_EMAIL}
+      TAB: ${TAB_PROJECTS}
+      SHOT: "22"
+- tapOn: "${TAB_TALENT}"
+- extendedWaitUntil:
+    visible: "${TALENT_SEARCH_PH}"
+    timeout: 20000
+- tapOn: "${TALENT_SEARCH_PH}"
+- setClipboard: ${TALENT_NAME}
+- pasteText
+- extendedWaitUntil:
+    visible: ".*${TALENT_NAME_RE}.*, .*"
+    timeout: 20000
+- hideKeyboard
+- tapOn: ".*${TALENT_NAME_RE}.*, .*"
+# The profile (the producer's view of a talent), and its Save button.
+- extendedWaitUntil:
+    visible: "${SAVE_TALENT}${TALENT_NAME_RE}.*"
+    timeout: 20000
+- tapOn: "${SAVE_TALENT}${TALENT_NAME_RE}.*"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${LANG}-22-saved
+- tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${SAVED_TALENT}"
+    timeout: 15000
+- tapOn: "${SAVED_TALENT}"
+- extendedWaitUntil:
+    visible: ".*${TALENT_NAME_RE}.*, .*"
+    timeout: 20000
+- takeScreenshot: ${LANG}-22-saved-list
+# Remove (hold the row), then Undo.
+- longPressOn: ".*${TALENT_NAME_RE}.*, .*"
+- tapOn: "${REMOVE_SAVED}"
+- extendedWaitUntil:
+    visible: "${REMOVED_SAVED}"
+    timeout: 10000
+- takeScreenshot: ${LANG}-22-removed
+- tapOn: "${UNDO}"
+- extendedWaitUntil:
+    visible: ".*${TALENT_NAME_RE}.*, .*"
+    timeout: 10000
+- takeScreenshot: ${LANG}-22-undone
+# Remove again and let it go: the list is empty.
+- longPressOn: ".*${TALENT_NAME_RE}.*, .*"
+- tapOn: "${REMOVE_SAVED}"
+- extendedWaitUntil:
+    visible: "${SAVED_EMPTY}"
+    timeout: 10000
+# The removal is sent 1.5 s after its toast (and Undo) has gone (src/lib/deferred-commit.ts): stay
+# on the list that long, so the list opened again below reads it after the removal.
+- extendedWaitUntil:
+    notVisible: "${REMOVED_SAVED}"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "${UNDO}"
+    timeout: 3000
+    optional: true
+- takeScreenshot: ${LANG}-22-empty
+- tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${SAVED_TALENT}"
+    timeout: 15000
+- tapOn: "${SAVED_TALENT}"
+- extendedWaitUntil:
+    visible: "${SAVED_EMPTY}"
+    timeout: 20000
+- assertNotVisible: ".*${TALENT_NAME_RE}.*, .*"

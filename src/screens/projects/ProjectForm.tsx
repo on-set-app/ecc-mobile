@@ -471,6 +471,8 @@ export function ProjectForm({ projectId }: ProjectFormProps) {
                 />
               ) : (
                 <DateRangeField
+                  // e2e: its spoken label is the heading's own words ("Shoot dates").
+                  testID="shoot-dates"
                   accessibilityLabel={t('projects.logistics.shootRangeLabel')}
                   start={form.schedule.shootStart}
                   end={form.schedule.shootEnd}

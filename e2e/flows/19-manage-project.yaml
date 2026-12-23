@@ -1,0 +1,142 @@
+# Three projects of this try alone (scripts/setup.mjs): two live, one draft. On the first live one
+# the producer moves the deadline in Edit project, closes a role and finishes the project; it moves
+# to Finished. The second is archived; it moves to Drafts as Archived. The draft is deleted.
+appId: ${APP_ID}
+name: 19-manage-project
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${PRODUCER_EMAIL}
+      TAB: ${TAB_PROJECTS}
+      SHOT: "19"
+# Edit the live project: a new deadline applies at once (no new review).
+- tapOn: "${SEG_LIVE}"
+- scrollUntilVisible:
+    element:
+      id: project-card
+      text: "${LIVE_TITLE}, ${PROJECT_LIVE}, .*"
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: project-card
+    text: "${LIVE_TITLE}, ${PROJECT_LIVE}, .*"
+- extendedWaitUntil:
+    visible: "${PROJECT_MENU}"
+    timeout: 20000
+- tapOn: "${PROJECT_MENU}"
+- tapOn: "${MENU_EDIT}"
+- scrollUntilVisible:
+    element: "${DEADLINE_WEEK}, .*"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "${DEADLINE_WEEK}, .*"
+- takeScreenshot: ${LANG}-19-edit-live
+- tapOn: "${SAVE_CHANGES}"
+- extendedWaitUntil:
+    visible: "${CHANGES_SAVED}"
+    timeout: 20000
+# Close one of its two roles.
+- scrollUntilVisible:
+    element: "${CLOSE_ROLE}: ${CLOSE_ROLE_TITLE}"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "${CLOSE_ROLE}: ${CLOSE_ROLE_TITLE}"
+- tapOn: "${CLOSE_ROLE_CONFIRM}"
+- extendedWaitUntil:
+    visible: "${ROLE_CLOSED}"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: "${CLOSE_ROLE}: ${CLOSE_ROLE_TITLE}"
+    timeout: 15000
+- takeScreenshot: ${LANG}-19-role-closed
+# Finish it: Projects opens on Finished, with the project there.
+- tapOn: "${PROJECT_MENU}"
+- tapOn: "${MENU_FINISH}"
+- extendedWaitUntil:
+    visible: "${FINISH_TITLE}"
+    timeout: 15000
+- tapOn: "${FINISH_CTA}"
+- extendedWaitUntil:
+    visible: "${PROJECT_FINISHED_DONE}"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "${SEG_FINISHED}"
+    direction: UP
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: project-card
+      text: "${LIVE_TITLE}, ${PROJECT_FINISHED}, .*"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: ${LANG}-19-finished
+# Archive the second live project: Projects opens on Drafts, where it is Archived. (Projects keeps
+# where it was scrolled to: back up to the segments before each search down the list.)
+- scrollUntilVisible:
+    element: "${SEG_LIVE}"
+    direction: UP
+    timeout: 15000
+- tapOn: "${SEG_LIVE}"
+- scrollUntilVisible:
+    element:
+      id: project-card
+      text: "${ARCHIVE_PROJECT}, ${PROJECT_LIVE}, .*"
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: project-card
+    text: "${ARCHIVE_PROJECT}, ${PROJECT_LIVE}, .*"
+- extendedWaitUntil:
+    visible: "${PROJECT_MENU}"
+    timeout: 20000
+- tapOn: "${PROJECT_MENU}"
+- tapOn: "${MENU_ARCHIVE}"
+- extendedWaitUntil:
+    visible: "${ARCHIVE_TITLE}"
+    timeout: 15000
+- tapOn: "${ARCHIVE_CTA}"
+- extendedWaitUntil:
+    visible: "${PROJECT_ARCHIVED_DONE}"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "${SEG_DRAFTS}"
+    direction: UP
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: project-card
+      text: "${ARCHIVE_PROJECT}, ${PROJECT_ARCHIVED}, .*"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: ${LANG}-19-archived
+# Delete the draft.
+- scrollUntilVisible:
+    element: "${SEG_DRAFTS}"
+    direction: UP
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: project-card
+      text: "${DRAFT_TITLE}, .*"
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: project-card
+    text: "${DRAFT_TITLE}, .*"
+- extendedWaitUntil:
+    visible: "${PROJECT_MENU}"
+    timeout: 20000
+- tapOn: "${PROJECT_MENU}"
+- tapOn: "${MENU_DELETE_DRAFT}"
+- extendedWaitUntil:
+    visible: "${DELETE_DRAFT_TITLE}"
+    timeout: 15000
+- tapOn: "${DELETE_DRAFT_CTA}"
+- extendedWaitUntil:
+    visible: "${DRAFT_DELETED}"
+    timeout: 20000
+- assertNotVisible:
+    id: project-card
+    text: "${DRAFT_TITLE}, .*"
+- takeScreenshot: ${LANG}-19-draft-deleted
