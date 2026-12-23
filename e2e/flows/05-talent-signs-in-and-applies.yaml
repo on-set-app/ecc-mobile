@@ -1,5 +1,6 @@
-# The talent signs in with the password from 04, finds the seeded extras role in the
-# "[E2E] Cairo 2040" film, ticks both boxes and applies.
+# A demo talent who has not applied yet (scripts/setup.mjs gives TALENT_EMAIL the run's password)
+# signs in, finds the seeded extras role in the "[E2E] Cairo 2040" film, ticks both boxes and
+# applies.
 appId: ${APP_ID}
 name: 05-talent-signs-in-and-applies
 ---

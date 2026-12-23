@@ -1,0 +1,67 @@
+# Two offers on the film's extras role were answered (scripts/setup.mjs): BOOKED_NAME accepted,
+# DECLINED_NAME declined. The producer finds the first under Booked and the second under
+# "Cancelled and declined", then cancels the booking with a reason; it moves there too.
+appId: ${APP_ID}
+name: 09-producer-sees-answers
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${PRODUCER_EMAIL}
+      TAB: ${TAB_PROJECTS}
+      SHOT: "09"
+- runFlow:
+    file: common/producer-film-board.yaml
+    env:
+      SHOT: "09"
+- extendedWaitUntil:
+    visible: ".*${BOOKED_NAME}.*"
+    timeout: 20000
+- takeScreenshot: ${LANG}-09-booked
+- tapOn: "${BOARD_MENU}"
+- tapOn: "${CLOSED_OFFERS}"
+- extendedWaitUntil:
+    visible: ".*${DECLINED_NAME}.*${STATUS_DECLINED}.*"
+    timeout: 20000
+- takeScreenshot: ${LANG}-09-cancelled-and-declined
+# Back to Booked, and into the accepted booking.
+- tapOn: "${BOARD_MENU}"
+- tapOn: "${BACK_TO_NEW}"
+- tapOn: "${SEG_BOOKED}"
+- extendedWaitUntil:
+    visible: ".*${BOOKED_NAME}.*"
+    timeout: 20000
+- tapOn: ".*${BOOKED_NAME}.*"
+- extendedWaitUntil:
+    visible: "${BOOKING_TITLE}"
+    timeout: 20000
+- assertVisible:
+    id: booking-status
+    text: "${STATUS_BOOKED}"
+# More options → Cancel booking → the reason sheet, whose verb is also "Cancel booking".
+- tapOn: "${MORE_OPTIONS}"
+- tapOn: "${CANCEL_BOOKING}"
+- extendedWaitUntil:
+    visible: "${CANCEL_SHEET_TITLE}"
+    timeout: 15000
+- tapOn: ".*${REASON_PH}.*"
+- inputText: E2E the shoot moved
+- takeScreenshot: ${LANG}-09-cancel-sheet
+- tapOn: "${CANCEL_BOOKING}"
+- extendedWaitUntil:
+    visible:
+      id: booking-status
+      text: "${STATUS_CANCELLED}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-09-cancelled
+- tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${BOARD_MENU}"
+    timeout: 15000
+- tapOn: "${BOARD_MENU}"
+- tapOn: "${CLOSED_OFFERS}"
+- extendedWaitUntil:
+    visible: ".*${BOOKED_NAME}.*${STATUS_CANCELLED}.*"
+    timeout: 20000
+- assertVisible: ".*${DECLINED_NAME}.*${STATUS_DECLINED}.*"
+- takeScreenshot: ${LANG}-09-closed-after

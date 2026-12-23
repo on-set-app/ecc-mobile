@@ -178,6 +178,10 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
         <TextInput
           ref={ref}
           {...rest}
+          // The field's name for VoiceOver and TalkBack (and UI tests): the caller's own, else the
+          // label shown above it, else the placeholder. Without it a field whose label is a
+          // separate text was announced as an unnamed "text field" once it held a value.
+          accessibilityLabel={rest.accessibilityLabel ?? label ?? rest.placeholder}
           // After the caller's props, from the one lock: neither editable
           // nor readOnly can reopen a locked field.
           {...fieldLockProps(locked)}

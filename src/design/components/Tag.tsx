@@ -34,6 +34,8 @@ export interface TagProps {
   alignSelf?: ViewStyle['alignSelf'];
   /** `outline`: a hairline rim, no fill, ink text (the tone is ignored). */
   variant?: 'fill' | 'outline';
+  /** On the label's text, so a test finds the element and reads its word in one. */
+  testID?: string;
 }
 
 interface TonePalette {
@@ -62,7 +64,7 @@ function usePalette(tone: TagTone): TonePalette {
 
 const MIN_HEIGHT: Record<TagSize, number> = { sm: 24, md: 28 };
 
-export function Tag({ label, tone = 'neutral', size = 'sm', alignSelf, variant = 'fill' }: TagProps) {
+export function Tag({ label, tone = 'neutral', size = 'sm', alignSelf, variant = 'fill', testID }: TagProps) {
   const theme = useTheme();
   const palette = usePalette(tone);
   const height = MIN_HEIGHT[size];
@@ -81,6 +83,7 @@ export function Tag({ label, tone = 'neutral', size = 'sm', alignSelf, variant =
       variant={outline ? 'subhead' : 'caption'}
       compact
       numberOfLines={1}
+      testID={testID}
       style={{ color: outline ? theme.text.primary : palette.ink }}
     >
       {label}

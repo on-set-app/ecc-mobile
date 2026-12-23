@@ -1,0 +1,68 @@
+name: E2E restart
+
+# Starts an "E2E regression" run again when GitHub gave up on it because no macOS runner ever
+# picked one of its jobs up ("The job was not acquired by Runner of type hosted even after
+# multiple attempts"), up to three times. Nothing ran in such a run, so trying again is safe.
+# A run with a job that reached a runner and failed (a real test failure), or that a newer run
+# or a person cancelled, is left alone. The TestFlight workflow's own call of e2e.yml is part
+# of that workflow's run and is never restarted from here.
+#
+# Linux, a few seconds. Takes effect from the default branch (workflow_run only reads it there).
+
+on:
+  workflow_run:
+    workflows: [E2E regression]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+jobs:
+  restart:
+    name: Restart a run no Mac picked up
+    if: github.event.workflow_run.conclusion == 'cancelled' || github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Look at the run's jobs, restart if none ever reached a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          if [ "$ATTEMPT" -gt 3 ]; then
+            echo "Attempt $ATTEMPT: restarted three times already. Leaving it."
+            exit 0
+          fi
+          jobs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" --jq '.jobs')
+          # The jobs that did not pass (skipped ones never ran and do not count).
+          bad=$(jq -c '[.[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != null)]' <<<"$jobs")
+          if [ "$(jq length <<<"$bad")" -eq 0 ]; then
+            echo "No job failed. Leaving it."
+            exit 0
+          fi
+          # A job that reached a runner and did not pass is a real result: never restarted.
+          ran=$(jq -r '[.[] | select((.runner_name // "") != "") | .name] | join(", ")' <<<"$bad")
+          if [ -n "$ran" ]; then
+            echo "These jobs ran on a runner and did not pass: $ran. Leaving it."
+            exit 0
+          fi
+          # At least one of them must carry GitHub's note that no runner took it (else a newer run
+          # or a person cancelled it while it waited).
+          acquired=false
+          for id in $(jq -r '.[].id' <<<"$bad"); do
+            if gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message' | grep -q 'not acquired by Runner'; then
+              acquired=true
+            fi
+          done
+          if [ "$acquired" != true ]; then
+            echo "Cancelled while waiting, not for want of a runner. Leaving it."
+            exit 0
+          fi
+          echo "No Mac picked up $(jq -r '[.[].name] | join(", ")' <<<"$bad") (attempt $ATTEMPT). Restarting those jobs."
+          gh api -X POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs"
+          echo "::notice::Restarted run $RUN_ID (attempt $((ATTEMPT + 1)) of at most 4): no macOS runner had picked it up."

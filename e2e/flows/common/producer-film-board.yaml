@@ -1,0 +1,27 @@
+# The signed-in producer, on Projects, opens the "[E2E] Cairo 2040" film's board of offers and
+# bookings, all roles. Needs SHOT.
+#   * The film's name is on its project card and can be on "Needs you" rows; a row may open the
+#     board straight away, the card opens the project page, whose Bookings row (under Manage
+#     project, below the fold) opens the board.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible: ".*فيلم القاهرة ٢٠٤٠.*"
+    timeout: 20000
+- tapOn: ".*فيلم القاهرة ٢٠٤٠.*"
+- extendedWaitUntil:
+    visible: "(${PROJECT_MENU}|${BOARD_MENU})"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "${PROJECT_MENU}"
+    commands:
+      - scrollUntilVisible:
+          element: "${PROJECT_BOOKINGS}, .*"
+          direction: DOWN
+          timeout: 20000
+      - tapOn: "${PROJECT_BOOKINGS}, .*"
+- extendedWaitUntil:
+    visible: "${BOARD_MENU}"
+    timeout: 20000
+- tapOn: "${SEG_BOOKED}"

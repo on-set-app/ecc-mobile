@@ -180,6 +180,7 @@ export function TalentBookingBody({
             label={offer ? t('bookings.talentPending') : t(STATUS_WORD[booking.status])}
             tone={offer ? 'accent' : bookingStatusTone(booking.status)}
             alignSelf="flex-start"
+            testID="booking-status"
           />
           {heading ? (
             <Text variant="title2" accessibilityRole="header" uiDirection>

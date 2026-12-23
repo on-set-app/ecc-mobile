@@ -1,0 +1,97 @@
+# An accepted booking (scripts/setup.mjs). The producer shares a call time and notes: a time that
+# has passed (today, 12:00 AM) is refused in the sheet and nothing is saved; a later one saves.
+# Then the talent sees both on the booking.
+appId: ${APP_ID}
+name: 10-call-time-and-notes
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${PRODUCER_EMAIL}
+      TAB: ${TAB_PROJECTS}
+      SHOT: "10"
+- runFlow:
+    file: common/producer-film-board.yaml
+    env:
+      SHOT: "10"
+- extendedWaitUntil:
+    visible: ".*${TALENT_NAME}.*"
+    timeout: 20000
+- tapOn: ".*${TALENT_NAME}.*"
+- extendedWaitUntil:
+    visible: "${BOOKING_TITLE}"
+    timeout: 20000
+# The row shows once the project's permissions are read; it is below the facts.
+- scrollUntilVisible:
+    element: ".*${SHARE_PLAN}.*"
+    direction: DOWN
+    timeout: 20000
+- tapOn: ".*${SHARE_PLAN}.*"
+- extendedWaitUntil:
+    visible: "${PLAN_SHEET_TITLE}"
+    timeout: 15000
+# Today at 12:00 AM: already past.
+- tapOn:
+    id: shoot-plan-day
+- tapOn: "${PLAN_TODAY}"
+- tapOn: "${DONE}"
+- tapOn:
+    id: shoot-plan-time
+- tapOn: "${TIME_AM}"
+- tapOn: "12"
+- tapOn: ":00"
+- tapOn: "${DONE}"
+- extendedWaitUntil:
+    visible: "${PLAN_PAST}"
+    timeout: 10000
+- tapOn: "${PLAN_SAVE}"
+- assertVisible: "${PLAN_PAST}"
+- assertVisible: "${PLAN_SHEET_TITLE}"
+- takeScreenshot: ${LANG}-10-past-time-refused
+# A later day and time, and notes.
+- tapOn:
+    id: shoot-plan-day
+- tapOn: "${PLAN_DAY}"
+- tapOn: "${DONE}"
+- tapOn:
+    id: shoot-plan-time
+- tapOn: "${TIME_PM}"
+- tapOn: "${PLAN_HOUR}"
+- tapOn: ":45"
+- tapOn: "${DONE}"
+- tapOn:
+    id: shoot-plan-notes
+- inputText: E2E bring two white shirts
+- takeScreenshot: ${LANG}-10-plan
+- tapOn: "${PLAN_SAVE}"
+- extendedWaitUntil:
+    notVisible: "${PLAN_SHEET_TITLE}"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "${CALL_TIME}, .*${PLAN_HOUR}:45.*"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: ".*${EDIT_PLAN}.*"
+- takeScreenshot: ${LANG}-10-plan-saved
+# The talent: Today's "Up next" row is the booked shoot.
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "10-talent"
+- scrollUntilVisible:
+    element: "${UPNEXT_SHOOT}.*كومبارس مشاهد السوق.*"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "${UPNEXT_SHOOT}.*كومبارس مشاهد السوق.*"
+- extendedWaitUntil:
+    visible: "${SHOOT_TITLE}"
+    timeout: 20000
+- assertVisible: "${CALL_TIME}, .*${PLAN_HOUR}:45.*"
+- scrollUntilVisible:
+    element: ".*E2E bring two white shirts.*"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: "${PREPARATION}"
+- takeScreenshot: ${LANG}-10-talent-sees-plan
