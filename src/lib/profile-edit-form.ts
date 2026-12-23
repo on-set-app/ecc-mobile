@@ -22,11 +22,7 @@ import { normalizeSocialInput, socialUrlToHandle } from './social-links';
 // Now:
 //   - Save sends only the fields the talent changed here (changedFields
 //     against the baseline: the profile as last read).
-//   - A cleared bio goes as null, which erases it.
-//   - A cleared height or weight goes as null only once the server takes
-//     null there (SERVER_CLEARS_BODY_STATS). Until then the field says it
-//     cannot be removed yet (blockedClears) and Save waits, so the screen
-//     never claims a save the server did not make.
+//   - A cleared bio, height or weight goes as null, which erases it.
 //   - Coming back to the screen re-reads the profile; every field the talent
 //     has not touched takes the fresh value (refreshUntouched).
 // =============================================================================
@@ -68,23 +64,6 @@ export const PROFILE_EDIT_SAVED_FIELDS = [
 ] as const satisfies readonly (keyof ProfileEditForm)[];
 
 export type ProfileEditSavedField = (typeof PROFILE_EDIT_SAVED_FIELDS)[number];
-
-/**
- * BACKEND DEPENDENCY. Whether PATCH /v1/talents/me takes `heightCm: null` and
- * `weightKg: null` to clear them. On origin/main today both are
- * `z.number().int()...optional()`: null is refused (400), and absent keeps
- * the stored value. `bio` is already `.nullish()` and clears with null.
- *
- * When the backend accepts null for both, set this to true AND make the two
- * fields `.nullish()` in src/shared/dto/talent.ts (TalentProfileFields), the
- * mirror of the backend schema. Edit profile then sends null for a cleared
- * height or weight, and the "cannot be removed yet" message goes away.
- */
-export const SERVER_CLEARS_BODY_STATS = false;
-
-/** The body stats Edit profile cannot clear while the server refuses null. */
-export const BODY_STAT_FIELDS = ['heightCm', 'weightKg'] as const;
-export type BodyStatField = (typeof BODY_STAT_FIELDS)[number];
 
 export function emptyProfileSocialRaw(): ProfileSocialRaw {
   return Object.fromEntries(SocialPlatformValues.map((p) => [p, ''])) as ProfileSocialRaw;
@@ -172,39 +151,22 @@ export function changedFields(baseline: ProfileEditForm, form: ProfileEditForm):
   return PROFILE_EDIT_SAVED_FIELDS.filter((field) => !sameField(field, baseline, form));
 }
 
-/**
- * Body stats the talent emptied that the server cannot clear yet: each gets
- * its own message under the field, and Save waits.
- */
-export function blockedClears(
-  baseline: ProfileEditForm,
-  form: ProfileEditForm,
-  clearsBodyStats: boolean = SERVER_CLEARS_BODY_STATS,
-): BodyStatField[] {
-  if (clearsBodyStats) return [];
-  return BODY_STAT_FIELDS.filter((field) => form[field].trim() === '' && baseline[field].trim() !== '');
-}
-
 export interface ProfileEditPatchContext {
   readonly skillIndex: ReadonlyMap<string, SkillIndexEntry>;
   readonly skillLevels: SkillLevelLadders;
   /** The server knows the B3a lists: the identity goes with the gender key. */
   readonly newValueLists: boolean;
-  /** Defaults to SERVER_CLEARS_BODY_STATS. */
-  readonly clearsBodyStats?: boolean;
 }
 
 /**
  * The PATCH body (before the schema check): only the changed fields. A
- * cleared bio is null; a cleared height or weight is null where the server
- * takes it, and left out otherwise (blockedClears keeps Save from running).
+ * cleared bio, height or weight is null.
  */
 export function profileEditPatch(
   baseline: ProfileEditForm,
   form: ProfileEditForm,
   context: ProfileEditPatchContext,
 ): Record<string, unknown> {
-  const clearsBodyStats = context.clearsBodyStats ?? SERVER_CLEARS_BODY_STATS;
   const out: Record<string, unknown> = {};
   for (const field of changedFields(baseline, form)) {
     switch (field) {
@@ -219,7 +181,7 @@ export function profileEditPatch(
       case 'heightCm':
       case 'weightKg': {
         if (form[field].trim() === '') {
-          if (clearsBodyStats) out[field] = null;
+          out[field] = null;
           break;
         }
         // A typed value that is not a number goes as typed: the schema
