@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 
-import { OverlayChip, RoundButton } from "@/src/design/components";
+import { OverlayChip, OverlayPill, RoundButton } from "@/src/design/components";
 import { ChevronGlyph, PersonGlyph } from "@/src/design/icons/glyphs";
 import { useTheme } from "@/src/design/theme";
 import { color, motion, radius, space } from "@/src/design/tokens";
@@ -25,6 +25,7 @@ import {
   type HeroPhoto,
 } from "@/src/lib/profile-view-model";
 
+import { formatDuration, PlayGlyph } from "./MediaBadges";
 import { shotLabel } from "./profile-words";
 
 // =============================================================================
@@ -57,6 +58,7 @@ const ACTIVE_DOT_WIDTH = 20;
 const ARROW_LINE = '45%';
 const PERSON_GLYPH_SIZE = 72;
 const ARROW_GLYPH_SIZE = 18;
+const SHOWREEL_GLYPH_SIZE = 22;
 
 interface Props {
   readonly photos: readonly HeroPhoto[];
@@ -67,6 +69,8 @@ interface Props {
   readonly openHint?: string;
   /** A fixed height instead of the profile's proportion (Manage media: 282). */
   readonly height?: number;
+  /** The applicant page: "Showreel 0:48" at the bottom-start corner, playing the reel. */
+  readonly showreel?: { readonly durationMs: number | null; readonly onPlay: () => void };
 }
 
 export function ProfileHeroPager({
@@ -75,6 +79,7 @@ export function ProfileHeroPager({
   onOpen,
   openHint,
   height,
+  showreel,
 }: Props) {
   const { t, i18n } = useTranslation();
   const lang = toLocaleChoice(i18n.language);
@@ -268,46 +273,68 @@ export function ProfileHeroPager({
         </>
       ) : null}
 
-      {count > 1 && count <= MAX_DOTS ? (
+      {/* The bottom row: the Showreel pill at the start (the applicant
+          page), the page dots centred, or at the end beside the pill. One
+          row, so the reading direction places both. */}
+      {showreel || (count > 1 && count <= MAX_DOTS) ? (
         <View
-          pointerEvents="none"
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
+          pointerEvents="box-none"
           style={{
             position: "absolute",
-            bottom: space[3],
+            // The dots alone keep the profile's place; the pill's 48 hit box sits lower.
+            bottom: showreel ? space[2] : space[3],
             start: 0,
             end: 0,
+            paddingHorizontal: OVERLAY_INSET - space[1],
+            flexDirection: "row",
             alignItems: "center",
+            justifyContent: showreel ? "space-between" : "center",
           }}
         >
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: space[2],
-              paddingVertical: space[2],
-              paddingHorizontal: space[3],
-              borderRadius: radius.pill,
-              backgroundColor: color.scrim.overlay,
-            }}
-          >
-            {photos.map((p, i) => (
-              <View
-                key={p.id}
-                style={{
-                  width: i === index ? ACTIVE_DOT_WIDTH : DOT_SIZE,
-                  height: DOT_SIZE,
-                  borderRadius: DOT_SIZE / 2,
-                  backgroundColor:
-                    i === index ? color.onMedia.primary : color.onMedia.faint,
-                }}
-              />
-            ))}
-          </View>
+          {showreel ? (
+            <OverlayPill
+              label={
+                showreel.durationMs !== null
+                  ? t("profile.showreel.pill", { duration: formatDuration(showreel.durationMs) })
+                  : t("profile.showreel.label")
+              }
+              accessibilityHint={t("profile.showreel.playHint")}
+              icon={() => <PlayGlyph size={SHOWREEL_GLYPH_SIZE} />}
+              onPress={showreel.onPlay}
+            />
+          ) : null}
+          {count > 1 && count <= MAX_DOTS ? (
+            <View
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: space[2],
+                paddingVertical: space[2],
+                paddingHorizontal: space[3],
+                marginEnd: showreel ? space[1] : 0,
+                borderRadius: radius.pill,
+                backgroundColor: color.scrim.overlay,
+              }}
+            >
+              {photos.map((p, i) => (
+                <View
+                  key={p.id}
+                  style={{
+                    width: i === index ? ACTIVE_DOT_WIDTH : DOT_SIZE,
+                    height: DOT_SIZE,
+                    borderRadius: DOT_SIZE / 2,
+                    backgroundColor:
+                      i === index ? color.onMedia.primary : color.onMedia.faint,
+                  }}
+                />
+              ))}
+            </View>
+          ) : null}
         </View>
       ) : null}
-
     </View>
   );
 }

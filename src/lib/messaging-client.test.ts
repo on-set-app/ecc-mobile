@@ -1,5 +1,6 @@
 // The requests the client makes are what is under test; ./api reaches for
 // expo-constants at import time (jest hoists the mock above the imports).
+import { MessageView, SendMessageInput } from '../shared/dto/messaging';
 import { apiRequest } from './api';
 import {
   listThreads,
@@ -101,5 +102,31 @@ describe('sendThreadMessage', () => {
       method: 'POST',
       body: { body: 'Hello' },
     });
+  });
+
+  it('sends the clientMessageId with the message, and is still a valid body', async () => {
+    const id = '1b4e28ba-2fa1-41d2-883f-0016d3cca427';
+    await sendThreadMessage('t1', { body: 'Yes', replyToMessageId: 'm9', clientMessageId: id });
+    const body = { body: 'Yes', replyToMessageId: 'm9', clientMessageId: id };
+    expect(mockApiRequest).toHaveBeenCalledWith('/threads/t1/messages', { method: 'POST', body });
+    expect(SendMessageInput.safeParse(body).success).toBe(true);
+  });
+
+  it('matches the server\'s rule for the id: 8–64 of letters, digits, - and _', () => {
+    const ok = (clientMessageId: string) => SendMessageInput.safeParse({ body: 'x', clientMessageId }).success;
+    expect(ok('abcd_123')).toBe(true);
+    expect(ok('a'.repeat(64))).toBe(true);
+    expect(ok('short')).toBe(false);
+    expect(ok('a'.repeat(65))).toBe(false);
+    expect(ok('has space1')).toBe(false);
+  });
+
+  it('reads clientMessageId on a message, and a message from an older server without it', () => {
+    const base = {
+      id: 'm1', threadId: 't1', kind: 'USER', body: 'Hi', fromId: 'u1', fromDisplayName: null, flagged: false,
+      systemEventType: null, bookingId: null, createdAt: '2026-12-23T10:00:00.000Z',
+    };
+    expect(MessageView.parse({ ...base, clientMessageId: 'abcd_123' }).clientMessageId).toBe('abcd_123');
+    expect(MessageView.parse(base).clientMessageId).toBeUndefined();
   });
 });

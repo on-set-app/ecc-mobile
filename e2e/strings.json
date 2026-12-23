@@ -51,6 +51,8 @@
   "PROJECT_APPLICANTS": "projects.detail.applicants",
   "PROJECT_MENU": "projects.menu.a11y",
   "BOARD_MENU": "projects.board.moreA11y",
+  "BOARD_SHORTLIST": "projects.board.segments.shortlist",
+  "MOVED_TO_SHORTLIST": "applications.decision.movedShortlist",
   "// 07-12": "Flows 07 to 12: offers, bookings, the shoot plan, after the shoot, messages.",
   "BACK": "common.back",
   "DONE": "common.done",

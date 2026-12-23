@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { Chip, RoundButton, SearchField, Stack, Text } from '@/src/design/components';
 import { CheckGlyph } from '@/src/design/icons/glyphs';
 import { space } from '@/src/design/tokens';
+import { PROFILE_SKILLS_LANGUAGES_ROUTE, PROFILE_SKILLS_PICKER_LINK } from '@/src/lib/profile-edit-routes';
 import { safeBack } from '@/src/lib/safe-back';
 import { normalizeSkillPicks } from '@/src/lib/skill-picks';
 import { SettingsPage } from '@/src/screens/settings/SettingsPage';
@@ -16,7 +17,7 @@ import { skillsDraft, useSkillsDraft } from '@/src/store/skills-draft';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 
 // =============================================================================
-// SkillsPage — the talent's skills, a page pushed from Edit profile.
+// SkillsPage — the talent's skills, a page pushed from Skills & languages.
 // -----------------------------------------------------------------------------
 // Top to bottom, all in the page's one scroll (no box scrolling inside it):
 //   1. the shared search field, in the page flow;
@@ -25,11 +26,12 @@ import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 //   3. the skill groups (SkillsAccordion), or the matches while searching.
 // The keyboard is the shared one (SettingsPage's KeyboardScrollView).
 //
-// The picks are Edit profile's draft (src/lib/skills-draft.ts): this page
-// writes nothing to the server. The Save on Edit profile sends them with the
-// rest of the form and keeps the cap (40) and the level checks it has today;
-// the 41st tick is refused here with the same warning as before. Opened with
-// no Edit profile under it (a stale link), it goes to Edit profile.
+// The picks are the draft of Skills & languages (src/lib/skills-draft.ts):
+// this page writes nothing to the server. The Save on Skills & languages
+// sends them with the languages and dialects and keeps the cap (40) and the
+// level checks; the 41st tick is refused here with the same warning as
+// before. Opened with no Skills & languages under it (a stale link), it
+// opens Skills & languages, which opens this page over it.
 // =============================================================================
 
 export function SkillsPage() {
@@ -45,9 +47,9 @@ export function SkillsPage() {
     [draft, index, levels],
   );
 
-  if (draft === null) return <Redirect href={'/profile-edit' as never} />;
+  if (draft === null) return <Redirect href={PROFILE_SKILLS_PICKER_LINK as never} />;
 
-  const onBack = () => safeBack(router, '/profile-edit');
+  const onBack = () => safeBack(router, PROFILE_SKILLS_LANGUAGES_ROUTE);
 
   return (
     <SettingsPage
