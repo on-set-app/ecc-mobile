@@ -14,6 +14,11 @@
 # A flow that stops the backend (flows/scripts/backend-switch.js: 39, a lost connection) gets
 # scripts/backend-switch.mjs for each try: started before its set-up, stopped after Maestro, then
 # the backend is made healthy again (started again if the try left it down), pass or fail.
+#
+# A flow marked "# e2e: large-text" on a line of its own (40 and 41, the tours) runs a second
+# time at the largest accessibility text size, with its own tries and summary row. The size is
+# set just before Maestro and put back to the default straight after, pass or fail, and again
+# when this script exits however it ends.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 flows="$here/../flows"
@@ -38,6 +43,13 @@ warm_driver() {
   done
   return 1
 }
+
+# The simulator's text size (Settings > Accessibility > Larger Text): $1 a content size such as
+# large (the default) or accessibility-extra-large.
+text_size() {
+  xcrun simctl ui "$UDID" content_size "$1" >/dev/null 2>&1 || echo "::warning::Could not set the text size to $1"
+}
+trap 'text_size large' EXIT
 
 # The backend switch for one try (scripts/backend-switch.mjs). $1 its log file.
 switch_port="${E2E_SWITCH_PORT:-3999}"
@@ -68,13 +80,19 @@ stop_switch() {
   fi
 }
 
-# One try of one flow: set-up, then Maestro. $1 flow, $2 language, $3 try number.
+# One try of one flow: set-up, then Maestro. $1 flow, $2 language, $3 try number, $4 text size
+# (default, or large for the largest accessibility size).
 run_flow() {
-  local flow="$1" lang="$2" try="$3" dir="$OUT/$2" tag="$1"
+  local flow="$1" lang="$2" try="$3" size="${4:-default}" dir="$OUT/$2" tag="$1" screens="$OUT/$2/screens"
   # RUN names what a flow creates (02's sign-up email). A second try gets its own, or it
-  # would meet the account its first try already made ("already exists").
+  # would meet the account its first try already made ("already exists"); so does the run at
+  # the large text size.
   local run_id="${GITHUB_RUN_ID:-local}${lang}"
-  [ "$try" -gt 1 ] && tag="$flow-try$try" && run_id="${run_id}t$try"
+  if [ "$size" = large ]; then
+    tag="$flow-large" run_id="${run_id}L" screens="$dir/screens-large"
+    mkdir -p "$screens"
+  fi
+  [ "$try" -gt 1 ] && tag="$tag-try$try" && run_id="${run_id}t$try"
   # The set-up names its accounts and titles as NUL-separated `-e NAME=value` arguments.
   local prepared="$dir/setup-$tag.args" arg
   local prep=()
@@ -88,7 +106,8 @@ run_flow() {
     return 1
   fi
   while IFS= read -r -d '' arg; do [ -n "$arg" ] && prep+=("$arg"); done < <(cat "$prepared"; printf '\0')
-  (cd "$dir/screens" && maestro --device "$UDID" test "$flows/$flow.yaml" \
+  [ "$size" = large ] && text_size accessibility-extra-large
+  (cd "$screens" && maestro --device "$UDID" test "$flows/$flow.yaml" \
     -e APP_ID="$APP_ID" -e LANG="$lang" -e CODE="$E2E_CODE" -e RUN="$run_id" \
     -e PRODUCER_EMAIL=studio@demo.on-set.app -e PASSWORD_VALUE="$E2E_PASSWORD" \
     ${prep[@]+"${prep[@]}"} "${strings[@]}" \
@@ -100,9 +119,35 @@ run_flow() {
     maestro --device "$UDID" hierarchy 2>/dev/null </dev/null | python3 "$here/visible-text.py" || true
     python3 "$here/failed-steps.py" "$dir/maestro/$tag" "$dir/debug/$tag" || true
   fi
+  [ "$size" = large ] && text_size large
   # The backend is healthy again before anything else runs, whatever the try did.
   stop_switch "$flow" "$lang" "$switch_log" || result=1
   return $result
+}
+
+# One flow at one text size: a try, and a second clean one if it fails; then its summary row.
+# $1 flow, $2 language, $3 text size, $4 its name in the log and the summary.
+try_flow() {
+  local flow="$1" lang="$2" size="$3" name="$4" started=$SECONDS result took
+  echo "::group::$name ($lang)"
+  if run_flow "$flow" "$lang" 1 "$size"; then
+    result=passed
+  else
+    echo "::warning::$name failed in $lang on its first try; trying once more from a clean start"
+    if run_flow "$flow" "$lang" 2 "$size"; then
+      result="passed on the second try"
+      retried+=("$name")
+    else
+      result=failed
+      failed+=("$name")
+    fi
+  fi
+  took=$((SECONDS - started))
+  echo "::endgroup::"
+  echo "$name ($lang): $result in ${took}s"
+  [ "$result" = failed ] && echo "::error::$name failed in $lang (both tries)"
+  [ "$result" != passed ] && [ "$result" != failed ] && echo "::warning::$name passed in $lang only on its second try"
+  echo "| $name | $lang | $result | $((took / 60))m $((took % 60))s |" >> "$summary"
 }
 
 {
@@ -161,26 +206,10 @@ for lang in $E2E_LANGUAGES; do
   failed=(); retried=()
   for flow in $wanted; do
     [ -f "$flows/$flow.yaml" ] || { echo "::error::No flow named $flow"; failed+=("$flow"); continue; }
-    echo "::group::$flow ($lang)"
-    started=$SECONDS
-    if run_flow "$flow" "$lang" 1; then
-      result=passed
-    else
-      echo "::warning::$flow failed in $lang on its first try; trying once more from a clean start"
-      if run_flow "$flow" "$lang" 2; then
-        result="passed on the second try"
-        retried+=("$flow")
-      else
-        result=failed
-        failed+=("$flow")
-      fi
+    try_flow "$flow" "$lang" default "$flow"
+    if grep -q '^# e2e: large-text$' "$flows/$flow.yaml"; then
+      try_flow "$flow" "$lang" large "$flow (large text)"
     fi
-    took=$((SECONDS - started))
-    echo "::endgroup::"
-    echo "$flow ($lang): $result in ${took}s"
-    [ "$result" = failed ] && echo "::error::$flow failed in $lang (both tries)"
-    [ "$result" != passed ] && [ "$result" != failed ] && echo "::warning::$flow passed in $lang only on its second try"
-    echo "| $flow | $lang | $result | $((took / 60))m $((took % 60))s |" >> "$summary"
   done
 
   kill -INT "$video" 2>/dev/null; wait "$video" 2>/dev/null

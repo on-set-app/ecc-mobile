@@ -1,0 +1,169 @@
+# A new talent's photos and skills (scripts/setup.mjs: through the API, three Digitals, where the
+# group holds four, and one portfolio photo, the cover; all said to be taken two years ago).
+# Manage media: a photo is added from the photo library (the demo image the flow adds there) and
+# made the cover; the old photo is removed. A fourth Digital (its month asked first) fills the group:
+# its count reads 4 of 4 and its Add row goes. Skills: a search with no match says so; "swim" finds
+# Swimming, picked; saved with Skills & languages, Edit profile counts one skill.
+# Portfolio rows read "Photo, [Cover photo · ]Taken <month year>[ · N months old]".
+appId: ${APP_ID}
+name: 32-photos-and-skills
+---
+- addMedia:
+    - "../media/demo-document.png"
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "32"
+- tapOn: "${TAB_PROFILE}"
+- scrollUntilVisible:
+    element:
+      id: profile-edit-open
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: profile-edit-open
+- extendedWaitUntil:
+    visible: "${PAGE_MEDIA}, .*"
+    timeout: 20000
+- tapOn: "${PAGE_MEDIA}, .*"
+- extendedWaitUntil:
+    visible: "${MEDIA_TITLE}"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "${OLD_COVER_ROW}"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: ${LANG}-32-media
+
+# A photo from the library: the header's Add (the Portfolio's own Add row says the same).
+- scrollUntilVisible:
+    element: "${MEDIA_TITLE}"
+    direction: UP
+    timeout: 15000
+- tapOn:
+    text: "${ADD_MEDIA}"
+    index: 0
+- runFlow:
+    file: common/pick-photo.yaml
+- scrollUntilVisible:
+    element: "${NEW_ROW}"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: ${LANG}-32-added
+
+# The new one becomes the cover.
+- tapOn: "${NEW_ROW}"
+- extendedWaitUntil:
+    visible: "${SET_COVER}"
+    timeout: 10000
+- tapOn: "${SET_COVER}"
+- extendedWaitUntil:
+    visible: "${NEW_COVER_ROW}"
+    timeout: 20000
+- assertVisible: "${OLD_ROW}"
+- takeScreenshot: ${LANG}-32-new-cover
+
+# The old one removed, confirmed.
+- tapOn: "${OLD_ROW}"
+- extendedWaitUntil:
+    visible: "${REMOVE_MEDIA}"
+    timeout: 10000
+- tapOn: "${REMOVE_MEDIA}"
+- extendedWaitUntil:
+    visible: "${REMOVE_MEDIA_TITLE}"
+    timeout: 10000
+- tapOn:
+    text: "${REMOVE_MEDIA}"
+    below: "${REMOVE_MEDIA_TITLE}"
+- extendedWaitUntil:
+    notVisible: "${OLD_ROW}"
+    timeout: 20000
+- assertVisible: "${NEW_COVER_ROW}"
+- takeScreenshot: ${LANG}-32-removed
+
+# A fourth Digital fills the group. Its month is asked before it uploads.
+# The group's header counts what it holds; its Add row is its last row.
+- scrollUntilVisible:
+    element: "${DIGITALS_3}"
+    direction: UP
+    timeout: 20000
+- scrollUntilVisible:
+    element: "${ADD_DIGITAL}"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "${ADD_DIGITAL}"
+- runFlow:
+    file: common/pick-photo.yaml
+- extendedWaitUntil:
+    visible: "${MONTH_QUESTION}"
+    timeout: 20000
+- tapOn: "January"
+- takeScreenshot: ${LANG}-32-month
+# The sheet's Done sits above its question (the page's own Done is at the page's end).
+- tapOn:
+    text: "${DONE}"
+    above: "${MONTH_QUESTION}"
+- extendedWaitUntil:
+    notVisible: "${MONTH_QUESTION}"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "${DIGITALS_FULL}"
+    timeout: 30000
+- assertNotVisible: "${ADD_DIGITAL}"
+- takeScreenshot: ${LANG}-32-digitals-full
+
+# Skills: no match, then Swimming.
+- tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${PAGE_SKILLS}, .*"
+    timeout: 20000
+- tapOn: "${PAGE_SKILLS}, .*"
+- extendedWaitUntil:
+    visible: "${SKILLS_ROW}, .*"
+    timeout: 20000
+- tapOn: "${SKILLS_ROW}, .*"
+- extendedWaitUntil:
+    visible: "${SKILLS_SEARCH_PH}"
+    timeout: 20000
+- assertVisible: "${SKILLS_NONE}"
+- tapOn: "${SKILLS_SEARCH_PH}"
+- inputText: zzqx
+- extendedWaitUntil:
+    visible: "${SKILLS_NO_MATCH}"
+    timeout: 10000
+- takeScreenshot: ${LANG}-32-no-skill
+- tapOn: "${SKILLS_SEARCH_CLEAR}"
+- tapOn: "${SKILLS_SEARCH_PH}"
+- inputText: swim
+- extendedWaitUntil:
+    visible: "${SKILL_HIT}"
+    timeout: 10000
+- tapOn: "${SKILL_HIT}"
+- takeScreenshot: ${LANG}-32-skill-search
+- tapOn: "${SKILLS_SEARCH_CLEAR}"
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "${REMOVE_SKILL}"
+    timeout: 10000
+- assertVisible: "${YOUR_SKILLS}"
+- assertVisible: "${SKILLS_ONE_PICKED}"
+- takeScreenshot: ${LANG}-32-skill-picked
+# The picks go with Skills & languages' Save.
+- tapOn: "${DONE}"
+- extendedWaitUntil:
+    visible: "${SKILLS_ROW_ONE}"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "${PROFILE_SAVE}"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "${PROFILE_SAVE}"
+- extendedWaitUntil:
+    visible: "${PROFILE_SAVED}"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "${PAGE_SKILLS}, ${ONE_SKILL}.*"
+    timeout: 20000
+- takeScreenshot: ${LANG}-32-skills-saved

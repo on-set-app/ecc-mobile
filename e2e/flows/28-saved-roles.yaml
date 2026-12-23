@@ -1,0 +1,95 @@
+# A new talent saves a role and empties Saved roles again (scripts/setup.mjs: on a project of this
+# try, "Open TAG" is open and not saved; "Closed TAG" was saved, then closed by the producer). The
+# search finds the open role only; its page saves it. Saved roles lists it, then "Closed" and the
+# closed role under it. A removal waits a few seconds with Undo: undone, the role is back; left,
+# it goes. Remove all takes the closed ones; the list is empty, and still is when opened again.
+appId: ${APP_ID}
+name: 28-saved-roles
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "28"
+- tapOn: "${TAB_ROLES}"
+- extendedWaitUntil:
+    visible: "${SEARCH_PH}"
+    timeout: 20000
+- tapOn: "${SEARCH_PH}"
+- inputText: ${TAG}
+- pressKey: Enter
+- scrollUntilVisible:
+    element: "${OPEN_TILE}"
+    direction: DOWN
+    timeout: 30000
+# A closed role is not offered.
+- assertNotVisible: "${CLOSED_TILE}"
+- takeScreenshot: ${LANG}-28-search
+- tapOn: "${OPEN_TILE}"
+- extendedWaitUntil:
+    visible: "${SAVE_ROLE}"
+    timeout: 20000
+- tapOn: "${SAVE_ROLE}"
+- extendedWaitUntil:
+    visible: "${UNSAVE_ROLE}"
+    timeout: 15000
+- takeScreenshot: ${LANG}-28-saved
+- tapOn: "${BACK}"
+# The header's Saved roles counts both.
+- extendedWaitUntil:
+    visible: "${ROLES_SAVED_BUTTON}, 2"
+    timeout: 20000
+- tapOn: "${ROLES_SAVED_BUTTON}, 2"
+- extendedWaitUntil:
+    visible: "${OPEN_TILE}"
+    timeout: 20000
+- assertVisible: "${SAVED_CLOSED_HEADER}"
+- assertVisible: "${CLOSED_TILE}, ${ROLE_TILE_CLOSED}"
+- takeScreenshot: ${LANG}-28-saved-roles
+# Remove the open one (its bookmark is the one above "Closed"), then Undo.
+- tapOn:
+    text: "${UNSAVE_ROLE}"
+    above: "${SAVED_CLOSED_HEADER}"
+- extendedWaitUntil:
+    visible: "${SAVED_REMOVED_ONE}"
+    timeout: 10000
+- assertNotVisible: "${OPEN_TILE}"
+- takeScreenshot: ${LANG}-28-removed
+- tapOn: "${SAVED_UNDO}"
+- extendedWaitUntil:
+    visible: "${OPEN_TILE}"
+    timeout: 10000
+- assertNotVisible: "${SAVED_REMOVED_ONE}"
+# Again, and left: the line goes once the removal is sent, and so does the role.
+- tapOn:
+    text: "${UNSAVE_ROLE}"
+    above: "${SAVED_CLOSED_HEADER}"
+- extendedWaitUntil:
+    visible: "${SAVED_UNDO}"
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible: "${SAVED_UNDO}"
+    timeout: 20000
+- assertNotVisible: "${OPEN_TILE}"
+- assertVisible: "${CLOSED_TILE}, ${ROLE_TILE_CLOSED}"
+# Remove all: the closed group.
+- tapOn: "${SAVED_REMOVE_CLOSED}"
+- extendedWaitUntil:
+    visible: "${SAVED_REMOVED_ONE}"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "${SAVED_ROLES_EMPTY}"
+    timeout: 20000
+- assertNotVisible: "${CLOSED_TILE}.*"
+- takeScreenshot: ${LANG}-28-empty
+# Gone on the server too: Roles no longer counts any, and Saved roles opens empty.
+- tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${ROLES_SAVED_BUTTON}"
+    timeout: 20000
+- tapOn: "${ROLES_SAVED_BUTTON}"
+- extendedWaitUntil:
+    visible: "${SAVED_ROLES_EMPTY}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-28-empty-again

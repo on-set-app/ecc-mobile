@@ -1,0 +1,84 @@
+# A new talent's applications (scripts/setup.mjs: one application of this try, which the producer
+# has seen). The list's segments: the application is under All, and Offers has none. Its page: the
+# timeline (received, seen by the producer, no outcome yet), then Withdraw, confirmed. Withdrawn, it
+# leaves Submitted and reads Withdrawn under All.
+# The list's own empty state ("no applications yet") can't be shown with the application there; the
+# empty segments are what the flow checks.
+appId: ${APP_ID}
+name: 30-my-applications
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "30"
+- tapOn: "${TAB_ROLES}"
+- extendedWaitUntil:
+    visible: "${MY_APPLICATIONS}"
+    timeout: 20000
+- tapOn: "${MY_APPLICATIONS}"
+# Rows read "role · project, status".
+- extendedWaitUntil:
+    visible: "${ROLE_ROW}, ${APP_SUBMITTED}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-30-list
+- tapOn: "${APPS_OFFERS}"
+- extendedWaitUntil:
+    visible: "${APPS_SEGMENT_EMPTY}"
+    timeout: 15000
+- assertNotVisible: "${ROLE_ROW}, .*"
+- takeScreenshot: ${LANG}-30-no-offers
+- tapOn: "${APPS_ALL}"
+- extendedWaitUntil:
+    visible: "${ROLE_ROW}, ${APP_SUBMITTED}"
+    timeout: 15000
+
+# The timeline.
+- tapOn: "${ROLE_ROW}, ${APP_SUBMITTED}"
+- extendedWaitUntil:
+    visible: "${APPLICATION_TITLE}"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "${STAGE_RECEIVED}, ${RECEIVED_LINE}.*"
+    timeout: 15000
+- assertVisible: "${STAGE_REVIEW}, .*${SEEN_LINE}.*"
+- assertVisible: "${STAGE_OUTCOME}, ${OUTCOME_NOT_YET}"
+- takeScreenshot: ${LANG}-30-timeline
+
+# Withdraw, confirmed in the sheet.
+- scrollUntilVisible:
+    element: "${WITHDRAW_CTA}"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "${WITHDRAW_CTA}"
+- extendedWaitUntil:
+    visible: "${WITHDRAW_TITLE}"
+    timeout: 10000
+- takeScreenshot: ${LANG}-30-withdraw-confirm
+- tapOn:
+    text: "${WITHDRAW_CTA}"
+    below: "${WITHDRAW_TITLE}"
+- extendedWaitUntil:
+    visible: "${WITHDRAWN_TOAST}"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "${STAGE_OUTCOME}, .*${OUTCOME_WITHDRAWN}"
+    timeout: 15000
+- assertNotVisible: "${WITHDRAW_CTA}"
+- takeScreenshot: ${LANG}-30-withdrawn
+
+# Back in the list: not under Submitted any more; Withdrawn under All.
+- tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${APPS_SUBMITTED}"
+    timeout: 15000
+- tapOn: "${APPS_SUBMITTED}"
+- extendedWaitUntil:
+    visible: "${APPS_SEGMENT_EMPTY}"
+    timeout: 15000
+- tapOn: "${APPS_ALL}"
+- extendedWaitUntil:
+    visible: "${ROLE_ROW}, ${APP_WITHDRAWN}"
+    timeout: 15000
+- takeScreenshot: ${LANG}-30-list-withdrawn

@@ -1,0 +1,222 @@
+# The verified producer works through three new applicants on a project of this try
+# (scripts/setup.mjs applied NAME_A, NAME_B and NAME_C, seeded talents): A to Shortlist; B to Not
+# this time, then Undo (back in New) and to Shortlist; C to Not this time, left to go through, so C
+# is under Rejected. The two shortlisted are compared side by side. A gets a team note (shared
+# within the project, never shown to the talent), then goes back to New from the shortlist.
+#   * After a decision the applicant page moves on by itself (to the next applicant, or back to
+#     the board after the last), so the flow goes back to the board each time and opens the next
+#     person by name: the board's order is the producer's sort, not the order they applied in.
+#   * The decision toasts name the talent: each is let go before a row is tapped.
+appId: ${APP_ID}
+name: 20-work-through-applicants
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${PRODUCER_EMAIL}
+      TAB: ${TAB_PROJECTS}
+      SHOT: "20"
+- tapOn: "${SEG_LIVE}"
+- scrollUntilVisible:
+    element:
+      id: project-card
+      text: "${PROJECT_TITLE}, ${PROJECT_LIVE}, .*"
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: project-card
+    text: "${PROJECT_TITLE}, ${PROJECT_LIVE}, .*"
+- extendedWaitUntil:
+    visible: "${PROJECT_MENU}"
+    timeout: 20000
+# Applicants is under Manage project, below the fold.
+- scrollUntilVisible:
+    element: "${PROJECT_APPLICANTS}"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "${PROJECT_APPLICANTS}"
+- extendedWaitUntil:
+    visible: "${BOARD_MENU}"
+    timeout: 20000
+# A board row reads the name first, then what else it says.
+- extendedWaitUntil:
+    visible: ".*${NAME_A}.*"
+    timeout: 20000
+- assertVisible: ".*${NAME_B}.*"
+- assertVisible: ".*${NAME_C}.*"
+- takeScreenshot: ${LANG}-20-new
+
+# A: to Shortlist.
+- tapOn: ".*${NAME_A}.*"
+- extendedWaitUntil:
+    visible: "${SHORTLIST}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-20-applicant
+- tapOn: "${SHORTLIST}"
+- extendedWaitUntil:
+    visible: "${MOVED_TO_SHORTLIST}"
+    timeout: 20000
+- runFlow:
+    when:
+      notVisible: "${BOARD_MENU}"
+    commands:
+      - tapOn: "${BACK}"
+- extendedWaitUntil:
+    notVisible: "${MOVED_TO_SHORTLIST}"
+    timeout: 20000
+
+# B: Not this time, then Undo. The decision is held for the Undo window: B is told nothing and is
+# back in New.
+- extendedWaitUntil:
+    visible: ".*${NAME_B}.*"
+    timeout: 20000
+- tapOn: ".*${NAME_B}.*"
+- extendedWaitUntil:
+    visible: "${NOT_THIS_TIME}"
+    timeout: 20000
+- tapOn: "${NOT_THIS_TIME}"
+- extendedWaitUntil:
+    visible: "${MOVED_NOT_THIS_TIME}"
+    timeout: 10000
+- takeScreenshot: ${LANG}-20-not-this-time
+- tapOn: "${UNDO}"
+- extendedWaitUntil:
+    notVisible: "${MOVED_NOT_THIS_TIME}"
+    timeout: 15000
+- runFlow:
+    when:
+      notVisible: "${BOARD_MENU}"
+    commands:
+      - tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${BOARD_MENU}"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: ".*${NAME_B}.*"
+    timeout: 20000
+- takeScreenshot: ${LANG}-20-undone
+# B: to Shortlist after all.
+- tapOn: ".*${NAME_B}.*"
+- extendedWaitUntil:
+    visible: "${SHORTLIST}"
+    timeout: 20000
+- tapOn: "${SHORTLIST}"
+- extendedWaitUntil:
+    visible: "${MOVED_TO_SHORTLIST}"
+    timeout: 20000
+- runFlow:
+    when:
+      notVisible: "${BOARD_MENU}"
+    commands:
+      - tapOn: "${BACK}"
+- extendedWaitUntil:
+    notVisible: "${MOVED_TO_SHORTLIST}"
+    timeout: 20000
+
+# C: Not this time, and no Undo: once the window has passed it is sent, and C is under Rejected.
+- extendedWaitUntil:
+    visible: ".*${NAME_C}.*"
+    timeout: 20000
+- tapOn: ".*${NAME_C}.*"
+- extendedWaitUntil:
+    visible: "${NOT_THIS_TIME}"
+    timeout: 20000
+- tapOn: "${NOT_THIS_TIME}"
+- extendedWaitUntil:
+    visible: "${MOVED_NOT_THIS_TIME}"
+    timeout: 10000
+- runFlow:
+    when:
+      notVisible: "${BOARD_MENU}"
+    commands:
+      - tapOn: "${BACK}"
+# Sent once the Undo window has passed: C leaves New.
+- extendedWaitUntil:
+    notVisible: ".*${NAME_C}.*"
+    timeout: 30000
+- tapOn: "${BOARD_REJECTED}"
+- extendedWaitUntil:
+    visible: ".*${NAME_C}.*"
+    timeout: 30000
+- takeScreenshot: ${LANG}-20-rejected
+
+# The shortlist: A and B, compared side by side.
+- tapOn: "${BOARD_SHORTLIST}"
+- extendedWaitUntil:
+    visible: ".*${NAME_A}.*"
+    timeout: 20000
+- assertVisible: ".*${NAME_B}.*"
+- scrollUntilVisible:
+    element: "${COMPARE_SHORTLIST}"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: ${LANG}-20-shortlist
+- tapOn: "${COMPARE_SHORTLIST}"
+- extendedWaitUntil:
+    visible: "${COMPARE_TITLE}"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: ".*${NAME_A}.*"
+    timeout: 20000
+- assertVisible: ".*${NAME_B}.*"
+- assertNotVisible: ".*${NAME_C}.*"
+- scrollUntilVisible:
+    element: ".*${COMPARE_NOTE}.*"
+    direction: DOWN
+    timeout: 15000
+- takeScreenshot: ${LANG}-20-compare
+- tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${BOARD_MENU}"
+    timeout: 20000
+
+# A team note on A.
+- scrollUntilVisible:
+    element: ".*${NAME_A}.*"
+    direction: UP
+    timeout: 15000
+- tapOn: ".*${NAME_A}.*"
+- scrollUntilVisible:
+    element: "${TEAM_NOTES}, ${ADD_A_NOTE}"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "${TEAM_NOTES}, ${ADD_A_NOTE}"
+- extendedWaitUntil:
+    visible: "${NOTE_PH}"
+    timeout: 15000
+- assertVisible: ".*${NOTES_HELPER}.*"
+- tapOn: "${NOTE_PH}"
+- inputText: E2E note strong audition
+- takeScreenshot: ${LANG}-20-note
+- tapOn: "${ADD_NOTE}"
+- extendedWaitUntil:
+    visible: "${NOTE_ADDED}"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "${TEAM_NOTES}, ${ONE_NOTE}"
+    timeout: 15000
+- takeScreenshot: ${LANG}-20-note-added
+
+# A back to New: Remove from shortlist (no one is told). The page's header scrolls with it.
+- scrollUntilVisible:
+    element: "${MORE_ACTIONS}"
+    direction: UP
+    timeout: 20000
+- tapOn: "${MORE_ACTIONS}"
+- tapOn: "${UNSHORTLIST}"
+- extendedWaitUntil:
+    visible: "${UNSHORTLISTED}"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "${SHORTLIST}"
+    timeout: 15000
+- tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${BOARD_MENU}"
+    timeout: 20000
+- tapOn: "${BOARD_NEW}"
+- extendedWaitUntil:
+    visible: ".*${NAME_A}.*"
+    timeout: 20000
+- assertNotVisible: ".*${NAME_B}.*"
+- takeScreenshot: ${LANG}-20-back-in-new

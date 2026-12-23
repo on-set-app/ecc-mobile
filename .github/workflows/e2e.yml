@@ -170,23 +170,26 @@ jobs:
           esac
           order=$(sed -n '/flowsOrder:/,$p' e2e/flows/config.yaml | sed -n 's/^ *- *//p' | tr '\n' ' ')
           pick() { tr ' ' '\n' <<<"$order" | { grep -E "$1" || true; } | tr '\n' ' ' | sed 's/ *$//'; }
-          # English: every flow, in two halves of the order (the first half gets the odd one).
+          # English: every flow, split in order into as few testers as keep each near 15 flows
+          # (about an hour on Apple silicon), at most three; the first ones get any extra flow.
           en=$(pick '^[0-9][0-9]-')
-          half=$(( ($(wc -w <<<"$en") + 1) / 2 ))
-          en1=$(tr ' ' '\n' <<<"$en" | head -n "$half" | tr '\n' ' ' | sed 's/ *$//')
-          en2=$(tr ' ' '\n' <<<"$en" | tail -n +"$((half + 1))" | tr '\n' ' ' | sed 's/ *$//')
-          # Arabic, right to left: 01 to 07, 12, 13, 14, 17, 21 and 35.
-          ar_re='^(0[1-7]|1[2347]|21|35)-'
+          n=$(wc -w <<<"$en"); k=$(( (n + 14) / 15 )); [ "$k" -ge 1 ] || k=1; [ "$k" -le 3 ] || k=3
+          en_part() { tr ' ' '\n' <<<"$en" | awk -v k="$k" -v n="$n" -v i="$1" \
+            'BEGIN { per = int(n / k); extra = n % k; s = 0; for (j = 1; j < i; j++) s += per + (j <= extra);
+                     e = s + per + (i <= extra) } NR > s && NR <= e' | tr '\n' ' ' | sed 's/ *$//'; }
+          en1=$(en_part 1); en2=$([ "$k" -ge 2 ] && en_part 2 || true); en3=$([ "$k" -ge 3 ] && en_part 3 || true)
+          # Arabic, right to left: 01 to 07, 12, 13, 14, 17, 21, 27, 35, 40 and 41.
+          ar_re='^(0[1-7]|1[2347]|2[17]|35|4[01])-'
           ar=$(pick "$ar_re")
           if [ "$set_" = pick ]; then
             nums=$(tr -s ' ' '\n' <<<"$ONLY_INPUT" | sed '/^$/d' | awk '{ printf "%02d\n", $1 }' | paste -sd '|' -)
-            en1=$(pick "^($nums)-"); en2=""
+            en1=$(pick "^($nums)-"); en2=""; en3=""
             ar=$(tr ' ' '\n' <<<"$en1" | { grep -E "$ar_re" || true; } | tr '\n' ' ' | sed 's/ *$//')
             [ -n "$en1" ] || { echo "::error::only: no flow numbered $ONLY_INPUT"; exit 1; }
           fi
           case "$set_" in
-            all|pick) shards=$(jq -cn --arg a "$en1" --arg b "$en2" --arg c "$ar" \
-                   '[{name:"en-1",lang:"en",flows:$a},{name:"en-2",lang:"en",flows:$b},{name:"ar",lang:"ar",flows:$c}]
+            all|pick) shards=$(jq -cn --arg a "$en1" --arg b "$en2" --arg d "$en3" --arg c "$ar" \
+                   '[{name:"en-1",lang:"en",flows:$a},{name:"en-2",lang:"en",flows:$b},{name:"en-3",lang:"en",flows:$d},{name:"ar",lang:"ar",flows:$c}]
                     | map(select(.flows != ""))') ;;
             quick) shards=$(jq -cn --arg a "$QUICK_FLOWS" '[{name:"quick",lang:"en",flows:$a}]') ;;
             # Nothing runs, but a matrix may not be empty even on a skipped job.

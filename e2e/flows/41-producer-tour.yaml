@@ -1,0 +1,141 @@
+# e2e: large-text
+# Every main producer screen opens and its main button can be reached (scripts/setup.mjs: a live
+# project of this try with a shortlisted applicant, whose chat is open). Projects, New project and the
+# bell; the project and its Applicants; Talent, its search and Filters, a talent's profile and Invite
+# to project; Messages and a chat's composer; Account, Company profile and Settings. Runs in English
+# and Arabic; run.sh runs it again at the largest accessibility text size (the marker on the first
+# line).
+appId: ${APP_ID}
+name: 41-producer-tour
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${PRODUCER_EMAIL}
+      TAB: ${TAB_PROJECTS}
+      SHOT: "41"
+
+# Projects: New project and the bell; the project and its applicants.
+- extendedWaitUntil:
+    visible: "${NEW_PROJECT}"
+    timeout: 20000
+- assertVisible: "${BELL}.*"
+- takeScreenshot: ${LANG}-41-projects
+- tapOn: "${SEG_LIVE}"
+- scrollUntilVisible:
+    element:
+      id: project-card
+      text: "${PROJECT_TITLE}, ${PROJECT_LIVE}, .*"
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: project-card
+    text: "${PROJECT_TITLE}, ${PROJECT_LIVE}, .*"
+- extendedWaitUntil:
+    visible: "${PROJECT_MENU}"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "${PROJECT_APPLICANTS}"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: ${LANG}-41-project
+- tapOn: "${PROJECT_APPLICANTS}"
+- extendedWaitUntil:
+    visible: "${BOARD_MENU}"
+    timeout: 20000
+- tapOn: "${BOARD_SHORTLIST}"
+- scrollUntilVisible:
+    element: ".*${TALENT_NAME_RE}.*"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: ${LANG}-41-applicants
+- tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${PROJECT_MENU}"
+    timeout: 20000
+- tapOn: "${BACK}"
+
+# Talent: the search and Filters; a profile and Invite to project.
+- tapOn: "${TAB_TALENT}"
+- extendedWaitUntil:
+    visible: "${TALENT_SEARCH_PH}"
+    timeout: 20000
+- assertVisible: "${FILTERS}.*"
+- takeScreenshot: ${LANG}-41-talent
+# A card reads the name, then its other facts (pasted: Arabic can't be typed).
+- tapOn: "${TALENT_SEARCH_PH}"
+- setClipboard: ${TALENT_NAME}
+- pasteText
+- extendedWaitUntil:
+    visible: ".*${TALENT_NAME_RE}.*[,،] .*"
+    timeout: 20000
+- hideKeyboard
+- tapOn: ".*${TALENT_NAME_RE}.*[,،] .*"
+- extendedWaitUntil:
+    visible: "${TALENT_PROFILE_TITLE}"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "${INVITE_TO_PROJECT}"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: ${LANG}-41-talent-profile
+- scrollUntilVisible:
+    element: "${TALENT_PROFILE_TITLE}"
+    direction: UP
+    timeout: 30000
+- tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${TALENT_SEARCH_PH}|${CLEAR_SEARCH}"
+    timeout: 20000
+
+# Messages: the applicant's chat and its composer.
+- tapOn: "${TAB_MESSAGES}"
+- scrollUntilVisible:
+    element: "${OPEN_THREAD}.*${ROLE_TITLE}.*"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: ${LANG}-41-messages
+- tapOn: "${OPEN_THREAD}.*${ROLE_TITLE}.*"
+- extendedWaitUntil:
+    visible: ".*${COMPOSER_PH}.*"
+    timeout: 20000
+- takeScreenshot: ${LANG}-41-chat
+- tapOn: "${BACK}"
+
+# Account: Company profile and Settings.
+- tapOn: "${TAB_ACCOUNT}"
+- extendedWaitUntil:
+    visible: "${ACCOUNT_TITLE}"
+    timeout: 20000
+- assertVisible: "${SETTINGS}"
+- takeScreenshot: ${LANG}-41-account
+- scrollUntilVisible:
+    element: "${COMPANY_PROFILE}, .*"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "${COMPANY_PROFILE}, .*"
+- extendedWaitUntil:
+    visible: "${COMPANY_PROFILE}"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "${PROFILE_SAVE}"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: ${LANG}-41-company-profile
+- tapOn: "${BACK}"
+- scrollUntilVisible:
+    element: "${SETTINGS}"
+    direction: UP
+    timeout: 30000
+- tapOn:
+    text: "${SETTINGS}"
+    index: 0
+- scrollUntilVisible:
+    element: "${SETTINGS_SIGN_OUT}, .*"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: ${LANG}-41-settings
+- tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${SETTINGS}"
+    timeout: 20000

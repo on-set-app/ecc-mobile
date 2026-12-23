@@ -1,0 +1,83 @@
+# A new talent blocks and unblocks the verified producer from their chat (scripts/setup.mjs: an
+# accepted booking of this try with them, its chat open). Block's sheet names the booking it
+# cancels (asked of the server as it opens) and says the producer is only told the talent is no
+# longer available. Blocked: the toast counts the cancelled booking, and the chat locks. Unblocked:
+# the chat stays closed (a block ends it for good), and the application reads Withdrawn (the
+# backend withdraws it with the booking).
+appId: ${APP_ID}
+name: 33-block-a-producer
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "33"
+- tapOn: "${TAB_MESSAGES}"
+- extendedWaitUntil:
+    visible: "${OPEN_THREAD}.*${ROLE_TITLE}.*"
+    timeout: 20000
+- tapOn: "${OPEN_THREAD}.*${ROLE_TITLE}.*"
+- extendedWaitUntil:
+    visible: "${MORE_OPTIONS}"
+    timeout: 20000
+- tapOn: "${MORE_OPTIONS}"
+- extendedWaitUntil:
+    visible: "${THREAD_MENU}"
+    timeout: 10000
+- tapOn: "${BLOCK_CTA}"
+- extendedWaitUntil:
+    visible: "${BLOCK_TITLE}"
+    timeout: 10000
+# The booking it cancels, once the server has answered.
+- extendedWaitUntil:
+    visible: "${BLOCK_CANCELS}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-33-block-sheet
+- scrollUntilVisible:
+    element: "${BLOCK_NOTICE}"
+    direction: DOWN
+    timeout: 15000
+- takeScreenshot: ${LANG}-33-block-notice
+# The sheet's verb (the menu is gone).
+- tapOn: "${BLOCK_CTA}"
+- extendedWaitUntil:
+    visible: "${BLOCKED_TOAST} ${BLOCK_CANCELLED_ONE}.*"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: ".*${LOCK_YOU_BLOCKED}.*"
+    timeout: 15000
+- takeScreenshot: ${LANG}-33-blocked
+
+# Unblock, confirmed.
+- tapOn: "${MORE_OPTIONS}"
+- extendedWaitUntil:
+    visible: "${UNBLOCK_CTA}"
+    timeout: 10000
+- tapOn: "${UNBLOCK_CTA}"
+- extendedWaitUntil:
+    visible: "${UNBLOCK_TITLE}"
+    timeout: 10000
+- tapOn:
+    text: "${UNBLOCK_CTA}"
+    below: "${UNBLOCK_TITLE}"
+- extendedWaitUntil:
+    visible: "${UNBLOCKED_TOAST}"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: ".*${LOCK_CLOSED}.*"
+    timeout: 15000
+- assertNotVisible: ".*${LOCK_YOU_BLOCKED}.*"
+- takeScreenshot: ${LANG}-33-unblocked
+
+# The booking went with the block: the application is withdrawn.
+- tapOn: "${BACK}"
+- tapOn: "${TAB_ROLES}"
+- extendedWaitUntil:
+    visible: "${MY_APPLICATIONS}"
+    timeout: 20000
+- tapOn: "${MY_APPLICATIONS}"
+- extendedWaitUntil:
+    visible: ".*${ROLE_TITLE}.*, ${APP_WITHDRAWN}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-33-application-withdrawn

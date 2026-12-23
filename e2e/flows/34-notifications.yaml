@@ -1,0 +1,79 @@
+# A new talent's bell (scripts/setup.mjs: real events of this try made the notices: the producer
+# shortlisted them, wrote to them and sent an offer; their titles come from the server in the
+# account's language). Unread rows say so first. Opening the shortlist notice opens My applications
+# and marks that one read; Mark all as read marks the rest, and the bell is plain again. A second new
+# talent, whose bell got nothing, sees the empty list with nothing to mark.
+# Rows read "[Unread. ]<title>. <body>. <when>".
+appId: ${APP_ID}
+name: 34-notifications
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "34"
+- extendedWaitUntil:
+    visible: "${BELL_UNREAD}"
+    timeout: 20000
+- tapOn: "${BELL_UNREAD}"
+- extendedWaitUntil:
+    visible: "${MARK_ALL_READ}"
+    timeout: 20000
+- assertVisible: "${NOTIFICATIONS_TITLE}"
+- extendedWaitUntil:
+    visible: "${SHORTLISTED_UNREAD}"
+    timeout: 20000
+- assertVisible: "${MESSAGE_UNREAD}"
+- assertVisible: "${OFFER_UNREAD}"
+- takeScreenshot: ${LANG}-34-unread
+
+# One opened: where it points, and read on the way back.
+- tapOn: "${SHORTLISTED_UNREAD}"
+- extendedWaitUntil:
+    visible: "${MY_APPLICATIONS}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-34-opened
+- tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${SHORTLISTED_READ}"
+    timeout: 15000
+- assertVisible: "${MESSAGE_UNREAD}"
+- takeScreenshot: ${LANG}-34-one-read
+
+# All read.
+- tapOn: "${MARK_ALL_READ}"
+- extendedWaitUntil:
+    visible: "${MARKED_READ}"
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: "${ANY_UNREAD}"
+    timeout: 15000
+- assertVisible:
+    text: "${MARK_ALL_READ}"
+    enabled: false
+- takeScreenshot: ${LANG}-34-all-read
+- tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${BELL}"
+    timeout: 20000
+- assertNotVisible: "${BELL_UNREAD}"
+
+# A bell with nothing in it.
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${QUIET_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "34-empty"
+- extendedWaitUntil:
+    visible: "${BELL}"
+    timeout: 20000
+- tapOn: "${BELL}"
+- extendedWaitUntil:
+    visible: "${NOTIFICATIONS_EMPTY}"
+    timeout: 20000
+- assertVisible:
+    text: "${MARK_ALL_READ}"
+    enabled: false
+- takeScreenshot: ${LANG}-34-empty
