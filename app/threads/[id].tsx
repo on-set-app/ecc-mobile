@@ -64,7 +64,7 @@ import {
   type MessagePlacement,
 } from '@/src/lib/project-team';
 import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
-import { syncAppBadge } from '@/src/lib/app-badge';
+import { afterThreadRead } from '@/src/lib/notification-sync';
 import { isolate } from '@/src/lib/bidi';
 import {
   dayBucket,
@@ -311,8 +311,10 @@ function ThreadDetailScreen() {
       // without arrival animation. Anything added later (poll +
       // own-send) animates in.
       initialIdsRef.current = new Set(msgs.items.map((m) => m.id));
-      // Mark caller's side read on entry (best-effort; ignore errors)
-      void markThreadRead(id).then(syncAppBadge, () => undefined);
+      // Mark caller's side read on entry (best-effort; ignore errors). The
+      // server marks this chat's notifications read too: the bell, the
+      // notifications list and the app badge catch up.
+      void markThreadRead(id).then(afterThreadRead, () => undefined);
     } catch (err) {
       const message =
         apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.loadThread', audience: errorAudience });
@@ -340,7 +342,7 @@ function ThreadDetailScreen() {
       if (fresh.length > 0) {
         setMessages((prev) => [...fresh, ...prev]);
         // Also re-mark read since the user is actively viewing
-        void markThreadRead(id).then(syncAppBadge, () => undefined);
+        void markThreadRead(id).then(afterThreadRead, () => undefined);
         // A booking lifecycle narration means the thread's embedded
         // booking changed (issued / accepted / declined / …). Refetch the
         // thread so the interactive offer card appears or updates live —

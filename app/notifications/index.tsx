@@ -27,6 +27,7 @@ import {
   type ReadList,
 } from '@/src/lib/notification-read';
 import { withAuthRoute } from '@/src/lib/route-guard';
+import { useNotificationsChanged } from '@/src/lib/use-notifications-changed';
 import { safeBack } from '@/src/lib/safe-back';
 import { listStamp } from '@/src/screens/messaging/list-stamp';
 import { TipPlacements } from '@/src/lib/notification-tip';
@@ -104,6 +105,9 @@ function NotificationsScreen() {
       void refresh();
     }, [refresh]),
   );
+  // A tapped push or a chat read marked rows read elsewhere, or the app came
+  // back to the foreground: read again while this list is on screen.
+  useNotificationsChanged(() => void refresh());
 
   const onRefresh = async () => {
     setRefreshing(true);
