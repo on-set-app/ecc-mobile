@@ -52,14 +52,23 @@ Anyone who can push a branch here can run workflows that use the key, so it can 
 
 ## When it runs
 
-- **Before every TestFlight upload** (`testflight.yml`): all flows. A failure stops the upload.
-  Skipped when the same app and backend commits already passed all flows.
-- **At night** (main): all flows, only when that app commit has not passed all flows yet.
+- **Before every TestFlight upload** (`testflight.yml`). A failure stops the upload.
+  - While this repository is public: all flows. Skipped when the same app and backend commits
+    already passed all flows.
+  - Once it is private: the main six, 01–06 in English and in Arabic, on two Macs. Skipped when
+    the same commits already passed those six (or all flows).
+- **At night** (main), only while this repository is public: all flows, only when that app commit
+  has not passed all flows yet.
 - **On pull requests** that change `e2e/**` or these workflows: all flows, on every push.
 - **On other app pull requests:** the quick set (02, 05, 06, 07, 12) on one Mac, once, when the
   pull request is opened as ready or marked ready.
-- **By hand:** Actions → E2E regression → Run workflow. You can pick the backend ref, all flows
-  or the quick set, and a fresh native build.
+- **By hand:** Actions → E2E regression → Run workflow. You can pick the backend ref, all flows,
+  the main six or the quick set, and a fresh native build. A private repository can still run all
+  flows this way.
+- **Public or private is read at the start of every run.** Public repositories run GitHub's
+  standard Macs for free; a private one pays for its Mac minutes from the plan's monthly amount
+  (and is stopped when that runs out, unless a payment method is set). So nobody has to change a
+  setting when the repository's visibility changes.
 - A run that failed because GitHub never found a Mac for a job is started again by
   `e2e-restart.yml`, up to three times. A real test failure is never restarted that way.
 
