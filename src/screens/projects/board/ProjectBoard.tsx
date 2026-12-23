@@ -30,7 +30,9 @@ import {
   shortlistApplication,
 } from '@/src/lib/application-client';
 import { isApplicationClosedError } from '@/src/lib/application-error-codes';
-import { canCompare, COMPARE_MIN, isRejectable, serializeCompareIds } from '@/src/lib/applicant-compare';
+import { canCompare, COMPARE_MIN, serializeCompareIds } from '@/src/lib/applicant-compare';
+import { DecisionEvents, isDecisionPending, onDecisionChange, scheduleDecision, undoAction } from '@/src/lib/applicant-decision';
+import { firstName } from '@/src/lib/applicant-notes';
 import { setApplicantQueue } from '@/src/lib/applicant-queue';
 import {
   applicantRoleHint,
@@ -40,6 +42,8 @@ import {
 import { isolate } from '@/src/lib/bidi';
 import { listProducerBookings } from '@/src/lib/booking-client';
 import { bulkRejectToasts } from '@/src/lib/bulk-reject';
+import { selectActions, shortlistMany } from '@/src/lib/board-select-actions';
+import { appDeferredCommits, UNDO_COMMIT_DELAY_MS } from '@/src/lib/deferred-commit';
 import { toCalendarDay, todayCalendarDay } from '@/src/lib/calendar-days';
 import { collectPages } from '@/src/lib/collect-pages';
 import { cityLabel, governorateLabel, locationLabel } from '@/src/lib/location-labels';
@@ -96,8 +100,9 @@ import { metaLine, PersonRow, SelectToolbar, type RowStatus } from './BoardRows'
 // A project's applicants, one role at a time (UI/UX step 4b layout), opened
 // from the project page's Applicants, Bookings and role rows and from the
 // Needs you rows. The header is drawn in the page: the round Back, the role
-// title as a menu to switch role (or all roles), and a round "…" holding
-// sort, Select, the cancelled and declined offers, and the project's own
+// title as a menu to switch role (or all roles), Select (while there is a
+// list to pick from), and a round "…" holding sort, the cancelled and
+// declined offers, and the project's own
 // screens (Edit project; client links; project details; Project team).
 // Finishing, archiving and deleting are in the project page's "…". UX phase
 // B6: each entry shows only where the caller's permission allows it.
@@ -117,16 +122,19 @@ import { metaLine, PersonRow, SelectToolbar, type RowStatus } from './BoardRows'
 // Shortlist, Casting actions compares the people on it.
 //
 // New rows swipe: toward the end edge to shortlist, toward the start for Not
-// this time (asked first: it is final and tells the talent). Both are
-// optimistic, rolled back with a message when the server refuses, and both
-// are offered as accessibility actions and on long press.
+// this time (held for its Undo window before it is sent, as on the
+// applicant page: it tells the talent). Both leave the list at once, come
+// back with a message when the server refuses, and both are offered as
+// accessibility actions and on long press.
 //
 // Tapping a person opens the applicant (app/applications/[id]); an Offers or
 // Booked row opens the booking, where an offer is cancelled or a shoot marked
 // complete. "…" also lists the project's cancelled and declined bookings,
-// read-only. Select mode (from "…", or Compare on a Shortlist longer than
-// Compare takes): Compare and bulk Not this time, as on the old applicants
-// screen this board folds in. Its title and Done take the header's place.
+// read-only. Select mode (the header's Select, or Compare on a Shortlist
+// longer than Compare takes): Compare, Shortlist (one call per person) and
+// bulk Not this time (board-select-actions.ts). Its title and Done take the
+// header's place. A person whose decision the applicant page holds for its
+// Undo window is left out until it settles (applicant-decision.ts).
 //
 // The bookings are read a bounded number of pages per folder: when a read
 // stops short, its segment shows no number and its list says it is capped.
@@ -395,11 +403,31 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   // Shortlist leaves out the people with an offer out, so it waits for the
   // bookings (a failed read shows everyone rather than nothing).
   const shortlistPending = view === BoardSegments.Shortlist && bookings.status === 'loading';
+  // A decision held for its Undo window (the applicant page's Not this
+  // time) is not on the server yet: the person is left out until it settles.
+  const [decisionsSeen, setDecisionsSeen] = useState(0);
   const appItems = useMemo(() => {
     if (apps.status !== 'ready') return [];
-    if (view !== BoardSegments.Shortlist) return apps.items;
-    return withoutOffers(apps.items, issuedApplicationIds(scoped ?? []));
-  }, [apps, scoped, view]);
+    // decisionsSeen: filter again whenever a decision is held or settles.
+    void decisionsSeen;
+    const live = apps.items.filter((app) => !isDecisionPending(appDeferredCommits, app.id));
+    if (view !== BoardSegments.Shortlist) return live;
+    return withoutOffers(live, issuedApplicationIds(scoped ?? []));
+  }, [apps, scoped, view, decisionsSeen]);
+
+  // The applicant page decides while this board waits under it: leave a held
+  // person out at once, and read the list and counts again once it settles
+  // (sent, refused, or undone).
+  useEffect(
+    () =>
+      onDecisionChange((event) => {
+        setDecisionsSeen((n) => n + 1);
+        if (event.kind === DecisionEvents.Pending) return;
+        if (view !== CLOSED_OFFERS_VIEW) void refreshApps(view, sort);
+        void refreshCounts();
+      }),
+    [refreshApps, refreshCounts, sort, view],
+  );
   const today = todayCalendarDay();
   const rolesById = new Map(project.roles.map((role) => [role.id, role]));
   const showRoleTitle = !roleId && project.roles.length > 1;
@@ -411,14 +439,16 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     if (!folder || apps.status !== 'ready') return;
     const total =
       view === NOT_THIS_TIME_VIEW ? counts.rejected : view === BoardSegments.New ? counts.new : counts.shortlist;
+    // The server still counts a person whose decision is held: not the list.
+    const held = apps.status === 'ready' ? apps.items.filter((app) => isDecisionPending(appDeferredCommits, app.id)).length : 0;
     setApplicantQueue({
       projectId: id,
       roleId,
       folder,
       ids: appItems.map((app) => app.id),
-      total: total ?? appItems.length,
+      total: total === null || total === undefined ? appItems.length : Math.max(0, total - held),
     });
-  }, [apps.status, appItems, counts.new, counts.shortlist, counts.rejected, folder, id, roleId, view]);
+  }, [apps, appItems, counts.new, counts.shortlist, counts.rejected, folder, id, roleId, view]);
 
   // Mark seen once New applicants have actually landed: the one thing the
   // server cannot know (it never clears the badge on a GET). Once per role,
@@ -457,8 +487,12 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
       try {
         if (action === SwipeActions.Shortlist) await shortlistApplication(app.id);
         else await rejectApplication(app.id);
-        toast.showInfo(
-          t(action === SwipeActions.Shortlist ? 'applications.shortlistSuccess' : 'applications.rejectSuccess'),
+        // The same words as the applicant page: "Omar moved to Shortlist".
+        const name = isolate(firstName(app.talent?.displayName) || app.talent?.displayName || '');
+        toast.showSuccess(
+          action === SwipeActions.Shortlist
+            ? t('applications.decision.movedShortlist', { name })
+            : t('applications.decision.movedNotThisTime', { name }),
         );
       } catch (err) {
         // Roll back: the person returns where they were, the counts with them.
@@ -490,28 +524,37 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     [apps, counts, refreshApps, refreshProject, settleTriage, sort, t, toast, view],
   );
 
-  // Not this time is final and tells the talent, so it asks first.
-  const confirmReject = useCallback(
+  // Not this time tells the talent, so it is held for the Undo window
+  // first (applicant-decision.ts), as on the applicant page: no "Are you
+  // sure?", an Undo instead. The held person leaves the list at once (the
+  // decision listener above), and the list is read again once it settles.
+  const deferReject = useCallback(
     (app: ApplicationView) => {
-      confirmSheet.show({
-        title: t('applications.rejectConfirmTitle', { name: isolate(app.talent?.displayName ?? '') }),
-        message: t('applications.rejectConfirmBody'),
-        actions: [
-          {
-            label: t('applications.rejectCta'),
-            variant: 'destructive',
-            onPress: () => void triage(app, SwipeActions.Reject),
-          },
-        ],
-        cancelLabel: t('common.cancel'),
+      const name = isolate(firstName(app.talent?.displayName) || app.talent?.displayName || '');
+      const decision = scheduleDecision({
+        scheduler: appDeferredCommits,
+        applicationId: app.id,
+        delayMs: UNDO_COMMIT_DELAY_MS,
+        send: () => rejectApplication(app.id),
+        onFailed: (err) => {
+          if (isProjectTeamRefusal(err)) void refreshProject();
+          toast.showServerError(
+            isApplicationClosedError(err)
+              ? apiErrorCopy(err, t, { fallbackKey: 'applications.errors.rejectFailed', audience: API_ERROR_AUDIENCES.PRODUCER })
+              : t('applications.decision.notThisTimeFailed', { name }),
+          );
+        },
+      });
+      toast.showSuccess(t('applications.decision.movedNotThisTime', { name }), {
+        action: undoAction({ decision, name, label: t('common.undo'), t, toast }),
       });
     },
-    [confirmSheet, t, triage],
+    [refreshProject, t, toast],
   );
 
   const onSwipe = (app: ApplicationView, action: SwipeAction) => {
     if (action === SwipeActions.Shortlist) void triage(app, action);
-    else if (canDecide) confirmReject(app);
+    else if (canDecide) deferReject(app);
   };
 
   const openRowActions = (app: ApplicationView) => {
@@ -524,7 +567,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
           onPress: () => void triage(app, SwipeActions.Shortlist),
         },
         ...(canDecide
-          ? [{ label: t('applications.rejectCta'), variant: 'destructive' as const, onPress: () => confirmReject(app) }]
+          ? [{ label: t('applications.rejectCta'), variant: 'destructive' as const, onPress: () => deferReject(app) }]
           : []),
       ],
       cancelLabel: t('common.cancel'),
@@ -536,8 +579,16 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   // ---------------------------------------------------------------------------
 
   const selectedApps = appItems.filter((app) => selected.includes(app.id));
-  const rejectableIds = selectedApps.filter((app) => isRejectable(app.status)).map((app) => app.id);
-  const compareEnabled = canCompare(selectedApps);
+  const {
+    compareEnabled,
+    shortlistIds,
+    rejectIds: rejectableIds,
+  } = selectActions({
+    selected: selectedApps,
+    mayShortlist: can('APPLICANT_SHORTLIST'),
+    mayDecide: canDecide,
+    castingOpen,
+  });
 
   const exitSelect = () => {
     setSelectMode(false);
@@ -583,8 +634,30 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     }
   };
 
+  // Shortlist from Select mode: one shortlist per person (the server has no
+  // bulk route), then the list says where everyone stands.
+  const doBulkShortlist = async () => {
+    const ids = shortlistIds ?? [];
+    if (ids.length === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      const result = await shortlistMany(ids, shortlistApplication);
+      if (result.shortlisted.length > 0) {
+        toast.showSuccess(t('applications.producer.select.shortlistDone', { count: result.shortlisted.length }));
+      }
+      if (result.failed.length > 0) {
+        if (isProjectTeamRefusal(result.firstError)) void refreshProject();
+        toast.showServerError(t('applications.producer.select.shortlistFailed', { count: result.failed.length }));
+      }
+    } finally {
+      exitSelect();
+      await Promise.all([refreshApps(view, sort), refreshCounts()]);
+      setBulkBusy(false);
+    }
+  };
+
   const openBulkReject = () => {
-    const ids = rejectableIds;
+    const ids = rejectableIds ?? [];
     if (ids.length === 0 || bulkBusy) return;
     confirmSheet.show({
       title: t('applications.producer.select.bulkTitle'),
@@ -629,21 +702,18 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   const go = (pathname: string, extra: Record<string, string> = {}) =>
     router.push({ pathname, params: { id, ...extra } } as never);
 
-  // "…": the list's own controls first (Select, sort, Not this time), then
-  // the project's screens and actions. The message names the ranking inputs
+  // Select is in the header, beside "…", while there is a list to pick from.
+  const canSelect = folder !== null && appItems.length > 0;
+  const enterSelect = () => {
+    setSelected([]);
+    setSelectMode(true);
+  };
+
+  // "…": the list's own controls first (sort, Not this time), then the
+  // project's screens and actions. The message names the ranking inputs
   // when the list is ordered by them.
   const openMoreMenu = () => {
     const actions: ConfirmSheetAction[] = [];
-    if (folder && appItems.length > 0) {
-      actions.push({
-        label: t('applications.producer.select.cta'),
-        variant: 'secondary',
-        onPress: () => {
-          setSelected([]);
-          setSelectMode(true);
-        },
-      });
-    }
     if (folder) {
       actions.push({
         label: sort === 'TRUST' ? t('applications.producer.sortNewest') : t('applications.producer.sortTrust'),
@@ -792,7 +862,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
           canTriage && !selectMode
             ? {
                 onShortlist: () => void triage(app, SwipeActions.Shortlist),
-                onReject: canDecide ? () => confirmReject(app) : undefined,
+                onReject: canDecide ? () => deferReject(app) : undefined,
               }
             : undefined
         }
@@ -990,9 +1060,12 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         selectMode ? (
           <HeaderTextButton label={t('applications.producer.select.done')} onPress={exitSelect} emphasized />
         ) : (
-          <RoundButton accessibilityLabel={t('projects.board.moreA11y')} onPress={openMoreMenu}>
-            {({ color }) => <MoreIcon size={MORE_ICON_SIZE} color={color} />}
-          </RoundButton>
+          <>
+            {canSelect ? <HeaderTextButton label={t('applications.producer.select.cta')} onPress={enterSelect} /> : null}
+            <RoundButton accessibilityLabel={t('projects.board.moreA11y')} onPress={openMoreMenu}>
+              {({ color }) => <MoreIcon size={MORE_ICON_SIZE} color={color} />}
+            </RoundButton>
+          </>
         )
       }
       bottomBar={
@@ -1001,9 +1074,11 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
             bottomInset={insets.bottom}
             busy={bulkBusy}
             compareEnabled={compareEnabled}
-            rejectEnabled={rejectableIds.length > 0}
+            shortlistEnabled={(shortlistIds?.length ?? 0) > 0}
+            rejectEnabled={(rejectableIds?.length ?? 0) > 0}
             onCompare={openCompare}
-            onReject={canDecide ? openBulkReject : undefined}
+            onShortlist={shortlistIds ? () => void doBulkShortlist() : undefined}
+            onReject={rejectableIds ? openBulkReject : undefined}
           />
         ) : undefined
       }
