@@ -23,7 +23,8 @@ import { useSession } from '@/src/store/session';
 // tab while staying root stack routes (NavScreenTabBar).
 //
 // The bar is our own TabBar (src/design/components/TabBar.tsx): a floating
-// glass capsule with a lens that slides to the selected tab, on its solid twin
+// glass capsule (the system's regular Liquid Glass, rows scrolling beneath
+// it) with a lens that slides to the selected tab, on its solid twin
 // wherever glass is not drawn (DESIGN.md, Materials). Geometry is
 // src/lib/tab-bar-layout.ts (tested). It floats over the screens on iOS and
 // Android, so every tab screen leaves room with useTabBarInset(); web docks it.

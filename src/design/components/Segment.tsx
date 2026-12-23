@@ -14,9 +14,9 @@ import { Text } from './Text';
 // Segment — the segmented tabs (DESIGN.md, Shared parts): an exclusive choice
 // between a few views of the same content ("All / Invited / Applied").
 // -----------------------------------------------------------------------------
-// A `chip` glass track, 3 pt inside it the selected option on a `button`
-// glass thumb (its veil alone on the track's glass) with an ink label; the
-// others muted. Each option's hit box is 48 pt; the extra height hangs over
+// A plain `chip` track, 3 pt inside it the selected option on a plain
+// `button` thumb with an ink label; the others muted. Content, so opaque in
+// every material. Each option's hit box is 48 pt; the extra height hangs over
 // the track through a negative margin, so the control keeps its drawn size.
 //
 // No label is ever cut: by default the options share the track evenly while

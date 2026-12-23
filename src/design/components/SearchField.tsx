@@ -13,7 +13,7 @@ import { useTheme } from '../theme';
 // =============================================================================
 // SearchField — the search field (DESIGN.md, Shared parts).
 // -----------------------------------------------------------------------------
-// The `control` glass tone (solid twin: the surface with its rim), radius 18,
+// The plain `control` tone (the surface with its rim; content, never glass), radius 18,
 // a leading magnifying glass and a clear button once there is text. The
 // caller owns the value and any debounce.
 // =============================================================================

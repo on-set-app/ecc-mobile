@@ -14,7 +14,7 @@ import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 // =============================================================================
 // Talent Today's sections. What they say and in which order is decided in
 // src/lib/talent-home.ts; these only draw it, with the shared parts:
-//   the offer — a lone card (it may own glass) with the gold status tag, the
+//   the offer — a lone card with the gold status tag, the
 //     role, its terms and the screen's one primary, "View offer";
 //   Up next — a Section of icon rows, ending with My applications;
 //   Roles for you — a Section of role tiles in two columns, "See all".
@@ -52,7 +52,7 @@ export function OfferCard({
 
   return (
     <View style={{ gap: space[3] }}>
-      <Surface padding={4} glass>
+      <Surface padding={4}>
         <View
           accessible
           accessibilityLabel={[offer.label, offer.title, offer.terms].filter(Boolean).join(', ')}

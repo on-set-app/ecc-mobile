@@ -73,8 +73,8 @@ import { useSession } from '@/src/store/session';
 // -----------------------------------------------------------------------------
 // UX B2: the large title with a round "Mark all as read" button, a search over people, projects and messages (debounced,
 // sent as the server's `q`), the tabs All / Unread / Pinned, then the threads
-// as one grouped card drawn a row at a time (ListGroupCell: the veil, never
-// glass per row), so the list stays virtualized. Pinned threads lead (the
+// as one grouped card drawn a row at a time (ListGroupCell: the plain card,
+// split across the rows), so the list stays virtualized. Pinned threads lead (the
 // server orders them) and carry a pin mark. A long press, or the screen
 // reader's action, pins and unpins a row, optimistically.
 //
@@ -557,7 +557,7 @@ export default function MessagesTab() {
 // (inboxRowStatusKey): a closed conversation, pinned or not, says "Closed"
 // and a booked one "Booked" at the start of its context line; pending says
 // nothing. Trailing: the stamp, then the gold unread count or, with nothing
-// unread, the pin mark. The cell draws the veil and the separator; the row
+// unread, the pin mark. The cell draws the card and the separator; the row
 // draws only its pressed fill. Memoized: the callbacks it gets are stable and
 // take the thread.
 // =============================================================================

@@ -235,7 +235,6 @@ function WelcomeScreen() {
             accessibilityLabel={t('auth.welcome.skipA11y')}
             variant="mediaPill"
             size="sm"
-            glass
             onPress={() => leave(AUTH_ROUTES.SignUp)}
           />
         </View>

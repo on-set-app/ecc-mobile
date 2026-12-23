@@ -42,18 +42,17 @@ import { Surface } from './Surface';
 // a problem that belongs to no field is the one FormMessage above the
 // primary button. Never both for the same problem.
 //
-// Material: the `card` tone. A form card stands alone on its screen, so it
-// may own glass (`glass`, on by default) and has its solid twin under Reduce
-// Transparency, Increase Contrast, older iOS, Android and web (Surface).
+// Material: the plain `card` tone (Surface): opaque in every material, as
+// all content is.
 // =============================================================================
 
-export function FormCard({ children, glass = true }: { children: ReactNode; glass?: boolean }) {
+export function FormCard({ children }: { children: ReactNode }) {
   const theme = useTheme();
   const rimWidth = useRimWidth();
   const rows = Children.toArray(children).filter(isValidElement);
   return (
-    <Surface glass={glass} padding={0}>
-      {/* The clip is on an inner view so the solid twin's shadow is not cut off on iOS. */}
+    <Surface padding={0}>
+      {/* The clip is on an inner view so the card's shadow is not cut off on iOS. */}
       <View style={{ borderRadius: radius.lg - rimWidth, borderCurve: 'continuous', overflow: 'hidden' }}>
         {rows.map((row, i) => (
           <Fragment key={row.key ?? i}>

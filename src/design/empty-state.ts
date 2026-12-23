@@ -4,7 +4,7 @@
 // Native imports so the rules are unit-tested under plain Node; the view is
 // src/design/components/EmptyState.tsx.
 //
-//   card    one glass card in the page flow, start-aligned: one ink sentence
+//   card    one card in the page flow, start-aligned: one ink sentence
 //           and, optionally, one gold text button under it ("Find roles",
 //           "Try again"). No icon, no title, no art.
 //   inline  inside a list's own card (the Messages inbox): one short muted
@@ -19,7 +19,7 @@ export const EmptyStateVariants = {
 export type EmptyStateVariant = (typeof EmptyStateVariants)[keyof typeof EmptyStateVariants];
 
 export interface EmptyStateLayout {
-  /** Whether the state draws its own glass card (the card variant), or sits in its host's. */
+  /** Whether the state draws its own card (the card variant), or sits in its host's. */
   ownCard: boolean;
   paddingVertical: number;
   paddingHorizontal: number;

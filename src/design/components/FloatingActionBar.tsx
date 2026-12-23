@@ -32,9 +32,10 @@ import { useToastBottomBar } from './ToastProvider';
 // secondaries only, against the trailing edge.
 //
 // Material (DESIGN.md, Materials): the capsule is the `bar` glass tone —
-// Liquid Glass on iOS 26+, the solid twin with the bar shadow elsewhere. The
-// round secondaries are the `button` tone, drawn as their veil alone on the
-// capsule's glass (never glass on glass). The primary is the amber gradient
+// the system's regular Liquid Glass on iOS 26+ (not interactive itself: it
+// holds the buttons), the solid twin with the bar shadow elsewhere. The
+// round secondaries are the `roundButton` tone, drawn as their veil alone on
+// the capsule's glass (never glass on glass), pressing to the pressed fill. The primary is the amber gradient
 // (AccentSurface). Each press ripples when motion is allowed.
 //
 // Place it as the last child of the screen's root view (it positions itself,
@@ -241,7 +242,8 @@ function SecondaryButton({ item, size }: { item: FloatingActionSecondary; size: 
       >
         {({ pressed }) => (
           <MaterialSurface
-            tone="button"
+            tone="roundButton"
+            ownGlass={false}
             pressed={pressed}
             cornerRadius={size / 2}
             style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
