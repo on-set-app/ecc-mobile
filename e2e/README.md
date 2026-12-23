@@ -59,7 +59,9 @@ Anyone who can push a branch here can run workflows that use the key, so it can 
     the same commits already passed those six (or all flows).
 - **At night** (main), only while this repository is public: all flows, only when that app commit
   has not passed all flows yet.
-- **On pull requests** that change `e2e/**` or these workflows: all flows, on every push.
+- **On pull requests** that change `e2e/**` or these workflows: all flows, on every push, while
+  this repository is public. Once it is private, they are treated like other app pull requests
+  (the quick set once, when ready); run more by hand.
 - **On other app pull requests:** the quick set (02, 05, 06, 07, 12) on one Mac, once, when the
   pull request is opened as ready or marked ready.
 - **By hand:** Actions → E2E regression → Run workflow. You can pick the backend ref, all flows,

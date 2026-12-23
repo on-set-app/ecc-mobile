@@ -20,7 +20,8 @@ name: E2E regression
 #     private; skipped when the same app and backend commits already passed that set (or all);
 #   * at night (main), only while the repository is public: all flows, only when this app commit
 #     has not passed all flows yet;
-#   * on a pull request that changes e2e/ or these workflows: all flows, on every push;
+#   * on a pull request that changes e2e/ or these workflows: all flows, on every push, while the
+#     repository is public; once it is private, as any app pull request (next);
 #   * on any other app pull request: the quick set, once, when it is opened as ready or marked
 #     ready (not on every push: macOS runners are scarce and each run builds the app);
 #   * by hand (Actions → E2E regression → Run workflow).
@@ -210,7 +211,13 @@ jobs:
               fi ;;
             pull_request)
               changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+              e2e_changed=false
               if grep -qE '^(e2e/|\.github/workflows/e2e(-restart)?\.yml$)' <<<"$changed"; then
+                e2e_changed=true
+              fi
+              # A private repository: an e2e pull request is treated like any app pull request
+              # (below), not every flow on every push.
+              if [ "$e2e_changed" = true ] && [ "$PRIVATE" != true ]; then
                 set_=all
               elif ! grep -qvE '(\.md$|^docs/|^\.github/)' <<<"$changed"; then
                 echo "::notice::Only docs or workflows changed: nothing to run."
@@ -218,6 +225,9 @@ jobs:
                 set_=quick
               else
                 echo "::notice::A draft, or a later push to an app pull request: the quick set runs when it is marked ready."
+              fi
+              if [ "$e2e_changed" = true ] && [ "$PRIVATE" = true ]; then
+                echo "::notice::A private repository pays for its Mac minutes: this e2e pull request gets the quick set once, when ready, not every flow on every push. Run more by hand (Actions → E2E regression)."
               fi ;;
           esac
           order=$(sed -n '/flowsOrder:/,$p' e2e/flows/config.yaml | sed -n 's/^ *- *//p' | tr '\n' ' ')
