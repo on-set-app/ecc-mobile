@@ -72,15 +72,21 @@ touches production.
 | 24-client-link | A client link of the shortlist with a PIN (the share sheet is closed; the PIN shows on its page); turned off, turned on, and an expired link extended by 7 days |
 | 25-project-team | The owner invites the second producer as a Viewer; they accept and see no project menu and no Add role; the owner removes them |
 | 26-unverified-producer | The unverified producer: talent search locked, the go-live note on Review, the National ID's two sides from the photo library, then In review on Verification and in the note |
+| 35-settings | Settings: the language switched to the other one and back (the page's words and direction follow at once), dark mode on and off; no plan, Pro, Upgrade or self-tape anywhere on Profile, Settings or a role page |
+| 36-privacy | A new talent hides their profile in Privacy & security: the producer's talent search no longer finds them; public again, and it does |
+| 37-delete-account | A throwaway talent deletes their account: the warning (Cancel keeps it), then the account is locked and signing in with it is refused |
+| 38-help-and-legal | Help & support: an FAQ answer, the contact form's messages (empty, too short) then a request sent; Report a concern's messages, then a report sent; Terms & privacy (both documents); Your agreements lists the report's tick |
+| 39-links-and-lost-connection | Old and invite links through the app's scheme open the right page (signed out and in), an unknown path shows the not-found page; with the backend stopped, Your agreements shows the connection error, and Try again works once it is back |
 
-- Arabic runs 01–07, 12, 13, 14, 17 and 21.
+- Arabic runs 01–07, 12, 13, 14, 17, 21 and 35.
 - **Accounts:** seeded demo accounts only. The set-up script picks each flow's talents (an unused
   one where the flow needs a fresh start) and gives them the run's password. The producer is
   `studio@demo.on-set.app`; 25 and 26 also use the unverified `newproducer@demo.on-set.app`.
-- 13 and 14 start from a new account the set-up script makes through the local API as the app
-  does (Create account, a name, Choose your account, the email verified with the fixed code), at a
-  new `@demo.on-set.app` address on every try. Phone numbers come from the seed's demo block
-  (`+201000000…`).
+- 13, 14, 36 and 37 start from a new account the set-up script makes through the local API as the
+  app does (Create account, a name, Choose your account, the email verified with the fixed code),
+  at a new `@demo.on-set.app` address on every try. 36 and 37 also get a talent profile, so they
+  sign in to Today; 37 deletes only its own new account, never a seeded one. Phone numbers come
+  from the seed's demo block (`+201000000…`).
 - **Projects:** 19, 23, 24 and 25 get projects made for that try alone, so a second try never meets
   the first one's changes. 18 puts the seeded rejected film back as the seed made it.
 - **Moderation:** the seed's admin (`admin@onset.dev`) approves projects through the local admin
@@ -89,6 +95,16 @@ touches production.
   it the run's.
 - **Photo library:** 26 adds `media/demo-document.png` (a plain colour, no photo of anyone) to the
   simulator's library and picks it for both sides of an ID.
+- **Links:** 39 opens links with the app's `onset://` scheme. Universal links
+  (`https://on-set.app/…`) can't open on the runner, which sends on-set.app nowhere, so their paths
+  (the old reset link, an invite) go through the scheme too.
+- **Lost connection:** 39 stops the local backend in the middle of the flow and starts it again
+  (`flows/scripts/backend-switch.js` asks `scripts/backend-switch.mjs`, which `run.sh` starts for
+  that flow's tries only). Stopping the process makes the app's requests fail at once, as with no
+  connection. After each try, pass or fail, `run.sh` makes sure the backend is healthy again before
+  anything else runs. The switch stops only a backend it can start again: `node <script>.js` run
+  from a folder with a `.env`, as the workflow starts it; started again the same way, its output
+  is appended to `$OUT/backend.log`.
 
 ## Selecting elements
 
@@ -117,6 +133,9 @@ Where text alone can't pick the right element, the control carries a `testID`:
 | `setup-company-name` | The company or professional name in the producer setup (`app/producer-onboarding.tsx`); its label changes with the account type |
 | `project-card` | A project's card on Projects (`src/screens/projects/ProjectRow.tsx`); "Needs you" rows can name a project too |
 | `shoot-dates` | The shoot dates field in Edit project (`src/screens/projects/ProjectForm.tsx`); it is named "Shoot dates", like its heading |
+| `support-subject` | Subject on Help & support (`app/support.tsx`); its label reads the same |
+| `support-message` | Message on Help & support (`app/support.tsx`); its label reads the same |
+| `report-details` | The details on Report a concern (`app/report.tsx`); its label reads the same |
 
 Keep these IDs when redesigning those screens.
 

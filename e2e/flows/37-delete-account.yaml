@@ -1,0 +1,75 @@
+# A throwaway talent the set-up made for this try alone (scripts/setup.mjs; never a seeded account)
+# deletes their account from Settings → Privacy & security. The warning comes first, and Cancel
+# keeps the account; Delete account then says the account is locked and lands on Welcome. Signing
+# in with it again is refused: the backend locks a deleted account (ACCOUNT_LOCKED, until support
+# restores it or the erasure job removes it), and the app says so.
+appId: ${APP_ID}
+name: 37-delete-account
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "37"
+- tapOn: "${TAB_PROFILE}"
+- extendedWaitUntil:
+    visible: "${SETTINGS}"
+    timeout: 20000
+- tapOn: "${SETTINGS}"
+- scrollUntilVisible:
+    element: "${PRIVACY_SECURITY}, .*"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "${PRIVACY_SECURITY}, .*"
+# Delete my account is the last row, alone, under Safety.
+- scrollUntilVisible:
+    element: "${DELETE_ACCOUNT}"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: ${LANG}-37-privacy
+
+# The warning, then Cancel: nothing happens.
+- tapOn: "${DELETE_ACCOUNT}"
+- extendedWaitUntil:
+    visible: "${DELETE_QUESTION}"
+    timeout: 10000
+- assertVisible: "${DELETE_CONFIRM}"
+- takeScreenshot: ${LANG}-37-warning
+# The sheet's own Cancel, under its question (the dimmed backdrop is named Cancel too).
+- tapOn:
+    text: "${CANCEL}"
+    below: "${DELETE_QUESTION}"
+- extendedWaitUntil:
+    notVisible: "${DELETE_QUESTION}"
+    timeout: 10000
+- assertVisible: "${DELETE_ACCOUNT}"
+- assertNotVisible: "${SIGN_IN}"
+
+# Delete for real.
+- tapOn: "${DELETE_ACCOUNT}"
+- extendedWaitUntil:
+    visible: "${DELETE_QUESTION}"
+    timeout: 10000
+- tapOn:
+    text: "${DELETE_CONFIRM}"
+    below: "${DELETE_QUESTION}"
+- extendedWaitUntil:
+    visible: "${DELETE_DONE}"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "${SIGN_IN}"
+    timeout: 20000
+- assertNotVisible: "${TAB_TODAY}"
+- takeScreenshot: ${LANG}-37-deleted
+
+# Signing in with the deleted account: refused with the locked message, and no Today.
+- runFlow:
+    file: common/sign-in-form.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+- extendedWaitUntil:
+    visible: "${ERR_ACCOUNT_LOCKED}"
+    timeout: 20000
+- assertNotVisible: "${TAB_TODAY}"
+- takeScreenshot: ${LANG}-37-sign-in-refused

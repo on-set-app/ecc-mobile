@@ -175,8 +175,8 @@ jobs:
           half=$(( ($(wc -w <<<"$en") + 1) / 2 ))
           en1=$(tr ' ' '\n' <<<"$en" | head -n "$half" | tr '\n' ' ' | sed 's/ *$//')
           en2=$(tr ' ' '\n' <<<"$en" | tail -n +"$((half + 1))" | tr '\n' ' ' | sed 's/ *$//')
-          # Arabic, right to left: 01 to 07, 12, 13, 14, 17 and 21.
-          ar_re='^(0[1-7]|1[2347]|21)-'
+          # Arabic, right to left: 01 to 07, 12, 13, 14, 17, 21 and 35.
+          ar_re='^(0[1-7]|1[2347]|21|35)-'
           ar=$(pick "$ar_re")
           if [ "$set_" = pick ]; then
             nums=$(tr -s ' ' '\n' <<<"$ONLY_INPUT" | sed '/^$/d' | awk '{ printf "%02d\n", $1 }' | paste -sd '|' -)

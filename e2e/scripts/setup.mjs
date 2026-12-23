@@ -476,6 +476,42 @@ function latestAdultDay() {
   return { y: latest.getFullYear(), m: latest.getMonth(), d: latest.getDate() };
 }
 
+// ── Talents made for one flow ────────────────────────────────────────────────────────────────
+/**
+ * A profile for a new talent account, as the app's setup sends it (buildCreateTalentProfile in
+ * src/lib/talent-setup-form.ts): an adult actor in Giza. With it, signing in opens Today, not the
+ * setup. Returns the profile ({ id, … }).
+ */
+async function makeTalentProfile(email, displayName) {
+  return call('POST', '/talents/me', await signIn(email), {
+    displayName,
+    dob: '1995-03-14T00:00:00.000Z',
+    gender: 'FEMALE',
+    governorate: 'Giza',
+    categories: ['ACTOR'],
+    languages: ['Arabic'],
+    dialects: ['EGYPTIAN'],
+  });
+}
+
+// ── The app's copy in a given language (flow 35 switches to the other one) ───────────────────
+const locales = {};
+/** A key's text in src/i18n/locales/<lang>.json, as a pattern (as strings-env.mjs makes them). */
+function copyIn(lang, key) {
+  locales[lang] ??= JSON.parse(readFileSync(new URL(`../../src/i18n/locales/${lang}.json`, import.meta.url), 'utf8'));
+  const text = key.split('.').reduce((node, part) => node?.[part], locales[lang]);
+  if (typeof text !== 'string' || text.includes('{{')) fail(`no plain ${key} in src/i18n/locales/${lang}.json`);
+  return pattern(text);
+}
+/** Settings → Language's line in that language: the language's own name. */
+const ownLanguageName = (lang) => copyIn(lang, lang === 'en' ? 'settings.languageEnglish' : 'settings.languageArabic');
+
+// ── Flow 38's limits (ecc-backend src/shared: SUPPORT_REQUESTS_PER_HOUR / _PER_DAY, ──────────
+// GENERAL_REPORTS_PER_DAY). The flow sends one request and one report each try.
+const SUPPORT_PER_HOUR = 3;
+const SUPPORT_PER_DAY = 10;
+const GENERAL_REPORTS_PER_DAY = 5;
+
 // ── Flows ────────────────────────────────────────────────────────────────────────────────────
 const named = (lang) => ({ TALENT_EMAIL: NAMED_TALENT[lang].email, TALENT_NAME: NAMED_TALENT[lang].name });
 
@@ -770,6 +806,86 @@ const FLOWS = {
       DRAFT_TITLE: pattern(draft.title),
       PHOTO: `Photo, .*(Today|${month.slice(0, 3)}[a-z]* ${now.getDate()}, ${now.getFullYear()}).*`,
     };
+  },
+
+  // A demo talent who has not applied to the film's extras role (its role page offers Apply), and
+  // the other language's words for Settings, which strings.json holds only in the run's language:
+  // the page's title, its Back button and the Language row ("Language, English" / "اللغة, العربية").
+  '35-settings': async (lang) => {
+    const other = lang === 'en' ? 'ar' : 'en';
+    const [talent] = freshTalents(roleId(FILM, EXTRAS), 1);
+    await signIn(talent.email);
+    return {
+      TALENT_EMAIL: talent.email,
+      LANGUAGE_NAME: ownLanguageName(lang),
+      OTHER_SETTINGS: copyIn(other, 'settings.title'),
+      OTHER_BACK: copyIn(other, 'common.back'),
+      OTHER_LANGUAGE: copyIn(other, 'settings.language'),
+      OTHER_LANGUAGE_NAME: ownLanguageName(other),
+    };
+  },
+
+  // A new talent of this try: an account made as the app makes one, with a profile (public, as
+  // every new profile is). Its name is new too, and the producer types TALENT_SEARCH, the name's
+  // own part (a letter and digits, so it can be typed and matches no one else). The producer must
+  // find exactly that profile before the flow starts.
+  '36-privacy': async (lang) => {
+    const email = newEmail('privacy36', lang);
+    const search = `p${randomInt(100000, 1000000)}`;
+    const name = `E2E Privacy ${search}`;
+    await newAccount(email, lang, 'TALENT', 'E2E Demo');
+    const profile = await makeTalentProfile(email, name);
+    const { items } = await call('GET', `/talents?q=${search}`, await signIn(PRODUCER));
+    if (items.length !== 1 || items[0].id !== profile.id) {
+      fail(`the producer's search for ${search} finds ${items.length} talents, not the new profile alone`);
+    }
+    return { TALENT_EMAIL: email, TALENT_SEARCH: search, TALENT_NAME_RE: pattern(name) };
+  },
+
+  // A throwaway talent made for this try alone, never a seeded account: a new account with a
+  // profile, so signing in opens Today. The flow deletes it.
+  '37-delete-account': async (lang) => {
+    const email = newEmail('delete37', lang);
+    await newAccount(email, lang, 'TALENT', 'E2E Demo');
+    await makeTalentProfile(email, 'E2E Delete Demo');
+    return { TALENT_EMAIL: email };
+  },
+
+  // A demo talent who can still send a support request and a general report: under the backend's
+  // per-account limits, so a second try or another run within the hour doesn't meet them.
+  '38-help-and-legal': async () => {
+    const rows = sql(`
+      SELECT u.email FROM "User" u JOIN "TalentProfile" tp ON tp."userId" = u.id
+      WHERE u.email IN (${TALENTS.map(sqlText).join(', ')})
+        AND u."deletedAt" IS NULL AND u."suspendedAt" IS NULL AND tp."deletedAt" IS NULL
+        AND (SELECT count(*) FROM "SupportRequest" s WHERE s."userId" = u.id
+             AND s."createdAt" > now() - interval '1 hour') < ${SUPPORT_PER_HOUR}
+        AND (SELECT count(*) FROM "SupportRequest" s WHERE s."userId" = u.id
+             AND s."createdAt" > now() - interval '1 day') < ${SUPPORT_PER_DAY}
+        AND (SELECT count(*) FROM "Report" r WHERE r."reporterId" = u.id AND r."subjectType" = 'GENERAL'
+             AND r."createdAt" > now() - interval '1 day') < ${GENERAL_REPORTS_PER_DAY}`);
+    const free = new Set(rows.map(([email]) => email));
+    const email = TALENTS.find((e) => free.has(e));
+    if (!email) fail('every demo talent has reached the support or report limit');
+    await signIn(email);
+    return { TALENT_EMAIL: email };
+  },
+
+  // A demo talent, the film's extras role (its link opens the role page), and the backend switch
+  // scripts/run.sh starts for this flow (scripts/backend-switch.mjs): it must know how to start
+  // this backend again before the flow may stop it.
+  '39-links-and-lost-connection': async () => {
+    const switchUrl = process.env.E2E_SWITCH_URL ?? '';
+    if (!isLocal(switchUrl)) fail('E2E_SWITCH_URL is not a local address: run 39 through scripts/run.sh');
+    const res = await fetch(`${switchUrl}/`).catch(() => null);
+    const state = res ? await res.json().catch(() => null) : null;
+    if (!res?.ok || !state?.ready) {
+      fail(`the backend switch can't stop and start this backend: ${state?.reason ?? 'not reachable'}`);
+    }
+    const role = roleId(FILM, EXTRAS);
+    const [talent] = freshTalents(role, 1);
+    await signIn(talent.email);
+    return { TALENT_EMAIL: talent.email, ROLE_ID: role, SWITCH_URL: switchUrl };
   },
 };
 

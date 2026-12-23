@@ -1,0 +1,37 @@
+# From the talent's home: Profile → Settings → Privacy & security, where the profile's visibility
+# goes from FROM to TO (the values' names, e.g. ${VISIBILITY_PUBLIC}) and is saved. Needs FROM,
+# TO and SHOT. Privacy & security is the app's one visibility setting (app/privacy.tsx).
+appId: ${APP_ID}
+---
+- tapOn: "${TAB_PROFILE}"
+- extendedWaitUntil:
+    visible: "${SETTINGS}"
+    timeout: 20000
+- tapOn: "${SETTINGS}"
+- scrollUntilVisible:
+    element: "${PRIVACY_SECURITY}, .*"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "${PRIVACY_SECURITY}, .*"
+# The visibility row reads "Profile visibility, <value>, <what it means>"; it opens a menu.
+- extendedWaitUntil:
+    visible: "${PRIVACY_VISIBILITY}, ${FROM}, .*"
+    timeout: 20000
+- tapOn: "${PRIVACY_VISIBILITY}, ${FROM}, .*"
+- extendedWaitUntil:
+    visible: "${TO}"
+    timeout: 10000
+- takeScreenshot: ${LANG}-${SHOT}-visibility-menu
+- tapOn: "${TO}"
+- extendedWaitUntil:
+    visible: "${PRIVACY_VISIBILITY}, ${TO}, .*"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "${PRIVACY_SAVE}"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "${PRIVACY_SAVE}"
+- extendedWaitUntil:
+    visible: "${PRIVACY_SAVED}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-${SHOT}-visibility-saved

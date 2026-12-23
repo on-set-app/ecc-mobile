@@ -1,0 +1,17 @@
+# Opens LINK (the app's onset:// scheme) as a tapped link would. iOS can first ask whether to open
+# it in the app ("Open in “ON-SET”?", in the simulator's language: English runs only); Open is
+# tapped when it does. What opens next is the caller's to wait for. Needs LINK.
+appId: ${APP_ID}
+---
+- openLink: ${LINK}
+- extendedWaitUntil:
+    visible: "Open in .*"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      visible: "Open in .*"
+    commands:
+      - tapOn:
+          text: "Open"
+          below: "Open in .*"

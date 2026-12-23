@@ -114,6 +114,9 @@ function SupportScreen() {
       <Section title={t('support.contact')}>
         <Stack gap={3}>
           <Input
+            // The end-to-end flows find these fields by id: each label reads the
+            // same as its control (e2e/README.md).
+            testID="support-subject"
             ref={form.inputRef('subject')}
             label={t('support.subject')}
             value={subject}
@@ -125,6 +128,7 @@ function SupportScreen() {
             returnKeyType="next"
           />
           <Input
+            testID="support-message"
             ref={form.inputRef('message')}
             label={t('support.message')}
             value={message}

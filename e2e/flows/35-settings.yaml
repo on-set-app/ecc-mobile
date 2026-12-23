@@ -1,0 +1,168 @@
+# A demo talent (scripts/setup.mjs) in Settings: the language switched to the other one and back,
+# the page's words and its direction following each time (the title sits after the round Back
+# button, so right of it in English and left of it in Arabic), then dark mode on and off. Plans
+# and self-tapes are gone: nothing offers either on Profile, Settings or a role page
+# (common/no-plans-or-tapes.yaml). Runs in English and Arabic; starts and ends in the run's
+# language. The other language's words come from the set-up (OTHER_*).
+appId: ${APP_ID}
+name: 35-settings
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "35"
+
+# Profile, top to bottom: no plan, no Pro, no self-tapes.
+- tapOn: "${TAB_PROFILE}"
+- extendedWaitUntil:
+    visible: "${SETTINGS}"
+    timeout: 20000
+- runFlow: common/no-plans-or-tapes.yaml
+- takeScreenshot: ${LANG}-35-profile
+- scroll
+- runFlow: common/no-plans-or-tapes.yaml
+- scroll
+- runFlow: common/no-plans-or-tapes.yaml
+- scrollUntilVisible:
+    element: "${SETTINGS}"
+    direction: UP
+    timeout: 20000
+
+# Settings in the run's language. Rows read "title, subtitle": Language's subtitle is the
+# language's own name.
+- tapOn: "${SETTINGS}"
+- extendedWaitUntil:
+    visible: "${SETTINGS_LANGUAGE}, ${LANGUAGE_NAME}"
+    timeout: 20000
+- runFlow:
+    when:
+      true: ${LANG == 'en'}
+    commands:
+      - assertVisible:
+          text: "${SETTINGS}"
+          rightOf: "${BACK}"
+- runFlow:
+    when:
+      true: ${LANG == 'ar'}
+    commands:
+      - assertVisible:
+          text: "${SETTINGS}"
+          leftOf: "${BACK}"
+- runFlow: common/no-plans-or-tapes.yaml
+- takeScreenshot: ${LANG}-35-settings
+- scrollUntilVisible:
+    element: "${SETTINGS_SIGN_OUT}, .*"
+    direction: DOWN
+    timeout: 20000
+- runFlow: common/no-plans-or-tapes.yaml
+- scrollUntilVisible:
+    element: "${SETTINGS_LANGUAGE}, ${LANGUAGE_NAME}"
+    direction: UP
+    timeout: 20000
+
+# The other language: the same page, its words and its direction switched at once.
+- tapOn: "${SETTINGS_LANGUAGE}, ${LANGUAGE_NAME}"
+- extendedWaitUntil:
+    visible: "${OTHER_LANGUAGE}, ${OTHER_LANGUAGE_NAME}"
+    timeout: 20000
+- assertVisible: "${OTHER_SETTINGS}"
+- assertNotVisible: "${SETTINGS_LANGUAGE}, ${LANGUAGE_NAME}"
+- runFlow:
+    when:
+      true: ${LANG == 'en'}
+    commands:
+      - assertVisible:
+          text: "${OTHER_SETTINGS}"
+          leftOf: "${OTHER_BACK}"
+- runFlow:
+    when:
+      true: ${LANG == 'ar'}
+    commands:
+      - assertVisible:
+          text: "${OTHER_SETTINGS}"
+          rightOf: "${OTHER_BACK}"
+- runFlow: common/no-plans-or-tapes.yaml
+- takeScreenshot: ${LANG}-35-settings-other-language
+
+# And back to the run's language.
+- tapOn: "${OTHER_LANGUAGE}, ${OTHER_LANGUAGE_NAME}"
+- extendedWaitUntil:
+    visible: "${SETTINGS_LANGUAGE}, ${LANGUAGE_NAME}"
+    timeout: 20000
+- assertVisible: "${SETTINGS}"
+- assertNotVisible: "${OTHER_LANGUAGE}, ${OTHER_LANGUAGE_NAME}"
+- runFlow:
+    when:
+      true: ${LANG == 'en'}
+    commands:
+      - assertVisible:
+          text: "${SETTINGS}"
+          rightOf: "${BACK}"
+- runFlow:
+    when:
+      true: ${LANG == 'ar'}
+    commands:
+      - assertVisible:
+          text: "${SETTINGS}"
+          leftOf: "${BACK}"
+- takeScreenshot: ${LANG}-35-settings-language-back
+
+# Dark mode: the row's switch carries its name and reads checked when on. It starts as the
+# simulator's appearance (light), so it is turned off first if the simulator is dark.
+- runFlow:
+    when:
+      visible:
+        text: "${DARK_MODE}"
+        checked: true
+    commands:
+      - tapOn:
+          text: "${DARK_MODE}"
+          checked: true
+- extendedWaitUntil:
+    visible:
+      text: "${DARK_MODE}"
+      checked: false
+    timeout: 10000
+- tapOn: "${DARK_MODE}"
+- extendedWaitUntil:
+    visible:
+      text: "${DARK_MODE}"
+      checked: true
+    timeout: 10000
+- takeScreenshot: ${LANG}-35-dark-mode-on
+- tapOn: "${DARK_MODE}"
+- extendedWaitUntil:
+    visible:
+      text: "${DARK_MODE}"
+      checked: false
+    timeout: 10000
+- takeScreenshot: ${LANG}-35-dark-mode-off
+
+# A role page, top to bottom (Apply is the last thing on it): no plan, no self-tape.
+- tapOn: "${BACK}"
+- tapOn: "${TAB_ROLES}"
+- extendedWaitUntil:
+    visible: "${SEARCH_PH}"
+    timeout: 20000
+# The seeded test projects' titles start with "[E2E]"; Arabic can't be typed (scripts/run.sh).
+- tapOn: "${SEARCH_PH}"
+- inputText: E2E
+- pressKey: Enter
+- scrollUntilVisible:
+    element: ".*كومبارس مشاهد السوق.*"
+    direction: DOWN
+    timeout: 30000
+- tapOn: ".*كومبارس مشاهد السوق.*"
+- extendedWaitUntil:
+    visible: "${BACK}"
+    timeout: 20000
+- runFlow: common/no-plans-or-tapes.yaml
+- takeScreenshot: ${LANG}-35-role
+- scrollUntilVisible:
+    element: "${APPLY_CTA}"
+    direction: DOWN
+    timeout: 20000
+- runFlow: common/no-plans-or-tapes.yaml
+- takeScreenshot: ${LANG}-35-role-apply
