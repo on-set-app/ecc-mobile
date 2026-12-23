@@ -2652,6 +2652,12 @@
       "projectDetails": "Project details",
       "report": "Report conversation",
       "reportLabel": "Report your conversation with {{name}}"
+    },
+    "outgoing": {
+      "sending": "Sending",
+      "failed": "Not sent",
+      "retry": "Try again",
+      "remove": "Remove"
     }
   },
   "discover": {
