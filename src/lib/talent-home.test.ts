@@ -326,15 +326,15 @@ describe('upNextRows', () => {
       [['showreel', 'bio'], 'Add a showreel', '/profile-media'],
       [['headshot', 'bio'], 'Add a headshot', '/profile-media'],
       [['primary_photo'], 'Pick a cover photo', '/profile-media'],
-      [['skills', 'headshot'], 'Add your skills', '/profile-edit?section=skills'],
-      [['height'], 'Add your height', '/profile-edit?section=identity'],
-      [['languages', 'height'], 'Add your languages', '/profile-edit?section=identity'],
-      [['display_name'], 'Add your name', '/profile-edit?section=identity'],
+      [['skills', 'headshot'], 'Add your skills', '/profile-skills-languages?open=skills'],
+      [['height'], 'Add your height', '/profile-look'],
+      [['languages', 'height'], 'Add your languages', '/profile-skills-languages'],
+      [['display_name'], 'Add your name', '/profile-basics'],
       [['categories'], 'Pick your categories', '/profile-work-types'],
-      [['bio'], 'Add a short bio', '/profile-complete'],
-      [['social_links'], 'Add your social links', '/profile-complete'],
-      [['attributes'], 'Add your appearance details', '/profile-complete'],
-      [['new_item'], 'Finish your profile', '/profile-complete'],
+      [['bio'], 'Add a short bio', '/profile-about'],
+      [['social_links'], 'Add your social links', '/profile-about'],
+      [['attributes'], 'Add your appearance details', '/profile-look'],
+      [['new_item'], 'Finish your profile', '/profile-edit'],
     ])('%j: "%s" opens %s', (missing, title, route) => {
       expect(routeFor(missing)).toEqual({ title, route });
     });

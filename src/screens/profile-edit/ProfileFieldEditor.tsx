@@ -1,11 +1,13 @@
-import { usePreventRemove, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo, type ScrollViewInstance } from 'react-native';
 
-import { Button, Stack, Text, useConfirmSheet, useToast } from '@/src/design/components';
+import { Button, Stack, Text, useToast } from '@/src/design/components';
+import { useDiscardGuard } from '@/src/design/use-discard-guard';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { PROFILE_EDIT_ROUTE } from '@/src/lib/profile-edit-routes';
 import type { ProfilePatch } from '@/src/lib/profile-field-forms';
 import { safeBack } from '@/src/lib/safe-back';
 import { signOutToWelcome } from '@/src/lib/sign-out';
@@ -15,21 +17,23 @@ import type { TalentPublicView } from '@/src/shared/dto/talent';
 
 // =============================================================================
 // The talent profile phase's field editors (M3): work types, playing age,
-// training, recent brands, "not open to", chest / waist / hips and the intro
-// video. Each is a page pushed over the owner's profile, like Edit profile:
+// training, recent brands, "not open to", chest / waist / hips, the intro
+// video, availability and the design fields. Each is a page pushed from the
+// Edit profile page it belongs to (or from the profile):
 // the round Back (asks before throwing edits away), the fields, then the one
 // gold Save at the end of the form. The editor loads GET /talents/me, keeps a draft, and Save
 // sends only its own keys with PATCH /talents/me, then goes back.
 // Save stays tappable on an untouched draft: writing a section, even
 // unchanged or empty, stamps sectionsSavedAt, which readiness counts
 // (delta 2, B4).
-// With unsaved edits, Back and the edge swipe both ask before discarding
-// (usePreventRemove). One Save at a time: a second tap while the first is in
-// flight does nothing, so the page never pops twice.
+// With unsaved edits, Back, the edge swipe and Android's back all ask before
+// discarding (useDiscardGuard, the one guard every edit form uses). One Save
+// at a time: a second tap while the first is in flight does nothing, so the
+// page never pops twice.
 // =============================================================================
 
 /** Where Cancel and Save go back to when the stack has no previous screen. */
-const BACK_FALLBACK = '/(tabs)';
+const BACK_FALLBACK = PROFILE_EDIT_ROUTE;
 
 type Load<S> =
   | { readonly status: 'loading' }
@@ -65,7 +69,7 @@ export interface ProfileFieldEditorApi<D, S = TalentPublicView> {
   readonly draft: D | null;
   readonly setDraft: (update: (prev: D) => D) => void;
   readonly saving: boolean;
-  /** Back, after asking when there are unsaved edits. */
+  /** Back; the guard asks first when there are unsaved edits. */
   readonly cancel: () => void;
   /**
    * PATCH /talents/me with the checked body, then back. A null body (the
@@ -84,7 +88,6 @@ export function useProfileFieldEditor<D, S = TalentPublicView>(
   const { t } = useTranslation();
   const router = useRouter();
   const toast = useToast();
-  const confirmSheet = useConfirmSheet();
   const [load, setLoad] = useState<Load<S>>({ status: 'loading' });
   const [draft, setDraftState] = useState<D | null>(null);
   const [saving, setSaving] = useState(false);
@@ -119,39 +122,13 @@ export function useProfileFieldEditor<D, S = TalentPublicView>(
 
   const dirty =
     load.status === 'ready' && draft !== null && (extraDirty || JSON.stringify(draft) !== load.initial);
-  // The edge swipe asks too (usePreventRemove, below); lifted before every
-  // deliberate exit. The hook's release function reaches `leave` via a ref.
-  const allowDismissRef = useRef<() => void>(() => undefined);
+  // Back, the edge swipe and Android's back all ask "Discard your changes?"
+  // with unsaved edits; held while a save is in flight (a swipe then would
+  // pop the page, and the save's leave would pop the one behind it).
+  const { allowLeave } = useDiscardGuard({ dirty, busy: saving, enabled: load.status === 'ready' });
 
-  const leave = () => {
-    allowDismissRef.current();
-    safeBack(router, BACK_FALLBACK);
-  };
-
-  const askDiscard = () => {
-    confirmSheet.show({
-      title: t('profile.discard.title'),
-      message: t('profile.discard.body'),
-      actions: [{ label: t('profile.discard.confirm'), variant: 'destructive', onPress: leave }],
-      cancelLabel: t('profile.discard.keepEditing'),
-    });
-  };
-
-  // Blocked while saving too: a swipe then would pop the page, and the
-  // successful save's leave() would pop the profile behind it. During a save
-  // the blocked swipe does nothing; otherwise it asks, and Discard pops once
-  // (leave lifts the block, the blocked action is not repeated).
-  const allowDismiss = usePreventRemove(dirty || saving, () => {
-    if (!inFlight.current) askDiscard();
-  });
-  useEffect(() => {
-    allowDismissRef.current = allowDismiss;
-  }, [allowDismiss]);
-
-  const cancel = () => {
-    if (dirty) askDiscard();
-    else leave();
-  };
+  // The guard asks when there is something to lose.
+  const cancel = () => safeBack(router, BACK_FALLBACK);
 
   const run = async <R,>(
     write: () => Promise<R>,
@@ -165,12 +142,14 @@ export function useProfileFieldEditor<D, S = TalentPublicView>(
     try {
       const result = await write();
       onSaved(result);
-      // Saving stays on: the page is leaving (no flicker, no update after unmount).
-      leave();
+      // Saving stays on: the page is leaving (no flicker, no update after
+      // unmount). Saved: leaving is not a discard.
+      allowLeave();
+      safeBack(router, BACK_FALLBACK);
       return;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        allowDismissRef.current();
+        allowLeave();
         await signOutToWelcome(router);
         return;
       }

@@ -349,6 +349,11 @@ function RootStack() {
       <Stack.Screen name="producer-onboarding" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="setup-done" options={{ animation: 'fade', gestureEnabled: false }} />
       <Stack.Screen name="profile-edit" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-basics" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-about" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-skills-languages" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-look" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-work" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="profile-work-types" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="profile-playing-age" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="profile-training" options={{ animation: forwardAnimation }} />

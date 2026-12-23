@@ -15,7 +15,7 @@ import type {
   ProfileAvailability,
   TrustRow,
 } from '@/src/lib/profile-view-model';
-import { LOOK_KEY } from '@/src/screens/profile-complete/labels';
+import { LOOK_KEY } from '@/src/screens/profile-edit/look-labels';
 import { modelingKindLabelKey, talentCategoryLabel } from '@/src/lib/talent-types';
 import { valueLabelKey } from '@/src/lib/value-lists';
 import type { TalentCategory } from '@/src/shared/enums';
