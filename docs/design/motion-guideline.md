@@ -135,7 +135,7 @@ again).
 | Tile select | `src/components/ConsentCheckbox.tsx` (box) | press ticks the box |
 | Tile select | `src/design/components/ChecklistField.tsx` (box; dialects and every other checklist) | press ticks the row |
 | Tile select | `src/design/components/OptionRow.tsx` (radio; Edit profile's choices) | press selects the row |
-| Tile select | `src/screens/funnel/SkillsAccordion.tsx` (Edit profile), `src/screens/projects/RoleSkillPicker.tsx` (box) | press picks the skill |
+| Tile select | `src/screens/skills/SkillsAccordion.tsx` (the Skills page), `src/screens/projects/RoleSkillPicker.tsx` (box) | press picks the skill |
 | Tile select | `src/screens/client-links/PersonPickRow.tsx` (circle) | press or VoiceOver activate ticks the person |
 | Tile select | `src/screens/search/RoleTile.tsx` `BookmarkButton` (bookmark, outline → filled) | press saves the role (the role page saves from the floating action bar instead) |
 | Success | `src/screens/verification/VerificationStateIcon.tsx` with `playOnSuccess` (verification status page: summary and rows) | state changes into in review (just submitted) or approved |

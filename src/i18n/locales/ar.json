@@ -311,7 +311,6 @@
   "funnel": {
     "skills": {
       "tagAdult": "بالغ 18+",
-      "selected": "مختار",
       "warnTip": "نتحقق من هذه المهارة عند الحجز. وإذا سجّلتها دون أن تتقنها، فسيُوقف حسابك.",
       "skip": "تخطَّ الآن",
       "capReached": "يمكنك اختيار {{max}} مهارة كحد أقصى.",
@@ -631,7 +630,6 @@
         "shotTypeInvalidKind": "نوع اللقطة للصور فقط، لا للفيديوهات.",
         "slotFullNoMax": "هذا أقصى عدد من الصور لهذا النوع. احذف صورة أولًا."
       },
-      "addShort": "إضافة",
       "addShot": "أضف صورة: {{slot}}",
       "slotFilledA11y": "صورة: {{slot}}",
       "photoMenuHint": "يفتح الإجراءات المتاحة لها.",
@@ -666,17 +664,14 @@
       "identity": "الهوية",
       "bio": "النبذة",
       "bioEmpty": "أضف نبذة قصيرة",
-      "craft": "المهارات الفنية",
-      "craftSummary": "مهارات: {{skills}}",
       "role": "الدور",
       "profile": "الملف",
       "photoAdd": "اضغط لإضافة صورة للوجه",
       "photoChange": "اضغط للتغيير",
-      "gallery": "المعرض",
-      "gallerySummary": "الصور والفيديوهات على ملفك العام",
       "social": "حسابات التواصل",
       "socialEmpty": "اربط Instagram وTikTok وYouTube…",
-      "socialCount": "{{count}} مرتبط"
+      "socialCount": "{{count}} مرتبط",
+      "dialectsSummary": "المختارة: {{n}}"
     },
     "about": "نبذة",
     "memberSince": "عضو منذ {{year}}",
@@ -1056,9 +1051,7 @@
         "size": "حجم هذا الملف أكبر من 10 ميغابايت. اختر ملفًا أصغر.",
         "duration": "هذه العيّنة أطول من 60 ثانية. اختر عيّنة أقصر.",
         "empty": "تعذّر قراءة هذا الملف. اختر ملفًا آخر."
-      },
-      "summarySet": "مُضافة",
-      "summaryNone": "غير مُضافة"
+      }
     },
     "talentProfileTitle": "ملف الموهبة",
     "shareTalentA11y": "مشاركة ملف {{name}}",
@@ -1133,6 +1126,29 @@
     "completePercent": "{{n}}%",
     "editMore": {
       "title": "تفاصيل أخرى للملف"
+    },
+    "skills": {
+      "title": "المهارات",
+      "picked": "مهاراتك",
+      "pickedCount": "{{picked}} من {{max}}",
+      "none": "لم تُضف مهارات بعد. اخترها من المجموعات أدناه.",
+      "saveNote": "تُحفظ اختياراتك عند حفظ ملفك.",
+      "removeA11y": "إزالة {{skill}}"
+    },
+    "media": {
+      "title": "إدارة الوسائط",
+      "rowSummary": "الصور والفيديوهات: {{n}}",
+      "photos": "الصور والصور الرقمية",
+      "videos": "الفيديو وشريط الأعمال",
+      "addPhoto": "أضف صورة",
+      "coverPhoto": "صورة الغلاف",
+      "taken": "التُقطت في {{month}}",
+      "photoN": "الصورة {{n}}",
+      "photo": "صورة",
+      "video": "فيديو",
+      "change": "تغيير",
+      "introNone": "غير مُضاف · اختر أحد فيديوهاتك",
+      "showreelNone": "أضف فيديو يعرض أداءك"
     }
   },
   "notifPrimer": {

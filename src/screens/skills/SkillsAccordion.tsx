@@ -1,9 +1,9 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { AnimatedIcon, Chip, SearchField, Text, useSelectIconTrigger, useToast } from '@/src/design/components';
+import { AnimatedIcon, Chip, ListGroup, Text, useSelectIconTrigger, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, size, space } from '@/src/design/tokens';
 import { pickerSkillLevels, type SkillLevelOption } from '@/src/lib/skill-levels';
@@ -42,16 +42,17 @@ import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 // Picking a leveled skill defaults to the FIRST (lowest) level. Tapping the
 // chosen level again clears it: a pick with no level is valid on any scale.
 //
-// ON-SET 2 (pilot A-04): one inset group, a headline row per group with the
+// ON-SET 2 (pilot A-04): one card (ListGroup), a headline row per group with the
 // picked count as plain text and a chevron, hairlines between groups. Ink
 // does the selecting (checkbox fill and level chips). warn-flagged skills
 // carry an info glyph; tapping it shows the safety note as a footnote under
 // the row — one open at a time — not a coloured box.
 //
-// Production round 2 (decision 13): a search field (pinned while the list
-// scrolls) finds any skill by its Arabic or English name and lists matches
-// flat with their group as context; ticking one there is the same pick as in
-// its group. Each group header leads with its glyph. Stored picks with no
+// Production round 2 (decision 13): a search finds any skill by its Arabic
+// or English name and lists matches flat with their group as context;
+// ticking one there is the same pick as in its group. The host page owns the
+// search field (`query`) and the scroll: this list scrolls with the page,
+// never inside it (src/design/nested-scroll.test.ts). Each group header leads with its glyph. Stored picks with no
 // row here (free text from before the taxonomy, values the review retired,
 // skills an admin archived) are listed under "Other skills" with their label
 // so they render and stay removable; an unticked one stays on screen until
@@ -62,13 +63,8 @@ export interface SkillsAccordionProps {
   mode: SkillAudience;
   value: SkillPick[];
   onChange: (next: SkillPick[]) => void;
-  /** Rendered at the top of the accordion's own scroll (a screen title). */
-  header?: ReactNode;
-  /**
-   * The "Selected · n skills" line under the list. Off when the host screen
-   * already says the count (the funnel's footer).
-   */
-  showSummary?: boolean;
+  /** The host page's search text: matches are listed flat instead of the groups. */
+  query: string;
 }
 
 const CHECKBOX_SIZE = 22;
@@ -77,8 +73,7 @@ export function SkillsAccordion({
   mode,
   value,
   onChange,
-  header,
-  showSummary = true,
+  query,
 }: SkillsAccordionProps) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -91,7 +86,6 @@ export function SkillsAccordion({
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   // Single-open warn note, keyed by canonical skill value.
   const [warnOpenFor, setWarnOpenFor] = useState<string | null>(null);
-  const [query, setQuery] = useState('');
   const hits = useMemo(() => searchSkills(query, groups), [query, groups]);
   const searching = query.trim().length > 0;
 
@@ -207,197 +201,152 @@ export function SkillsAccordion({
     };
   };
 
-  const surface = { backgroundColor: theme.surface, borderRadius: radius.lg, overflow: 'hidden' as const };
+  // Rows inside one card: the card's own inset, no separators between skills.
+  const inset = { paddingHorizontal: space[4], paddingVertical: space[2] };
 
   return (
-    <View style={{ flex: 1 }}>
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        // The search field stays pinned while the groups scroll under it.
-        stickyHeaderIndices={[header ? 1 : 0]}
-        contentContainerStyle={{
-          paddingHorizontal: space[4],
-          paddingBottom: space[4],
-          gap: space[5],
-        }}
-      >
-        {header ?? null}
-        <View style={{ backgroundColor: theme.bg, paddingVertical: space[1] }}>
-          <SearchField
-            value={query}
-            onChangeText={setQuery}
-            placeholder={t('skillPicker.searchPlaceholder')}
-            clearLabel={t('skillPicker.searchClear')}
-            returnKeyType="search"
-            autoCorrect={false}
-          />
-        </View>
-
-        {searching ? (
-          hits.length > 0 ? (
-            <View style={[surface, { paddingHorizontal: space[4], paddingVertical: space[2] }]}>
-              {hits.map((hit) => (
-                <SkillRow
-                  key={hit.value}
-                  {...rowProps(hit.value, hit.levels, hit.warn)}
-                  context={
-                    hit.sectionTitle
-                      ? `${hit.groupName[lang]} · ${hit.sectionTitle[lang]}`
-                      : hit.groupName[lang]
-                  }
-                />
-              ))}
+    <View style={{ gap: space[5] }}>
+      {searching ? (
+        hits.length > 0 ? (
+          <ListGroup>
+            <View style={inset}>
+            {hits.map((hit) => (
+              <SkillRow
+                key={hit.value}
+                {...rowProps(hit.value, hit.levels, hit.warn)}
+                context={
+                  hit.sectionTitle
+                    ? `${hit.groupName[lang]} · ${hit.sectionTitle[lang]}`
+                    : hit.groupName[lang]
+                }
+              />
+            ))}
             </View>
-          ) : (
-            <Text variant="callout" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-              {t('skillPicker.noMatches')}
-            </Text>
-          )
+          </ListGroup>
         ) : (
-          <>
-            <View style={surface}>
-              {groups.map((group, groupIndex) => {
-                const isOpen = expanded.has(group.id);
-                const count = countInGroup(group);
-                return (
-                  <Fragment key={group.id}>
-                    {groupIndex > 0 ? (
-                      <View
-                        style={{
-                          height: StyleSheet.hairlineWidth,
-                          backgroundColor: theme.border,
-                          marginStart: space[4],
-                        }}
-                      />
-                    ) : null}
-                    {/* Group header: glyph, name, picked count as text, chevron. */}
-                    <Pressable
-                      onPress={() => toggleGroup(group.id)}
-                      accessibilityRole="button"
-                      accessibilityState={{ expanded: isOpen }}
-                      accessibilityLabel={
-                        count > 0
-                          ? `${group.name[lang]}, ${t('funnel.skills.count', { count })}`
-                          : group.name[lang]
-                      }
-                      style={({ pressed }) => ({
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: space[3],
-                        minHeight: size.row,
-                        paddingVertical: space[3],
-                        paddingHorizontal: space[4],
-                        backgroundColor: pressed ? theme.pressedFill : 'transparent',
-                      })}
-                    >
-                      <SkillGroupIcon icon={group.icon} />
-                      <Text variant="headline" style={{ flex: 1 }}>
-                        {group.name[lang]}
+          <Text variant="callout" tone="secondary" style={{ paddingHorizontal: space[4] }}>
+            {t('skillPicker.noMatches')}
+          </Text>
+        )
+      ) : (
+        <>
+          {/* One card, a group per row (the card draws the hairlines). */}
+          <ListGroup>
+            {groups.map((group) => {
+              const isOpen = expanded.has(group.id);
+              const count = countInGroup(group);
+              return (
+                <View key={group.id}>
+                  {/* Group header: glyph, name, picked count as text, chevron. */}
+                  <Pressable
+                    onPress={() => toggleGroup(group.id)}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: isOpen }}
+                    accessibilityLabel={
+                      count > 0
+                        ? `${group.name[lang]}, ${t('funnel.skills.count', { count })}`
+                        : group.name[lang]
+                    }
+                    style={({ pressed }) => ({
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: space[3],
+                      minHeight: size.row,
+                      paddingVertical: space[3],
+                      paddingHorizontal: space[4],
+                      backgroundColor: pressed ? theme.pressedFill : 'transparent',
+                    })}
+                  >
+                    <SkillGroupIcon icon={group.icon} />
+                    <Text variant="headline" style={{ flex: 1 }}>
+                      {group.name[lang]}
+                    </Text>
+                    {count > 0 ? (
+                      <Text variant="footnote" tone="secondary" tabular>
+                        {count}
                       </Text>
-                      {count > 0 ? (
-                        <Text variant="footnote" tone="secondary" tabular>
-                          {count}
-                        </Text>
-                      ) : null}
-                      <View style={{ transform: [{ rotate: isOpen ? '180deg' : '0deg' }] }}>
-                        <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-                          <Path
-                            d="M6 9 L12 15 L18 9"
-                            stroke={theme.text.tertiary}
-                            strokeWidth={2.2}
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </Svg>
-                      </View>
-                    </Pressable>
-
-                    {isOpen ? (
-                      <View style={{ paddingHorizontal: space[4], paddingBottom: space[3] }}>
-                        {group.sections.map((section) => (
-                          <View key={section.id}>
-                            {section.title ? (
-                              <Text
-                                variant="footnote"
-                                tone="secondary"
-                                style={{ marginTop: space[2], marginBottom: space[1] }}
-                              >
-                                {section.title[lang]}
-                              </Text>
-                            ) : null}
-                            {section.skills.map((skill) => (
-                              <SkillRow
-                                key={skill.value}
-                                {...rowProps(skill.value, section.levels ?? undefined, skill.warn)}
-                              />
-                            ))}
-                          </View>
-                        ))}
-                      </View>
                     ) : null}
-                  </Fragment>
-                );
-              })}
-            </View>
+                    <View style={{ transform: [{ rotate: isOpen ? '180deg' : '0deg' }] }}>
+                      <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+                        <Path
+                          d="M6 9 L12 15 L18 9"
+                          stroke={theme.text.tertiary}
+                          strokeWidth={2.2}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </Svg>
+                    </View>
+                  </Pressable>
 
-            {unlistedShown.length > 0 ? (
-              <View style={{ gap: space[2] }}>
-                <Text
-                  variant="footnote"
-                  tone="secondary"
-                  accessibilityRole="header"
-                  style={{ paddingHorizontal: space[4] }}
-                >
-                  {t('skillPicker.unlistedTitle')}
-                </Text>
-                <View style={[surface, { paddingHorizontal: space[4], paddingVertical: space[2] }]}>
-                  {unlistedShown.map((seen) => (
-                    <SkillRow
-                      key={seen.skill}
-                      // Archived skills keep their taxonomy label; free text
-                      // renders as stored.
-                      label={skillLabelFromIndex(index, seen.skill, lang)}
-                      picked={pickedBySkill.has(seen.skill)}
-                      level={undefined}
-                      ladder={undefined}
-                      warn={false}
-                      warnOpen={false}
-                      warnTip=""
-                      levelClearHint=""
-                      lang={lang}
-                      onToggle={() => toggleUnlisted(seen)}
-                      onLevel={() => undefined}
-                      onWarnPress={() => undefined}
-                    />
-                  ))}
+                  {isOpen ? (
+                    <View style={{ paddingHorizontal: space[4], paddingBottom: space[3] }}>
+                      {group.sections.map((section) => (
+                        <View key={section.id}>
+                          {section.title ? (
+                            <Text
+                              variant="footnote"
+                              tone="secondary"
+                              style={{ marginTop: space[2], marginBottom: space[1] }}
+                            >
+                              {section.title[lang]}
+                            </Text>
+                          ) : null}
+                          {section.skills.map((skill) => (
+                            <SkillRow
+                              key={skill.value}
+                              {...rowProps(skill.value, section.levels ?? undefined, skill.warn)}
+                            />
+                          ))}
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
                 </View>
-                <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-                  {t('skillPicker.unlistedNote')}
-                </Text>
-              </View>
-            ) : null}
-          </>
-        )}
-      </ScrollView>
+              );
+            })}
+          </ListGroup>
 
-      {showSummary ? (
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingHorizontal: space[4],
-            paddingVertical: space[2],
-          }}
-        >
-          <Text variant="footnote" tone="secondary">
-            {t('funnel.skills.selected')}
-          </Text>
-          <Text variant="footnote" tone="secondary" tabular accessibilityLiveRegion="polite">
-            {t('funnel.skills.count', { count: picks.length })}
-          </Text>
-        </View>
-      ) : null}
+          {unlistedShown.length > 0 ? (
+            <View style={{ gap: space[2] }}>
+              <Text
+                variant="footnote"
+                tone="secondary"
+                accessibilityRole="header"
+                style={{ paddingHorizontal: space[4] }}
+              >
+                {t('skillPicker.unlistedTitle')}
+              </Text>
+              <ListGroup>
+                <View style={inset}>
+                {unlistedShown.map((seen) => (
+                  <SkillRow
+                    key={seen.skill}
+                    // Archived skills keep their taxonomy label; free text
+                    // renders as stored.
+                    label={skillLabelFromIndex(index, seen.skill, lang)}
+                    picked={pickedBySkill.has(seen.skill)}
+                    level={undefined}
+                    ladder={undefined}
+                    warn={false}
+                    warnOpen={false}
+                    warnTip=""
+                    levelClearHint=""
+                    lang={lang}
+                    onToggle={() => toggleUnlisted(seen)}
+                    onLevel={() => undefined}
+                    onWarnPress={() => undefined}
+                  />
+                ))}
+                </View>
+              </ListGroup>
+              <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
+                {t('skillPicker.unlistedNote')}
+              </Text>
+            </View>
+          ) : null}
+        </>
+      )}
     </View>
   );
 }

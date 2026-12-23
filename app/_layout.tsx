@@ -351,6 +351,8 @@ function RootStack() {
       <Stack.Screen name="profile-measurements" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="profile-availability" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="profile-intro-video" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-media" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-skills" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="profile-look-details" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="profile-work-preferences" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="profile-specialties" options={{ animation: forwardAnimation }} />

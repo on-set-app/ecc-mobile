@@ -307,7 +307,6 @@
   "funnel": {
     "skills": {
       "tagAdult": "Adult 18+",
-      "selected": "Selected",
       "warnTip": "This skill is checked at booking. Declaring it falsely leads to account suspension.",
       "skip": "Skip for now",
       "capReached": "You can pick up to {{max}} skills.",
@@ -611,7 +610,6 @@
         "shotTypeInvalidKind": "Only photos take a shot type, not videos.",
         "slotFullNoMax": "That's the most photos of this type. Remove one first."
       },
-      "addShort": "Add",
       "addShot": "Add a photo: {{slot}}",
       "slotFilledA11y": "{{slot}} photo",
       "photoMenuHint": "Opens what you can do with it.",
@@ -646,17 +644,14 @@
       "identity": "Identity",
       "bio": "Bio",
       "bioEmpty": "Add a short bio",
-      "craft": "Craft",
-      "craftSummary": "Skills: {{skills}}",
       "role": "Role",
       "profile": "Profile",
       "photoAdd": "Tap to add a headshot",
       "photoChange": "Tap to change",
-      "gallery": "Gallery",
-      "gallerySummary": "Photos and videos on your public profile",
       "social": "Social links",
       "socialEmpty": "Link Instagram, TikTok, YouTube…",
-      "socialCount": "{{count}} linked"
+      "socialCount": "{{count}} linked",
+      "dialectsSummary": "Chosen: {{n}}"
     },
     "about": "About",
     "memberSince": "Member since {{year}}",
@@ -1018,9 +1013,7 @@
         "size": "That file is over 10 MB. Pick a smaller one.",
         "duration": "That sample is over 60 seconds. Pick a shorter one.",
         "empty": "We couldn't read that file. Pick another one."
-      },
-      "summarySet": "Added",
-      "summaryNone": "Not added"
+      }
     },
     "talentProfileTitle": "Talent profile",
     "shareTalentA11y": "Share {{name}}'s profile",
@@ -1095,6 +1088,29 @@
     "completePercent": "{{n}}%",
     "editMore": {
       "title": "More profile details"
+    },
+    "skills": {
+      "title": "Skills",
+      "picked": "Your skills",
+      "pickedCount": "{{picked}} of {{max}}",
+      "none": "No skills yet. Pick them from the groups below.",
+      "saveNote": "Your picks are saved when you save your profile.",
+      "removeA11y": "Remove {{skill}}"
+    },
+    "media": {
+      "title": "Manage media",
+      "rowSummary": "Photos and videos: {{n}}",
+      "photos": "Photos & digitals",
+      "videos": "Video and showreel",
+      "addPhoto": "Add a photo",
+      "coverPhoto": "Cover photo",
+      "taken": "Taken {{month}}",
+      "photoN": "Photo {{n}}",
+      "photo": "Photo",
+      "video": "Video",
+      "change": "Change",
+      "introNone": "Not added · Choose one of your videos",
+      "showreelNone": "Add a performance video"
     }
   },
   "notifPrimer": {
