@@ -23,7 +23,7 @@ name: 12-messages
 - extendedWaitUntil:
     visible: ".*${PRODUCER_MESSAGE}.*"
     timeout: 20000
-- tapOn: "${COMPOSER_PH}"
+- tapOn: ".*${COMPOSER_PH}.*"
 - inputText: E2E hello from the talent
 - tapOn: "${SEND}"
 - extendedWaitUntil:

@@ -24,7 +24,7 @@ name: 08-talent-declines-offer
 - extendedWaitUntil:
     visible: "${DECLINE_SHEET_TITLE}"
     timeout: 15000
-- tapOn: "${REASON_PH}"
+- tapOn: ".*${REASON_PH}.*"
 - inputText: E2E another shoot on those days
 - takeScreenshot: ${LANG}-08-decline-sheet
 # The sheet's verb, in its top bar.

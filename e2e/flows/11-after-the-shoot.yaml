@@ -108,7 +108,7 @@ name: 11-after-the-shoot
 - tapOn:
     text: "${RATE_STAR}"
     index: 4
-- tapOn: "${REVIEW_PH}"
+- tapOn: ".*${REVIEW_PH}.*"
 - inputText: E2E clear call sheet and on time
 - hideKeyboard
 - takeScreenshot: ${LANG}-11-review

@@ -33,6 +33,13 @@ appId: ${APP_ID}
     commands:
       - takeScreenshot: ${LANG}-${SHOT}-notification-primer
       - tapOn: "${PRIMER_NOT_NOW}"
+      # The tab bar is back in the hierarchy as soon as the primer starts to fade out, so wait for
+      # the primer itself to go: a tap while it fades lands on the primer and is lost.
+      - extendedWaitUntil:
+          notVisible: "${PRIMER_NOT_NOW}"
+          timeout: 15000
+      - waitForAnimationToEnd:
+          timeout: 5000
 - extendedWaitUntil:
     visible: "${TAB}"
     timeout: 30000

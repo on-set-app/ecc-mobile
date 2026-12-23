@@ -44,7 +44,7 @@ name: 09-producer-sees-answers
 - extendedWaitUntil:
     visible: "${CANCEL_SHEET_TITLE}"
     timeout: 15000
-- tapOn: "${REASON_PH}"
+- tapOn: ".*${REASON_PH}.*"
 - inputText: E2E the shoot moved
 - takeScreenshot: ${LANG}-09-cancel-sheet
 - tapOn: "${CANCEL_BOOKING}"
