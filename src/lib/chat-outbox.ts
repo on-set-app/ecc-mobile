@@ -186,6 +186,34 @@ export function mergePolled(
 }
 
 /**
+ * Bring the screen's list in step with the thread's outbox (src/store/
+ * chat-sends.ts, newest first): a bubble the outbox no longer holds goes
+ * (removed, or taken back to the composer; a sent one was swapped for the
+ * server's copy first, settleSent); one whose state changed takes it; a new
+ * one, or one sending again after Try again, goes to the end of the
+ * conversation in the outbox's order.
+ */
+export function syncOutgoing(list: readonly ChatItem[], outgoing: readonly ChatItem[]): ChatItem[] {
+  const byKey = new Map(outgoing.map((o) => [chatItemKey(o), o]));
+  const kept: ChatItem[] = [];
+  for (const item of list) {
+    if (!item._outgoing) {
+      kept.push(item);
+      continue;
+    }
+    const key = chatItemKey(item);
+    const now = byKey.get(key);
+    if (!now) continue;
+    // Sending again after Try again: it moves to the end, below.
+    if (now._outgoing?.status === 'sending' && item._outgoing.status === 'failed') continue;
+    kept.push(now);
+    byKey.delete(key);
+  }
+  const front = outgoing.filter((o) => byKey.has(chatItemKey(o)));
+  return [...front, ...kept];
+}
+
+/**
  * A reload of the conversation (newest first) keeps this thread's bubbles
  * that are still only on this device, at the end. A failed one whose text
  * the server now has goes; a sending one hides the server's matching copy
@@ -193,6 +221,7 @@ export function mergePolled(
  */
 export function withOutgoing(
   server: readonly MessageView[],
+  /** The thread's outbox, or a list holding its bubbles. */
   previous: readonly ChatItem[],
   threadId: string,
   myUserId: string | null,

@@ -115,7 +115,7 @@ describe('the chat composer', () => {
   const [tag] = textInputTags(code);
 
   // Send clears the box at once and the message goes on in its own bubble
-  // (src/lib/chat-outbox.ts), so nothing a send's answer does can wipe what
+  // (src/store/chat-sends.ts), so nothing a send's answer does can wipe what
   // is typed next: the field takes every keystroke, sending or not.
   it('takes typing while a message sends, and clears at once on Send', () => {
     expect(tag).toBeDefined();
@@ -124,8 +124,8 @@ describe('the chat composer', () => {
     expect(tag).not.toMatch(/busy:\s*sending/);
     // The clear sits in onSend itself, before the send is queued.
     const onSend = code.slice(code.indexOf('const onSend = useCallback('));
-    const clear = onSend.indexOf("setBody('')");
-    const queue = onSend.indexOf('deliver(clientKey, trimmed, sentQuote)');
+    const clear = onSend.indexOf("setDraft(id, '')");
+    const queue = onSend.indexOf('sendChatMessage(');
     expect(clear).toBeGreaterThan(-1);
     expect(queue).toBeGreaterThan(clear);
   });

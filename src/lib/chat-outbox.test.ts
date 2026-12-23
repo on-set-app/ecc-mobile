@@ -10,6 +10,7 @@ import {
   removeOutgoing,
   retryOutgoing,
   settleSent,
+  syncOutgoing,
   withOutgoing,
   type ChatItem,
 } from './chat-outbox';
@@ -191,5 +192,29 @@ describe('order', () => {
     let list = addOutgoing([server('m1', 'Hello', THEM)], pending('local-a', 'Hi', 5));
     list = mergePolled(list, admitPolled([server('m2', 'Hey', THEM, 6)], new Set(['m1']), ME, true), ME);
     expect(list.map((m) => m.body)).toEqual(['Hey', 'Hi', 'Hello']);
+  });
+});
+
+describe('the screen follows the thread\'s outbox', () => {
+  it('adds new bubbles at the end, takes state changes, and drops what the outbox let go', () => {
+    const a = pending('local-a', 'One', 5);
+    const b = pending('local-b', 'Two', 6);
+    let list: ChatItem[] = [server('m1', 'Hello', THEM)];
+    list = syncOutgoing(list, [b, a]);
+    expect(ids(list)).toEqual(['local-b', 'local-a', 'm1']);
+    list = syncOutgoing(list, [b, markFailed([a], 'local-a')[0]]);
+    expect(list[1]._outgoing?.status).toBe('failed');
+    // Sent: swapped for the server copy first, then the outbox no longer holds it.
+    list = syncOutgoing(settleSent(list, 'local-b', server('m2', 'Two', ME, 6)), [markFailed([a], 'local-a')[0]]);
+    expect(ids(list)).toEqual(['m2', 'local-a', 'm1']);
+    // Removed.
+    expect(ids(syncOutgoing(list, []))).toEqual(['m2', 'm1']);
+  });
+
+  it('moves a bubble sending again after Try again to the end', () => {
+    const failed = markFailed([pending('local-a', 'One', 5)], 'local-a')[0];
+    const list: ChatItem[] = [server('m3', 'Later', THEM, 30), failed, server('m1', 'Hello', THEM)];
+    const again = retryOutgoing([failed], 'local-a', at(60));
+    expect(ids(syncOutgoing(list, again))).toEqual(['local-a', 'm3', 'm1']);
   });
 });

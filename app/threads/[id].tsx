@@ -55,7 +55,6 @@ import {
   space,
   typography,
 } from '@/src/design/tokens';
-import { ApiError } from '@/src/lib/api';
 import {
   isProjectTeamRefusal,
   messagePlacement,
@@ -100,20 +99,27 @@ import {
 } from '@/src/lib/booking-client';
 import { pinFields } from '@/src/lib/inbox';
 import {
-  addOutgoing,
   admitPolled,
   chatItemKey,
-  markFailed,
   mergePolled,
   newClientKey,
   optimisticMessage,
-  removeOutgoing,
-  retryOutgoing,
   settleSent,
+  syncOutgoing,
   withOutgoing,
   type ChatItem,
 } from '@/src/lib/chat-outbox';
-import { quoteOf, replyInput, replyRefusalCopyKey, replyTargetRefusal } from '@/src/lib/message-reply';
+import {
+  isSendingIn,
+  outgoingFor,
+  refusalPlan,
+  removeChatMessage,
+  retryChatMessage,
+  sendChatMessage,
+  subscribeChatSends,
+  type SendsChange,
+} from '@/src/store/chat-sends';
+import { quoteOf, replyRefusalCopyKey } from '@/src/lib/message-reply';
 import {
   issueBookingBody,
   offerFieldErrors,
@@ -125,7 +131,6 @@ import {
   listThreadMessages,
   markThreadRead,
   pinThread,
-  sendThreadMessage,
   unpinThread,
 } from '@/src/lib/messaging-client';
 import { parseCompleteTooEarly } from '@/src/lib/booking-error-codes';
@@ -191,12 +196,6 @@ type BookingBusyAction = 'accept' | 'decline' | 'cancel' | 'complete' | null;
 const POLL_INTERVAL_MS = 8_000;
 const MESSAGE_PAGE_SIZE = 50;
 
-/** 403 on send: one side blocked the other, so the thread is closed. */
-const THREAD_BLOCKED_CODE = 'THREAD_BLOCKED';
-/** 409 on the producer's send into a thread a block closed (step 2). */
-const THREAD_CLOSED_CODE = 'THREAD_CLOSED';
-/** A message that was only contact details: refused, so it goes back to the composer. */
-const MESSAGE_ONLY_CONTACT_CODE = 'MESSAGE_ONLY_CONTACT';
 /** Delay before the second reload after an unblock (see useProducerBlock). */
 const UNBLOCK_REOPEN_REFRESH_MS = 1200;
 
@@ -259,17 +258,21 @@ function ThreadDetailScreen() {
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [olderCursor, setOlderCursor] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [body, setBody] = useState('');
-  // The composer's text as of now, for a refused send that comes back to it.
-  const bodyRef = useRef(body);
+  // One draft per thread: the same screen can take another thread's id, and
+  // a draft (or a refused message coming back) never crosses to it.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const body = id ? (drafts[id] ?? '') : '';
+  const setDraft = useCallback((threadId: string, text: string) => {
+    setDrafts((prev) => (prev[threadId] === text ? prev : { ...prev, [threadId]: text }));
+  }, []);
+  const setBody = useCallback((text: string) => {
+    if (id) setDraft(id, text);
+  }, [id, setDraft]);
+  // As of now, for a send's outcome that arrives later.
+  const draftsRef = useRef(drafts);
   useEffect(() => {
-    bodyRef.current = body;
-  }, [body]);
-  // Sends go one after another, so they reach the server in the order sent.
-  const sendQueue = useRef<Promise<void>>(Promise.resolve());
-  // Sends queued or on their way: while any is, a poll holds back the
-  // person's own messages (the send's answer brings them).
-  const pendingSends = useRef(0);
+    draftsRef.current = drafts;
+  }, [drafts]);
   // The message being replied to, shown above the composer until sent.
   // Held with the thread it belongs to, so opening another thread (the same
   // screen with a new id) never carries a quote across.
@@ -321,13 +324,17 @@ function ThreadDetailScreen() {
       ]);
       setThreadLoad({ status: 'ready', thread });
       // Bubbles still only on this device (sending, failed) stay.
-      setMessages((prev) => withOutgoing(msgs.items, prev, id, myUserId));
+      setMessages(withOutgoing(msgs.items, outgoingFor(myUserId, id), id, myUserId));
       setOlderCursor(msgs.nextCursor);
       knownIds.current = new Set(msgs.items.map((m) => m.id));
       // Snapshot the ids that exist at first paint so they render
       // without arrival animation. Anything added later (poll +
       // own-send) animates in.
-      initialIdsRef.current = new Set(msgs.items.map((m) => m.id));
+      // Bubbles left sending or failed from an earlier visit are there already.
+      initialIdsRef.current = new Set([
+        ...msgs.items.map((m) => m.id),
+        ...outgoingFor(myUserId, id).map((m) => m.id),
+      ]);
       // Mark caller's side read on entry (best-effort; ignore errors). The
       // server marks this chat's notifications read too: the bell, the
       // notifications list and the app badge catch up.
@@ -351,7 +358,7 @@ function ThreadDetailScreen() {
       // inverted so prepend = visually-bottom new bubble). The person's own
       // message wait while one of theirs is sending: the send's answer
       // brings it (chat-outbox.ts, mergePolled), so it never shows twice.
-      const fresh = admitPolled(result.items, knownIds.current, myUserId, pendingSends.current > 0);
+      const fresh = admitPolled(result.items, knownIds.current, myUserId, isSendingIn(myUserId, id));
       fresh.forEach((m) => knownIds.current.add(m.id));
       if (fresh.length > 0) {
         setMessages((prev) => mergePolled(prev, fresh, myUserId));
@@ -430,88 +437,80 @@ function ThreadDetailScreen() {
       const caret = caretAtEnd(text);
       composerRef.current?.setSelection(caret.start, caret.end);
     });
-  }, []);
+  }, [setBody]);
 
-  // One message to the server, in its turn. The bubble is already shown;
-  // the answer turns it into the server's copy (sent), or it stays with Try
-  // again (failed). A refusal the person can fix by rewording (a message
-  // that was only contact details, a quote that can't be replied to) takes
-  // the bubble away and puts the text back in the composer.
-  const deliver = useCallback(
-    (clientKey: string, text: string, sentQuote: MessageQuote | null) => {
-      if (!id) return;
-      pendingSends.current += 1;
-      const run = async () => {
-        try {
-          const result = await sendThreadMessage(id, replyInput(text, sentQuote));
-          knownIds.current.add(result.message.id);
-          setMessages((prev) =>
-            settleSent(prev, clientKey, {
-              ...result.message,
-              _localSanitization: result.sanitization ?? undefined,
-            }),
-          );
-          // QA 2026-11-02: a redacted send raises no toast. The note under the
-          // newest redacted bubble says it once.
-        } catch (err) {
-          // Back to the composer, when nothing new was typed meanwhile (that
-          // text is never overwritten); else the bubble stays, failed.
-          const backToComposer = (keepQuote: boolean): boolean => {
-            if (bodyRef.current.trim().length > 0) return false;
-            setMessages((prev) => removeOutgoing(prev, clientKey));
-            setBody(text);
-            if (keepQuote && sentQuote) {
-              setReply((prev) => prev ?? { threadId: id, quote: sentQuote });
-            }
-            return true;
-          };
-          // The quoted message can't be replied to (another thread's, or a
-          // SYSTEM line): drop the quote, keep the words, say why.
-          const refusal = replyTargetRefusal(err);
-          if (refusal) {
-            if (!backToComposer(false)) setMessages((prev) => markFailed(prev, clientKey));
-            toast.showError(t(replyRefusalCopyKey(refusal)));
-            return;
-          }
-          // A block between the two sides closes the conversation: show it the
-          // way a closed thread reads rather than as a failed send, then reload
-          // so the lock bar carries the server's reason. The bubble goes: it
-          // can never be sent here.
-          if (err instanceof ApiError && (err.code === THREAD_BLOCKED_CODE || err.code === THREAD_CLOSED_CODE)) {
-            setMessages((prev) => removeOutgoing(prev, clientKey));
-            setThreadLoad((prev) =>
-              prev.status === 'ready'
-                ? { ...prev, thread: { ...prev.thread, state: 'CLOSED' as const } }
-                : prev,
-            );
-            void loadInitialRef.current();
-            toast.showServerError(
-              apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.sendFailed', audience: errorAudience }),
-            );
-            return;
-          }
-          // MESSAGE_ONLY_CONTACT: the typed text comes back to be reworded.
-          if (err instanceof ApiError && err.code === MESSAGE_ONLY_CONTACT_CODE) {
-            if (!backToComposer(true)) setMessages((prev) => markFailed(prev, clientKey));
-            toast.showServerError(
-              apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.sendFailed', audience: errorAudience }),
-            );
-            return;
-          }
-          // Offline, a timeout, the server: the bubble says so, with Try again.
-          setMessages((prev) => markFailed(prev, clientKey));
-        } finally {
-          pendingSends.current -= 1;
+  // Sends live in src/store/chat-sends.ts, per account and thread, so they go
+  // on after this screen is left and a failed one is here on return. This
+  // screen shows the thread's bubbles and, while it shows that thread, hears
+  // how each send ended. Refs: an outcome can land after the screen moved to
+  // another thread.
+  const shownThreadRef = useRef(id);
+  useEffect(() => {
+    shownThreadRef.current = id;
+  }, [id]);
+  const outcomeDeps = useRef({ t, toast, errorAudience, setDraft });
+  useEffect(() => {
+    outcomeDeps.current = { t, toast, errorAudience, setDraft };
+  }, [errorAudience, setDraft, t, toast]);
+
+  useEffect(() => {
+    if (!myUserId) return undefined;
+    const onChange = (change: SendsChange) => {
+      const threadId = shownThreadRef.current;
+      if (!threadId) return;
+      if (change.userId !== null && (change.userId !== myUserId || change.threadId !== threadId)) return;
+      const outcome = change.outcome;
+      if (outcome?.type === 'sent') knownIds.current.add(outcome.message.id);
+      setMessages((prev) =>
+        syncOutgoing(
+          outcome?.type === 'sent' ? settleSent(prev, outcome.clientKey, outcome.message) : prev,
+          outgoingFor(myUserId, threadId),
+        ),
+      );
+      // A refusal touches only its own thread, and only while it is the one
+      // on screen (refusalPlan); otherwise the bubble stays failed there.
+      const plan = refusalPlan(change, threadId, (thread) => draftsRef.current[thread] ?? '');
+      if (plan.kind === 'none' || outcome?.type !== 'failed' || !outcome.refusal) return;
+      const { t: tr, toast: toaster, errorAudience: audience, setDraft: putDraft } = outcomeDeps.current;
+      const sent = outgoingFor(myUserId, threadId).find((m) => m._clientKey === outcome.clientKey)?._outgoing;
+      if (plan.kind === 'to-composer' && sent) {
+        // The words come back to be reworded: without the quote when the
+        // quote was what was refused (another thread's, or a SYSTEM line).
+        removeChatMessage(myUserId, threadId, outcome.clientKey);
+        putDraft(threadId, sent.body);
+        const quoteBack = sent.quote;
+        if (plan.keepQuote && quoteBack) {
+          setReply((prev) => (prev !== null && prev.threadId === threadId ? prev : { threadId, quote: quoteBack }));
         }
-      };
-      const turn = sendQueue.current.then(run, run);
-      sendQueue.current = turn.catch(() => undefined);
-    },
-    [errorAudience, id, t, toast],
-  );
+      }
+      if (plan.kind === 'close') {
+        // A block between the two sides closes the conversation: show it the
+        // way a closed thread reads rather than as a failed send, then reload
+        // so the lock bar carries the server's reason. The bubble goes: it
+        // can never be sent here.
+        removeChatMessage(myUserId, threadId, outcome.clientKey);
+        setThreadLoad((prev) =>
+          prev.status === 'ready' && prev.thread.id === threadId
+            ? { ...prev, thread: { ...prev.thread, state: 'CLOSED' as const } }
+            : prev,
+        );
+        void loadInitialRef.current();
+      }
+      // Say why (MESSAGE_ONLY_CONTACT, the block, the quote).
+      if (outcome.refusal.kind === 'reply-target') {
+        toaster.showError(tr(replyRefusalCopyKey(outcome.refusal.reason)));
+      } else {
+        toaster.showServerError(
+          apiErrorCopy(outcome.error, tr, { fallbackKey: 'messaging.errors.sendFailed', audience }),
+        );
+      }
+    };
+    return subscribeChatSends(onChange);
+  }, [myUserId]);
 
   // Send: the bubble shows at once and the composer (and the quote) clear,
-  // so the next message can be typed straight away.
+  // so the next message can be typed straight away. QA 2026-11-02: a
+  // redacted send raises no toast; the note under the bubble says it once.
   const onSend = useCallback(() => {
     if (!id || !myUserId || threadLoad.status !== 'ready') return;
     const trimmed = body.trim();
@@ -519,35 +518,28 @@ function ThreadDetailScreen() {
     const sentQuote = quote;
     const clientKey = newClientKey();
     const fromSide = threadLoad.thread.counterparty.role === 'PRODUCER' ? 'TALENT' : 'PRODUCER';
-    setMessages((prev) =>
-      addOutgoing(
-        prev,
-        optimisticMessage({ clientKey, threadId: id, body: trimmed, quote: sentQuote, fromId: myUserId, fromSide }),
-      ),
-    );
-    setBody('');
-    bodyRef.current = '';
+    setDraft(id, '');
     if (sentQuote) clearQuote(sentQuote.id);
-    deliver(clientKey, trimmed, sentQuote);
-  }, [body, clearQuote, deliver, id, myUserId, quote, threadLoad]);
+    sendChatMessage(
+      myUserId,
+      optimisticMessage({ clientKey, threadId: id, body: trimmed, quote: sentQuote, fromId: myUserId, fromSide }),
+    );
+  }, [body, clearQuote, id, myUserId, quote, setDraft, threadLoad]);
 
   // Try again sends the same words (and quote) once more; Remove drops the
   // bubble. Both only for a bubble that never reached the server.
   const retrySend = useCallback(
     (item: MessageItem) => {
-      const clientKey = item._clientKey;
-      const outgoing = item._outgoing;
-      if (!clientKey || outgoing?.status !== 'failed') return;
-      setMessages((prev) => retryOutgoing(prev, clientKey));
-      deliver(clientKey, outgoing.body, outgoing.quote);
+      if (myUserId && item._clientKey) retryChatMessage(myUserId, item.threadId, item._clientKey);
     },
-    [deliver],
+    [myUserId],
   );
-  const removeFailed = useCallback((item: MessageItem) => {
-    const clientKey = item._clientKey;
-    if (!clientKey || item._outgoing?.status !== 'failed') return;
-    setMessages((prev) => removeOutgoing(prev, clientKey));
-  }, []);
+  const removeFailed = useCallback(
+    (item: MessageItem) => {
+      if (myUserId && item._clientKey) removeChatMessage(myUserId, item.threadId, item._clientKey);
+    },
+    [myUserId],
+  );
 
   // Pin / unpin from the options sheet: the header's state flips at once and
   // goes back, with a toast, if the server refuses.
