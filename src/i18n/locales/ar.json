@@ -3057,6 +3057,7 @@
     "title": "الدعوات",
     "rowInvited": "دعوة للتقديم",
     "rowFrom": "دعوة للتقديم · {{producer}}",
+    "invitedBy": "دعوة من {{producer}}",
     "otherTitle": "دعوات أخرى",
     "otherEmpty": "ستظهر دعوات المشاريع هنا."
   },

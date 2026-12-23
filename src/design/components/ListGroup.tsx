@@ -99,10 +99,19 @@ export function ListGroup({ header, title, footer, children, style }: ListGroupP
   );
 }
 
+/** The most lines a row's `detail` takes before it ends in an ellipsis. */
+export const DETAIL_LINES = 2;
+
 export interface ListRowProps {
   title: string;
   /** Second line under the title. */
   subtitle?: string;
+  /**
+   * A third line under the subtitle, for someone's own words (an invite's
+   * note): clamped to DETAIL_LINES lines with an ellipsis, so a long note
+   * never stretches the card. The accessibility label reads it whole.
+   */
+  detail?: string;
   /** Trailing value ("07:30", "English"). */
   value?: string;
   onPress?: () => void;
@@ -135,6 +144,7 @@ export interface ListRowProps {
 export function ListRow({
   title,
   subtitle,
+  detail,
   value,
   onPress,
   chevron,
@@ -175,6 +185,11 @@ export function ListRow({
             {subtitle}
           </Text>
         ) : null}
+        {detail ? (
+          <Text variant="footnote" tone="secondary" numberOfLines={DETAIL_LINES} uiDirection>
+            {detail}
+          </Text>
+        ) : null}
       </View>
       {trailing ??
         (value ? (
@@ -203,7 +218,7 @@ export function ListRow({
 
   if (!onPress) {
     return (
-      <View style={rowStyle} accessible accessibilityLabel={accessibilityLabel ?? [title, subtitle, value].filter(Boolean).join(', ')}>
+      <View style={rowStyle} accessible accessibilityLabel={accessibilityLabel ?? [title, subtitle, detail, value].filter(Boolean).join(', ')}>
         {body}
       </View>
     );
@@ -214,7 +229,7 @@ export function ListRow({
       disabled={disabled}
       accessibilityRole="button"
       accessibilityState={{ disabled, selected }}
-      accessibilityLabel={accessibilityLabel ?? [title, subtitle, value].filter(Boolean).join(', ')}
+      accessibilityLabel={accessibilityLabel ?? [title, subtitle, detail, value].filter(Boolean).join(', ')}
       accessibilityHint={accessibilityHint}
       style={({ pressed }) => [
         rowStyle,

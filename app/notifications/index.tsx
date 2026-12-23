@@ -20,6 +20,12 @@ import { syncAppBadge } from '@/src/lib/app-badge';
 import { isolate } from '@/src/lib/bidi';
 import { bellRowRoute } from '@/src/lib/notice-route';
 import { noticeIcon } from '@/src/lib/notice-icon';
+import {
+  markReadInList,
+  openNotification,
+  revertReadInList,
+  type ReadList,
+} from '@/src/lib/notification-read';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { listStamp } from '@/src/screens/messaging/list-stamp';
@@ -39,9 +45,10 @@ import { useSession } from '@/src/store/session';
 // Notifications screen — Sprint 5.
 // -----------------------------------------------------------------------------
 // Merged feed for both talent + producer (the API filters by userId server-
-// side). Tapping a row marks it read + deep-links to the row's actionRoute
-// (/applications/:id, /bookings/:id, etc.). The read flip is optimistic so
-// the unread dot disappears immediately.
+// side). Tapping a row deep-links to the row's actionRoute (/applications/:id,
+// /bookings/:id, etc.) at once and marks it read in the background: the read
+// flip is optimistic, so the unread dot disappears immediately, and a failed
+// mark only brings the dot back.
 //
 // The design's Notifications: the header drawn in the page (round Back
 // leading, the round "Mark all as read" check trailing), one flush card of
@@ -104,30 +111,34 @@ function NotificationsScreen() {
     setRefreshing(false);
   };
 
-  const onRowPress = async (n: NotificationView) => {
-    // Optimistic read flip — flip first, then call the API, revert on error.
-    if (load.status === 'ready' && n.readAt === null) {
-      const optimistic = load.items.map((row) =>
-        row.id === n.id ? { ...row, readAt: new Date().toISOString() } : row,
-      );
-      setLoad({
-        ...load,
-        items: optimistic,
-        unreadCount: Math.max(0, load.unreadCount - 1),
-      });
-      try {
-        await markNotificationAsRead(n.id);
+  // Rows whose read mark is on its way, so a second tap sends no second POST.
+  const markingRef = useRef(new Set<string>());
+
+  // The page opens at once; the row turns read in the list and the mark goes
+  // to the server behind it (src/lib/notification-read.ts). A failed mark
+  // puts the dot back, quietly: no toast, and the page stays open.
+  const onRowPress = (n: NotificationView) => {
+    const stamp = new Date().toISOString();
+    const apply = (change: (list: ReadList<NotificationView>, id: string, at: string) => ReadList<NotificationView>) =>
+      setLoad((prev) => (prev.status === 'ready' ? { ...prev, ...change(prev, n.id, stamp) } : prev));
+    void openNotification({
+      route: bellRowRoute(n),
+      needsMark: n.readAt === null && !markingRef.current.has(n.id),
+      navigate: (route) => router.push(route as never),
+      markLocally: () => {
+        markingRef.current.add(n.id);
+        apply(markReadInList);
+      },
+      markOnServer: () => markNotificationAsRead(n.id),
+      onMarked: () => {
+        markingRef.current.delete(n.id);
         void syncAppBadge();
-      } catch {
-        // Re-fetch to recover canonical state. Don't toast — too noisy.
-        void refresh();
-      }
-    }
-    // Deep-link
-    const route = bellRowRoute(n);
-    if (route !== null) {
-      router.push(route as never);
-    }
+      },
+      onMarkFailed: () => {
+        markingRef.current.delete(n.id);
+        apply(revertReadInList);
+      },
+    });
   };
 
   const onMarkAllRead = async () => {
@@ -200,7 +211,7 @@ function NotificationsScreen() {
         // The design's one flush card, newest first.
         <ListGroup>
           {load.items.map((n) => (
-            <NotificationRow key={n.id} n={n} lang={lang} onPress={() => void onRowPress(n)} />
+            <NotificationRow key={n.id} n={n} lang={lang} onPress={() => onRowPress(n)} />
           ))}
         </ListGroup>
       ) : null}

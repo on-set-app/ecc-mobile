@@ -2896,6 +2896,7 @@
     "title": "Invitations",
     "rowInvited": "Invited to apply",
     "rowFrom": "Invited to apply · {{producer}}",
+    "invitedBy": "Invited by {{producer}}",
     "otherTitle": "Other invitations",
     "otherEmpty": "Project invitations will appear here."
   },

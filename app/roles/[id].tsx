@@ -25,10 +25,11 @@ import { BookmarkGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, size, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
-import { numberRange } from '@/src/lib/bidi';
+import { isolate, numberRange } from '@/src/lib/bidi';
 import { formatDay } from '@/src/lib/date-format';
 import { roleDetailActions, shootFact, shootFactLine } from '@/src/lib/detail-layout';
 import { getOpenRole, saveRole, unsaveRole } from '@/src/lib/discovery-client';
+import { findMyInvitation, invitedByOf, recallInvitation, type InvitedBy } from '@/src/lib/invitation-note';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
 import { roleFitMismatches, talentFactsOf, type RoleFitMismatch } from '@/src/lib/role-fit';
 import { formatLookRange, lookSummaryParts } from '@/src/lib/role-look';
@@ -61,6 +62,8 @@ import { useProjectTypeDisplay } from '@/src/store/project-types';
 // The design's page: Back, "Role details" and the round Save bookmark; the
 // project's cover as a banner; the talent type chip, the role as the large
 // title, the project (a link to its page) and "type · city · dates"; then
+// opened from an invitation (`invitationId`), "Invited by {producer}" with
+// the producer's note, whole (src/lib/invitation-note.ts); then
 // "Casting brief" (one card: the description and the deciding facts:
 // playing age, the look asked for, where, when, the fee, the deadline),
 // "What to submit", "Project owner", the amber note and, in the page, the
@@ -100,11 +103,15 @@ function RoleDetailScreen() {
   // `intent=apply` (round 4): the project page's Apply buttons open the role
   // with the apply step started, once the role and the talent's profile are
   // in (so the fit check can run first).
-  const { id, applicationId, intent } = useLocalSearchParams<{
+  // `invitationId`: opened from an invitation's row (Invitations, the Roles
+  // tab's Invited segment), so the page says who invited the talent and
+  // shows the producer's note.
+  const { id, applicationId, intent, invitationId } = useLocalSearchParams<{
     id: string;
     projectId?: string;
     applicationId?: string;
     intent?: string;
+    invitationId?: string;
   }>();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
@@ -117,6 +124,13 @@ function RoleDetailScreen() {
   // deliberately opened is the cheaper trade.
   const [producer, setProducer] = useState<ProducerPublicProfile | null>(null);
   const [saving, setSaving] = useState(false);
+  // The invitation this page was opened from: painted from the row just
+  // tapped, else read from the pending list. Best-effort, like the trust
+  // card: a failed read only leaves the line out.
+  const [invitedBy, setInvitedBy] = useState<InvitedBy | null>(() => {
+    const seen = invitationId ? recallInvitation(invitationId) : null;
+    return seen && seen.roleId === id ? invitedByOf(seen) : null;
+  });
   // Q1 (T-20): the talent's own facts, so the app can say "this role asked
   // for something you are not" BEFORE the apply screen. Best-effort and
   // nullable — a profile that fails to load costs a warning, never the
@@ -166,6 +180,19 @@ function RoleDetailScreen() {
       void refresh();
     }, [refresh]),
   );
+
+  useEffect(() => {
+    if (!invitationId || recallInvitation(invitationId)) return;
+    let live = true;
+    findMyInvitation(invitationId)
+      .then((invite) => {
+        if (live && invite && invite.roleId === id) setInvitedBy(invitedByOf(invite));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [id, invitationId]);
 
   /**
    * Optimistic bookmark toggle — the label flips before the request lands
@@ -504,6 +531,20 @@ function RoleDetailScreen() {
             </Text>
           ) : null}
         </Stack>
+
+        {/* Opened from an invitation: who sent it, and their note whole
+            (at most 300 characters; the row clamps it, this does not). */}
+        {invitedBy ? (
+          <ListGroup>
+            <ListRow
+              icon="paperplane.fill"
+              title={t('invitations.invitedBy', {
+                producer: isolate(invitedBy.producer ?? t('invitations.unknownProducer')),
+              })}
+              subtitle={invitedBy.note ? t('invitations.noteQuote', { note: isolate(invitedBy.note) }) : undefined}
+            />
+          </ListGroup>
+        ) : null}
 
         {/* One card: the brief, then the facts that decide. */}
         <Section title={t('roles.detail.brief')}>
