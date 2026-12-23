@@ -80,7 +80,6 @@ import { LocationField } from '@/src/screens/location/LocationField';
 import { redactedFields } from '@/src/lib/redaction-notice';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import {
-  blockedClears,
   changedFields,
   profileEditFormOf,
   profileEditPatch,
@@ -249,11 +248,7 @@ function ProfileEditScreen({ section }: { readonly section: ProfileEditSection |
   });
   const onCancel = () => safeBack(router, '/(tabs)');
 
-  // Emptied height or weight the server cannot clear yet (BACKEND
-  // DEPENDENCY, SERVER_CLEARS_BODY_STATS): said under the field.
-  const blocked = form && baseline ? blockedClears(baseline, form) : [];
-
-  // Only the fields changed here; a cleared bio goes as null.
+  // Only the fields changed here; a cleared bio, height or weight goes as null.
   const patch = useMemo(() => {
     if (!form || !baseline) return null;
     const raw = profileEditPatch(baseline, form, { skillIndex, skillLevels, newValueLists });
@@ -276,8 +271,6 @@ function ProfileEditScreen({ section }: { readonly section: ProfileEditSection |
       out.displayName = t('validation.displayName.tooShort', { min: DISPLAY_NAME_MIN });
     }
     if (heightOutOfRange(form.heightCm)) out.heightCm = t('wizard.errors.height');
-    if (blocked.includes('heightCm')) out.heightCm = t('profile.errors.heightCannotClear');
-    if (blocked.includes('weightKg')) out.weightKg = t('profile.errors.weightCannotClear');
     const badSocial = invalidSocialPlatforms(form.socialRaw);
     if (badSocial.length > 0) {
       out.socialLinks = t('profile.errors.socialInvalid', {

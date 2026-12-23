@@ -1,12 +1,10 @@
 import { UpdateTalentProfileInput, type TalentPublicView } from '../shared/dto/talent';
 
 import {
-  blockedClears,
   changedFields,
   profileEditFormOf,
   profileEditPatch,
   refreshUntouched,
-  SERVER_CLEARS_BODY_STATS,
   type ProfileEditForm,
   type ProfileEditPatchContext,
 } from './profile-edit-form';
@@ -106,25 +104,17 @@ describe('a cleared field', () => {
     expect(UpdateTalentProfileInput.safeParse(patch).success).toBe(true);
   });
 
-  test('the server cannot clear height or weight yet: the field says so, nothing is sent for it', () => {
-    expect(SERVER_CLEARS_BODY_STATS).toBe(false);
-    const form = edited({ heightCm: '', weightKg: '' });
-    expect(blockedClears(opened(), form)).toEqual(['heightCm', 'weightKg']);
-    expect(profileEditPatch(opened(), form, CONTEXT)).toEqual({});
+  test('a cleared height or weight goes as null, which erases it', () => {
+    const patch = profileEditPatch(opened(), edited({ heightCm: '', weightKg: ' ' }), CONTEXT);
+    expect(patch).toEqual({ heightCm: null, weightKg: null });
+    const parsed = UpdateTalentProfileInput.safeParse(patch);
+    expect(parsed.success).toBe(true);
+    expect(parsed.data).toEqual({ heightCm: null, weightKg: null });
   });
 
-  test('once the server takes null, a cleared height or weight goes as null', () => {
-    const form = edited({ heightCm: '', weightKg: '' });
-    expect(blockedClears(opened(), form, true)).toEqual([]);
-    expect(profileEditPatch(opened(), form, { ...CONTEXT, clearsBodyStats: true })).toEqual({
-      heightCm: null,
-      weightKg: null,
-    });
-  });
-
-  test('a height that was never set and stays empty is not blocked', () => {
+  test('a height that was never set and stays empty is not sent', () => {
     const base = opened({ heightCm: null } as Partial<TalentPublicView>);
-    expect(blockedClears(base, base)).toEqual([]);
+    expect(profileEditPatch(base, base, CONTEXT)).toEqual({});
   });
 });
 
