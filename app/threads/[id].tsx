@@ -99,6 +99,20 @@ import {
   issueBooking,
 } from '@/src/lib/booking-client';
 import { pinFields } from '@/src/lib/inbox';
+import {
+  addOutgoing,
+  admitPolled,
+  chatItemKey,
+  markFailed,
+  mergePolled,
+  newClientKey,
+  optimisticMessage,
+  removeOutgoing,
+  retryOutgoing,
+  settleSent,
+  withOutgoing,
+  type ChatItem,
+} from '@/src/lib/chat-outbox';
 import { quoteOf, replyInput, replyRefusalCopyKey, replyTargetRefusal } from '@/src/lib/message-reply';
 import {
   issueBookingBody,
@@ -119,12 +133,7 @@ import { getProject } from '@/src/lib/project-client';
 import { BookingStatuses, type ProjectPermission } from '@/src/shared/enums';
 import { useGuardianMinors } from '@/src/store/public-features';
 import { useSession } from '@/src/store/session';
-import type {
-  MessageQuote,
-  MessageView,
-  SanitizationReport,
-  ThreadDetailView,
-} from '@/src/shared/dto/messaging';
+import type { MessageQuote, MessageView, ThreadDetailView } from '@/src/shared/dto/messaging';
 import { inputTextAlign, mirrorForDirection } from '@/src/i18n/direction';
 import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
 import { ReportSheet } from '@/src/screens/ReportSheet';
@@ -186,6 +195,8 @@ const MESSAGE_PAGE_SIZE = 50;
 const THREAD_BLOCKED_CODE = 'THREAD_BLOCKED';
 /** 409 on the producer's send into a thread a block closed (step 2). */
 const THREAD_CLOSED_CODE = 'THREAD_CLOSED';
+/** A message that was only contact details: refused, so it goes back to the composer. */
+const MESSAGE_ONLY_CONTACT_CODE = 'MESSAGE_ONLY_CONTACT';
 /** Delay before the second reload after an unblock (see useProducerBlock). */
 const UNBLOCK_REOPEN_REFRESH_MS = 1200;
 
@@ -194,12 +205,8 @@ type ThreadLoad =
   | { status: 'error'; message: string }
   | { status: 'ready'; thread: ThreadDetailView };
 
-interface MessageItem extends MessageView {
-  // Local-only override for sanitization feedback. Server response
-  // travels with the message via SendMessageResult and is held here
-  // for the lifetime of the screen so the sender sees their footnote.
-  _localSanitization?: SanitizationReport;
-}
+/** A message as the chat holds it: the server's, or one only on this device yet (src/lib/chat-outbox.ts). */
+type MessageItem = ChatItem;
 
 function ThreadDetailScreen() {
   const { t, i18n } = useTranslation();
@@ -253,7 +260,16 @@ function ThreadDetailScreen() {
   const [olderCursor, setOlderCursor] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [body, setBody] = useState('');
-  const [sending, setSending] = useState(false);
+  // The composer's text as of now, for a refused send that comes back to it.
+  const bodyRef = useRef(body);
+  useEffect(() => {
+    bodyRef.current = body;
+  }, [body]);
+  // Sends go one after another, so they reach the server in the order sent.
+  const sendQueue = useRef<Promise<void>>(Promise.resolve());
+  // Sends queued or on their way: while any is, a poll holds back the
+  // person's own messages (the send's answer brings them).
+  const pendingSends = useRef(0);
   // The message being replied to, shown above the composer until sent.
   // Held with the thread it belongs to, so opening another thread (the same
   // screen with a new id) never carries a quote across.
@@ -304,7 +320,8 @@ function ThreadDetailScreen() {
         listThreadMessages(id, { limit: MESSAGE_PAGE_SIZE }),
       ]);
       setThreadLoad({ status: 'ready', thread });
-      setMessages(msgs.items);
+      // Bubbles still only on this device (sending, failed) stay.
+      setMessages((prev) => withOutgoing(msgs.items, prev, id, myUserId));
       setOlderCursor(msgs.nextCursor);
       knownIds.current = new Set(msgs.items.map((m) => m.id));
       // Snapshot the ids that exist at first paint so they render
@@ -320,7 +337,7 @@ function ThreadDetailScreen() {
         apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.loadThread', audience: errorAudience });
       setThreadLoad({ status: 'error', message });
     }
-  }, [errorAudience, id, t]);
+  }, [errorAudience, id, myUserId, t]);
   useEffect(() => {
     loadInitialRef.current = loadInitial;
   }, [loadInitial]);
@@ -331,16 +348,13 @@ function ThreadDetailScreen() {
       const result = await listThreadMessages(id, { limit: 20 });
       // Merge any messages we don't already know about. listThreadMessages
       // returns newest-first, so we prepend new entries (FlatList is
-      // inverted so prepend = visually-bottom new bubble).
-      const fresh: MessageItem[] = [];
-      for (const m of result.items) {
-        if (!knownIds.current.has(m.id)) {
-          fresh.push(m);
-          knownIds.current.add(m.id);
-        }
-      }
+      // inverted so prepend = visually-bottom new bubble). The person's own
+      // message wait while one of theirs is sending: the send's answer
+      // brings it (chat-outbox.ts, mergePolled), so it never shows twice.
+      const fresh = admitPolled(result.items, knownIds.current, myUserId, pendingSends.current > 0);
+      fresh.forEach((m) => knownIds.current.add(m.id));
       if (fresh.length > 0) {
-        setMessages((prev) => [...fresh, ...prev]);
+        setMessages((prev) => mergePolled(prev, fresh, myUserId));
         // Also re-mark read since the user is actively viewing
         void markThreadRead(id).then(afterThreadRead, () => undefined);
         // A booking lifecycle narration means the thread's embedded
@@ -362,7 +376,7 @@ function ThreadDetailScreen() {
     } catch {
       // Silent — polling failures are not user-facing
     }
-  }, [id]);
+  }, [id, myUserId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -418,53 +432,122 @@ function ThreadDetailScreen() {
     });
   }, []);
 
-  const onSend = useCallback(async () => {
-    if (!id || sending) return;
+  // One message to the server, in its turn. The bubble is already shown;
+  // the answer turns it into the server's copy (sent), or it stays with Try
+  // again (failed). A refusal the person can fix by rewording (a message
+  // that was only contact details, a quote that can't be replied to) takes
+  // the bubble away and puts the text back in the composer.
+  const deliver = useCallback(
+    (clientKey: string, text: string, sentQuote: MessageQuote | null) => {
+      if (!id) return;
+      pendingSends.current += 1;
+      const run = async () => {
+        try {
+          const result = await sendThreadMessage(id, replyInput(text, sentQuote));
+          knownIds.current.add(result.message.id);
+          setMessages((prev) =>
+            settleSent(prev, clientKey, {
+              ...result.message,
+              _localSanitization: result.sanitization ?? undefined,
+            }),
+          );
+          // QA 2026-11-02: a redacted send raises no toast. The note under the
+          // newest redacted bubble says it once.
+        } catch (err) {
+          // Back to the composer, when nothing new was typed meanwhile (that
+          // text is never overwritten); else the bubble stays, failed.
+          const backToComposer = (keepQuote: boolean): boolean => {
+            if (bodyRef.current.trim().length > 0) return false;
+            setMessages((prev) => removeOutgoing(prev, clientKey));
+            setBody(text);
+            if (keepQuote && sentQuote) {
+              setReply((prev) => prev ?? { threadId: id, quote: sentQuote });
+            }
+            return true;
+          };
+          // The quoted message can't be replied to (another thread's, or a
+          // SYSTEM line): drop the quote, keep the words, say why.
+          const refusal = replyTargetRefusal(err);
+          if (refusal) {
+            if (!backToComposer(false)) setMessages((prev) => markFailed(prev, clientKey));
+            toast.showError(t(replyRefusalCopyKey(refusal)));
+            return;
+          }
+          // A block between the two sides closes the conversation: show it the
+          // way a closed thread reads rather than as a failed send, then reload
+          // so the lock bar carries the server's reason. The bubble goes: it
+          // can never be sent here.
+          if (err instanceof ApiError && (err.code === THREAD_BLOCKED_CODE || err.code === THREAD_CLOSED_CODE)) {
+            setMessages((prev) => removeOutgoing(prev, clientKey));
+            setThreadLoad((prev) =>
+              prev.status === 'ready'
+                ? { ...prev, thread: { ...prev.thread, state: 'CLOSED' as const } }
+                : prev,
+            );
+            void loadInitialRef.current();
+            toast.showServerError(
+              apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.sendFailed', audience: errorAudience }),
+            );
+            return;
+          }
+          // MESSAGE_ONLY_CONTACT: the typed text comes back to be reworded.
+          if (err instanceof ApiError && err.code === MESSAGE_ONLY_CONTACT_CODE) {
+            if (!backToComposer(true)) setMessages((prev) => markFailed(prev, clientKey));
+            toast.showServerError(
+              apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.sendFailed', audience: errorAudience }),
+            );
+            return;
+          }
+          // Offline, a timeout, the server: the bubble says so, with Try again.
+          setMessages((prev) => markFailed(prev, clientKey));
+        } finally {
+          pendingSends.current -= 1;
+        }
+      };
+      const turn = sendQueue.current.then(run, run);
+      sendQueue.current = turn.catch(() => undefined);
+    },
+    [errorAudience, id, t, toast],
+  );
+
+  // Send: the bubble shows at once and the composer (and the quote) clear,
+  // so the next message can be typed straight away.
+  const onSend = useCallback(() => {
+    if (!id || !myUserId || threadLoad.status !== 'ready') return;
     const trimmed = body.trim();
     if (trimmed.length === 0) return;
-    setSending(true);
-    try {
-      const sentQuoteId = quote?.id;
-      const result = await sendThreadMessage(id, replyInput(trimmed, quote));
-      const newMsg: MessageItem = {
-        ...result.message,
-        _localSanitization: result.sanitization ?? undefined,
-      };
-      setMessages((prev) => [newMsg, ...prev]);
-      knownIds.current.add(newMsg.id);
-      setBody('');
-      if (sentQuoteId) clearQuote(sentQuoteId);
-      // QA 2026-11-02: a redacted send raises no toast. The note under the
-      // newest redacted bubble says it once; toast + footnote + footer used
-      // to state the same rule three times at once.
-    } catch (err) {
-      // The quoted message can't be replied to (another thread's, or a
-      // SYSTEM line): drop the quote, keep the draft, say why.
-      const refusal = replyTargetRefusal(err);
-      if (refusal) {
-        if (quote) clearQuote(quote.id);
-        toast.showError(t(replyRefusalCopyKey(refusal)));
-        return;
-      }
-      // A block between the two sides closes the conversation: show it the
-      // way a closed thread reads rather than as a failed send, then reload
-      // so the lock bar carries the server's reason.
-      if (err instanceof ApiError && (err.code === THREAD_BLOCKED_CODE || err.code === THREAD_CLOSED_CODE)) {
-        setThreadLoad((prev) =>
-          prev.status === 'ready'
-            ? { ...prev, thread: { ...prev.thread, state: 'CLOSED' as const } }
-            : prev,
-        );
-        void loadInitial();
-      }
-      // MESSAGE_ONLY_CONTACT keeps the typed text so it can be reworded.
-      toast.showServerError(
-        apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.sendFailed', audience: errorAudience }),
-      );
-    } finally {
-      setSending(false);
-    }
-  }, [body, clearQuote, errorAudience, id, loadInitial, quote, sending, t, toast]);
+    const sentQuote = quote;
+    const clientKey = newClientKey();
+    const fromSide = threadLoad.thread.counterparty.role === 'PRODUCER' ? 'TALENT' : 'PRODUCER';
+    setMessages((prev) =>
+      addOutgoing(
+        prev,
+        optimisticMessage({ clientKey, threadId: id, body: trimmed, quote: sentQuote, fromId: myUserId, fromSide }),
+      ),
+    );
+    setBody('');
+    bodyRef.current = '';
+    if (sentQuote) clearQuote(sentQuote.id);
+    deliver(clientKey, trimmed, sentQuote);
+  }, [body, clearQuote, deliver, id, myUserId, quote, threadLoad]);
+
+  // Try again sends the same words (and quote) once more; Remove drops the
+  // bubble. Both only for a bubble that never reached the server.
+  const retrySend = useCallback(
+    (item: MessageItem) => {
+      const clientKey = item._clientKey;
+      const outgoing = item._outgoing;
+      if (!clientKey || outgoing?.status !== 'failed') return;
+      setMessages((prev) => retryOutgoing(prev, clientKey));
+      deliver(clientKey, outgoing.body, outgoing.quote);
+    },
+    [deliver],
+  );
+  const removeFailed = useCallback((item: MessageItem) => {
+    const clientKey = item._clientKey;
+    if (!clientKey || item._outgoing?.status !== 'failed') return;
+    setMessages((prev) => removeOutgoing(prev, clientKey));
+  }, []);
 
   // Pin / unpin from the options sheet: the header's state flips at once and
   // goes back, with a toast, if the server refuses.
@@ -907,7 +990,11 @@ function ThreadDetailScreen() {
           // what lands at its end as it arrives.
           role="log"
           accessibilityLabel={t('messaging.title')}
-          keyExtractor={(entry: ChatListEntry<MessageItem>) => entry.key}
+          // A sent bubble keeps its first key once it is the server's copy,
+          // so it never remounts (or animates in a second time).
+          keyExtractor={(entry: ChatListEntry<MessageItem>) =>
+            entry.type === 'message' ? chatItemKey(entry.message) : entry.key
+          }
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
           renderItem={({ item: entry }: { item: ChatListEntry<MessageItem> }) => {
@@ -952,7 +1039,10 @@ function ThreadDetailScreen() {
                 theme={theme}
                 lang={lang}
                 animateOnMount={!initialIdsRef.current.has(item.id)}
-                onReply={!isArchived && item.kind === 'USER' ? () => startReply(item) : undefined}
+                // Only a message the server has can be quoted.
+                onReply={!isArchived && item.kind === 'USER' && !item._outgoing ? () => startReply(item) : undefined}
+                onRetry={item._outgoing?.status === 'failed' && !isArchived ? () => retrySend(item) : undefined}
+                onRemove={item._outgoing?.status === 'failed' ? () => removeFailed(item) : undefined}
               />
             );
           }}
@@ -1015,7 +1105,6 @@ function ThreadDetailScreen() {
             value={body}
             onChange={setBody}
             onSend={onSend}
-            sending={sending}
             disabled={false}
             inputRef={composerRef}
             quoting={
@@ -1294,6 +1383,8 @@ function MessageBubble({
   lang,
   animateOnMount,
   onReply,
+  onRetry,
+  onRemove,
 }: {
   message: MessageItem;
   placement: MessagePlacement;
@@ -1303,6 +1394,10 @@ function MessageBubble({
   animateOnMount: boolean;
   /** Quote this message in the composer; left out where no reply is possible. */
   onReply?: () => void;
+  /** Send a failed message again. */
+  onRetry?: () => void;
+  /** Remove a failed message. */
+  onRemove?: () => void;
 }) {
   const { t } = useTranslation();
   // The system Reduce Motion setting stills it.
@@ -1353,6 +1448,14 @@ function MessageBubble({
     : { borderBottomStartRadius: BUBBLE_TAIL_RADIUS };
   const ink = isMine ? theme.bubbleMineInk : theme.text.primary;
   const timeInk = isMine ? theme.bubbleMineInk : theme.text.secondary;
+  // A message sent from this screen that the server does not have yet.
+  const outgoing = message._outgoing?.status ?? null;
+  const statusLabel =
+    outgoing === 'sending'
+      ? t('messaging.outgoing.sending')
+      : outgoing === 'failed'
+      ? t('messaging.outgoing.failed')
+      : null;
 
   return (
     <Animated.View
@@ -1383,6 +1486,7 @@ function MessageBubble({
           message.replyTo ? t('messaging.reply.quoteA11y', { excerpt: isolate(message.replyTo.excerpt) }) : null,
           isolate(message.body),
           time,
+          statusLabel,
         ]
           .filter(Boolean)
           .join('. ')}
@@ -1445,7 +1549,13 @@ function MessageBubble({
                   <Text variant="footnote" tabular style={{ color: pressed && onReply ? theme.text.secondary : timeInk }}>
                     {time}
                   </Text>
-                  {isMine ? <SentTick color={pressed && onReply ? theme.text.secondary : timeInk} /> : null}
+                  {/* Sending: a clock where the tick goes. Failed: neither;
+                      the line under the bubble says so. */}
+                  {outgoing === 'sending' ? (
+                    <SendingClock color={timeInk} />
+                  ) : outgoing === null && isMine ? (
+                    <SentTick color={pressed && onReply ? theme.text.secondary : timeInk} />
+                  ) : null}
                 </View>
               ) : null}
             </>
@@ -1459,6 +1569,7 @@ function MessageBubble({
           Naming "phone number, email" told the sender what they could see
           for themselves, and bought a second sentence that disagreed with
           the footer. */}
+      {outgoing === 'failed' ? <FailedSendLine onRetry={onRetry} onRemove={onRemove} /> : null}
       {showRedactionNote ? (
         <Text
           variant="footnote"
@@ -1470,6 +1581,68 @@ function MessageBubble({
         </Text>
       ) : null}
     </Animated.View>
+  );
+}
+
+/** While a message sends: a small clock where its sent tick will be. */
+function SendingClock({ color: stroke }: { color: string }) {
+  return (
+    <Svg width={SENT_TICK_SIZE} height={SENT_TICK_SIZE} viewBox="0 0 24 24" fill="none">
+      <Path d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17z" stroke={stroke} strokeWidth={2.2} />
+      <Path d="M12 7.5V12l3 2" stroke={stroke} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+// Each action's text is small; its touch area reaches 44 pt.
+const FAILED_ACTION_SLOP = { top: 12, bottom: 12, left: 8, right: 8 };
+
+/**
+ * Under a message that did not send: "Not sent" in the error colour, then
+ * Try again and Remove (the person's own bubble, so at its end).
+ */
+function FailedSendLine({ onRetry, onRemove }: { onRetry?: () => void; onRemove?: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        justifyContent: 'flex-end',
+        gap: space[3],
+        maxWidth: BUBBLE_MAX_WIDTH,
+        paddingHorizontal: space[1],
+      }}
+    >
+      <Text variant="footnote" tone="danger" testID="chat-send-failed">
+        {t('messaging.outgoing.failed')}
+      </Text>
+      {onRetry ? (
+        <Pressable
+          onPress={onRetry}
+          hitSlop={FAILED_ACTION_SLOP}
+          accessibilityRole="button"
+          testID="chat-send-retry"
+        >
+          <Text variant="footnote" tone="accent" weight="600">
+            {t('messaging.outgoing.retry')}
+          </Text>
+        </Pressable>
+      ) : null}
+      {onRemove ? (
+        <Pressable
+          onPress={onRemove}
+          hitSlop={FAILED_ACTION_SLOP}
+          accessibilityRole="button"
+          testID="chat-send-remove"
+        >
+          <Text variant="footnote" tone="secondary" weight="600">
+            {t('messaging.outgoing.remove')}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -1641,7 +1814,6 @@ function Composer({
   value,
   onChange,
   onSend,
-  sending,
   disabled,
   placeholder,
   inputRef,
@@ -1650,7 +1822,6 @@ function Composer({
   value: string;
   onChange: (s: string) => void;
   onSend: () => void;
-  sending: boolean;
   disabled: boolean;
   placeholder: string;
   inputRef?: React.RefObject<TextInputInstance | null>;
@@ -1661,14 +1832,9 @@ function Composer({
   const locale = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(locale);
   const direction = useLayoutDirection();
-  const canSend = !disabled && !sending && value.trim().length > 0;
-  // While a message sends, keystrokes are refused (the controlled field
-  // snaps back to `value`): the send clears the box when it lands, which
-  // used to wipe whatever was typed meanwhile. The field stays editable so
-  // the keyboard stays up between sends (editable={false} would drop it).
-  const onChangeText = (next: string) => {
-    if (!sending) onChange(next);
-  };
+  const canSend = !disabled && value.trim().length > 0;
+  // Send clears the box at once and the message goes on in its bubble, so
+  // the field always takes typing: nothing a later answer does clears it.
   const type = typography.scale.body;
   return (
     <View
@@ -1687,8 +1853,8 @@ function Composer({
           <TextInput
             ref={inputRef}
             value={value}
-            onChangeText={onChangeText}
-            accessibilityState={{ disabled, busy: sending }}
+            onChangeText={onChange}
+            accessibilityState={{ disabled }}
             placeholder={placeholder}
             placeholderTextColor={theme.text.tertiary}
             accessibilityLabel={placeholder}
@@ -1712,7 +1878,7 @@ function Composer({
               textAlignVertical: 'top',
             }}
           />
-          <SendButton onPress={onSend} canSend={canSend} sending={sending} />
+          <SendButton onPress={onSend} canSend={canSend} sending={false} />
         </View>
       </Surface>
     </View>
