@@ -333,6 +333,20 @@ export function getSessionStatus(): SessionState['status'] {
   return state.status;
 }
 
+/**
+ * Listen for every session change, outside React (a push tap's read mark
+ * waits here for the session to load: src/lib/notification-sync.ts).
+ * Returns the unsubscribe.
+ */
+export function subscribeSession(listener: () => void): () => void {
+  return subscribe(listener);
+}
+
+/** The signed-in user's id, or null while loading or signed out. */
+export function getSessionUserId(): string | null {
+  return state.status === 'signed-in' ? state.pair.user.id : null;
+}
+
 export function getAccessToken(): string | null {
   return state.status === 'signed-in' ? state.pair.accessToken : null;
 }

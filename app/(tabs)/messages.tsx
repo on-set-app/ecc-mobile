@@ -30,7 +30,7 @@ import { useTheme } from '@/src/design/theme';
 import { radius, size, space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
-import { syncAppBadge } from '@/src/lib/app-badge';
+import { afterThreadRead } from '@/src/lib/notification-sync';
 import { isolate } from '@/src/lib/bidi';
 import { type ClosedViewer } from '@/src/lib/booking-closed';
 import { useBookingDataChanged } from '@/src/lib/booking-data-events';
@@ -393,8 +393,9 @@ export default function MessagesTab() {
       const message = t(markAllReadToastKey(count));
       if (count > 0) toast.showSuccess(message);
       else toast.showInfo(message);
-      // The thread half of the app-icon badge is gone now.
-      void syncAppBadge();
+      // The thread half of the app-icon badge is gone now, and the server
+      // marked the chats' notifications read: the bell catches up.
+      afterThreadRead();
     } catch (err) {
       toast.showServerError(apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.markAllRead' }));
     } finally {
