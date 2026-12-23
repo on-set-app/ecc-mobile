@@ -33,8 +33,8 @@ import { Text } from './Text';
 // each thing once per screen: `showStatus` drops the chip where the screen
 // already states the status, `showDecline` drops Decline where the screen
 // already offers it. Every mutation is a callback prop so the card stays
-// presentational. In a list (the chat log) the card draws the veil, never
-// its own glass.
+// presentational. It is a plain card, opaque in every material (content is
+// never glass).
 //
 // A closed booking (a block stands between the two sides) never shows an
 // action, whatever `actionable` says. On a booking the talent's own block

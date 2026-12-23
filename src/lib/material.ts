@@ -1,30 +1,31 @@
 // =============================================================================
-// Material — glass or its solid twin, for every glass surface in the app
-// (DESIGN.md, Materials). Pure: no React, no native modules; the live
-// settings are read by components/ui/chrome-material.tsx.
+// Material — glass, its veil or solid, for every surface the material
+// component draws (DESIGN.md, Materials). Pure: no React, no native modules;
+// the live settings are read by components/ui/chrome-material.tsx.
 // -----------------------------------------------------------------------------
-// Glass (expo-glass-effect Liquid Glass) only on iOS 26+, and only while the
-// person allows transparency: Reduce Transparency and Increase Contrast both
-// turn it off. Everywhere else — Android, web, older iOS — the same shape is
-// drawn solid, so iOS and Android look alike and no screen depends on glass.
+// Glass is for the chrome that floats over the content: round buttons, the
+// tab bar, the floating dock, sheets and the controls laid over a photo. It
+// is the system's regular Liquid Glass (expo-glass-effect), drawn only on
+// iOS 26+ and only while the person allows transparency: Reduce Transparency
+// and Increase Contrast both turn it off. Everywhere else (Android, web,
+// older iOS) the same shape is drawn solid, so no screen depends on glass.
 //
-// Glass never sits on glass. A surface inside another glass surface (a chip
-// on a card, a round button in the dock) draws only its veil on the glass
-// beneath it: `Veil`. Solid stays solid all the way down.
+// The content layer (cards, tiles, list groups, chips, tags, fields, in-page
+// buttons) is never glass: it is drawn in a plain tone, opaque everywhere,
+// even inside a sheet.
 //
-// Glass views are costly, so only a surface that OWNS glass mounts one: a
-// floating or single part (the tab bar, the dock, round buttons, sheets, a
-// search field, a segmented control, a button). Parts repeated per row —
-// cards, tiles, list groups, chips, tags — never own glass: where glass is
-// allowed they draw the veil alone, over whatever is beneath them.
+// Glass never sits on glass. A glass-tone part inside a glass surface (a
+// round secondary in the dock, a media button in the media panel) draws
+// only its veil on the glass beneath it: `Veil`. Solid stays solid all the
+// way down.
 // =============================================================================
 
 export const MaterialKinds = {
-  /** Liquid Glass with the tone's veil on it. */
+  /** Liquid Glass (the regular variant) with the tone's thin veil on it. */
   Glass: 'glass',
-  /** The tone's veil alone, on the glass of the surface it sits in. */
+  /** A glass tone's veil alone, on the glass of the surface it sits in. */
   Veil: 'veil',
-  /** The solid twin: the tone's opaque fill, rim and shadow. */
+  /** Opaque: a plain tone's fill, or a glass tone's solid twin. */
   Solid: 'solid',
 } as const;
 
@@ -40,6 +41,19 @@ export interface MaterialSettings {
   increaseContrast: boolean;
 }
 
+/** What is being drawn: its layer, and where it sits. */
+export interface MaterialSurfaceRole {
+  /** A glass tone (chrome over the content), as opposed to a plain content tone. */
+  glassTone: boolean;
+  /** The surface sits inside another surface that is drawn on glass. */
+  insideGlass?: boolean;
+  /**
+   * The surface may mount its own glass view. False for a glass-tone part
+   * that always sits inside another glass surface (the dock's secondaries).
+   */
+  ownsGlass?: boolean;
+}
+
 /** The only platform where the app draws glass. */
 const GLASS_PLATFORM = 'ios';
 
@@ -53,18 +67,12 @@ export function glassAllowed(input: MaterialSettings): boolean {
   );
 }
 
-/**
- * The material of one surface. `insideGlass`: the surface sits inside
- * another surface that is drawn on glass. `ownsGlass`: the surface may mount
- * its own glass view (false for parts repeated per row in a list).
- */
-export function materialKind(
-  input: MaterialSettings,
-  insideGlass = false,
-  ownsGlass = true,
-): MaterialKind {
-  if (!glassAllowed(input)) return MaterialKinds.Solid;
-  return insideGlass || !ownsGlass ? MaterialKinds.Veil : MaterialKinds.Glass;
+/** The material of one surface. */
+export function materialKind(input: MaterialSettings, role: MaterialSurfaceRole): MaterialKind {
+  const { glassTone, insideGlass = false, ownsGlass = true } = role;
+  if (!glassTone || !glassAllowed(input)) return MaterialKinds.Solid;
+  if (insideGlass) return MaterialKinds.Veil;
+  return ownsGlass ? MaterialKinds.Glass : MaterialKinds.Solid;
 }
 
 /** Whether a surface of this kind puts its children on glass. */
@@ -72,19 +80,11 @@ export function putsChildrenOnGlass(kind: MaterialKind): boolean {
   return kind !== MaterialKinds.Solid;
 }
 
-const RGBA = /^rgba\(\s*(\d+(?:\.\d+)?),\s*(\d+(?:\.\d+)?),\s*(\d+(?:\.\d+)?),\s*([\d.]+)\s*\)$/;
-
 /**
- * The flat colour halfway along a veil's two stops, as `rgba()` with whole
- * channels. A surface drawn one row at a time (ListGroupCell) uses it in
- * place of the diagonal gradient, which would restart at every row and
- * stripe the card at each separator. A stop that is not `rgba()` is returned
- * as it is (the start stop).
+ * Whether the system's touch response replaces the pressed fill: an
+ * interactive part drawn on its own glass. Everywhere else (the veil, the
+ * solid twin) a press swaps in the opaque pressed fill.
  */
-export function veilMidpoint(veil: readonly [string, string]): string {
-  const [start, end] = veil.map((stop) => RGBA.exec(stop));
-  if (!start || !end) return veil[0];
-  const channel = (i: number) => Math.round((Number(start[i]) + Number(end[i])) / 2);
-  const alpha = Math.round(((Number(start[4]) + Number(end[4])) / 2) * 1000) / 1000;
-  return `rgba(${channel(1)}, ${channel(2)}, ${channel(3)}, ${alpha})`;
+export function systemPressResponse(kind: MaterialKind, interactive: boolean): boolean {
+  return interactive && kind === MaterialKinds.Glass;
 }

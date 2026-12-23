@@ -42,7 +42,7 @@ import { useProfileReferral } from './useProfileReferral';
 // =============================================================================
 // Talent setup, step 2 — "What do you do?" (the design's talentTypes).
 // -----------------------------------------------------------------------------
-// One glass card of tick rows, Continue, and the notice under it. The list
+// One card of tick rows, Continue, and the notice under it. The list
 // is SETUP_TALENT_CATEGORIES (src/lib/talent-types.ts): the one constant to
 // change when the taxonomy moves. Every tap is kept in the sign-up draft, so
 // leaving and coming back keeps the picks.
@@ -181,7 +181,7 @@ export function CategoriesStep({ basics, onBack, onBasicsIncomplete, onDone }: C
         {t('setup.categories.sub')}
       </Text>
       <View ref={form.fieldRef('categories')} collapsable={false} style={{ gap: 6 }}>
-        <Surface glass padding={4} accessibilityRole="list">
+        <Surface padding={4} accessibilityRole="list">
           {offered.map((value) => (
             <TickBox
               key={value}

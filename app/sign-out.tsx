@@ -10,8 +10,8 @@ import { SettingsPage } from '@/src/screens/settings/SettingsPage';
 
 // =============================================================================
 // /sign-out — Sign out asks first (Settings → Sign out), in the design's
-// auth glass style on the plain, still canvas (like the success screens):
-// one glass card with the question and what happens. Sign out (the red action) ends the session
+// auth style on the plain, still canvas (like the success screens):
+// one card with the question and what happens. Sign out (the red action) ends the session
 // through the same flow as everywhere else (signOutToWelcome: undo-window
 // deletes are flushed, the stack is reset to the signed-out entry). Cancel
 // goes back to Settings.
@@ -35,8 +35,7 @@ function SignOutScreen() {
 
   return (
     <SettingsPage title={t('settings.signOut')} onBack={onCancel}>
-      {/* A lone card on the page: it may own glass. */}
-      <Surface glass padding={4}>
+      <Surface padding={4}>
         <Stack gap={2}>
           <Text variant="title1" accessibilityRole="header">
             {t('signOutPage.question')}

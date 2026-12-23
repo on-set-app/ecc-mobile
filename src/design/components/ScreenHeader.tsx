@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { GlassGroup } from '@/components/ui/chrome-material';
+
 import { ChevronDownGlyph } from '../icons/glyphs';
 import { MIN_TOUCH_TARGET, radius, space } from '../tokens';
 import { useTheme } from '../theme';
@@ -140,7 +142,8 @@ export function ScreenHeader({
           {title}
         </Text>
       )}
-      {actions ? <View style={{ flexDirection: 'row', gap: space[1] }}>{actions}</View> : null}
+      {/* The round buttons are one glass group (the system's glass container on iOS). */}
+      {actions ? <GlassGroup style={{ flexDirection: 'row', gap: space[1] }}>{actions}</GlassGroup> : null}
     </View>
   );
 }

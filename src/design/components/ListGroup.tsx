@@ -14,7 +14,7 @@ import { Text } from './Text';
 // =============================================================================
 // ListGroup / ListRow — the section card of rows (DESIGN.md, Shared parts).
 // -----------------------------------------------------------------------------
-// A `card` glass surface holding rows: an optional icon box (41, amber ink
+// A plain `card` surface (opaque, never glass) holding rows: an optional icon box (41, amber ink
 // on a warm tint) or avatar leading, title and subtitle, value or chevron
 // trailing, hairline separators between rows.
 //
@@ -62,9 +62,8 @@ export function ListGroup({ header, title, footer, children, style }: ListGroupP
           {header}
         </Text>
       ) : null}
-      {/* Repeated per screen and per list: never owns glass. The clip is on
-          an inner view so the solid twin's shadow is not cut off on iOS. */}
-      <MaterialSurface tone="card" shadow="card" ownGlass={false} cornerRadius={radius.lg}>
+      {/* The clip is on an inner view so the card's shadow is not cut off on iOS. */}
+      <MaterialSurface tone="card" shadow="card" cornerRadius={radius.lg}>
         <View style={{ borderRadius: radius.lg - rimWidth, borderCurve: 'continuous', overflow: 'hidden' }}>
         {title ? (
           <Text
@@ -288,13 +287,11 @@ export interface ListGroupCellProps {
 }
 
 /**
- * One row of a ListGroup card, drawn on its own (DESIGN.md, Materials: never
- * glass per row). The card's veil and its outer rim are split across the
- * cells: the first rounds the top, the last the bottom, the inner edges have
- * no rim, and a hairline separates neighbours. The veil is one flat colour
- * (its midpoint): a diagonal gradient per row would restart at every row
- * and stripe the card at each separator. No shadow, which would fall across
- * the neighbouring cells; the rim lifts the card.
+ * One row of a ListGroup card, drawn on its own. The card's fill and its
+ * outer rim are split across the cells: the first rounds the top, the last
+ * the bottom, the inner edges have no rim, and a hairline separates
+ * neighbours. No shadow, which would fall across the neighbouring cells;
+ * the rim lifts the card.
  */
 export function ListGroupCell({ first, last, separatorInset = space[4], children }: ListGroupCellProps) {
   const theme = useTheme();
@@ -304,11 +301,9 @@ export function ListGroupCell({ first, last, separatorInset = space[4], children
   return (
     <MaterialSurface
       tone="card"
-      ownGlass={false}
       cornerRadius={radius.lg}
       corners={corners}
       openEdges={{ top: !first, bottom: !last }}
-      flatVeil
     >
       <View
         style={{
