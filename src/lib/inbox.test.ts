@@ -2,11 +2,12 @@ import type { ThreadView } from '../shared/dto/messaging';
 import {
   applyPinFields,
   compareInbox,
-  inboxEmptyCopy,
+  inboxEmptyKey,
   inboxQuery,
   inboxRowStatusKey,
   InboxRowStatusKeys,
   InboxTabs,
+  lastMessageIsOwn,
   markAllRead,
   inboxPageFailure,
   markAllReadToastKey,
@@ -204,18 +205,14 @@ describe('mark all as read', () => {
   });
 });
 
-describe('inboxEmptyCopy', () => {
-  it('has a state for every filter combination', () => {
+describe('inboxEmptyKey', () => {
+  it('has a line for every filter combination', () => {
     for (const tab of [InboxTabs.All, InboxTabs.Unread, InboxTabs.Pinned]) {
-      expect(inboxEmptyCopy(tab, 'nile', false).titleKey).toBe('messaging.emptySearch.title');
+      expect(inboxEmptyKey(tab, 'nile')).toBe('messaging.emptySearch');
     }
-    expect(inboxEmptyCopy(InboxTabs.Unread, ' ', false).titleKey).toBe('messaging.emptyUnread.title');
-    expect(inboxEmptyCopy(InboxTabs.Pinned, '', true).titleKey).toBe('messaging.emptyPinned.title');
-    expect(inboxEmptyCopy(InboxTabs.All, '', false)).toEqual({
-      titleKey: 'messaging.empty',
-      hintKey: 'messaging.emptyHint',
-    });
-    expect(inboxEmptyCopy(InboxTabs.All, '', true).hintKey).toBe('messaging.emptyHintProducer');
+    expect(inboxEmptyKey(InboxTabs.Unread, ' ')).toBe('messaging.emptyUnread');
+    expect(inboxEmptyKey(InboxTabs.Pinned, '')).toBe('messaging.emptyPinned');
+    expect(inboxEmptyKey(InboxTabs.All, '')).toBe('messaging.empty');
   });
 });
 
@@ -231,5 +228,22 @@ describe('inboxPageFailure', () => {
     expect(inboxPageFailure({ status: 500, code: 'INTERNAL' }, 'c1', false)).toBe('retry');
     expect(inboxPageFailure(new Error('offline'), 'c1', true)).toBe('retry');
     expect(inboxPageFailure(stale, null, false)).toBe('retry');
+  });
+});
+
+describe('lastMessageIsOwn ("You · " on the row)', () => {
+  it('is true when the reader\'s own side wrote the last message', () => {
+    expect(lastMessageIsOwn({ lastMessageFromSide: 'PRODUCER' }, 'PRODUCER')).toBe(true);
+    expect(lastMessageIsOwn({ lastMessageFromSide: 'TALENT' }, 'TALENT')).toBe(true);
+  });
+
+  it('is false when the other side wrote it', () => {
+    expect(lastMessageIsOwn({ lastMessageFromSide: 'TALENT' }, 'PRODUCER')).toBe(false);
+    expect(lastMessageIsOwn({ lastMessageFromSide: 'PRODUCER' }, 'TALENT')).toBe(false);
+  });
+
+  it('is false for a system line, an empty thread, a deleted sender or an older server', () => {
+    expect(lastMessageIsOwn({ lastMessageFromSide: null }, 'PRODUCER')).toBe(false);
+    expect(lastMessageIsOwn({}, 'TALENT')).toBe(false);
   });
 });

@@ -1,16 +1,18 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // =============================================================================
-// Producer onboarding store (round 4 set 2).
+// Producer setup store (round 4 set 2; the design's setup flow).
 // -----------------------------------------------------------------------------
-// The producer's profile is created at the end of step 2 of the wizard; step
-// 3 is the verification landing ("Start verification" / "Later"), and both
-// ways out go to Create project. If the app was closed on step 3, the next
-// launch saw a profile and went straight home: the landing was skipped.
+// The producer's profile is made by the setup form, and the setup ends on
+// Account ready (/setup-done). If the app was closed in between, the next
+// launch saw a profile and went straight home: the end of the setup was
+// skipped.
 //
-// So one marker, per account: set when the profile is created, cleared on
-// Start / Later. While it is set, the root gate (app/index.tsx) sends that
-// account back to the wizard, which opens on the verification step.
+// So one marker, per account: set when the profile is created, cleared by
+// "Open ON-SET" on Account ready. While it is set, the root gate
+// (app/index.tsx) sends that account to Account ready. A marker an older
+// build left on its verification step lands there too: verification is
+// offered from Settings and the Projects tab now.
 //
 // Shaped like ./onboarding (the talent store): app/index.tsx decides during
 // render and cannot wait on a promise, so the marker is hydrated for the
@@ -51,12 +53,12 @@ export async function hydrateProducerOnboarding(userId: string | null): Promise<
   hydrated = true;
 }
 
-/** Whether the signed-in account still owes the wizard its last step. */
+/** Whether the signed-in account has not seen Account ready yet. */
 export function isProducerOnboardingPending(): boolean {
   return pending;
 }
 
-/** The profile now exists and the verification step has not been answered. */
+/** The profile now exists and Account ready has not been seen. */
 export function markProducerOnboardingPending(userId: string): void {
   if (!hydrated || userId !== ownerId) return;
   pending = true;
@@ -64,7 +66,7 @@ export function markProducerOnboardingPending(userId: string): void {
   queueWrite(() => AsyncStorage.setItem(key, PENDING_VALUE));
 }
 
-/** Start / Later was pressed, or the account signed out: nothing to resume. */
+/** Account ready was left, or the account signed out: nothing to resume. */
 export function clearProducerOnboarding(): void {
   pending = false;
   if (ownerId) {

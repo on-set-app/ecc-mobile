@@ -1,4 +1,5 @@
 import type { AccountTypeBody } from '../shared/dto/auth';
+import { normalizeReferralCode } from '../shared/dto/referral';
 
 import { referralFailureFromError, type ReferralFailure } from './referral-signup';
 
@@ -18,7 +19,17 @@ import { referralFailureFromError, type ReferralFailure } from './referral-signu
 // most once per screen: if the profile create still refuses afterwards, its
 // refusal is shown under the field and Continue does not send that code
 // again, so nothing loops.
+//
+// The talent setup also asks for the code up front: Referral code (optional)
+// is the last field of the basics step, kept in the sign-up draft. The
+// categories step, where the profile is created, sends that code here
+// before the create (setupReferralCode); an empty field sends nothing.
 // =============================================================================
+
+/** The code the setup sends before the profile create: the field's, normalised, or none. */
+export function setupReferralCode(fieldCode: string | null | undefined): string | undefined {
+  return normalizeReferralCode(fieldCode ?? '') || undefined;
+}
 
 export type ProfileCreateOutcome<T> =
   | { kind: 'created'; profile: T }

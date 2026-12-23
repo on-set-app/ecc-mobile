@@ -1,6 +1,7 @@
-import type { BlockedProducerView, TalentPublicView } from '../shared/dto/talent';
+import type { BlockedProducerView, TalentPublicView, UpdateTalentPrivacyInput } from '../shared/dto/talent';
 import type { LocationPrecision, ProfileVisibility } from '../shared/enums';
 
+import { legacyProfileVisibility } from '../shared/enums/value-mapping';
 import { valueLabelKey } from './value-lists';
 
 // =============================================================================
@@ -131,4 +132,94 @@ export function privacyPatchOf(change: Partial<PrivacyPrefs>): {
         : LOCATION_PRECISION.CITY,
     }),
   };
+}
+
+/** What the Privacy & security form holds: the visibility and the two switches. */
+export interface PrivacyForm {
+  readonly visibility: ProfileVisibility | null;
+  readonly prefs: PrivacyPrefs | null;
+}
+
+/** What the server last confirmed, and what the screen shows. */
+export interface PrivacyForms {
+  readonly saved: PrivacyForm;
+  readonly draft: PrivacyForm;
+}
+
+/**
+ * The PATCH for "Save preferences": the visibility, when it differs from
+ * what the server last confirmed, or null. The two switches are not in it:
+ * each saves on its own tap (tapPrivacyPref). Hidden is sent again over the
+ * old HIDDEN (isLegacyHidden), which turns applying back on. A server
+ * before B3a is sent its own value (legacyProfileVisibility); a choice it
+ * does not know is left out.
+ */
+export function privacyFormPatch(
+  saved: PrivacyForm,
+  draft: PrivacyForm,
+  options: { knowsNewLists: boolean; legacyHidden: boolean },
+): UpdateTalentPrivacyInput | null {
+  const next = draft.visibility;
+  if (next === null || (next === saved.visibility && !(next === 'HIDDEN' && options.legacyHidden))) return null;
+  const sent = options.knowsNewLists ? next : legacyProfileVisibility(next);
+  return sent === null ? null : { visibility: sent };
+}
+
+function withPrefs(form: PrivacyForm, change: Partial<PrivacyPrefs>): PrivacyForm {
+  return form.prefs ? { ...form, prefs: { ...form.prefs, ...change } } : form;
+}
+
+/** A switch was tapped: it shows the new value at once. */
+export function prefTapped(forms: PrivacyForms, change: Partial<PrivacyPrefs>): PrivacyForms {
+  return { ...forms, draft: withPrefs(forms.draft, change) };
+}
+
+/**
+ * The server took the change: its switches stand on both sides. The
+ * visibility is left as it was, so a pick not saved yet stays on screen.
+ */
+export function prefSaved(forms: PrivacyForms, prefs: PrivacyPrefs): PrivacyForms {
+  return { saved: { ...forms.saved, prefs }, draft: { ...forms.draft, prefs } };
+}
+
+/** The server refused the change: the switch goes back to what it confirmed. */
+export function prefRefused(forms: PrivacyForms, change: Partial<PrivacyPrefs>): PrivacyForms {
+  const confirmed = forms.saved.prefs;
+  if (!confirmed) return forms;
+  const back: Partial<PrivacyPrefs> = {
+    ...(change.hideAge !== undefined && { hideAge: confirmed.hideAge }),
+    ...(change.governorateOnly !== undefined && { governorateOnly: confirmed.governorateOnly }),
+  };
+  return { ...forms, draft: withPrefs(forms.draft, back) };
+}
+
+export type PrivacyPrefResult =
+  | { readonly ok: true; readonly profile: TalentPublicView }
+  | { readonly ok: false; readonly error: unknown };
+
+/**
+ * One switch tap, saved at once (PATCH talents/me/privacy with that switch
+ * only), as the other switches in Settings are: the switch moves, the
+ * server's answer stands, and a refusal puts it back and returns the error
+ * for the screen to show. `update` applies a change to the screen's forms.
+ */
+export async function tapPrivacyPref(
+  change: Partial<PrivacyPrefs>,
+  deps: {
+    readonly update: (next: (forms: PrivacyForms) => PrivacyForms) => void;
+    readonly write: (patch: UpdateTalentPrivacyInput) => Promise<TalentPublicView>;
+  },
+): Promise<PrivacyPrefResult> {
+  deps.update((forms) => prefTapped(forms, change));
+  try {
+    const profile = await deps.write(privacyPatchOf(change));
+    const prefs = privacyPrefsOf(profile);
+    deps.update((forms) =>
+      prefs ? prefSaved(forms, prefs) : forms.draft.prefs ? prefSaved(forms, forms.draft.prefs) : forms,
+    );
+    return { ok: true, profile };
+  } catch (error) {
+    deps.update((forms) => prefRefused(forms, change));
+    return { ok: false, error };
+  }
 }

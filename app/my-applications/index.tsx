@@ -3,8 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
-import { Button, ScreenHeader, ScreenShell, Segment } from '@/src/design/components';
+import { Button, EmptyState, ScreenHeader, ScreenShell, Segment } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
+import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listOwnApplications } from '@/src/lib/application-client';
@@ -18,7 +19,7 @@ import { TipPlacements } from '@/src/lib/notification-tip';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { rememberApplications } from '@/src/screens/my-application/application-cache';
-import { ApplicationRows, EmptyMessage } from '@/src/screens/my-application/rows';
+import { ApplicationRows } from '@/src/screens/my-application/rows';
 import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOffTip';
 import type { ApplicationView } from '@/src/shared/dto/application';
 
@@ -26,8 +27,8 @@ import type { ApplicationView } from '@/src/shared/dto/application';
 // My applications — the talent's casting pipeline, one step in from Roles
 // (and from Today's My applications row); the old /(tabs)/applications tab
 // route redirects here. Back, the title, then All / Submitted / Offers
-// (src/lib/my-applications.ts) over one card of rows: role, "project ·
-// when", the status trailing. All splits In progress from Closed. The
+// (src/lib/my-applications.ts) over one card of rows: the folder icon box,
+// "Role · Project", the status as the subtitle. Live ones first. The
 // segments filter the pages read so far; an empty one reads older pages
 // before it says there is nothing, and Show more reads until it has a row
 // to add.
@@ -52,6 +53,8 @@ function MyApplicationsScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
+  // The tab bar floats over this list: rows scroll beneath its glass.
+  const tabBar = useTabBarInset();
   const router = useRouter();
 
   const [segment, setSegment] = useState<MyApplicationsSegment>(MY_APPLICATIONS_SEGMENTS.ALL);
@@ -153,16 +156,15 @@ function MyApplicationsScreen() {
     autoLoadedRef.current = segment;
     void loadMore();
   }, [segmentStillEmpty, segment, loadMore]);
-  const groupTitle = (key: 'active' | 'closed') =>
-    key === 'active' ? t('applications.sectionInProgress') : t('applications.sectionClosed');
 
   return (
-    <ScreenShell>
+    <ScreenShell underTabBar>
       <ScrollView
+        scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],
-          paddingBottom: space[16],
+          paddingBottom: space[16] + tabBar.overlap,
           gap: space[4],
         }}
         refreshControl={
@@ -188,52 +190,42 @@ function MyApplicationsScreen() {
             <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
           </View>
         ) : load.status === 'error' ? (
-          <EmptyMessage title={t('applications.errors.load')} body={load.message}>
-            <Button
-              label={t('common.retry')}
-              variant="secondary"
-              size="md"
-              onPress={() => {
+          <EmptyState
+            message={load.message}
+            action={{
+              label: t('common.retry'),
+              onPress: () => {
                 setLoad({ status: 'loading' });
                 void refresh();
-              }}
-            />
-          </EmptyMessage>
+              },
+            }}
+          />
         ) : groups.length === 0 && load.nextCursor && segment !== MY_APPLICATIONS_SEGMENTS.ALL ? (
           // Nothing in this segment among the pages read so far: older pages
           // may hold some. Never "none" while the server has more.
-          <EmptyMessage title={t('applications.segmentOlder')} body={t('applications.segmentOlderHint')}>
-            <Button
-              label={t('applications.loadOlder')}
-              variant="secondary"
-              size="md"
-              loading={loadingMore}
-              onPress={() => void loadMore()}
-            />
-          </EmptyMessage>
+          <EmptyState
+            message={t('applications.segmentOlder')}
+            action={{
+              label: t('applications.loadOlder'),
+              loading: loadingMore,
+              onPress: () => void loadMore(),
+            }}
+          />
         ) : groups.length === 0 ? (
           segment === MY_APPLICATIONS_SEGMENTS.ALL ? (
-            <EmptyMessage illustrated title={t('applications.myEmpty')} body={t('applications.myEmptyHint')}>
-              <Button
-                label={t('home.allClearCta')}
-                variant="primary"
-                size="md"
-                onPress={() => router.navigate('/(tabs)/explore' as never)}
-              />
-            </EmptyMessage>
+            <EmptyState
+              message={t('applications.myEmpty')}
+              action={{
+                label: t('home.allClearCta'),
+                onPress: () => router.navigate('/(tabs)/explore' as never),
+              }}
+            />
           ) : (
-            <EmptyMessage title={t('applications.segmentEmpty')} body={t('applications.segmentEmptyHint')} />
+            <EmptyState message={t('applications.segmentEmpty')} />
           )
         ) : (
-          groups.map((group) => (
-            <ApplicationRows
-              key={group.key}
-              header={segment === MY_APPLICATIONS_SEGMENTS.ALL ? groupTitle(group.key) : undefined}
-              apps={group.items}
-              lang={lang}
-              onOpen={openApplication}
-            />
-          ))
+          // One flush card: the design has no In progress / Closed split.
+          <ApplicationRows apps={groups.flatMap((group) => group.items)} onOpen={openApplication} />
         )}
 
         {load.status === 'ready' && load.nextCursor && groups.length > 0 ? (

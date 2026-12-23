@@ -3,8 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl } from 'react-native';
 
-import { Button, ListGroup, ListRow, Stack, Text } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
+import { Button, ListGroup, Stack, Surface, Tag, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { verificationStateMeta } from '@/src/design/verification-state';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -47,7 +46,6 @@ import { SettingsPage, SettingsPageState } from '../settings/SettingsPage';
 
 import { ProducerChecklist } from './ProducerChecklist';
 import { VerificationCheckRow } from './VerificationCheckRow';
-import { VerificationStateIcon } from './VerificationStateIcon';
 
 // =============================================================================
 // Verification status page — /verify-producer and /verify-identity (A3).
@@ -68,8 +66,6 @@ import { VerificationStateIcon } from './VerificationStateIcon';
 // documents its entity type is verified with, each with its own action. A
 // server without the summary route (404) keeps the list above, unchanged.
 // =============================================================================
-
-const ARTWORK = { producer: 'production-papers', talent: 'crew-pass' } as const;
 
 type Load =
   | { status: 'loading' }
@@ -267,41 +263,38 @@ function StatusBody({
     />
   ) : null;
 
+  // Nothing sent yet: the design's verification card, then the one action.
   if (page.empty) {
     return (
       <>
-        <WithPageIllustration kind={ARTWORK[audience]}>
+        <Surface padding={4}>
           <Stack gap={2}>
-            <Text variant="title3" accessibilityRole="header">
+            <Text variant="headline" accessibilityRole="header">
               {t('verification.status.empty.title')}
             </Text>
-            <Text variant="callout" tone="secondary">
+            <Text variant="subhead" tone="secondary">
               {t(`verification.status.empty.${audience}`)}
             </Text>
           </Stack>
-        </WithPageIllustration>
+        </Surface>
         {actionButton}
       </>
     );
   }
 
-  // Verified with no check on record: the approval itself is the one row.
+  // Verified with no check on record: the approval itself is the card.
   if (page.approvedWithoutChecks) {
     const approved = t(verificationStateMeta('approved').labelKey);
     return (
       <>
-        <WithPageIllustration kind={ARTWORK[audience]}>
-          <Text variant="title3" accessibilityRole="header">
-            {approved}
-          </Text>
-        </WithPageIllustration>
-        <ListGroup>
-          <ListRow
-            title={t('verification.status.title')}
-            subtitle={approved}
-            leading={<VerificationStateIcon state="approved" />}
-          />
-        </ListGroup>
+        <Surface padding={4}>
+          <Stack gap={2}>
+            <Tag label={approved} tone="success" alignSelf="flex-start" />
+            <Text variant="headline" accessibilityRole="header">
+              {t('verification.status.title')}
+            </Text>
+          </Stack>
+        </Surface>
         {actionButton}
       </>
     );
@@ -310,11 +303,9 @@ function StatusBody({
   const inReview = page.rows.some((row) => row.state === 'inReview');
   return (
     <>
-      <WithPageIllustration kind={ARTWORK[audience]}>
-        <Text variant="callout" tone="secondary">
-          {t('verification.status.intro')}
-        </Text>
-      </WithPageIllustration>
+      <Text variant="callout" tone="secondary">
+        {t('verification.status.intro')}
+      </Text>
       <ListGroup footer={inReview ? t('verification.status.inReviewNote') : undefined}>
         {page.rows.map((row) => (
           <VerificationCheckRow key={row.id} row={row} lang={lang} />

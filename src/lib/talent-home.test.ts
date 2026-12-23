@@ -140,9 +140,15 @@ describe('offerCard', () => {
 
   it('writes the card in Arabic, with Latin digits', () => {
     const card = offerCard([offer('o', '2026-12-31T10:00:00.000Z')], 'ar', tAr);
-    expect(plain(card!.label)).toBe('عرض · اتبعت الخميس، 31 ديسمبر');
+    expect(plain(card!.label)).toBe('عرض · أُرسل الخميس، 31 ديسمبر');
     expect(plain(card!.title)).toBe('Lead في Summer juice ad');
     expect(plain(card!.terms)).toBe('4,000 ج.م. · 12–14 يناير · الجيزة');
+  });
+
+  it('names the reply-by day when the producer set one', () => {
+    const withReply = offer('o', '2026-12-31T10:00:00.000Z', { replyBy: '2027-01-08' });
+    expect(plain(offerCard([withReply], 'en', tEn)!.label)).toBe('Offer · answer by Fri 8 Jan');
+    expect(plain(offerCard([withReply], 'ar', tAr)!.label)).toBe('عرض · الرد قبل الجمعة، 8 يناير');
   });
 
   it('leaves out what the offer does not carry', () => {
@@ -193,28 +199,6 @@ describe('upNextRows', () => {
     expect(rows.map((row) => row.kind)).toEqual(['invitations']);
   });
 
-  it('counts invitations from the uncapped counter, not the capped list', () => {
-    const five = ['a', 'b', 'c', 'd', 'e'].map((id) => invitation(id, `Project ${id}`));
-    const [capped] = upNextRows(
-      { ...NOTHING, invitations: five, pendingInvitations: 12 },
-      'en',
-      tEn,
-      NOW,
-    );
-    expect(capped?.title).toBe('12 invitations to apply');
-    // An older backend sends no counter: the list length stands.
-    const [legacy] = upNextRows({ ...NOTHING, invitations: five }, 'en', tEn, NOW);
-    expect(legacy?.title).toBe('5 invitations to apply');
-    // A counter below the list (a stale read) never undercounts what is shown.
-    const [stale] = upNextRows(
-      { ...NOTHING, invitations: five, pendingInvitations: 2 },
-      'en',
-      tEn,
-      NOW,
-    );
-    expect(stale?.title).toBe('5 invitations to apply');
-  });
-
   it('drops a saved deadline that has passed', () => {
     const past = { ...DEADLINE, applyDeadline: '2026-12-30T10:00:00.000Z' };
     expect(upNextRows({ ...NOTHING, nextDeadline: past }, 'en', tEn, NOW)).toEqual([]);
@@ -238,7 +222,7 @@ describe('upNextRows', () => {
     ).map((row) => [plain(row.title), plain(row.subtitle)]);
     expect(rows).toEqual([
       ['Shoot Mon 4 Jan', 'Extra · Phone launch · Zamalek'],
-      ['3 invitations to apply', 'Ramadan series, Music video'],
+      ['Invitations to apply', 'Ramadan series, Music video'],
       ['Saved role closes Fri 8 Jan', 'Lead · Summer juice ad'],
       ['Add 2 photos to your profile', 'Complete profiles appear first to producers.'],
     ]);
@@ -258,9 +242,9 @@ describe('upNextRows', () => {
     ).map((row) => [plain(row.title), plain(row.subtitle)]);
     expect(rows).toEqual([
       ['تصوير الاثنين، 4 يناير', 'Extra · Phone launch · Zamalek'],
-      ['دعوتين للتقديم', 'Ramadan series، Music video'],
-      ['دور محفوظ بيقفل الجمعة، 8 يناير', 'Lead · Summer juice ad'],
-      ['ضيف 3 صور لملفك', 'الملفات المكتملة بتظهر للمنتجين الأول.'],
+      ['دعوات التقديم', 'Ramadan series، Music video'],
+      ['يُغلق التقديم لدور محفوظ الجمعة، 8 يناير', 'Lead · Summer juice ad'],
+      ['أضف 3 صور إلى ملفك', 'تظهر الملفات المكتملة للمنتجين أولًا.'],
     ]);
   });
 
@@ -322,18 +306,53 @@ describe('upNextRows', () => {
     );
     expect(unknown[0].title).toBe('Finish your profile');
   });
+
+  describe('the profile row opens the editor that adds what it names', () => {
+    const routeFor = (missingItems: string[]) => {
+      const rows = upNextRows({ ...NOTHING, profile: { completeness: 60, missingItems } }, 'en', tEn, NOW);
+      const row = rows[0];
+      if (row?.kind !== 'profile') throw new Error('no profile row');
+      return { title: row.title, route: row.route };
+    };
+
+    it('"Add 2 photos" opens Manage media', () => {
+      expect(routeFor(['headshot', 'bio', 'full_body'])).toEqual({
+        title: 'Add 2 photos to your profile',
+        route: '/profile-media',
+      });
+    });
+
+    it.each([
+      [['showreel', 'bio'], 'Add a showreel', '/profile-media'],
+      [['headshot', 'bio'], 'Add a headshot', '/profile-media'],
+      [['primary_photo'], 'Pick a cover photo', '/profile-media'],
+      [['skills', 'headshot'], 'Add your skills', '/profile-skills-languages?open=skills'],
+      [['height'], 'Add your height', '/profile-look'],
+      [['languages', 'height'], 'Add your languages', '/profile-skills-languages'],
+      [['display_name'], 'Add your name', '/profile-basics'],
+      [['categories'], 'Pick your categories', '/profile-work-types'],
+      [['bio'], 'Add a short bio', '/profile-about'],
+      [['social_links'], 'Add your social links', '/profile-about'],
+      [['attributes'], 'Add your appearance details', '/profile-look'],
+      [['new_item'], 'Finish your profile', '/profile-edit'],
+    ])('%j: "%s" opens %s', (missing, title, route) => {
+      expect(routeFor(missing)).toEqual({ title, route });
+    });
+  });
 });
 
 describe('roles for you', () => {
-  function role(over: Partial<DiscoverRoleView> & { shootEnd?: string | null }): DiscoverRoleView {
-    const { shootEnd = null, ...rest } = over;
+  function role(
+    over: Partial<DiscoverRoleView> & { shootEnd?: string | null; applyDeadline?: string | null },
+  ): DiscoverRoleView {
+    const { shootEnd = null, applyDeadline = null, ...rest } = over;
     return {
       id: 'r',
       title: 'Mother',
       myApplicationStatus: null,
       closedAt: null,
       matchPct: 90,
-      project: { title: 'Ramadan series', city: 'Cairo', shootEnd } as DiscoverRoleView['project'],
+      project: { title: 'Ramadan series', city: 'Cairo', shootEnd, applyDeadline } as DiscoverRoleView['project'],
       ...rest,
     } as DiscoverRoleView;
   }
@@ -344,6 +363,7 @@ describe('roles for you', () => {
       role({ id: 'applied', myApplicationStatus: 'SUBMITTED' }),
       role({ id: 'closed', closedAt: '2026-12-01T00:00:00.000Z' }),
       role({ id: 'ended', shootEnd: '2020-01-01T00:00:00.000Z' }),
+      role({ id: 'lapsed', applyDeadline: '2020-01-01T00:00:00.000Z' }),
       role({ id: '2' }),
       role({ id: '3' }),
       role({ id: '4' }),

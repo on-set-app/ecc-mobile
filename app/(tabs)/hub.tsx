@@ -3,8 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView } from 'react-native';
 
-import { Button, NotificationBell, ScreenHeader, ScreenShell, Stack, Text } from '@/src/design/components';
-import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
+import { EmptyState, NotificationBell, ScreenHeader, ScreenShell } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
@@ -203,7 +202,8 @@ function HubScreen() {
           openRole(row.roleId);
           return;
         case 'profile':
-          router.push('/profile-complete' as never);
+          // The editor that adds what the row names (talent-home's route).
+          router.push(row.route as never);
           return;
       }
     },
@@ -219,7 +219,6 @@ function HubScreen() {
             {
               nextShoot: hub.nextShoot,
               invitations: hub.invitations,
-              pendingInvitations: hub.counters.pendingInvitations,
               nextDeadline: hub.nextDeadline,
               profile,
             },
@@ -277,12 +276,10 @@ function HubScreen() {
         {load.status === 'loading' ? (
           <TodaySkeleton />
         ) : load.status === 'error' || layout?.kind !== 'list' ? (
-          <Stack gap={3} style={{ alignItems: 'center', paddingVertical: space[8] }}>
-            <Text variant="callout" tone="secondary" align="center">
-              {load.status === 'error' ? load.message : t('common.errorGeneric')}
-            </Text>
-            <Button label={t('common.retry')} variant="secondary" size="md" onPress={retry} />
-          </Stack>
+          <EmptyState
+            message={load.status === 'error' ? load.message : t('common.errorGeneric')}
+            action={{ label: t('common.retry'), onPress: retry }}
+          />
         ) : (
           <>
             {offer ? <OfferCard offer={offer} onOpen={openBooking} /> : null}
@@ -322,18 +319,10 @@ function HubScreen() {
             {/* Nothing needs the talent: say so once, quietly, with the one
                 place to go next. Never while a read failed: then retry. */}
             {layout.footer === 'allClear' ? (
-              <Stack gap={3} style={{ alignItems: 'center' }}>
-                <StateIllustration kind="next-scene" />
-                <Text align="center" variant="callout" tone="secondary">
-                  {t('home.allClear')}
-                </Text>
-                <Button
-                  label={t('home.allClearCta')}
-                  variant="ghost"
-                  size="md"
-                  onPress={openRolesTab}
-                />
-              </Stack>
+              <EmptyState
+                message={t('home.allClear')}
+                action={{ label: t('home.allClearCta'), onPress: openRolesTab }}
+              />
             ) : layout.footer === 'retry' ? (
               <RetryLine message={t('home.partialError')} onRetry={retryInline} />
             ) : null}

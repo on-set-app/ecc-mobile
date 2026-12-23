@@ -1,0 +1,19 @@
+# Maestro workspace config: run these flows in this order; a failure is reported and the rest
+# still run. Each flow starts by itself: scripts/setup.mjs prepares what it needs first.
+flows:
+  - "*"
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - 01-welcome
+    - 02-sign-up
+    - 03-sign-up-existing-email
+    - 04-reset-password
+    - 05-talent-signs-in-and-applies
+    - 06-producer-reviews-and-offers
+    - 07-talent-accepts-offer
+    - 08-talent-declines-offer
+    - 09-producer-sees-answers
+    - 10-call-time-and-notes
+    - 11-after-the-shoot
+    - 12-messages

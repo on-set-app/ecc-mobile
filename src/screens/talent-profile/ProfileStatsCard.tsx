@@ -1,18 +1,20 @@
+import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { radius, space } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { numberRange } from '@/src/lib/bidi';
 import type { StatCell } from '@/src/lib/profile-view-model';
 
 // =============================================================================
-// ProfileStatsCard — the white card of up to three figures under the name:
-// Height / cm · Playing age ("22–30", else the Age) · Rating ★ with the
-// review count. The cells come from statCells(); the card
-// splits evenly into however many there are and hides with none. Each cell
-// is one element for a screen reader ("Height 181 cm").
+// ProfileStatsCard — up to three figures under the name: Height / cm ·
+// Playing age ("22–30", else the Age) · Rating ★ with the review count.
+// On the profile page it is not a card: transparent, a hairline above and
+// below, hairlines between the cells. The cells come from statCells(); the
+// row splits evenly into however many there are and hides with none. Each
+// cell is one element for a screen reader ("Height 181 cm").
 // =============================================================================
 
 function cellWords(
@@ -58,35 +60,33 @@ export function ProfileStatsCard({ cells }: { readonly cells: readonly StatCell[
     <View
       style={{
         flexDirection: 'row',
-        backgroundColor: theme.surface,
-        borderRadius: radius.lg,
-        paddingVertical: space[4],
-        paddingHorizontal: space[2],
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderColor: theme.border,
+        paddingVertical: space[3],
       }}
     >
       {cells.map((cell, i) => {
         const words = cellWords(t, cell);
         return (
-          <View
-            key={cell.kind}
-            accessible
-            accessibilityLabel={words.a11y}
-            style={{
-              flex: 1,
-              alignItems: 'center',
-              gap: 2,
-              paddingHorizontal: space[1],
-              borderEndWidth: i < cells.length - 1 ? StyleSheet.hairlineWidth : 0,
-              borderColor: theme.border,
-            }}
-          >
-            <Text variant="title2" tabular align="center">
-              {words.value}
-            </Text>
-            <Text variant="subhead" tone="secondary" align="center">
-              {words.label}
-            </Text>
-          </View>
+          <Fragment key={cell.kind}>
+            {/* A divider of its own between cells: the same in either direction. */}
+            {i > 0 ? (
+              <View style={{ width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: theme.border }} />
+            ) : null}
+            <View
+              accessible
+              accessibilityLabel={words.a11y}
+              style={{ flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: space[1] }}
+            >
+              <Text variant="title2" tabular align="center">
+                {words.value}
+              </Text>
+              <Text variant="subhead" tone="secondary" align="center">
+                {words.label}
+              </Text>
+            </View>
+          </Fragment>
         );
       })}
     </View>

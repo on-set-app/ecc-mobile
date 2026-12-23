@@ -37,6 +37,19 @@ export const SendMessageInput = z.object({
   // = not a reply. A SYSTEM line or a message of another thread is refused
   // with 400 REPLY_TARGET_INVALID (see ReplyTargetRefusalReasonValues).
   replyToMessageId: z.string().min(1).max(64).nullable().optional(),
+  // The sender's own id for this message, made when its bubble appears and
+  // sent again on every retry. A repeat by the same sender in the same
+  // thread answers 201 with the message already stored (no second
+  // notification); the same id in another thread is 409 CONFLICT with
+  // params.reason CLIENT_MESSAGE_ID_REUSED. 8–64 characters: letters,
+  // digits, "-" and "_" (a UUID fits).
+  clientMessageId: z
+    .string()
+    .trim()
+    .min(8)
+    .max(64)
+    .regex(/^[A-Za-z0-9_-]+$/)
+    .nullish(),
 });
 export type SendMessageInput = z.infer<typeof SendMessageInput>;
 
@@ -156,6 +169,13 @@ export const ThreadView = z.object({
   // `lastMessageKind` lets the inbox tag the row.
   lastMessageBody: z.string().nullable(),
   lastMessageKind: z.enum(MessageKindValues).nullable(),
+  // Bookings and messages phase: who wrote the last message, as on
+  // MessageView (`fromId`, `fromSide`). The inbox says "You · " when the
+  // side is the reader's own (a project team writes on the PRODUCER side).
+  // Both null for a SYSTEM line, an empty thread or a deleted sender.
+  // Optional only for older servers.
+  lastMessageFromId: z.string().nullable().optional(),
+  lastMessageFromSide: z.enum(['TALENT', 'PRODUCER']).nullable().optional(),
   // The OTHER side of the thread, from the requesting user's POV.
   // Producer requesting → talent shape. Talent requesting → producer
   // shape. Inbox rows show the counterparty's avatar + name.
@@ -254,6 +274,10 @@ export const MessageView = z.object({
   // producer profile id (a teammate's, not always the project's). Null
   // otherwise.
   fromProducerId: z.string().nullable().optional(),
+  // The clientMessageId the sender sent with this message, on the reader's
+  // own messages only (in the send's answer and in the list); null on
+  // everyone else's and when none was sent. Absent on an older server.
+  clientMessageId: z.string().nullable().optional(),
 });
 export type MessageView = z.infer<typeof MessageView>;
 

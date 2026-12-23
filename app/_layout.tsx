@@ -18,6 +18,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState, Platform, View } from 'react-native';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -30,6 +31,7 @@ import { ThemePreferenceProvider, useTheme } from '@/src/design/theme';
 import { color, fontFamilyFor } from '@/src/design/tokens';
 import { setAccountTypeRequiredHandler } from '@/src/lib/account-type-required';
 import { hydrateIntroSeen, noteSessionStatus } from '@/src/lib/intro';
+import { clearLegacyMotionEffects } from '@/src/lib/legacy-motion-effects';
 import { clearLegacyTakes } from '@/src/lib/legacy-takes-device';
 import { NOTIFICATION_PRIMER_ROUTE, isPrimerMoment } from '@/src/lib/notification-primer';
 import { useAppBadgeSync } from '@/src/lib/use-app-badge-sync';
@@ -38,14 +40,16 @@ import { usePushTapHandler } from '@/src/lib/push-tap-handler';
 import { useWatchPushPermission } from '@/src/lib/use-push-permission';
 import { getSyncedLocale, setSyncedLocale, shouldSyncLocale } from '@/src/lib/locale-preference';
 import { setUserLocale } from '@/src/lib/users-client';
+import { commitDecisionsWhenBackgrounded } from '@/src/lib/applicant-decision';
+import { appDeferredCommits } from '@/src/lib/deferred-commit';
 import { SIGNED_IN_GATE_HREF } from '@/src/lib/route-access';
 import { hydrateEmailVerifyOffer } from '@/src/store/email-verify-offer';
+import { useLaunchRecheck } from '@/src/lib/launch-recheck';
 import { getSessionStatus, hydrateSession, markAccountTypeRequired, useSession } from '@/src/store/session';
 import {
   hydrateProducerAccountTypes,
   refreshProducerAccountTypes,
 } from '@/src/store/producer-account-types';
-import { hydrateMotionEffects } from '@/src/store/motion-effects';
 import { hydrateProjectTypes, refreshProjectTypes } from '@/src/store/project-types';
 import { refreshPublicFeatures } from '@/src/store/public-features';
 import { hydrateSkillTaxonomy, refreshSkillTaxonomy } from '@/src/store/skill-taxonomy';
@@ -53,6 +57,7 @@ import { hydrateLocale } from '@/src/i18n';
 import { forwardAnimationFor } from '@/src/i18n/direction';
 import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
 import { LayoutDirectionProvider } from '@/src/i18n/LayoutDirectionProvider';
+import { NavScreenLayout } from '@/src/screens/navigation/NavScreenTabBar';
 
 // Hold the splash screen until both:
 //   1. The session is hydrated (so we don't bounce off the sign-in entry)
@@ -118,8 +123,6 @@ function RootLayoutInner() {
       hydrateIntroSeen(),
       // B1: "Verify your email" still offered after a password sign-up here.
       hydrateEmailVerifyOffer(),
-      // The Motion effects switch, so the first screen enters (or not) as set.
-      hydrateMotionEffects(),
     ]).then(() => setSessionReady(true));
     // The network check never holds the splash; it waits for the local read
     // itself and keeps the current copy on any failure.
@@ -152,10 +155,20 @@ function RootLayoutInner() {
     return () => subscription.remove();
   }, []);
 
+  // A producer's held "Not this time" (applicant page) must go through: when
+  // the app leaves the foreground it is sent at once rather than left to a
+  // timer the system may never let fire.
+  useEffect(() => commitDecisionsWhenBackgrounded(AppState, appDeferredCommits), []);
+
   // Old builds left recorded self-tape takes on the device. Delete them once
   // per launch, after the first frame so startup never waits on the disk.
+  // Old builds also stored an in-app Motion effects switch; motion follows
+  // only the system Reduce Motion setting now, so its key goes too.
   useEffect(() => {
-    const timer = setTimeout(clearLegacyTakes, 0);
+    const timer = setTimeout(() => {
+      clearLegacyTakes();
+      void clearLegacyMotionEffects();
+    }, 0);
     return () => clearTimeout(timer);
   }, []);
 
@@ -193,6 +206,11 @@ function RootLayoutInner() {
   // account (src/lib/account-type-required.ts). A refusal made with an
   // older token (the type was chosen since), or one that finds the session
   // typeless already, changes nothing and moves nobody.
+  // The launch opened from the remembered profile answer: when the server's
+  // answer overturns it (no profile now, another account), the gate runs
+  // again (src/lib/launch-recheck.ts).
+  useLaunchRecheck(session, router);
+
   useEffect(() => {
     setAccountTypeRequiredHandler(async (refusedAccessToken) => {
       if (!(await markAccountTypeRequired(refusedAccessToken))) return;
@@ -259,6 +277,8 @@ function RootLayoutInner() {
 
   return (
     <SafeAreaProvider>
+    {/* The keyboard rule's engine (KeyboardAvoider, KeyboardScrollView). */}
+    <KeyboardProvider>
     <AccessibilitySettingsProvider>
     <ThemeProvider value={navTheme}>
       <LayoutDirectionProvider>
@@ -271,6 +291,7 @@ function RootLayoutInner() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
     </ThemeProvider>
     </AccessibilitySettingsProvider>
+    </KeyboardProvider>
     </SafeAreaProvider>
   );
 }
@@ -288,6 +309,12 @@ function RootStack() {
 
   return (
     <Stack
+      // The screens one step in from a tab keep the tab bar (DESIGN.md,
+      // Navigation): NavScreenLayout draws it over them and leaves every
+      // other screen as it is.
+      screenLayout={({ route, children }) => (
+        <NavScreenLayout routeName={route.name}>{children}</NavScreenLayout>
+      )}
       screenOptions={{
         // Screens opt in to the native header with
         // <Stack.Screen options={{ headerShown: true, title }} /> (DESIGN.md:
@@ -317,34 +344,47 @@ function RootStack() {
       <Stack.Screen name="index" />
       {/* The signed-out entry: the photo slides, Get started and Sign in. */}
       <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
-      <Stack.Screen name="funnel/cats" options={{ animation: forwardAnimation }} />
-      <Stack.Screen name="funnel/skills" options={{ animation: forwardAnimation }} />
-      <Stack.Screen name="legal" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      {/* Retired sign-up steps: redirects into the talent setup. */}
+      <Stack.Screen name="funnel/cats" options={{ animation: 'none' }} />
+      <Stack.Screen name="funnel/skills" options={{ animation: 'none' }} />
+      <Stack.Screen name="legal" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="auth" />
       <Stack.Screen name="role" options={{ animation: 'fade', gestureEnabled: false }} />
       <Stack.Screen name="verify-email" options={{ animation: forwardAnimation, gestureEnabled: false }} />
       <Stack.Screen name="talent-onboarding" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="guardian-setup" options={{ animation: forwardAnimation, gestureEnabled: false }} />
       <Stack.Screen name="producer-onboarding" options={{ animation: forwardAnimation }} />
-      <Stack.Screen name="profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-work-types" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-playing-age" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-training" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-brands" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-not-open-to" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-measurements" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-availability" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="profile-intro-video" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="producer-profile-edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      {/* Verification: the status pages are pushed; the producer form is a sheet over its page. */}
+      <Stack.Screen name="setup-done" options={{ animation: 'fade', gestureEnabled: false }} />
+      <Stack.Screen name="profile-edit" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-basics" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-about" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-skills-languages" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-look" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-work" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-work-types" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-playing-age" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-training" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-brands" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-not-open-to" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-measurements" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-availability" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-intro-video" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-media" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-skills" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-look-details" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-work-preferences" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="profile-specialties" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="producer-profile-edit" options={{ animation: forwardAnimation }} />
+      {/* Verification: the status pages and the producer form are pushed pages. */}
       <Stack.Screen name="verify-producer/index" options={{ animation: forwardAnimation }} />
-      <Stack.Screen name="verify-producer/submit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="verify-producer/submit" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="verify-producer/identity" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="verify-identity/index" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="verify-identity/start" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/new" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/index" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/details" options={{ animation: forwardAnimation }} />
+      <Stack.Screen name="projects/[id]/edit" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/settings" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/logistics" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/roles" options={{ animation: forwardAnimation }} />
@@ -353,8 +393,7 @@ function RootStack() {
       <Stack.Screen name="projects/[id]/applications" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="applications/[id]" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="applications/[id]/notes" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="saved-searches/edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-      <Stack.Screen name="projects/[id]/client-links/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="projects/[id]/client-links/new" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/client-links" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="projects/[id]/team" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="project-invites" options={{ animation: forwardAnimation }} />
@@ -388,10 +427,6 @@ function RootStack() {
       <Stack.Screen name="support" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="report" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="sign-out" options={{ animation: forwardAnimation }} />
-      {/* Plans (FREE / PRO, no charge): the list, the confirmation, and the end. */}
-      <Stack.Screen name="plan/index" options={{ animation: forwardAnimation }} />
-      <Stack.Screen name="plan/confirm" options={{ animation: forwardAnimation }} />
-      <Stack.Screen name="plan/updated" options={{ animation: 'fade', gestureEnabled: false }} />
       {/* Your agreements: the stored ticks, read-only. */}
       <Stack.Screen name="agreements" options={{ animation: forwardAnimation }} />
       {/* Talent referral program: Invite friends, and the invite link (no screen of its own). */}
@@ -406,8 +441,15 @@ function RootStack() {
       <Stack.Screen name="tapes/[...rest]" options={{ animation: 'none' }} />
       <Stack.Screen name="tape-requests/index" options={{ animation: 'none' }} />
       <Stack.Screen name="tape-requests/[...rest]" options={{ animation: 'none' }} />
+      {/* Retired saved-search links: redirects to Saved roles, no screen of their own. */}
+      <Stack.Screen name="saved-searches/index" options={{ animation: 'none' }} />
+      <Stack.Screen name="saved-searches/[...rest]" options={{ animation: 'none' }} />
+      {/* Retired plan links (plans are hidden): redirects to Settings, no screen of their own. */}
+      <Stack.Screen name="plan/index" options={{ animation: 'none' }} />
+      <Stack.Screen name="plan/[...rest]" options={{ animation: 'none' }} />
       {/* Read-only trust sheet (P-12) and the notifications primer (A-16). */}
-      <Stack.Screen name="trust-checks" options={{ presentation: 'modal' }} />
+      {/* Retired trust checks page: redirects to a profile, no screen of its own. */}
+      <Stack.Screen name="trust-checks" options={{ animation: 'none' }} />
       <Stack.Screen
         name="notification-primer"
         options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
@@ -418,10 +460,7 @@ function RootStack() {
       <Stack.Screen name="roles/[id]/applied" options={{ animation: 'fade', gestureEnabled: false }} />
       {/* The talent's project page (round 4, "Project page B"). */}
       <Stack.Screen name="roles/project/[id]" options={{ animation: forwardAnimation }} />
-      <Stack.Screen
-        name="projects/[id]/role-builder"
-        options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-      />
+      <Stack.Screen name="projects/[id]/role-builder" options={{ animation: forwardAnimation }} />
       <Stack.Screen name="(tabs)" />
     </Stack>
   );

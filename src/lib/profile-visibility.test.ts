@@ -8,8 +8,14 @@ import {
   canShareProfileLink,
   isAgeLocked,
   isLegacyHidden,
+  prefRefused,
+  prefSaved,
+  prefTapped,
+  privacyFormPatch,
   privacyPatchOf,
   privacyPrefsOf,
+  tapPrivacyPref,
+  type PrivacyForms,
   visibilityBodyKey,
   visibilityTitleKey,
   withoutBlockedProducer,
@@ -124,5 +130,125 @@ describe('privacy switches', () => {
       expect(typeof lookup(en, key)).toBe('string');
       expect(typeof lookup(ar, key)).toBe('string');
     }
+  });
+});
+
+describe('the Privacy & security form', () => {
+  const saved = { visibility: 'PUBLIC', prefs: { hideAge: false, governorateOnly: false } } as const;
+  const modern = { knowsNewLists: true, legacyHidden: false };
+
+  test('sends nothing when nothing changed', () => {
+    expect(privacyFormPatch(saved, saved, modern)).toBeNull();
+  });
+
+  test('sends the visibility that changed', () => {
+    expect(privacyFormPatch(saved, { ...saved, visibility: 'VERIFIED_PRODUCERS' }, modern)).toEqual({
+      visibility: 'VERIFIED_PRODUCERS',
+    });
+  });
+
+  test('never sends the switches: each saves on its own tap', () => {
+    const flipped = { hideAge: true, governorateOnly: true };
+    expect(privacyFormPatch(saved, { ...saved, prefs: flipped }, modern)).toBeNull();
+    expect(privacyFormPatch(saved, { visibility: 'HIDDEN', prefs: flipped }, modern)).toEqual({ visibility: 'HIDDEN' });
+  });
+
+  test('speaks the old values to a server before B3a', () => {
+    const old = { knowsNewLists: false, legacyHidden: false };
+    expect(privacyFormPatch(saved, { ...saved, visibility: 'HIDDEN' }, old)).toEqual({ visibility: 'APPLICATIONS_ONLY' });
+    expect(privacyFormPatch(saved, { ...saved, visibility: 'VERIFIED_PRODUCERS' }, old)).toBeNull();
+  });
+
+  test('sends Hidden again over the old HIDDEN, so applying opens', () => {
+    const hidden = { ...saved, visibility: 'HIDDEN' } as const;
+    expect(privacyFormPatch(hidden, hidden, { knowsNewLists: false, legacyHidden: true })).toEqual({
+      visibility: 'APPLICATIONS_ONLY',
+    });
+  });
+
+  test('leaves the switches out when the server does not send them', () => {
+    expect(privacyFormPatch({ visibility: 'PUBLIC', prefs: null }, { visibility: 'PUBLIC', prefs: null }, modern)).toBeNull();
+  });
+});
+
+describe('a privacy switch saves on its tap', () => {
+  const prefs = { hideAge: false, governorateOnly: false };
+  const forms: PrivacyForms = {
+    saved: { visibility: 'PUBLIC', prefs },
+    draft: { visibility: 'PUBLIC', prefs },
+  };
+  const view = (fields: Partial<TalentPublicView>) => fields as TalentPublicView;
+
+  /** The screen's state, driven the way the hook drives it. */
+  function screen(start: PrivacyForms) {
+    let state = start;
+    const seen: PrivacyForms[] = [];
+    return {
+      update: (next: (f: PrivacyForms) => PrivacyForms) => {
+        state = next(state);
+        seen.push(state);
+      },
+      get state() {
+        return state;
+      },
+      seen,
+    };
+  }
+
+  test('the switch moves at once; only that switch changes', () => {
+    const next = prefTapped(forms, { hideAge: true });
+    expect(next.draft.prefs).toEqual({ hideAge: true, governorateOnly: false });
+    expect(next.saved).toBe(forms.saved);
+  });
+
+  test('a saved change stands on both sides and keeps a visibility pick not saved yet', () => {
+    const picked = { ...forms, draft: { visibility: 'HIDDEN' as const, prefs: { hideAge: true, governorateOnly: false } } };
+    const next = prefSaved(picked, { hideAge: true, governorateOnly: false });
+    expect(next.saved).toEqual({ visibility: 'PUBLIC', prefs: { hideAge: true, governorateOnly: false } });
+    expect(next.draft).toEqual({ visibility: 'HIDDEN', prefs: { hideAge: true, governorateOnly: false } });
+    expect(privacyFormPatch(next.saved, next.draft, { knowsNewLists: true, legacyHidden: false })).toEqual({
+      visibility: 'HIDDEN',
+    });
+  });
+
+  test('a refused change puts back only that switch', () => {
+    const tapped = prefTapped(prefTapped(forms, { governorateOnly: true }), { hideAge: true });
+    const confirmedGov = { ...tapped, saved: { ...tapped.saved, prefs: { hideAge: false, governorateOnly: true } } };
+    expect(prefRefused(confirmedGov, { hideAge: true }).draft.prefs).toEqual({ hideAge: false, governorateOnly: true });
+  });
+
+  test('sends PATCH with the tapped switch alone, and the server answer stands', async () => {
+    const ui = screen(forms);
+    const write = jest.fn(async () => view({ hideAge: true, locationPrecision: 'CITY' }));
+    const result = await tapPrivacyPref({ hideAge: true }, { update: ui.update, write });
+    expect(write).toHaveBeenCalledWith({ hideAge: true });
+    expect(result.ok).toBe(true);
+    // Shown before the answer, then confirmed.
+    expect(ui.seen[0]?.draft.prefs?.hideAge).toBe(true);
+    expect(ui.state.saved.prefs).toEqual({ hideAge: true, governorateOnly: false });
+    expect(ui.state.draft.prefs).toEqual({ hideAge: true, governorateOnly: false });
+    // Nothing is left for "Save preferences" to send.
+    expect(privacyFormPatch(ui.state.saved, ui.state.draft, { knowsNewLists: true, legacyHidden: false })).toBeNull();
+  });
+
+  test('a refused save moves the switch back and returns the error', async () => {
+    const ui = screen(forms);
+    const error = new Error('offline');
+    const write = jest.fn(async () => {
+      throw error;
+    });
+    const result = await tapPrivacyPref({ hideAge: true }, { update: ui.update, write });
+    expect(result).toEqual({ ok: false, error });
+    expect(ui.seen[0]?.draft.prefs?.hideAge).toBe(true);
+    expect(ui.state.draft.prefs).toEqual(prefs);
+    expect(ui.state.saved.prefs).toEqual(prefs);
+  });
+
+  test('governorate only saves the same way', async () => {
+    const ui = screen(forms);
+    const write = jest.fn(async () => view({ hideAge: false, locationPrecision: 'GOVERNORATE' }));
+    await tapPrivacyPref({ governorateOnly: true }, { update: ui.update, write });
+    expect(write).toHaveBeenCalledWith({ locationPrecision: 'GOVERNORATE' });
+    expect(ui.state.saved.prefs).toEqual({ hideAge: false, governorateOnly: true });
   });
 });

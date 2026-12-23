@@ -28,3 +28,10 @@ export type CountryCode = (typeof COUNTRY_CODES)[number];
 
 /** A producer's country when they never chose one. */
 export const DEFAULT_COUNTRY_CODE = 'EG' satisfies CountryCode;
+
+const COUNTRY_CODE_SET: ReadonlySet<string> = new Set<string>(COUNTRY_CODES);
+
+/** Whether `value` is one of COUNTRY_CODES (upper case, as stored). */
+export function isCountryCode(value: unknown): value is CountryCode {
+  return typeof value === 'string' && COUNTRY_CODE_SET.has(value);
+}

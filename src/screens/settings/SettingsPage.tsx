@@ -1,14 +1,22 @@
 import type { ReactNode, Ref } from 'react';
 import {
   ActivityIndicator,
-  ScrollView,
   View,
   type ScrollViewInstance,
   type ScrollViewProps,
 } from 'react-native';
 
-import { Button, KeyboardAvoider, ScreenHeader, ScreenShell, Stack, Text } from '@/src/design/components';
+import {
+  Button,
+  KeyboardAvoider,
+  KeyboardScrollView,
+  ScreenHeader,
+  ScreenShell,
+  Stack,
+  Text,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
+import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { space } from '@/src/design/tokens';
 
 // =============================================================================
@@ -22,6 +30,9 @@ import { space } from '@/src/design/tokens';
 //
 // These pages hide the native bar (the root stack's default), so Back reads
 // first for screen readers and the edge swipe still pops the stack.
+//
+// `backdrop` draws something behind the page over the canvas colour (unused
+// today: Sign out stands on the still canvas).
 // =============================================================================
 
 export interface SettingsPageProps {
@@ -35,6 +46,8 @@ export interface SettingsPageProps {
   scrollRef?: Ref<ScrollViewInstance>;
   /** Replaces the scrolling body (a loading or error state). */
   state?: ReactNode;
+  /** Drawn behind the whole page, over the canvas. */
+  backdrop?: ReactNode;
   children?: ReactNode;
 }
 
@@ -45,10 +58,19 @@ export function SettingsPage({
   scrollProps,
   scrollRef,
   state,
+  backdrop,
   children,
 }: SettingsPageProps) {
-  return (
-    <ScreenShell>
+  const theme = useTheme();
+  // Where the tab bar floats over the page (Notifications), the scrolling
+  // body runs beneath its glass; a state that does not scroll stays above
+  // it. Elsewhere the bar covers nothing and this changes nothing.
+  const tabBar = useTabBarInset();
+  const page = (
+    <ScreenShell
+      underTabBar={!state}
+      style={backdrop ? { backgroundColor: 'transparent' } : undefined}
+    >
       <ScreenHeader
         title={title}
         onBack={onBack}
@@ -57,22 +79,29 @@ export function SettingsPage({
       />
       {state ?? (
         <KeyboardAvoider>
-          <ScrollView
+          <KeyboardScrollView
             ref={scrollRef}
-            keyboardShouldPersistTaps="handled"
+            scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
             {...scrollProps}
             contentContainerStyle={{
               paddingHorizontal: space[4],
               paddingTop: space[3],
-              paddingBottom: space[16],
+              paddingBottom: space[16] + tabBar.overlap,
               gap: space[6],
             }}
           >
             {children}
-          </ScrollView>
+          </KeyboardScrollView>
         </KeyboardAvoider>
       )}
     </ScreenShell>
+  );
+  if (!backdrop) return page;
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      {backdrop}
+      {page}
+    </View>
   );
 }
 

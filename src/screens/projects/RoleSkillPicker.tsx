@@ -7,6 +7,7 @@ import Svg, { Path } from 'react-native-svg';
 import {
   AnimatedIcon,
   HeaderTextButton,
+  KeyboardAvoider,
   SearchField,
   Text,
   useSelectIconTrigger,
@@ -178,6 +179,9 @@ export function RoleSkillPicker({
             </Text>
           </View>
 
+          {/* The keyboard rule: the list shrinks above the keyboard, so its
+              last rows stay reachable (DESIGN.md, Keyboard). */}
+          <KeyboardAvoider>
           <ScrollView
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{
@@ -277,6 +281,7 @@ export function RoleSkillPicker({
               </>
             )}
           </ScrollView>
+          </KeyboardAvoider>
         </SafeAreaView>
       </View>
     </Modal>

@@ -3,10 +3,6 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   View,
 } from 'react-native';
 
@@ -14,17 +10,15 @@ import {
   Button,
   FieldError,
   FormMessage,
-  ListGroup,
-  ListRow,
+  Notice,
   OptionRow,
-  SheetHeader,
   Stack,
+  Surface,
+  Tag,
   Text,
   useToast,
 } from '@/src/design/components';
 import { FIELDS_NEED_ATTENTION_KEY } from '@/src/lib/form-errors';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
-import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
 import { formatDayYear } from '@/src/lib/date-format';
@@ -59,6 +53,7 @@ import {
   VERIFY_SUBMIT_KIND_PARAM,
   VERIFY_SUBMIT_LEGACY_PARAM,
 } from '@/src/lib/verification-routes';
+import { SettingsPage, SettingsPageState } from '@/src/screens/settings/SettingsPage';
 import { ProducerSubmitFields, type ProducerSubmitValues } from '@/src/screens/verification/ProducerSubmitFields';
 import { verificationKindTitle } from '@/src/screens/verification/VerificationCheckRow';
 import { CreateVerificationInput } from '@/src/shared/dto/verification';
@@ -86,9 +81,10 @@ import { isVerificationTalentKind, type VerificationKind } from '@/src/shared/en
 // under its field, or above Submit when it is about the whole request;
 // nothing is a toast but the success line.
 //
-// ON-SET 2 (P-13): presented as a modal — Cancel leading in the native
-// header; Submit stays the one big button at the end of the form because it
-// uploads a document (a consequential, multi-field commit).
+// A page pushed over the status page, in the Settings frame (round Back,
+// compact title); Submit stays the one big button at the end of the form
+// because it uploads a document (a consequential, multi-field commit), and
+// the review time is the closing amber note.
 // =============================================================================
 
 const EMPTY_VALUES: ProducerSubmitValues = {
@@ -134,7 +130,6 @@ type Gate = { status: 'checking' } | { status: 'pending' } | { status: 'form'; f
 
 function VerifyProducerScreen() {
   const { t, i18n } = useTranslation();
-  const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const router = useRouter();
   const params = useLocalSearchParams<SubmitParams>();
   const [route] = useState(() => ({
@@ -169,33 +164,28 @@ function VerifyProducerScreen() {
   }, [route, router]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* Cancel (not back) — abandons the verification form. */}
-      <SheetHeader
-        title={t('verifyProducer.headerTitle')}
-        leftAction={{ label: t('common.cancel'), onPress: () => safeBack(router, VERIFY_PRODUCER_ROUTE) }}
-      />
-
-      {gate.status === 'checking' ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.text.secondary} />
-        </View>
-      ) : gate.status === 'pending' ? (
+    <SettingsPage
+      title={t('verifyProducer.title')}
+      onBack={() => safeBack(router, VERIFY_PRODUCER_ROUTE)}
+      state={gate.status === 'checking' ? <SettingsPageState message={null} /> : undefined}
+    >
+      {gate.status === 'pending' ? (
         // A request in review blocks a second one: say so, nothing to do.
-        <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space[4] }}>
-          <WithPageIllustration kind="production-papers">
-            <ListGroup>
-              <ListRow
-                title={t('projects.verifyBanner.pendingTitle')}
-                subtitle={t('projects.verifyBanner.pendingBody')}
-              />
-            </ListGroup>
-          </WithPageIllustration>
-        </ScrollView>
-      ) : (
+        <Surface padding={4}>
+          <Stack gap={2}>
+            <Tag label={t('verification.status.states.inReview')} tone="accent" alignSelf="flex-start" />
+            <Text variant="headline" accessibilityRole="header">
+              {t('projects.verifyBanner.pendingTitle')}
+            </Text>
+            <Text variant="subhead" tone="secondary">
+              {t('projects.verifyBanner.pendingBody')}
+            </Text>
+          </Stack>
+        </Surface>
+      ) : gate.status === 'form' ? (
         <SubmitFormBody form={gate.form} onPending={() => setGate({ status: 'pending' })} />
-      )}
-    </View>
+      ) : null}
+    </SettingsPage>
   );
 }
 
@@ -304,87 +294,76 @@ function SubmitFormBody({ form, onPending }: { form: SubmitForm; onPending: () =
       : t(`${isVerificationTalentKind(k) ? 'verifyIdentity' : 'verifyProducer'}.kinds.${k}.subtitle`);
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ paddingHorizontal: space[4], paddingTop: space[4], paddingBottom: space[8] }}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Stack gap={8}>
-          {/* The bar names the screen; the content leads with the one
-              document asked for, or the one deciding sentence. */}
-          <WithPageIllustration kind="production-papers">
-            {asked.length === 1 ? (
-              <Stack gap={1}>
-                <Text variant="title3" accessibilityRole="header">
-                  {kindCopy(asked[0], 'title')}
-                </Text>
-                <Text variant="callout" tone="secondary">
-                  {kindCopy(asked[0], 'subtitle')}
-                </Text>
-              </Stack>
-            ) : (
-              <Text variant="callout" tone="secondary">
-                {t('verifyProducer.subtitle')}
-              </Text>
-            )}
-          </WithPageIllustration>
-
-          {offered.length > 1 ? (
-            <Stack gap={2}>
-              <Text
-                variant="footnote"
-                tone="secondary"
-                accessibilityRole="header"
-                style={{ paddingHorizontal: space[4] }}
-              >
-                {t('verifyProducer.kindLabel')}
-              </Text>
-              {offered.map((k) => (
-                <OptionRow
-                  key={k}
-                  title={kindCopy(k, 'title')}
-                  subtitle={kindCopy(k, 'subtitle')}
-                  selected={kind === k}
-                  onPress={() => pickKind(k)}
-                />
-              ))}
-              {errors.kind ? (
-                <View style={{ paddingHorizontal: space[4] }}>
-                  <FieldError message={t(errors.kind)} />
-                </View>
-              ) : null}
-            </Stack>
-          ) : null}
-
-          {kind ? (
-            <ProducerSubmitFields
-              kind={kind}
-              values={values}
-              errors={errors}
-              disabled={submitting}
-              onChange={onChange}
-            />
-          ) : null}
-
-          <Stack gap={3}>
-            <FormMessage message={formError} />
-            {/* Always tappable: a tap with something missing says what, under its field. */}
-            <Button
-              label={t('verifyProducer.submit')}
-              variant="primary"
-              size="lg"
-              fullWidth
-              loading={submitting}
-              onPress={() => void onSubmit()}
-            />
-            <Text variant="footnote" tone="secondary" align="center">
-              {t('verifyProducer.disclaimer')}
-            </Text>
-          </Stack>
+    <>
+      {/* The bar names the screen; the content leads with the one
+          document asked for, or the one deciding sentence. */}
+      {asked.length === 1 ? (
+        <Stack gap={1}>
+          <Text variant="title3" accessibilityRole="header">
+            {kindCopy(asked[0], 'title')}
+          </Text>
+          <Text variant="callout" tone="secondary">
+            {kindCopy(asked[0], 'subtitle')}
+          </Text>
         </Stack>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      ) : (
+        <Text variant="callout" tone="secondary">
+          {t('verifyProducer.subtitle')}
+        </Text>
+      )}
+
+      {offered.length > 1 ? (
+        <Stack gap={2}>
+          <Text
+            variant="footnote"
+            tone="secondary"
+            accessibilityRole="header"
+            style={{ paddingHorizontal: space[4] }}
+          >
+            {t('verifyProducer.kindLabel')}
+          </Text>
+          {offered.map((k) => (
+            <OptionRow
+              key={k}
+              title={kindCopy(k, 'title')}
+              subtitle={kindCopy(k, 'subtitle')}
+              selected={kind === k}
+              onPress={() => pickKind(k)}
+            />
+          ))}
+          {errors.kind ? (
+            <View style={{ paddingHorizontal: space[4] }}>
+              <FieldError message={t(errors.kind)} />
+            </View>
+          ) : null}
+        </Stack>
+      ) : null}
+
+      {kind ? (
+        <ProducerSubmitFields
+          kind={kind}
+          values={values}
+          errors={errors}
+          disabled={submitting}
+          onChange={onChange}
+        />
+      ) : null}
+
+      <Stack gap={3}>
+        {/* Always tappable: a tap with something missing says what, under its field. */}
+        <Button
+          label={t('verifyProducer.submit')}
+          variant="primary"
+          size="lg"
+          fullWidth
+          loading={submitting}
+          onPress={() => void onSubmit()}
+        />
+        {/* A problem with the whole request, right under the Submit it answers. */}
+        <FormMessage message={formError} />
+      </Stack>
+      <Notice message={t('verifyProducer.disclaimer')} />
+    </>
   );
 }
 

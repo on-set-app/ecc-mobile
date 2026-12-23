@@ -102,7 +102,6 @@ export type PasswordLoginBody = z.infer<typeof PasswordLoginInput>;
 // 503 AUTH_PROVIDER_NOT_CONFIGURED while the server's Apple / Google ids are unset.
 const SocialAuthCommon = {
   intent: SocialAuthIntent,
-  fullName: z.string().trim().max(120).optional(),
   role: SignupRoleInput.optional(),
   referralCode: ReferralCodeInput.optional(),
   deviceId: DeviceIdInput.optional(),
@@ -111,9 +110,21 @@ const SocialAuthCommon = {
 
 // POST /auth/apple → TokenPair.
 // `rawNonce` is the value whose SHA-256 went to Apple as the request nonce.
+// `fullName`: Apple's name, sent on the first authorisation only. The server
+// takes Apple's parts or a joined string; this app sends the parts.
+export const AppleNameInput = z.object({
+  givenName: z.string().max(120).nullish(),
+  familyName: z.string().max(120).nullish(),
+});
 export const AppleAuthInput = z.object({
   identityToken: z.string().min(1),
   rawNonce: z.string().min(1),
+  fullName: z.union([z.string().trim().max(400), AppleNameInput]).optional(),
+  // The credential's one-time `authorizationCode`, sent on every Apple
+  // sign-in. With the server's Apple key set it is exchanged for the token
+  // revoked when the account is deleted; never refused (a bad code changes
+  // nothing).
+  authorizationCode: z.string().min(1).max(8192).nullish(),
   ...SocialAuthCommon,
 });
 export type AppleAuthBody = z.infer<typeof AppleAuthInput>;
@@ -218,7 +229,10 @@ export const TokenPair = z.object({
     email: z.string().nullable().optional(),
     // The account's plan (contract B4): FREE or PRO, and when it last
     // changed (null if never). Optional: admin sign-in, older servers and
-    // sessions stored by earlier builds have neither; read as FREE.
+    // sessions stored by earlier builds have neither. Read-only: plans are
+    // hidden in the app (Pro will be sold through the app stores later), so
+    // nothing shows or changes it; it is kept so every answer and stored
+    // session still parses.
     plan: AccountPlanField.optional(),
     planChangedAt: z.string().nullable().optional(),
     // B1: false only for a password sign-up from this release on, until the

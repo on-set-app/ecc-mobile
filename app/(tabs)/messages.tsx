@@ -13,37 +13,38 @@ import {
 import {
   Avatar,
   Button,
+  EmptyState,
+  KeyboardAvoider,
   ListGroupCell,
   RoundButton,
   ScreenHeader,
   ScreenShell,
   SearchField,
   Segment,
-  Stack,
   Text,
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
 import { PushPinGlyph, ReadAllGlyph } from '@/src/design/icons/glyphs';
-import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
-import { color, radius, size, space } from '@/src/design/tokens';
+import { radius, size, space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
-import { syncAppBadge } from '@/src/lib/app-badge';
+import { afterThreadRead } from '@/src/lib/notification-sync';
 import { isolate } from '@/src/lib/bidi';
 import { type ClosedViewer } from '@/src/lib/booking-closed';
 import { useBookingDataChanged } from '@/src/lib/booking-data-events';
 import {
   applyPinFields,
   INBOX_TABS,
-  inboxEmptyCopy,
+  inboxEmptyKey,
   inboxPageFailure,
   inboxQuery,
   inboxRowStatusKey,
   type InboxTab,
   InboxTabs,
   isPinned,
+  lastMessageIsOwn,
   markAllRead,
   markAllReadToastKey,
   PageFailures,
@@ -70,11 +71,10 @@ import { useSession } from '@/src/store/session';
 // =============================================================================
 // Messages inbox tab — both roles.
 // -----------------------------------------------------------------------------
-// UX B2: the large title with a round "Mark all as read" button, the unread
-// count under it, a search over people, projects and messages (debounced,
+// UX B2: the large title with a round "Mark all as read" button, a search over people, projects and messages (debounced,
 // sent as the server's `q`), the tabs All / Unread / Pinned, then the threads
-// as one grouped card drawn a row at a time (ListGroupCell: the veil, never
-// glass per row), so the list stays virtualized. Pinned threads lead (the
+// as one grouped card drawn a row at a time (ListGroupCell: the plain card,
+// split across the rows), so the list stays virtualized. Pinned threads lead (the
 // server orders them) and carry a pin mark. A long press, or the screen
 // reader's action, pins and unpins a row, optimistically.
 //
@@ -99,6 +99,8 @@ const PIN_MARK_SIZE = 15;
 const HEADER_GLYPH_SIZE = 22;
 /** The row's side padding; the separator starts at the text after the avatar. */
 const ROW_PADDING = space[4];
+/** The design's row: 13 above and below. */
+const ROW_PADDING_VERTICAL = 13;
 const SEPARATOR_INSET = ROW_PADDING + AVATAR_SIZE + space[3];
 
 
@@ -129,9 +131,7 @@ export default function MessagesTab() {
   const router = useRouter();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
-  // The inbox is shared by both roles, so the empty state has to know who is
-  // looking — the talent copy ("when a producer shortlists you…") is wrong
-  // advice for a producer.
+  // The inbox is shared by both roles; closed threads read by who is looking.
   const session = useSession();
   const isProducer =
     session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
@@ -393,8 +393,9 @@ export default function MessagesTab() {
       const message = t(markAllReadToastKey(count));
       if (count > 0) toast.showSuccess(message);
       else toast.showInfo(message);
-      // The thread half of the app-icon badge is gone now.
-      void syncAppBadge();
+      // The thread half of the app-icon badge is gone now, and the server
+      // marked the chats' notifications read: the bell catches up.
+      afterThreadRead();
     } catch (err) {
       toast.showServerError(apiErrorCopy(err, t, { fallbackKey: 'messaging.errors.markAllRead' }));
     } finally {
@@ -435,29 +436,22 @@ export default function MessagesTab() {
         gap: space[3],
       }}
     >
-      {/* Tab root: large title, the deciding fact (unread) in one line under
-          it, and the one round button. */}
-      <Stack gap={0}>
-        <ScreenHeader
-          title={t('messaging.title')}
-          style={{ marginBottom: 0 }}
-          actions={
-            <RoundButton
-              accessibilityLabel={t('messaging.markAllRead.cta')}
-              accessibilityState={{ busy: markingAll }}
-              disabled={markingAll}
-              onPress={() => void onMarkAllRead()}
-            >
-              {({ color: ink }) => <ReadAllGlyph size={HEADER_GLYPH_SIZE} color={ink} />}
-            </RoundButton>
-          }
-        />
-        {load.status === 'ready' && load.totalUnreadCount > 0 ? (
-          <Text variant="subhead" tone="secondary">
-            {t('messaging.unreadSubtitle', { count: load.totalUnreadCount })}
-          </Text>
-        ) : null}
-      </Stack>
+      {/* Tab root: the large title and the one round button. The unread
+          counts are on the rows, said once. */}
+      <ScreenHeader
+        title={t('messaging.title')}
+        style={{ marginBottom: 0 }}
+        actions={
+          <RoundButton
+            accessibilityLabel={t('messaging.markAllRead.cta')}
+            accessibilityState={{ busy: markingAll }}
+            disabled={markingAll}
+            onPress={() => void onMarkAllRead()}
+          >
+            {({ color: ink }) => <ReadAllGlyph size={HEADER_GLYPH_SIZE} color={ink} />}
+          </RoundButton>
+        }
+      />
       <SearchField
         value={searchText}
         onChangeText={setSearchText}
@@ -470,7 +464,7 @@ export default function MessagesTab() {
         onChange={onTabChange}
         options={INBOX_TABS.map((value) => ({ value, label: t(`messaging.filter.${value}`) }))}
       />
-      {/* C2: a "moment" tip while notifications are off. */}
+      {/* C2: while notifications are off, one Notice says so. */}
       <NotificationsOffTip placement={TipPlacements.Messages} />
     </View>
   );
@@ -490,42 +484,31 @@ export default function MessagesTab() {
     return (
       <ScreenShell>
         {header}
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: space[6],
-          }}
-        >
-          <Stack gap={3} style={{ alignItems: 'center' }}>
-            <Text variant="headline" align="center">
-              {t('messaging.errors.loadInbox')}
-            </Text>
-            <Text variant="callout" tone="secondary" align="center">
-              {load.message}
-            </Text>
-            <Button
-              label={t('common.retry')}
-              variant="secondary"
-              onPress={() => {
+        <View style={{ paddingHorizontal: space[4] }}>
+          <EmptyState
+            message={load.message}
+            action={{
+              label: t('common.retry'),
+              onPress: () => {
                 setLoad({ status: 'loading' });
                 void refresh();
-              }}
-            />
-          </Stack>
+              },
+            }}
+          />
         </View>
       </ScreenShell>
     );
   }
 
-  const empty = inboxEmptyCopy(tab, search, isProducer);
+  const emptyKey = inboxEmptyKey(tab, search);
   const query = threadSearchParam(search) ?? '';
   const pageFailed = failedCursor !== null && failedCursor === load.nextCursor;
 
   return (
     <ScreenShell underTabBar>
       {header}
+      {/* The keyboard rule (DESIGN.md, Keyboard): the list stays scrollable above the keyboard. */}
+      <KeyboardAvoider>
       <FlatList
         data={load.items}
         keyExtractor={(item) => item.id}
@@ -546,25 +529,8 @@ export default function MessagesTab() {
         initialNumToRender={INITIAL_NUM_TO_RENDER}
         windowSize={WINDOW_SIZE}
         ListEmptyComponent={
-          <View
-            style={{
-              flex: 1,
-              alignItems: 'center',
-              justifyContent: 'center',
-              paddingHorizontal: space[6],
-              paddingVertical: space[12],
-            }}
-          >
-            <Stack gap={2} style={{ alignItems: 'center' }}>
-              <StateIllustration kind="quiet-on-set" />
-              <Text variant="headline" align="center">
-                {t(empty.titleKey, { query: isolate(query) })}
-              </Text>
-              <Text variant="callout" tone="secondary" align="center">
-                {t(empty.hintKey)}
-              </Text>
-            </Stack>
-          </View>
+          // The design's empty card: one sentence.
+          <EmptyState message={t(emptyKey, { query: isolate(query) })} />
         }
         ListFooterComponent={
           loadingMore ? (
@@ -578,6 +544,7 @@ export default function MessagesTab() {
           ) : undefined
         }
       />
+      </KeyboardAvoider>
     </ScreenShell>
   );
 }
@@ -585,15 +552,15 @@ export default function MessagesTab() {
 // =============================================================================
 // ThreadRow — one row of the inbox's grouped card (inside a ListGroupCell).
 // -----------------------------------------------------------------------------
-// Avatar leading (with the verified check beside the name, never a tag), name
-// on the first line, then "Role · Project" and the last message, two lines at
-// most. One status per row (inboxRowStatusKey): a closed conversation,
-// pinned or not, says "Closed" and a booked one "Booked" at the start of its
-// context line; pending says nothing.
-// Trailing: the stamp, then the pin mark and the unread count. Unread: a
-// semibold name and the tally count. The cell draws the veil and the
-// separator; the row draws only its pressed fill. Memoized: the callbacks it
-// gets are stable and take the thread.
+// The design's inbox row: the avatar leading (with the verified check beside
+// the name, never a tag), the name in bold, then "Project · Role" in gold ink
+// on one line and the last message on one more. One status per row
+// (inboxRowStatusKey): a closed conversation, pinned or not, says "Closed"
+// and a booked one "Booked" at the start of its context line; pending says
+// nothing. Trailing: the stamp, then the gold unread count or, with nothing
+// unread, the pin mark. The cell draws the card and the separator; the row
+// draws only its pressed fill. Memoized: the callbacks it gets are stable and
+// take the thread.
 // =============================================================================
 
 const ThreadRow = memo(function ThreadRow({
@@ -616,12 +583,14 @@ const ThreadRow = memo(function ThreadRow({
   const isUnread = thread.unreadCount > 0;
   const pinned = isPinned(thread);
   const lastMessage = thread.lastMessageBody ?? '';
+  // "You · " when the reader's own side wrote it (a teammate's included).
+  const own = lastMessageIsOwn(thread, viewer);
   const stampText = listStamp(thread.lastMessageAt, lang, t);
   const statusWord = inboxRowStatusKey(thread, viewer);
   const context = [
     statusWord ? t(statusWord) : null,
-    isolate(thread.context.roleTitle),
     isolate(thread.context.projectTitle),
+    isolate(thread.context.roleTitle),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -631,6 +600,9 @@ const ThreadRow = memo(function ThreadRow({
     <Pressable
       onPress={() => onOpen(thread.id)}
       onLongPress={() => onMenu(thread)}
+      // The unread mark (the count pill below) sits inside this one accessible row, so the
+      // row carries the id that tests look for.
+      testID={isUnread ? 'messages-unread' : undefined}
       accessibilityRole="button"
       accessibilityLabel={[
         t('messaging.openThreadA11y', { name: isolate(thread.counterparty.displayName) }),
@@ -648,11 +620,11 @@ const ThreadRow = memo(function ThreadRow({
       }}
       style={({ pressed }) => ({
         flexDirection: 'row',
-        alignItems: 'flex-start',
+        alignItems: 'center',
         gap: space[3],
         minHeight: size.row,
         paddingHorizontal: ROW_PADDING,
-        paddingVertical: space[3],
+        paddingVertical: ROW_PADDING_VERTICAL,
         backgroundColor: pressed ? theme.pressedFill : undefined,
       })}
     >
@@ -661,61 +633,52 @@ const ThreadRow = memo(function ThreadRow({
         name={thread.counterparty.displayName}
         size={AVATAR_SIZE}
       />
-      <View style={{ flex: 1, gap: space[1] }}>
+      <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-          <Text
-            variant="rowTitle"
-            weight={isUnread ? '600' : undefined}
-            numberOfLines={1}
-            style={{ flexShrink: 1 }}
-          >
+          <Text variant="headline" numberOfLines={1} style={{ flexShrink: 1 }}>
             {isolate(thread.counterparty.displayName)}
           </Text>
           {thread.counterparty.verified ? <VerifiedMark label={t('explore.verified')} /> : null}
         </View>
-        {/* Line 2: what the conversation is about, one line. Line 3: the
-            last message, up to two. Server and user text is isolated so its
+        {/* Line 2: what the conversation is about. Line 3: the last
+            message. One line each. Server and user text is isolated so its
             punctuation stays on its own end in either direction. */}
-        <Text variant="subhead" weight="500" tone="secondary" numberOfLines={1} uiDirection>
+        <Text variant="subhead" weight="600" tone="accent" numberOfLines={1} uiDirection>
           {context}
         </Text>
         {lastMessage ? (
-          <Text variant="subhead" tone="secondary" numberOfLines={2} uiDirection>
+          <Text variant="subhead" tone="secondary" numberOfLines={1} uiDirection>
+            {own ? t('messaging.youPrefix') : ''}
             {isolate(lastMessage)}
           </Text>
         ) : null}
       </View>
-      <View style={{ alignItems: 'flex-end', gap: space[2], paddingTop: space[1] }}>
+      <View style={{ alignSelf: 'stretch', alignItems: 'flex-end', gap: space[3] }}>
         {stampText ? (
-          <Text variant="footnote" tone={isUnread ? 'primary' : 'tertiary'} tabular numberOfLines={1}>
+          <Text variant="footnote" tone="secondary" tabular numberOfLines={1}>
             {stampText}
           </Text>
         ) : null}
-        {pinned || isUnread ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-            {/* Decorative: the row's label already says "Pinned". */}
-            {pinned ? (
-              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <PushPinGlyph size={PIN_MARK_SIZE} color={theme.accentText} filled />
-              </View>
-            ) : null}
-            {isUnread ? (
-              <View
-                style={{
-                  minWidth: COUNT_BADGE_SIZE,
-                  height: COUNT_BADGE_SIZE,
-                  paddingHorizontal: space[1],
-                  borderRadius: radius.pill,
-                  backgroundColor: theme.tally,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text variant="caption" compact tabular style={{ color: color.onMedia.primary }}>
-                  {thread.unreadCount}
-                </Text>
-              </View>
-            ) : null}
+        {isUnread ? (
+          <View
+            style={{
+              minWidth: COUNT_BADGE_SIZE,
+              height: COUNT_BADGE_SIZE,
+              paddingHorizontal: space[1],
+              borderRadius: radius.pill,
+              backgroundColor: theme.unread,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Text variant="caption" compact tabular style={{ color: theme.unreadInk }}>
+              {thread.unreadCount}
+            </Text>
+          </View>
+        ) : pinned ? (
+          // Decorative: the row's label already says "Pinned".
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <PushPinGlyph size={PIN_MARK_SIZE} color={theme.accentText} filled />
           </View>
         ) : null}
       </View>

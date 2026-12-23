@@ -4,8 +4,8 @@ import { AvailabilityEditor } from '@/src/screens/profile-edit/AvailabilityEdito
 
 // =============================================================================
 // /profile-availability — the owner's work status, available-from day and
-// travel editor, a modal sheet over the profile (UX phase B3a). Screen in
-// src/screens/profile-edit/. Its confirm sheet is hosted inside the modal
+// travel editor, a pushed page over the profile (UX phase B3a). Screen in
+// src/screens/profile-edit/. Its confirm sheet is hosted inside the page
 // (withScreenConfirmSheet).
 // =============================================================================
 

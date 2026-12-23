@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { MaterialSurface } from '@/components/ui/chrome-material';
+import { MaterialSurface, useSystemPressResponse } from '@/components/ui/chrome-material';
 import {
   roundButtonMetrics,
   RoundButtonSizes,
@@ -16,10 +16,12 @@ import { usePressFeedback } from './Ripple';
 // =============================================================================
 // RoundButton — the round glass button of the screen header (back, settings,
 // more, share, filters; a 44 circle in a 48 hit box), and the previous /
-// next arrows over a photo (`size="compact"`, 36 in a 48 box). The `button`
-// glass tone (DESIGN.md, Materials): Liquid Glass on iOS 26+, its veil alone
-// inside other glass, the solid twin elsewhere. Pressed: the pressed fill, a
-// ripple and a slight scale (the last two only with motion allowed).
+// next arrows over a photo (`size="compact"`, 36 in a 48 box). The
+// `roundButton` glass tone (DESIGN.md, Materials): the system's regular
+// Liquid Glass on iOS 26+, interactive, so the glass itself answers the
+// finger; its veil alone inside other glass; the solid twin elsewhere.
+// Pressed, where the glass does not answer: the pressed fill, a ripple and a
+// slight scale (the last two only with motion allowed).
 //
 // The icon is the child. Pass a function to get the icon colour for the
 // current state (ink, tertiary when disabled). `mirrored` flips a
@@ -62,6 +64,8 @@ export function RoundButton({
   const { diameter, hitBox } = roundButtonMetrics(size);
   const press = usePressFeedback(diameter / 2, PRESSED_SCALE);
   const inactive = Boolean(disabled);
+  // On its own glass the system answers the touch: no ripple, no scale.
+  const systemPress = useSystemPressResponse('roundButton');
 
   const iconState: ChromeIconState = {
     color: inactive ? theme.text.tertiary : theme.text.primary,
@@ -75,7 +79,7 @@ export function RoundButton({
       accessibilityState={{ ...accessibilityState, disabled: inactive }}
       disabled={inactive}
       onPressIn={(e) => {
-        press.onPressIn(e);
+        if (!systemPress) press.onPressIn(e);
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
@@ -91,8 +95,9 @@ export function RoundButton({
       {({ pressed: isPressed }) => (
         <Animated.View style={press.style}>
           <MaterialSurface
-            tone="button"
+            tone="roundButton"
             pressed={isPressed}
+            interactive
             shadow="float"
             cornerRadius={diameter / 2}
             style={{ width: diameter, height: diameter, alignItems: 'center', justifyContent: 'center' }}
@@ -100,7 +105,7 @@ export function RoundButton({
             <View style={mirrored ? mirrorForDirection(direction) : undefined}>
               {typeof children === 'function' ? children(iconState) : children}
             </View>
-            {press.layer}
+            {systemPress ? null : press.layer}
           </MaterialSurface>
         </Animated.View>
       )}

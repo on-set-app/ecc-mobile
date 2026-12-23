@@ -1,12 +1,24 @@
 /* eslint-disable no-console */
-import { color } from '../src/design/tokens';
-import { veilMidpoint } from '../src/lib/material';
+import { color, type GlassMaterialTone, type MaterialTone, type MediaGlassTone } from '../src/design/tokens';
 
 // =============================================================================
 // WCAG 2.1 contrast verification for the ON-SET token system.
 // -----------------------------------------------------------------------------
 // Run with: pnpm exec tsx scripts/check-contrast.ts
-// Exits non-zero if any required pair fails AA (4.5:1 normal text, 3:1 large).
+// Exits non-zero if any required pair fails AA (4.5:1 normal text, 3:1 large
+// text, icons and borders).
+//
+// Materials (DESIGN.md, Materials):
+//   - Every opaque fill is held to AA with the inks it carries: the plain
+//     tones of the content layer and the solid twins of the glass tones (the
+//     fallback under Reduce Transparency, Increase Contrast, Android, older
+//     iOS and web).
+//   - Glass cannot be measured: the regular variant adapts to what is behind
+//     it, and iOS 26/27 let the person set it clear or tinted. So the inks
+//     we draw on glass are held to a minimum over the tone's veil ALONE,
+//     composited on a pure black and a pure white backdrop, as if the glass
+//     were fully clear. Text needs AA (4.5:1); a glass tone that carries
+//     only icons (round buttons) needs 3:1. The glass only adds to that.
 // =============================================================================
 
 type Hex = string;
@@ -110,24 +122,100 @@ const fixedPairs: [string, Duo, string, Duo, Pair['level']][] = [
   )),
 ];
 
-/** The inks each glass tone carries (DESIGN.md, Materials). */
-const glassInks: Record<keyof typeof color.glass, string[]> = {
-  card: ['text.primary', 'text.secondary', 'accentText'],
+/** The inks each plain (content) tone carries. Opaque in every material. */
+const plainInks: Record<Exclude<MaterialTone, GlassMaterialTone>, string[]> = {
+  // danger: a field's error inside a form card (FormCard), the one error ink.
+  card: ['text.primary', 'text.secondary', 'accentText', 'danger'],
   control: ['text.primary', 'text.secondary'],
   chip: ['text.primary', 'text.secondary'],
   chipAccent: ['accentText'],
   chipSuccess: ['successInk'],
   button: ['text.primary', 'accentText'],
-  bar: ['text.primary', 'text.secondary'],
-  sheet: ['text.primary', 'text.secondary', 'accentText'],
 };
-const inks: Record<string, Duo> = { ...textOnGrounds, successInk: color.successInk };
+
+/**
+ * The inks each themed glass tone carries: on its solid twin, and on its
+ * glass (over the veil alone), with the level the glass inks must reach.
+ * The media tones follow below.
+ */
+const glassInks: Record<
+  Exclude<GlassMaterialTone, MediaGlassTone>,
+  { solid: string[]; onGlass: string[]; level: Pair['level'] }
+> = {
+  // Icons only (back, settings, bell, the dock's save and share).
+  roundButton: { solid: ['text.primary'], onGlass: ['text.primary'], level: 'ui' },
+  // The tab labels: muted on the solid twin, full ink on glass.
+  bar: { solid: ['text.primary', 'text.secondary'], onGlass: ['text.primary'], level: 'normal' },
+  sheet: {
+    solid: ['text.primary', 'text.secondary', 'accentText'],
+    onGlass: ['text.primary', 'text.secondary', 'accentText'],
+    level: 'normal',
+  },
+  // A label over a photo.
+  overlay: { solid: ['text.primary'], onGlass: ['text.primary'], level: 'normal' },
+};
+const inks: Record<string, Duo> = { ...textOnGrounds, successInk: color.successInk, danger: color.danger };
 function inkOf(name: string): Duo {
   const ink = inks[name];
   if (!ink) throw new Error(`unknown ink: ${name}`);
   return ink;
 }
 const BACKDROPS = ['#000000', '#FFFFFF'] as const;
+
+/** Each stop of a glass tone's veil over the given backdrops, as if the glass were fully clear. */
+function veilFills(
+  material: { veil: readonly [Duo, Duo] },
+  sc: Scheme,
+  backdrops: readonly { name: string; hex: Hex }[],
+): [string, Hex][] {
+  return material.veil.flatMap((stop, i) =>
+    backdrops.map((b): [string, Hex] => [`veil[${i}] over ${b.name}`, over(stop[sc], b.hex)]),
+  );
+}
+
+/** A glass tone's fills over the worst backdrops: its solid twin and each veil stop. */
+function toneFills(
+  material: { solid: Duo; veil: readonly [Duo, Duo] },
+  sc: Scheme,
+  backdrops: readonly { name: string; hex: Hex }[],
+): [string, Hex][] {
+  return [['solid', material.solid[sc]], ...veilFills(material, sc, backdrops)];
+}
+
+// The media tones sit on a photo, so they are held over a pure black and a
+// pure white photo with the glass fully clear, like the themed tones. The
+// panel carries the white title and the warm body ink; a media button sits
+// on the panel, so it is held over every fill of the panel; the pill stands
+// on the photo itself.
+const PHOTO_BACKDROPS = BACKDROPS.map((hex) => ({ name: hex, hex }));
+function mediaPairs(sc: Scheme): Pair[] {
+  const panel = toneFills(color.material.mediaPanel, sc, PHOTO_BACKDROPS);
+  const white = (fills: [string, Hex][], tone: string) =>
+    fills.map(([ground, bg]) => ({
+      label: `onMedia.primary on glass.${tone}.${ground} (${sc})`,
+      fg: color.onMedia.primary,
+      bg,
+      level: 'normal' as const,
+    }));
+  return [
+    ...white(panel, 'mediaPanel'),
+    ...panel.map(([ground, bg]) => ({
+      label: `onMedia.body on glass.mediaPanel.${ground} (${sc})`,
+      fg: over(color.onMedia.body, bg),
+      bg,
+      level: 'normal' as const,
+    })),
+    ...white(
+      toneFills(
+        color.material.mediaButton,
+        sc,
+        panel.map(([name, hex]) => ({ name: `mediaPanel.${name}`, hex })),
+      ),
+      'mediaButton',
+    ),
+    ...white(toneFills(color.material.mediaPill, sc, PHOTO_BACKDROPS), 'mediaPill'),
+  ];
+}
 
 const schemes: Scheme[] = ['light', 'dark'];
 const pairs: Pair[] = schemes.flatMap((sc) => [
@@ -150,40 +238,42 @@ const pairs: Pair[] = schemes.flatMap((sc) => [
   ...fixedPairs.map(([f, fv, g, gv, level]) => ({
     label: `${f} on ${g} (${sc})`, fg: fv[sc], bg: gv[sc], level,
   })),
-  // Glass surfaces. The solid twin carries its ink like any ground; over
-  // glass, each stop of the veil is checked with the glass fully clear (iOS
-  // 27 clear-to-tinted) over the worst backdrops, pure black and pure white.
-  ...Object.entries(glassInks).flatMap(([tone, inks]) => {
-    const material = color.glass[tone as keyof typeof color.glass];
-    const fills: [string, Hex][] = [
-      [`glass.${tone}.solid`, material.solid[sc]],
-      ...material.veil.flatMap((stop, i) =>
-        BACKDROPS.map((photo): [string, Hex] => [
-          `glass.${tone}.veil[${i}] over ${photo}`,
-          over(stop[sc], photo),
-        ]),
-      ),
-      // The flat veil (its midpoint) of a card drawn one row at a time.
-      ...BACKDROPS.map((photo): [string, Hex] => [
-        `glass.${tone}.veilMidpoint over ${photo}`,
-        over(veilMidpoint([material.veil[0][sc], material.veil[1][sc]]), photo),
-      ]),
-    ];
-    return fills.flatMap(([ground, bg]) =>
-      inks.map((ink) => ({
-        label: `${ink} on ${ground} (${sc})`,
+  // Plain tones: opaque everywhere, AA like any ground.
+  ...Object.entries(plainInks).flatMap(([tone, names]) =>
+    names.map((ink) => ({
+      label: `${ink} on material.${tone} (${sc})`,
+      fg: inkOf(ink)[sc],
+      bg: color.material[tone as keyof typeof plainInks].solid[sc],
+      level: 'normal' as const,
+    })),
+  ),
+  // Glass tones: the solid twin at AA; on glass, each veil stop alone over
+  // pure black and pure white (glass fully clear) at the tone's level.
+  ...Object.entries(glassInks).flatMap(([tone, spec]) => {
+    const material = color.material[tone as keyof typeof glassInks];
+    return [
+      ...spec.solid.map((ink) => ({
+        label: `${ink} on material.${tone}.solid (${sc})`,
         fg: inkOf(ink)[sc],
-        bg,
+        bg: material.solid[sc],
         level: 'normal' as const,
       })),
-    );
+      ...veilFills(material, sc, PHOTO_BACKDROPS).flatMap(([ground, bg]) =>
+        spec.onGlass.map((ink) => ({
+          label: `${ink} on material.${tone}.${ground} (${sc})`,
+          fg: inkOf(ink)[sc],
+          bg,
+          level: spec.level,
+        })),
+      ),
+    ];
   }),
   // The tab lens rides on the bar: its ink over the lens composited on each
-  // bar fill (veil stops over black and white, and the solid twin), and on
-  // the lens's own solid twin.
+  // bar fill (veil stops over black and white with the glass fully clear,
+  // and the solid twin), and on the lens's own solid twin.
   ...[
-    color.glass.bar.solid[sc],
-    ...color.glass.bar.veil.flatMap((stop) => BACKDROPS.map((photo) => over(stop[sc], photo))),
+    color.material.bar.solid[sc],
+    ...color.material.bar.veil.flatMap((stop) => BACKDROPS.map((photo) => over(stop[sc], photo))),
   ].flatMap((bar, i) =>
     [color.lens.start[sc], color.lens.end[sc]].map((lens, j) => ({
       label: `lens.ink on lens[${j}] over bar fill ${i} (${sc})`,
@@ -203,7 +293,28 @@ const pairs: Pair[] = schemes.flatMap((sc) => [
   { label: `text.primary on pressedFill (${sc})`, fg: color.text.primary[sc], bg: color.pressedFill[sc], level: 'normal' as const },
   { label: `accentText on pressedFill (${sc})`, fg: color.accentText[sc], bg: color.pressedFill[sc], level: 'normal' as const },
   { label: `successInk on pressedFill (${sc})`, fg: color.successInk[sc], bg: color.pressedFill[sc], level: 'normal' as const },
+  // The gold unread pill and the viewer's amber chat bubble (the same in both themes).
+  { label: `unreadInk on unread (${sc})`, fg: color.unreadInk, bg: color.unread, level: 'normal' as const },
+  { label: `bubbleMineInk on bubbleMine (${sc})`, fg: color.bubbleMineInk, bg: color.bubbleMine, level: 'normal' as const },
   { label: `slatePaper on slateInk (${sc})`, fg: color.slatePaper, bg: color.slateInk, level: 'normal' as const },
+  // The success moment: its header, title and body straight on the texture,
+  // at its lightest and darkest point; the check on each stop of the circle
+  // over both, and on the circle's solid twin.
+  ...(['lightest', 'darkest'] as const).flatMap((point) => {
+    const ground = color.successMoment.texture[point][sc];
+    return [
+      { label: `text.primary on successMoment.texture.${point} (${sc})`, fg: color.text.primary[sc], bg: ground, level: 'normal' as const },
+      { label: `successMoment.body on successMoment.texture.${point} (${sc})`, fg: color.successMoment.body[sc], bg: ground, level: 'normal' as const },
+      ...Object.entries(color.successMoment.circle).map(([stop, fill]) => ({
+        label: `successMoment.check on successMoment.circle.${stop} over texture.${point} (${sc})`,
+        fg: color.successMoment.check[sc],
+        bg: over(fill, ground),
+        level: 'ui' as const,
+      })),
+    ];
+  }),
+  { label: `successMoment.check on successMoment.circleSolid (${sc})`, fg: color.successMoment.check[sc], bg: color.successMoment.circleSolid[sc], level: 'ui' as const },
+  ...mediaPairs(sc),
 ]);
 
 const thresholds = { normal: 4.5, large: 3.0, ui: 3.0 };

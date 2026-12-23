@@ -1,27 +1,30 @@
 # Design
 
-> The glass phase (2026-12). Warm paper and ink, one gold accent, frosted glass on the surfaces people touch, and motion that can always be turned off. This file is the short, binding version every screen is checked against; the tokens are `src/design/tokens.ts` and the shared parts are `src/design/components`. Mode for all app screens: **Operate** (the user completes a task; precision and restraint over expression).
+> The glass phase (2026-12). Warm paper and ink, one gold accent, the system's Liquid Glass on the chrome that floats over the content, and motion that can always be turned off. This file is the short, binding version every screen is checked against; the tokens are `src/design/tokens.ts` and the shared parts are `src/design/components`. Mode for all app screens: **Operate** (the user completes a task; precision and restraint over expression).
 
 ## Foundations, in priority order
 
-1. **One system.** Every colour, size, radius, shadow and duration comes from the tokens; every glass surface comes from the material component. No screen draws its own glass, gradient or shadow.
+1. **One system.** Every colour, size, radius, shadow and duration comes from the tokens; every surface comes from the material component. No screen draws its own glass, gradient or shadow.
 2. **Content leads.** Headshots, posters and showreels are the content. Glass frames them and never hides them.
 3. **Hierarchy comes from the type ramp and grouping, not from colour.**
-4. **Everything has a still, solid version.** Glass has a solid twin and motion has a still state, so the app reads the same with Reduce Transparency, Increase Contrast, Reduce Motion, on Android and on older iPhones.
+4. **Everything has a still, solid version.** Glass has a solid fallback and motion has a still state, so the app reads the same with Reduce Transparency, Increase Contrast, Reduce Motion, on Android and on older iPhones.
 
 ## Navigation rules
 
-- **Tab bars.** Talent: Today · Roles · Messages · Profile. Producer: Projects · Talent · Messages · Account. The bar is our own floating glass capsule (`TabBar`) with a **lens**, a warm highlight one tab wide that glides to the selected tab; the selected tab also fills its symbol and takes the lens ink, so selection never rests on colour alone.
+- **Tab bars.** Talent: Today · Roles · Messages · Profile. Producer: Projects · Talent · Messages · Account. The bar is our own floating glass capsule (`TabBar`) with a **lens**, a warm highlight one tab wide that glides to the selected tab; the selected tab also draws its outline glyph with a heavier stroke and takes the lens ink, so selection never rests on colour alone. The glyphs are the design's line icons (`src/lib/tab-icons.ts`): a house, a magnifying glass, a folder for Projects, a speech bubble with three dots for Messages, a plain person for Profile and Account; never a filled symbol.
+- **The bar stays one step in.** My applications and Saved roles (lens on Roles), Saved talent (lens on Talent) and Notifications (lens on Today, or Projects) keep the bar. They stay root stack routes, so their URLs, deep links and Back are unchanged; the root stack's `screenLayout` draws the same capsule over them (`NavScreenTabBar`, the list is `NAV_SCREEN_PARENT_TABS`) and hands them the bar height, so `ScreenShell` and `useTabBarInset` leave room as on a tab. A tap on a tab goes back to it.
 - The talent's applications and invitations are **My applications** (`/my-applications`), one step in from Roles. The old `/(tabs)/applications` route redirects there (keeping `?segment=invitations`), and stored notification routes are folded to it in `src/lib/notice-route.ts`.
 - Every tab route stays registered; a route not in the role's bar is still reachable, so stored routes keep resolving (`/(tabs)/applications`, `/(tabs)/bookings`, `/(tabs)/index` are redirects).
 - **Headers are drawn in the page** (`ScreenHeader`): a tab root has the large title leading and its round glass buttons trailing (bell, saved, filters, settings); a pushed screen has the round Back button leading, then the compact title. Back reads first for screen readers and keeps the edge swipe. Opened from a notification, Back falls back to a sensible parent (`safeBack`).
-- A pushed screen with one committing action (Apply, Accept offer) shows it in the **floating dock** (`FloatingActionBar`) and hides the tab bar. Two bars never stack.
+- **The dock is for two screens.** The floating dock (`FloatingActionBar`) is drawn only on the talent profile (Save, Share, Invite to project) and the applicant screen (Message, Reject, Shortlist). Everywhere else the committing action (Apply, Accept offer, Submit) is a button in the page, at the end of what it commits to, and Save is a round header button. A screen that keeps the tab bar never has a dock: two bars never stack. `src/design/dock-usage.test.ts` holds the rule (its `MOVING` list names the screens still to move their action into the page).
 - Sheets for focused sub-tasks (`SheetPanel`, `FormSheet`): grabber, swipe to dismiss, Cancel leading and the verb trailing.
+- **Undo, not "Are you sure?"** A decision that can be taken back is taken at once and says so in a toast with Undo ("Omar moved to Shortlist"). One the other person would hear of (Not this time) is held for the Undo window first, so an Undo means nobody was told; it still goes through when the screen is left or the app goes to the background (`src/lib/applicant-decision.ts`), and a failed save says so, as does an Undo pressed after it was sent ("Too late to undo"). The applicant screen moves to the next person by itself after a decision, and back to the list after the last.
 
 ## Layout rules
 
 - **Lead with the answer.** A detail screen puts the deciding facts in one line under the title. Secondary facts follow as fact rows: label leading, value trailing.
-- **Shared parts:** `Section` (a titled block with an optional trailing text action), `ListGroup` and `ListRow` (rows 63 high, with an optional leading `IconBox`; fact rows 44), `ListGroupCell` (the same card drawn a row at a time inside a `FlatList`, for a long paged list such as the inbox), `Tile` (a glass card with a photo, for a role or a project; a placeholder stands in for a missing photo, and an accessory such as the bookmark sits in its bottom-end corner), `Hero` (the large photo with its chips, counter, paging and action), `Chip`, `Tag`, `Segment` (segmented tabs with a raised thumb), `SearchField`, `Button`, `RoundButton`, `TickBox` (a tick box row: the box leading, its sentence beside it, the whole row one checkbox at least 48 high; never glass).
+- **Shared parts:** `Section` (a titled block with an optional trailing text action), `ListGroup` and `ListRow` (rows 63 high, with an optional leading `IconBox`; fact rows 44), `ListGroupCell` (the same card drawn a row at a time inside a `FlatList`, for a long paged list such as the inbox), `Tile` (a card with a photo, for a role or a project; a placeholder stands in for a missing photo, and an accessory such as the bookmark sits in its bottom-end corner), `Hero` (the large photo with its chips, counter, paging and action), `Chip`, `Tag`, `Segment` (segmented tabs with a raised thumb; even widths while every label fits, sized to the labels when one would be cut, so no label is ever truncated), `SearchField`, `Button`, `RoundButton`, `TickBox` (a tick box row: the box leading, its sentence beside it, the whole row one checkbox at least 48 high; never glass), `EmptyState` (an empty or failed list: one card with one ink sentence and at most one gold text button, or `inline`, one muted centred phrase inside a list's own card), `SuccessScreen` (no header: the ivory glass circle with its check, the result as the one heading, one line, one gold button, on the plain canvas; the mark and title fade in once through `QuietFadeIn`), `Notice` (the amber note: a soft amber box, 16 corner, one 12 pt sentence in deep amber, at most one text action; one per screen, for the closing note a screen wants read before acting, never for an error; "notifications are off" is a Notice too, `NotificationsOffTip`, with its "Turn on" action, and takes the place of the screen's own Notice while it shows).
+- **No illustrations.** A header leads with its title; an empty list says so in an `EmptyState`; a success is the `SuccessScreen`.
 - **No spec-sheet grids** of icon, label and value cells. **No hero-metric blocks**; counts go into a sentence. **No small label above a heading.**
 - Spacing: 16 screen margin, 12 inside a section, 24 between groups, 32 between sections.
 - Corners (`radius`): icon box 13, media inside a tile 14, field 16, search 18, tile 20, segmented track 22, card 23, button and hero 25, sheet 30, tab bar 35, pills for chips and tags.
@@ -34,7 +37,7 @@
   …tiles…
 </Section>
 
-// A role or project in a two-column grid (never owns glass in a grid).
+// A role or project in a two-column grid (a plain card: content is never glass).
 <Tile title={role.title} subtitle={`${category} · ${city}`} meta={status} image={{ uri: poster }} onPress={open} />
 
 // The large photo at the top of a profile or a role: chip, counter, paging, one action.
@@ -47,21 +50,49 @@
   action={<OverlayPill … />}
 />
 
-// A still-or-drifting photo behind a welcome or empty screen (still with motion off).
+// A still-or-drifting photo behind a welcome screen (still with motion off).
 <MotionBackdrop source={{ uri: reel }} stillSource={{ uri: still }} />
+
+// A success moment's one entrance: a short fade, opacity only.
+<QuietFadeIn>{mark}</QuietFadeIn>
+// The drift alone, on anything decorative (Welcome's masked photos).
+<DriftView style={box}>{photo}</DriftView>
+
+// The frosted panel on a photo (Welcome), with its media buttons inside.
+<MediaPanel>
+  …
+  <Button label={signIn} variant="media" fullWidth />
+</MediaPanel>
 ```
+
+## Messages
+
+- **Inbox rows:** the avatar, the name in bold, "Project · Role" in gold on one line, the last message on one line; trailing the time, then the gold unread count or the pin.
+- **Chat:** the project bar is a card with "Project · Role" in gold. The viewer's bubbles are amber with dark ink (`bubbleMine`, the same in both themes), the other side's the surface; the time (and a tick on the viewer's) sits inside the bubble. A live offer or booking is the booking card (status chip and fact rows) in the log. The composer is one pill: the reply being quoted, the text and the gold send disc with an up arrow. Reply chips show only above an empty composer. Every conversation action is a row of the "…" Conversation sheet (Pin, Project details, Send an offer, Report conversation, then Block last); there is no + in the composer.
+
+## Keyboard and fields
+
+One behaviour on iOS and Android, for every screen and sheet with a text field (`src/design/components/KeyboardAvoider.tsx`, on `react-native-keyboard-controller`):
+
+- **The form area shrinks above the keyboard.** Wrap the screen's body in `KeyboardAvoider` (the frames `AuthScreen`, `SettingsPage`, `ProjectPage` and `FormSheet` already are) and put the fields in `KeyboardScrollView`.
+- **The focused field is always in view**, 24 clear of the keyboard or of the bar riding on it, when the keyboard opens, when focus moves and when a multiline field grows. The content stays scrollable while the keyboard is open, and a tap on a button lands on the first touch.
+- **The main button:** a pinned bottom action (`BottomBar`, an `AuthScreen` footer, a sheet's footer, the chat composer) is the avoider's last child and rides above the keyboard. A button inside the form scrolls with it. The floating dock (`FloatingActionBar`) steps aside while the keyboard is up. A sheet's bar verb stays in its bar.
+- A list under a search field (tabs, pickers) sits in a `KeyboardAvoider` too, so its last rows stay reachable.
+- Never import React Native's `KeyboardAvoidingView` or set a `keyboardVerticalOffset`: `src/design/keyboard-usage.test.ts` fails.
+- **Field text:** a single-line field has no `lineHeight` (on iOS it pushes the text below centre); the input fills its box and the platform centres the font's line, which leaves room for Arabic marks at the largest text size. A multiline field keeps the language's line height and starts at the top. Raw `TextInput` lives only in `Input`, `SearchField` and the chat composer (`src/design/input-text.ts`).
 
 ## Noise budget
 
 - **Say each thing once per screen.** A status, a date or a fee appears on the most specific element only.
 - **Three status tones:** neutral, gold (`accentText` on `chipAccent`), green (`successInk` on `chipSuccess`). No icons inside status tags.
+- **Unread is gold.** An unread count is the gold pill (`unread` with `unreadInk`), an unread row or the bell carries a gold dot; red (`tally`) is never an unread mark. "Mark all as read" has one wording everywhere.
 - **Text buttons are never underlined.** They are gold ink (`ghost`).
 - **Modal grammar:** a form sheet has Cancel leading and the verb trailing. A read-only sheet has only Done. A multi-step flow has Cancel on step 1 and Back after that.
 - **Producer lists:** at most two control rows above the first item.
 
 ## Copy and consent
 
-- Every string is in `en.json` and `ar.json` (Egyptian Arabic, Latin digits). The locale parity test holds both files to the same keys.
+- Every string is in `en.json` and `ar.json` (formal Modern Standard Arabic, Latin digits; glossary in `docs/i18n/ar-style.md`). The locale parity test holds both files to the same keys.
 - Consent is a sentence under the action, not a checkbox gate, unless the law or the product requires an explicit tick.
 - **Stored ticks.** Apply, submitting a project, sending an offer, filing a report and confirming a plan each ask for their ticks (`ConsentTicks`, one `TickBox` per tick) right above the action, and the action's button waits for them. A tick is stored by the server with the version of its wording; the wording lives in the locale files per kind and version (`consents.ticks.<KIND>.<version>`), so a new wording is a new version beside the old one, never an edit of it.
 - **Plans cost nothing.** FREE and PRO are chosen in the app; no price, payment, receipt or trial is shown anywhere, and every plan screen says that nothing is charged.
@@ -76,18 +107,21 @@
 
 ## Materials (glass)
 
-Glass is drawn on the surfaces people touch: cards, tiles, chips, segments, the search field, sheets, buttons, round buttons, the tab bar and the floating dock. The primary button is the gold gradient, not glass.
+Glass is for the **chrome that floats over the content**: the tab bar, the floating dock, round buttons (header, detail top bar, photo arrows), sheets and the controls laid over a photo. It is the system's own Liquid Glass, so it has Apple's lensing and touch response. The **content layer is never glass**: cards, tiles, list groups, chips, tags, fields, segmented controls and in-page buttons are opaque, in every setting. The primary button is the gold gradient, not glass.
 
-- **One component.** Every glass surface is a `MaterialSurface` (`components/ui/chrome-material.tsx`) with a **tone** from `color.glass`: `card`, `control`, `chip`, `chipAccent`, `chipSuccess`, `button`, `bar`, `sheet`. The gold primary is an `AccentSurface`. Screens use the shared parts, never the material directly.
-- **The decision** (`materialKind` in `src/lib/material.ts`, tested): **Glass** (Liquid Glass via `expo-glass-effect` under the tone's veil) on iOS 26+ with transparency allowed; **Veil** (the veil alone) for a surface inside another glass surface, because glass never sits on glass; **Solid** everywhere else.
-- **Glass per row: never.** A glass view is costly, so only floating and single parts own one: the tab bar, the dock, round buttons, overlay chips, sheets, the search field and segmented controls. Parts that repeat in rows and lists — `Button` (an Apply in every role row), cards (`Surface`), `Tile`, `ListGroup`, `Chip`, `Tag` — draw the veil alone where glass is allowed (`ownGlass={false}`), and the solid twin elsewhere. A lone card or button standing on a screen may ask for glass (`glass` on `Button`, `Surface` or `Tile`); never inside a list.
-- **Lifted off the canvas.** A surface not drawn on glass — the solid twin, or a veil with no glass beneath — carries its tone's shadow and a resting rim (`border` for the large neutral tones), so a veiled card is as defined as its solid twin. On glass, the rim is the tone's light edge and glass casts its own shadow. An inner view that clips to a surface's corners uses `cornerRadius - useRimWidth()`.
+- **One component.** Every surface is a `MaterialSurface` (`components/ui/chrome-material.tsx`) with a **tone** from `color.material`. **Plain tones** (content, opaque everywhere): `card`, `control`, `chip`, `chipAccent`, `chipSuccess`, `button`. **Glass tones** (chrome): `roundButton` (round buttons and the dock's round secondaries; icons only), `bar` (the tab bar and the dock), `sheet`, `overlay` (a label or labelled button over a photo: `OverlayChip`, `OverlayPill`), and the **media tones** for Welcome's photo — `mediaPanel` (`MediaPanel`), `mediaButton` (Button `media`) and `mediaPill` (Button `mediaPill`) — which are the same in light and dark, carry the white `onMedia` inks, draw their glass dark and press to their own solid twin. The gold primary is an `AccentSurface`. Screens use the shared parts, never the material directly.
+- **The decision** (`materialKind` in `src/lib/material.ts`, tested): a plain tone is **Solid**, always. A glass tone is **Glass** on iOS 26+ with transparency allowed; **Veil** (its veil alone) inside another glass surface, because glass never sits on glass (the dock's round secondaries, a media button on the media panel); **Solid** everywhere else.
+- **The regular variant, never clear.** Glass is `expo-glass-effect`'s regular style, which keeps text legible over changing content; the clear style is for media-rich backgrounds and is not used. It follows the app's theme (dark for the media tones), not only the system's.
+- **Touch response.** A touch target on its own glass (`RoundButton`, the tab bar, `OverlayPill`, Button `mediaPill`) is `interactive`: the system's glass answers the finger, and there is no pressed fill, ripple or press scale on top. A surface that only holds controls (the dock, a sheet) is not interactive. Round buttons set side by side (a header's actions, the detail top bar's trailing buttons) sit in a `GlassGroup`, the system's glass container on iOS.
+- **A thin veil, as a contrast floor.** Over the glass each glass tone draws a veil only as opaque as its inks need. Our text is a fixed colour, not the system's adaptive label colour, so the veil guarantees a minimum: over the veil **alone**, composited on a pure black and a pure white backdrop as if the glass were fully clear (iOS 26/27's Clear setting), text keeps AA (4.5:1) and the icon-only round buttons keep 3:1. The real glass only adds to that, and the Tinted setting adds more. This is why the round buttons, the tab bar and the dock show real glass, while sheets (forms, secondary text, amber links) and labels over photos keep a near-opaque veil and show the glass mostly at their rim and edges. On glass, the tab labels are `text.primary`; on the solid fallback they keep the muted `text.secondary`.
+- **Content runs beneath the chrome.** The tab bar floats over the tab screens and over the screens one step in that keep it (Saved roles, My applications, Notifications): their lists pad their end for it (`useTabBarInset`, ScreenShell `underTabBar`) and scroll beneath the glass. Round buttons and the dock float over the scrolling page. Headers are drawn in the page and scroll with it, so they need no glass bar; a detail screen's status bar keeps its solid strip (`StatusBarBackdrop`).
+- **Lifted off the canvas.** An opaque surface (a plain tone, or a glass tone's solid fallback) carries its tone's shadow and a resting rim (a card keeps its own white edge, as the design draws it; `border` for the control, bar and sheet tones). A card with a radius of its own takes it as `Surface`'s `cornerRadius`, never as `borderRadius` in its style. On glass, the rim is the tone's light edge and glass casts its own shadow. An inner view that clips to a surface's corners uses `cornerRadius - useRimWidth()`.
 - **Settings are read once.** Reduce Motion, Reduce Transparency and Increase Contrast are read at the root (`AccessibilitySettingsProvider`) and passed down by context, never subscribed per surface.
-- **One tree.** A surface keeps the same view structure in every material (layers it does not draw are nulls), so turning a setting on never remounts what it holds; `EnterView` likewise is always the same animated view.
-- **Every glass surface has a solid twin:** the tone's opaque `solid` fill, its rim and its shadow (`shadows`). It is used under **Reduce Transparency**, under **Increase Contrast** (every rim becomes the full-point `borderControl` outline and the gold gradient goes flat), on **iOS before 26** and on **Android** and web. Layout, colour and type are the same in both materials.
-- **Readable with glass clear, tinted or off (iOS 27).** Text never leans on the glass: each tone's veil is opaque enough that its inks keep AA over a pure black and a pure white backdrop with the glass fully clear. `scripts/check-contrast.ts` checks every stop of every veil that way, the solid twins, the lens ink and the gold gradient.
-- **Pressed without motion.** A pressed surface swaps to `pressedFill` (`accentPressed` for the primary). The ripple and the press scale are extra.
-- **Guard:** `src/design/glass-usage.test.ts` fails when a glass or blur view is used outside the material file, when anything but the shared design components imports the material, when the material stops reading the settings provider or drawing its solid twin and veil in one tree, when a per-row part may own glass, or when another file names the Glass kind.
+- **One tree.** A surface keeps the same view structure in every material (layers it does not draw are nulls; a glass-tone surface is a glass view on iOS whose effect is set to none while it is solid), so turning a setting on never remounts what it holds; `EnterView` likewise is always the same animated view.
+- **Every glass surface has a solid fallback:** the tone's opaque `solid` fill, its rim and its shadow (`shadows`), the look the app had before real glass. It is used under **Reduce Transparency**, under **Increase Contrast** (every rim becomes the full-point `borderControl` outline and the gold gradient goes flat), on **iOS before 26**, on **Android** and on **web**. Layout, colour and type are the same in both materials.
+- **Checked:** `scripts/check-contrast.ts` holds every plain tone and every solid fallback to AA with the inks it carries, every glass tone's veil stops (alone, over black and white) to the floor above, the lens ink over the lens on each bar fill, and the gold gradient.
+- **Pressed without motion.** Where the glass does not answer the touch, a pressed surface swaps to `pressedFill` (`accentPressed` for the primary). The ripple and the press scale are extra.
+- **Guard:** `src/design/glass-usage.test.ts` fails when a glass or blur view is used outside the material file, when anything but the shared design components imports the material, when the material stops reading the settings provider, drawing the regular variant, the touch response, the veil and the solid fallback in one tree, when a content part draws a glass tone, when a chrome part loses its glass tone, or when another file names the Glass kind.
 
 ### Why the tab bar is not `NativeTabs`
 
@@ -95,10 +129,9 @@ The system tab bar has no lens, makes hidden tabs unreachable (`NativeTabs.Trigg
 
 ## Motion
 
-Decorative motion is the **press ripple** (glass controls and the gold primary), the **screen enter** (`EnterView`, inside every `ScreenShell`: a short rise and a hair of scale), the **moving background** (`MotionBackdrop`: a slow drift on a photo) and the **lens** gliding between tabs with the glass spring. Durations and curves are `motion` tokens.
+Decorative motion is the **press ripple** (controls the glass does not answer itself, and the gold primary), the **screen enter** (`EnterView`, inside every `ScreenShell`: a short rise and a hair of scale), the **moving background** (`MotionBackdrop`: a slow drift on the Welcome photos; Sign out and every success screen stand on the still canvas), the **success fade** (`QuietFadeIn`: a success screen's mark and title, and every other success moment, fade in once, opacity only, over `motion.duration.base`; no scale, no spring, no drawing, and the plain canvas behind) and the **lens** gliding between tabs with the glass spring. Durations and curves are `motion` tokens.
 
-- It runs only when the system **Reduce Motion** setting is off **and** the in-app **Motion effects** switch (Settings) is on (`motionAllowed`, `src/lib/motion.ts`; the switch is `src/store/motion-effects.ts`, persisted, on by default). Otherwise backgrounds stand still (a still frame when one is given), there is no ripple and no enter animation, and the lens jumps.
-- The Settings subtitle says which applies: on (naming Liquid Glass only where glass is really drawn), reduced by the switch, or reduced by the device.
+- It runs only when the system **Reduce Motion** setting is off (`motionAllowed`, `src/lib/motion.ts`; `useMotionAllowed`, `hooks/use-motion-allowed.ts`). There is no in-app switch. Otherwise backgrounds stand still (a still frame when one is given), there is no ripple and no enter animation, and the lens jumps.
 - Feedback that does not move (the pressed fill, haptics) stays either way.
 
 ## House rules
@@ -109,8 +142,8 @@ Decorative motion is the **press ripple** (glass controls and the gold primary),
 
 ## Banned
 
-Hand-drawn glass outside the material component, glass on glass, decorative gradients other than the gold primary, the lens and the media scrim, motion that ignores Reduce Motion or the Motion effects switch, `TouchableOpacity`, emoji icons, small labels above headings, web-style centred modals for picking.
+Hand-drawn glass outside the material component, glass on the content layer (cards, tiles, chips, fields), glass on glass, the clear glass variant, decorative gradients other than the gold primary, the lens and the media scrim, motion that ignores Reduce Motion, `TouchableOpacity`, emoji icons, small labels above headings, web-style centred modals for picking.
 
 ## Verification
 
-Screens are judged on a 393×852 frame in both languages and both themes, then on devices with Dark Mode, a large Dynamic Type size, Reduce Transparency, Increase Contrast and Reduce Motion before any release: an iPhone on iOS 26+, an iPhone on an older iOS, and an Android phone.
+Screens are judged on a 393×852 frame in both languages and both themes, then on devices with Dark Mode, a large Dynamic Type size, Reduce Transparency, Increase Contrast, Reduce Motion and Liquid Glass set to Clear and to Tinted before any release: an iPhone on iOS 26+, an iPhone on an older iOS, and an Android phone.

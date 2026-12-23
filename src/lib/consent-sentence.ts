@@ -1,35 +1,36 @@
 // =============================================================================
-// The Terms tick's sentence on Create account, built from its copy pieces:
-// "I agree to the" + Terms + "and" + Privacy Policy + ".". The pieces are
-// stored without edge spaces (translators drop them), so the spaces are put
-// back here, for the visible text and for the box's accessibility label
-// alike. The Arabic "و" ("and") is written joined to the next word, as Arabic
-// spells it: "الشروط وسياسة الخصوصية".
+// The consent tick's sentence on Create account: "I'm 18 or older and I agree
+// to the Terms and the Privacy Policy." It is ONE copy key, so the wording can
+// change in one place; the two documents are marked in it as
+// `<terms>…</terms>` and `<privacy>…</privacy>`, and become links. This splits
+// the sentence into runs for the screen and gives the plain sentence for the
+// box's accessibility label. An unmatched or unknown tag is kept as text, so a
+// translation slip shows up as text rather than a lost sentence.
 // =============================================================================
 
-export interface ConsentCopy {
-  lead: string;
-  terms: string;
-  joiner: string;
-  privacy: string;
-  tail: string;
+export type ConsentLink = 'terms' | 'privacy';
+
+export type ConsentRun = { kind: 'text'; text: string } | { kind: ConsentLink; text: string };
+
+const LINK_TAG = /<(terms|privacy)>(.*?)<\/\1>/g;
+
+/** The sentence as runs of plain text and the two links, in reading order. */
+export function consentSentenceRuns(sentence: string): ConsentRun[] {
+  const runs: ConsentRun[] = [];
+  let last = 0;
+  for (const match of sentence.matchAll(LINK_TAG)) {
+    const start = match.index ?? 0;
+    if (start > last) runs.push({ kind: 'text', text: sentence.slice(last, start) });
+    runs.push({ kind: match[1] as ConsentLink, text: match[2] });
+    last = start + match[0].length;
+  }
+  if (last < sentence.length) runs.push({ kind: 'text', text: sentence.slice(last) });
+  return runs;
 }
 
-/** Conjunctions written attached to the word after them. */
-const ATTACHED_JOINERS = new Set(['و']);
-
-/** The text between the pieces: what goes before Terms, between the links, after Privacy. */
-export function consentSentenceParts(copy: ConsentCopy): { lead: string; joiner: string; tail: string } {
-  const joiner = copy.joiner.trim();
-  return {
-    lead: `${copy.lead.trim()} `,
-    joiner: ATTACHED_JOINERS.has(joiner) ? ` ${joiner}` : ` ${joiner} `,
-    tail: copy.tail.trim(),
-  };
-}
-
-/** The whole sentence, as the box's accessibility label reads it. */
-export function consentSentence(copy: ConsentCopy): string {
-  const parts = consentSentenceParts(copy);
-  return `${parts.lead}${copy.terms.trim()}${parts.joiner}${copy.privacy.trim()}${parts.tail}`;
+/** The whole sentence with the link marks taken out, as the box's label reads it. */
+export function consentPlainSentence(sentence: string): string {
+  return consentSentenceRuns(sentence)
+    .map((run) => run.text)
+    .join('');
 }

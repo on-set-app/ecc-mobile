@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# Run Maestro flows on the booted simulator ($UDID) with the app ($APP), once per language in
+# $E2E_LANGUAGES. $E2E_FLOWS names the flows (when unset: all of flows/config.yaml, in its order).
+#
+# Each flow starts by itself: scripts/setup.mjs first prepares what it needs on the local backend
+# (accounts, an offer, a booking, a message) and names them for the flow. Each flow is its own
+# Maestro run, so a failed flow prints the screen it stopped on and the next one still runs.
+# A failed flow gets one clean second try: a fresh set-up (a new talent, nothing reused) and a
+# fresh launch. A flow that passes only on its second try passes, and the summary names it.
+#
+# Each language gets its own folder in $OUT: screenshots, a video, JUnit reports and Maestro's
+# debug output (the workflow keeps them only when something failed).
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+flows="$here/../flows"
+status=0
+summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
+shard="${E2E_SHARD:-$E2E_LANGUAGES}"
+
+all_flows=$(sed -n '/flowsOrder:/,$p' "$flows/config.yaml" | sed -n 's/^ *- *//p' | tr '\n' ' ')
+# Unset: every flow. Set but empty: none.
+wanted="${E2E_FLOWS-$all_flows}"
+
+# Start Maestro's XCTest driver once before the flows: the first start after a boot is the slow
+# one (dyld caches, the runner's first launch). A few tries, each with the long startup timeout.
+warm_driver() {
+  for attempt in 1 2 3; do
+    if maestro --device "$UDID" hierarchy >/dev/null 2>&1; then
+      echo "Maestro driver ready (try $attempt)"
+      return 0
+    fi
+    echo "Maestro driver not ready (try $attempt)"
+    sleep 10
+  done
+  return 1
+}
+
+# One try of one flow: set-up, then Maestro. $1 flow, $2 language, $3 try number.
+run_flow() {
+  local flow="$1" lang="$2" try="$3" dir="$OUT/$2" tag="$1"
+  # RUN names what a flow creates (02's sign-up email). A second try gets its own, or it
+  # would meet the account its first try already made ("already exists").
+  local run_id="${GITHUB_RUN_ID:-local}${lang}"
+  [ "$try" -gt 1 ] && tag="$flow-try$try" && run_id="${run_id}t$try"
+  # The set-up names its accounts and titles as NUL-separated `-e NAME=value` arguments.
+  local prepared="$dir/setup-$tag.args" arg
+  local prep=()
+  if ! node "$here/setup.mjs" "$flow" "$lang" > "$prepared"; then
+    echo "::warning::The set-up for $flow ($lang) failed"
+    return 1
+  fi
+  while IFS= read -r -d '' arg; do [ -n "$arg" ] && prep+=("$arg"); done < <(cat "$prepared"; printf '\0')
+  (cd "$dir/screens" && maestro --device "$UDID" test "$flows/$flow.yaml" \
+    -e APP_ID="$APP_ID" -e LANG="$lang" -e CODE="$E2E_CODE" -e RUN="$run_id" \
+    -e PRODUCER_EMAIL=studio@demo.on-set.app -e PASSWORD_VALUE="$E2E_PASSWORD" \
+    ${prep[@]+"${prep[@]}"} "${strings[@]}" \
+    --format junit --output "$dir/report-$tag.xml" \
+    --test-output-dir "$dir/maestro/$tag" --debug-output "$dir/debug/$tag") </dev/null
+  local result=$?
+  if [ $result -ne 0 ]; then
+    echo "The screen $flow stopped on (try $try):"
+    maestro --device "$UDID" hierarchy 2>/dev/null </dev/null | python3 "$here/visible-text.py" || true
+    python3 "$here/failed-steps.py" "$dir/maestro/$tag" "$dir/debug/$tag" || true
+  fi
+  return $result
+}
+
+{
+  echo "### E2E flows: $shard"
+  echo
+  echo "| Flow | Language | Result | Time |"
+  echo "|---|---|---|---|"
+} >> "$summary"
+
+for lang in $E2E_LANGUAGES; do
+  dir="$OUT/$lang"
+  mkdir -p "$dir/screens"
+  echo "::group::Prepare the simulator in $lang"
+
+  # Device language: the app follows it on a fresh install.
+  locale=$([ "$lang" = ar ] && echo ar_EG || echo en_US)
+  # The keyboard stays English in both languages: Maestro types through it, and an Arabic
+  # keyboard drops Latin letters (a password came out as "2---1"). Written to the shut-down
+  # device's preferences so the keyboard comes up with them, then again once it runs.
+  keyboards='["en_US@sw=QWERTY;hw=Automatic"]'
+  xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true
+  prefs="$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Library/Preferences/.GlobalPreferences.plist"
+  if [ -f "$prefs" ]; then
+    plutil -replace AppleLanguages -json "[\"$lang\"]" "$prefs" || true
+    plutil -replace AppleLocale -string "$locale" "$prefs" || true
+    plutil -replace AppleKeyboards -json "$keyboards" "$prefs" || true
+    plutil -replace AppleKeyboardsExpanded -integer 1 "$prefs" || true
+  fi
+  xcrun simctl boot "$UDID" >/dev/null 2>&1 || true
+  xcrun simctl bootstatus "$UDID" -b >/dev/null
+  xcrun simctl spawn "$UDID" defaults write -g AppleLanguages -array "$lang"
+  xcrun simctl spawn "$UDID" defaults write -g AppleLocale "$locale"
+  xcrun simctl spawn "$UDID" defaults write -g AppleKeyboards -array "en_US@sw=QWERTY;hw=Automatic"
+  xcrun simctl spawn "$UDID" defaults write -g AppleKeyboardsExpanded -int 1
+  xcrun simctl uninstall "$UDID" "$APP_ID" >/dev/null 2>&1 || true
+  xcrun simctl install "$UDID" "$APP"
+  # Calmer screens for Maestro's settle checks (the welcome photos drift on a loop).
+  xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true || true
+  if ! warm_driver; then
+    echo "::error::Maestro's iOS driver did not start in $lang"
+    echo "| (driver) | $lang | did not start | |" >> "$summary"
+    status=1
+    echo "::endgroup::"
+    continue
+  fi
+
+  strings=()
+  while IFS= read -r -d '' arg; do strings+=("$arg"); done < <(node "$here/strings-env.mjs" "$lang"; printf '\0')
+  [ "${#strings[@]}" -gt 0 ] || { echo "::error::no $lang strings"; status=1; echo "::endgroup::"; continue; }
+  echo "::endgroup::"
+
+  xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$dir/video-$lang.mp4" >/dev/null 2>&1 &
+  video=$!
+  sleep 2
+
+  failed=(); retried=()
+  for flow in $wanted; do
+    [ -f "$flows/$flow.yaml" ] || { echo "::error::No flow named $flow"; failed+=("$flow"); continue; }
+    echo "::group::$flow ($lang)"
+    started=$SECONDS
+    if run_flow "$flow" "$lang" 1; then
+      result=passed
+    else
+      echo "::warning::$flow failed in $lang on its first try; trying once more from a clean start"
+      if run_flow "$flow" "$lang" 2; then
+        result="passed on the second try"
+        retried+=("$flow")
+      else
+        result=failed
+        failed+=("$flow")
+      fi
+    fi
+    took=$((SECONDS - started))
+    echo "::endgroup::"
+    echo "$flow ($lang): $result in ${took}s"
+    [ "$result" = failed ] && echo "::error::$flow failed in $lang (both tries)"
+    [ "$result" != passed ] && [ "$result" != failed ] && echo "::warning::$flow passed in $lang only on its second try"
+    echo "| $flow | $lang | $result | $((took / 60))m $((took % 60))s |" >> "$summary"
+  done
+
+  kill -INT "$video" 2>/dev/null; wait "$video" 2>/dev/null
+  if [ "${#retried[@]}" -gt 0 ]; then
+    echo "Passed only on the second try in $lang: ${retried[*]}"
+  fi
+  if [ "${#failed[@]}" -gt 0 ]; then
+    status=1
+    echo "::error::Failed in $lang: ${failed[*]}"
+  else
+    echo "All flows passed in $lang."
+  fi
+done
+
+exit "$status"

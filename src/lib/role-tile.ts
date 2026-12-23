@@ -6,6 +6,7 @@ import { isolate } from './bidi';
 import type { DateLang } from './date-format';
 import { deadlineStateOf, deadlineWordingOf, hasShootEnded, matchTierOf } from './discover-chips';
 import { cityLabel } from './location-labels';
+import { talentCategoryLabel } from './talent-types';
 
 // =============================================================================
 // The three lines of a role tile (Today's "Roles for you", the Roles grid,
@@ -45,14 +46,14 @@ export function roleTileText(
   const city = role.project.city?.trim();
   const title = dotted([isolate(role.title), isolate(role.project.title)]);
   const subtitle = dotted([
-    t(`projects.role.categoryOptions.${role.category}`, {
-      defaultValue: role.category,
-    }),
+    talentCategoryLabel(t, role.category),
     city ? cityLabel(city, lang) : null,
   ]);
 
   let meta: string;
-  if (role.closedAt !== null) {
+  if (role.closedAt !== null || deadlineStateOf(role.project.applyDeadline, now)?.expired) {
+    // Closed by the producer, or its apply-by date has passed: a saved role
+    // keeps its card in the Closed group, labelled the same either way.
     meta = t('search.closed');
   } else if (hasShootEnded(role.project.shootEnd, now)) {
     meta = t('search.ended');

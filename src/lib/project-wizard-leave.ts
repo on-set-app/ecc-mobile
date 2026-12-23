@@ -3,19 +3,17 @@ import { PROJECT_WIZARD_STEPS, type ProjectWizardStep } from '../shared/constant
 // =============================================================================
 // Leaving the project wizard (production round 2, decision 9).
 // -----------------------------------------------------------------------------
-// Creation wizard only — never the edit modes (`/projects/new?id=`,
-// `logistics?mode=edit`):
+// Creating a project only — never Edit project (`/projects/[id]/edit`):
 //
-//   Step 1, anything typed, nothing saved yet → "Discard this project?"
+//   New project, anything typed, nothing saved yet → "Discard this project?"
 //     Nothing exists on the server until Save, so leaving loses the input.
-//   Step 2 onward, leaving the wizard → "Leave project setup?"
-//     Step 1 saved a DRAFT and `replace`d itself with step 2, so Back from
-//     step 2 exits the wizard; the producer is told the draft is waiting in
-//     Projects (and may delete it there and then).
+//   Review, leaving the setup → "Leave project setup?" The producer is told
+//     the draft is waiting in Projects (and may delete it there and then).
 //
-// Moving inside the wizard stays silent: review → roles, roles → logistics,
-// and back to the draft's own page, which is where the hub's "Continue"
-// opened the step from — the producer is already looking at the draft.
+// New project is one form now (details, dates and location); saved, it
+// opens the draft's page, and the role form over it. Moving among the
+// draft's screens stays silent: back to the draft's own page, which is where
+// its "Continue" opened the step from, or to Edit project or the role form.
 // What Back lands on is the route below the step in the stack.
 //
 // A successful save or submit navigates away on purpose; the screen lifts
@@ -33,8 +31,7 @@ export type WizardLeavePrompt = (typeof WIZARD_LEAVE_PROMPTS)[keyof typeof WIZAR
 /** Root-stack route names of the wizard's screens (app/_layout.tsx). */
 export const PROJECT_WIZARD_ROUTES = [
   'projects/new',
-  'projects/[id]/logistics',
-  'projects/[id]/roles',
+  'projects/[id]/edit',
   'projects/[id]/role-builder',
   'projects/[id]/review',
 ] as const;

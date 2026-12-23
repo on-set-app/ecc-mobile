@@ -2,16 +2,16 @@
 
 **Who sees them:** Signed-in TALENT users. **Shell:** `src/screens/profile-edit/ProfileFieldEditor.tsx` (`useProfileFieldEditor` + `ProfileFieldEditorFrame`). **Form logic:** `src/lib/profile-field-forms.ts` and `src/lib/intro-video-pick.ts` (pure, tested).
 
-Six small modal sheets (slide-from-bottom, registered in `app/_layout.tsx`, each wrapped in `withTalentRoute(withScreenConfirmSheet(...))`), opened from the profile's "Edit" / "Add" buttons, empty states and readiness hints through `PROFILE_EDIT_TARGET_ROUTES` (`src/lib/profile-edit-routes.ts`).
+Small pushed pages (forward animation, registered in `app/_layout.tsx`, each wrapped in `withTalentRoute(withScreenConfirmSheet(...))`), opened from the profile's "Edit" / "Add" buttons, empty states and readiness hints through `PROFILE_EDIT_TARGET_ROUTES` (`src/lib/profile-edit-routes.ts`).
 
 ## Shared behaviour
-- `SheetHeader`: Cancel at the start, the section title, Save at the end (the screen's one amber fill). An intro line under the header.
+- `SettingsPage`: round Back and the section title, an intro line, the fields, then Save at the end of the page (the screen's one amber fill).
 - Mount → `GET /talents/me`; spinner while loading; load error with Back; 401 → sign out.
 - Save is never disabled for an untouched form: the server stamps the section as answered even when nothing changed (`sectionsSavedAt`).
 - Save → the shared update schema → `PATCH /talents/me` with that section only → "Profile saved." (or the redaction notice) → back. Errors show under their field and the first one is announced.
 - Lists are always sent as arrays; `[]` means "none" and clears the list (never `null`).
-- Cancel and the swipe-down (`usePreventRemove`) → discard confirm when edited; an open entry form with input counts as an edit.
-- One Save at a time (an in-flight ref): a double tap sends once and pops once. The swipe-down stays blocked while a save runs (it does nothing then), and a successful save leaves with Save still busy, so the sheet pops exactly once.
+- Back and the edge swipe (`usePreventRemove`) → discard confirm when edited; an open entry form with input counts as an edit.
+- One Save at a time (an in-flight ref): a double tap sends once and pops once. The edge swipe stays blocked while a save runs (it does nothing then), and a successful save leaves with Save still busy, so the page pops exactly once.
 - A body the shared schema refuses (it should not happen past the form's own checks) says "Couldn't save your changes." and announces it.
 
 ## Playing age — `/profile-playing-age` (`PlayingAgeEditor.tsx`)
@@ -43,5 +43,5 @@ Six small modal sheets (slide-from-bottom, registered in `app/_layout.tsx`, each
 
 ## Intro video — `/profile-intro-video` (`IntroVideoEditor.tsx`)
 - The talent's own library videos (`listMedia`) as rows with a poster, duration, the month added and, for the showreel, "Your showreel now. Picking it makes it your intro instead." (the server stops using an intro video as the showreel); "No introduction video" first. The chosen one is ticked.
-- Runs on the same shell (loaded from `GET /media`), so Cancel and the swipe-down ask before dropping a change.
-- Save sets (`POST /media/:id/intro`) or clears (`DELETE /media/:id/intro`) the intro, or just goes back when nothing changed. Choosing the showreel asks first: "Use your showreel as the intro?" — it stops being the showreel (the server promotes no other video), so the Acting checklist asks for one again. No videos → "Open gallery" replaces the sheet with the gallery editor.
+- Runs on the same shell (loaded from `GET /media`), so Back and the edge swipe ask before dropping a change.
+- Save sets (`POST /media/:id/intro`) or clears (`DELETE /media/:id/intro`) the intro, or just goes back when nothing changed. Choosing the showreel asks first: "Use your showreel as the intro?" — it stops being the showreel (the server promotes no other video), so the Acting checklist asks for one again. No videos → "Open gallery" replaces the page with the gallery editor.

@@ -72,3 +72,16 @@ export function nextIntroSlideIndex(index: number, count: number): number {
 export function isLastIntroSlide(index: number, count: number): boolean {
   return index >= count - 1;
 }
+
+/**
+ * What the panel's primary button does on slide `index`: Continue pages on;
+ * on the last slide it is Get started, which opens Create account.
+ */
+export function welcomePrimaryAction(index: number, count: number): 'next' | 'getStarted' {
+  return isLastIntroSlide(index, count) ? 'getStarted' : 'next';
+}
+
+/** A short window (the design's 690 pt breakpoint): the smaller title and panel padding. */
+export function isCompactWelcome(windowHeight: number, compactHeight: number): boolean {
+  return windowHeight < compactHeight;
+}

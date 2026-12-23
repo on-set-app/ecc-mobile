@@ -10,6 +10,7 @@ import {
   View,
   type LayoutChangeEvent,
 } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -18,19 +19,18 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { MaterialSurface, useMaterialKind } from '@/components/ui/chrome-material';
-import { useMotionAllowed } from '@/hooks/use-motion-effects';
+import { useMotionAllowed } from '@/hooks/use-motion-allowed';
 import { useIsRtl } from '@/src/i18n/layout-direction-context';
 import { isTabSelected } from '@/src/lib/icon-motion';
 import { MaterialKinds } from '@/src/lib/material';
 import {
   FLOATING_TAB_BAR_HEIGHT,
   floatingTabBarFrame,
-  lensIndex,
   lensOffset,
   TAB_BAR_PADDING,
   tabBarFloats,
 } from '@/src/lib/tab-bar-layout';
-import { tabIconName, type TabIconRoute } from '@/src/lib/tab-icons';
+import { TAB_ICONS, tabIconStroke, type TabIconRoute } from '@/src/lib/tab-icons';
 
 import { useTheme } from '../theme';
 import { motion, space } from '../tokens';
@@ -40,14 +40,21 @@ import { Text } from './Text';
 // =============================================================================
 // TabBar — the floating glass capsule with the sliding lens (DESIGN.md,
 // Navigation). The app's own `tabBar` for the tab navigator, so the lens can
-// move between items.
+// move between items. TabBarCapsule is the bar alone, which the pushed
+// screens that keep the bar draw too (NavScreenTabBar).
 // -----------------------------------------------------------------------------
-// The capsule is a MaterialSurface (`bar` tone: glass on iOS 26+, its solid
-// twin elsewhere). The selected tab sits on the lens, a warm highlight one
+// The capsule is a MaterialSurface (`bar` tone): the system's regular Liquid
+// Glass on iOS 26+, interactive, so the glass answers the finger, and its
+// solid twin elsewhere. Rows scroll beneath it (ScreenShell `underTabBar`
+// and the tab screens' own scroll views pad for it), so the glass has the
+// content to show. On glass the labels are `text.primary`, which the bar's
+// thin veil keeps legible over any content; on the solid twin they keep
+// the design's muted `text.secondary`. The selected tab sits on the lens, a warm highlight one
 // item wide that glides from tab to tab with the glass spring; with motion
-// not allowed (Reduce Motion, or Motion effects off) it jumps. Ink selects
-// too: the selected item's symbol fills and its label and symbol take the
-// lens ink, so the selection never rests on the lens colour alone.
+// not allowed (Reduce Motion on) it jumps. Ink selects
+// too: the selected item's outline glyph draws a heavier stroke and its label
+// and glyph take the lens ink, so the selection never rests on the lens
+// colour alone.
 //
 // Geometry is src/lib/tab-bar-layout.ts (tested). On iOS and Android the bar
 // floats over the screens; on web it docks in the layout flow. The measured
@@ -76,27 +83,88 @@ export function TabBar({
   insets,
   items,
 }: BottomTabBarProps & { items: readonly TabBarItem[] }) {
+  const onHeightChange = use(BottomTabBarHeightCallbackContext);
+  const focusedKey = state.routes[state.index]?.key;
+
+  const entries: TabBarEntry[] = [];
+  for (const item of items) {
+    const route = state.routes.find((r) => r.name === item.route);
+    if (!route) continue;
+    // The tab navigator's own state, not screen focus: a screen pushed
+    // over the tabs must not read as a fresh selection.
+    const focused = isTabSelected({ focusedRouteKey: focusedKey, routeKey: route.key });
+    entries.push({
+      ...item,
+      key: route.key,
+      selected: focused,
+      onPress: () => {
+        const event = emitter.emit({
+          type: 'tabPress',
+          target: route.key,
+          canPreventDefault: true,
+        });
+        if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+      },
+      onLongPress: () => {
+        emitter.emit({ type: 'tabLongPress', target: route.key });
+      },
+    });
+  }
+
+  return (
+    <TabBarCapsule
+      entries={entries}
+      safeAreaBottom={insets.bottom}
+      safeAreaLeft={insets.left}
+      safeAreaRight={insets.right}
+      onHeightChange={onHeightChange ?? undefined}
+    />
+  );
+}
+
+/** One tab of the capsule, with what a press does. */
+export interface TabBarEntry extends TabBarItem {
+  readonly key: string;
+  readonly selected: boolean;
+  readonly onPress: () => void;
+  readonly onLongPress?: () => void;
+}
+
+/**
+ * The capsule itself, for the tab navigator (TabBar) and for the pushed
+ * screens that keep the bar (NavScreenTabBar). The lens sits under the one
+ * selected entry, or hides when none is.
+ */
+export function TabBarCapsule({
+  entries,
+  safeAreaBottom,
+  safeAreaLeft,
+  safeAreaRight,
+  onHeightChange,
+}: {
+  entries: readonly TabBarEntry[];
+  safeAreaBottom: number;
+  safeAreaLeft: number;
+  safeAreaRight: number;
+  onHeightChange?: (height: number) => void;
+}) {
   const theme = useTheme();
   const rtl = useIsRtl();
   const motionAllowed = useMotionAllowed();
-  const onHeightChange = use(BottomTabBarHeightCallbackContext);
   const [contentWidth, setContentWidth] = useState(0);
   const floats = tabBarFloats(Platform.OS);
+  // Unselected labels: full ink on glass, the muted ink on the solid twin.
+  const restingInk = useMaterialKind('bar') === MaterialKinds.Solid ? theme.text.secondary : theme.text.primary;
   const { width: windowWidth } = useWindowDimensions();
 
   const frame = floatingTabBarFrame({
     windowWidth,
-    safeAreaBottom: insets.bottom,
-    safeAreaLeft: insets.left,
-    safeAreaRight: insets.right,
+    safeAreaBottom,
+    safeAreaLeft,
+    safeAreaRight,
   });
-  const focusedRoute = state.routes[state.index]?.name;
-  const focusedKey = state.routes[state.index]?.key;
-  const selected = lensIndex(
-    items.map((item) => item.route),
-    focusedRoute,
-  );
-  const itemWidth = items.length > 0 ? contentWidth / items.length : 0;
+  const selected = entries.findIndex((entry) => entry.selected);
+  const itemWidth = entries.length > 0 ? contentWidth / entries.length : 0;
   const target = lensOffset({ index: selected, itemWidth, rtl });
 
   const offset = useSharedValue(target);
@@ -134,7 +202,7 @@ export function TabBar({
           : {
               backgroundColor: theme.bg,
               paddingTop: space[2],
-              paddingBottom: Math.max(insets.bottom, space[3]),
+              paddingBottom: Math.max(safeAreaBottom, space[3]),
               paddingHorizontal: frame.sideInset,
             }
       }
@@ -144,50 +212,35 @@ export function TabBar({
         shadow="bar"
         cornerRadius={frame.cornerRadius}
         role="tablist"
+        interactive
         style={styles.capsule}
       >
         <View onLayout={onRowLayout} style={styles.row}>
           {selected >= 0 && itemWidth > 0 ? (
             <Lens width={itemWidth} style={lensStyle} />
           ) : null}
-          {items.map((item) => {
-            const route = state.routes.find((r) => r.name === item.route);
-            if (!route) return null;
-            // The tab navigator's own state, not screen focus: a screen pushed
-            // over the tabs must not read as a fresh selection.
-            const focused = isTabSelected({ focusedRouteKey: focusedKey, routeKey: route.key });
-            const onPress = () => {
-              const event = emitter.emit({
-                type: 'tabPress',
-                target: route.key,
-                canPreventDefault: true,
-              });
-              if (!focused && !event.defaultPrevented) navigateToTab(route.key);
-            };
-            const onLongPress = () => {
-              emitter.emit({ type: 'tabLongPress', target: route.key });
-            };
-            const ink = focused ? theme.lens.ink : theme.text.secondary;
+          {entries.map((entry) => {
+            const focused = entry.selected;
+            const ink = focused ? theme.lens.ink : restingInk;
             return (
               <Pressable
-                key={route.key}
+                key={entry.key}
                 role="tab"
                 accessibilityRole="tab"
                 accessibilityState={{ selected: focused }}
-                accessibilityLabel={item.accessibilityLabel}
+                accessibilityLabel={entry.accessibilityLabel}
                 onPressIn={() => {
                   if (process.env.EXPO_OS === 'ios') {
                     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   }
                 }}
-                onPress={onPress}
-                onLongPress={onLongPress}
+                onPress={entry.onPress}
+                onLongPress={entry.onLongPress}
                 style={styles.item}
               >
-                <AnimatedIcon
-                  trigger={focused}
-                  symbol={{ name: tabIconName(item.route, focused), size: ICON_SIZE, color: ink }}
-                />
+                <AnimatedIcon trigger={focused}>
+                  <TabIcon route={entry.route} selected={focused} color={ink} />
+                </AnimatedIcon>
                 <Text
                   variant="tabLabel"
                   weight={focused ? '700' : '500'}
@@ -197,7 +250,7 @@ export function TabBar({
                   maxFontSizeMultiplier={1.3}
                   style={[styles.label, { color: ink }]}
                 >
-                  {item.label}
+                  {entry.label}
                 </Text>
               </Pressable>
             );
@@ -208,11 +261,26 @@ export function TabBar({
   );
 }
 
+/** The design's line glyph for a tab: the same outline, heavier when selected. */
+function TabIcon({ route, selected, color }: { route: TabIconRoute; selected: boolean; color: string }) {
+  return (
+    <Svg width={ICON_SIZE} height={ICON_SIZE} viewBox="0 0 24 24" fill="none">
+      <Path
+        d={TAB_ICONS[route]}
+        stroke={color}
+        strokeWidth={tabIconStroke(selected)}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 /** The selected tab's highlight. Gradient over glass, flat on the solid twin. */
 function Lens({ width, style }: { width: number; style: ReturnType<typeof useAnimatedStyle> }) {
   const theme = useTheme();
   const rtl = useIsRtl();
-  const solid = useMaterialKind() === MaterialKinds.Solid;
+  const solid = useMaterialKind('bar') === MaterialKinds.Solid;
   return (
     <Animated.View
       pointerEvents="none"

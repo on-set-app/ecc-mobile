@@ -11,8 +11,10 @@ import {
 import {
   APPLE_NONCE_BYTES,
   appleFullName,
+  appleNameParts,
   bytesToHex,
   googleSignInSetup,
+  type AppleNameParts,
   type GoogleSignInSetup,
   type NativePlatform,
 } from './social-auth';
@@ -32,6 +34,11 @@ import {
 export interface AppleCredential {
   identityToken: string;
   rawNonce: string;
+  /** Apple's one-time authorization code, when the sheet returns one. */
+  authorizationCode?: string;
+  /** Apple's name parts, as POST /auth/apple takes them (first sign-in only). */
+  nameParts?: AppleNameParts;
+  /** The same name joined, kept on this device for the name step. */
   fullName?: string;
 }
 
@@ -65,8 +72,15 @@ export async function signInWithAppleSheet(): Promise<AppleCredential | null> {
       nonce: hashedNonce,
     });
     if (!credential.identityToken) throw new Error('Apple sign-in returned no identity token');
+    const nameParts = appleNameParts(credential.fullName);
     const fullName = appleFullName(credential.fullName);
-    return { identityToken: credential.identityToken, rawNonce, ...(fullName ? { fullName } : {}) };
+    return {
+      identityToken: credential.identityToken,
+      rawNonce,
+      ...(credential.authorizationCode ? { authorizationCode: credential.authorizationCode } : {}),
+      ...(nameParts ? { nameParts } : {}),
+      ...(fullName ? { fullName } : {}),
+    };
   } catch (error) {
     if ((error as { code?: unknown } | null)?.code === APPLE_CANCELLED_CODE) return null;
     throw error;

@@ -1,0 +1,89 @@
+# The seeded verified producer sets a password by reset code, opens the "[E2E] Cairo 2040" film,
+# shortlists a new applicant (scripts/setup.mjs applies TALENT_NAME to its extras role; the page
+# moves on by itself), opens them again from the board's Shortlist and sends an offer.
+appId: ${APP_ID}
+name: 06-producer-reviews-and-offers
+---
+- runFlow: common/launch-fresh.yaml
+- runFlow:
+    file: common/reset-password.yaml
+    env:
+      EMAIL: ${PRODUCER_EMAIL}
+      SHOT: "06"
+- runFlow:
+    file: common/after-sign-in.yaml
+    env:
+      TAB: ${TAB_PROJECTS}
+      SHOT: "06"
+- extendedWaitUntil:
+    visible: ".*فيلم القاهرة ٢٠٤٠.*"
+    timeout: 20000
+- takeScreenshot: ${LANG}-06-projects
+- tapOn: ".*فيلم القاهرة ٢٠٤٠.*"
+# The film's name is on two rows: its project card, which opens the project page, and the
+# "Needs you" row about the new applicant, which opens the applicants board straight away.
+# Either is right; from the project page, the Applicants row (under Manage project, below
+# the fold) opens the board.
+- extendedWaitUntil:
+    visible: "(${PROJECT_MENU}|${BOARD_MENU})"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "${PROJECT_MENU}"
+    commands:
+      - scrollUntilVisible:
+          element: "${PROJECT_APPLICANTS}"
+          direction: DOWN
+          timeout: 20000
+      - takeScreenshot: ${LANG}-06-project
+      - tapOn: "${PROJECT_APPLICANTS}"
+- extendedWaitUntil:
+    visible: ".*${TALENT_NAME}.*"
+    timeout: 20000
+- takeScreenshot: ${LANG}-06-project-board
+- tapOn: ".*${TALENT_NAME}.*"
+- extendedWaitUntil:
+    visible: "${SHORTLIST}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-06-applicant
+- tapOn: "${SHORTLIST}"
+# After a decision the applicant page moves on by itself: to the next new applicant, or back to
+# the board after the last, with a "moved to Shortlist" toast. Make an offer is on the
+# shortlisted talent, so go to the board's Shortlist and open them again.
+- extendedWaitUntil:
+    visible: "${MOVED_TO_SHORTLIST}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-06-shortlisted
+- runFlow:
+    when:
+      notVisible: "${BOARD_MENU}"
+    commands:
+      - tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${BOARD_SHORTLIST}"
+    timeout: 20000
+- tapOn: "${BOARD_SHORTLIST}"
+# The toast names the talent too: let it go before tapping the row.
+- extendedWaitUntil:
+    notVisible: "${MOVED_TO_SHORTLIST}"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: ".*${TALENT_NAME}.*"
+    timeout: 20000
+- tapOn: ".*${TALENT_NAME}.*"
+- extendedWaitUntil:
+    visible: "${MAKE_OFFER}"
+    timeout: 20000
+- tapOn: "${MAKE_OFFER}"
+- scrollUntilVisible:
+    element: "${TICK_NO_PAYMENTS}"
+    direction: DOWN
+- tapOn: "${TICK_NO_PAYMENTS}"
+- takeScreenshot: ${LANG}-06-offer
+- tapOn:
+    text: "${SEND_OFFER}"
+    below: "${TICK_NO_PAYMENTS}"
+- extendedWaitUntil:
+    visible: "${BOOKING_TITLE}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-06-booking-offered

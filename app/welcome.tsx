@@ -1,24 +1,29 @@
-import { type ImageSource } from 'expo-image';
 import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  FlatList,
+  AccessibilityInfo,
+  Platform,
   Pressable,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
   View,
   useWindowDimensions,
+  type ImageSourcePropType,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useMotionAllowed } from '@/hooks/use-motion-effects';
-import { LanguageButton } from '@/src/components/FunnelHeader';
-import { Button, Stack, Text } from '@/src/design/components';
-import { INTRO_SCRIM } from '@/src/design/intro-scrim';
-import { MIN_TOUCH_TARGET, color, radius, size, space } from '@/src/design/tokens';
+import { useMotionAllowed } from '@/hooks/use-motion-allowed';
+import { Wordmark } from '@/src/components/Wordmark';
+import { Button, MediaPanel, Text } from '@/src/design/components';
+import { WELCOME_MEDIA } from '@/src/design/intro-scrim';
+import { MIN_TOUCH_TARGET, color, motion, space } from '@/src/design/tokens';
 import { LAYOUT_DIRECTIONS } from '@/src/i18n/direction';
 import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
 import { AUTH_ROUTES } from '@/src/lib/auth-routes';
@@ -27,50 +32,64 @@ import { welcomeOpeningSlide } from '@/src/lib/intro-gate';
 import {
   INTRO_SLIDES,
   introPageOffset,
-  introPagePosition,
   introSlideIndexAt,
   introVisualOrder,
-  isLastIntroSlide,
+  isCompactWelcome,
   nextIntroSlideIndex,
+  welcomePrimaryAction,
   type IntroSlideKey,
 } from '@/src/lib/intro-slides';
 import { useSignedOutScreenGuard } from '@/src/lib/route-guard';
-import { IntroSlide, ScrimFade } from '@/src/screens/intro/IntroSlide';
+import { WelcomeGlow, WelcomePhoto, WelcomeScrim } from '@/src/screens/intro/WelcomeBackdrop';
 
 // =============================================================================
-// Welcome (B1) — the signed-out entry, /welcome: three full-bleed photo
-// slides, each with its headline, Continue (Get started on the last) and
-// Sign in, and Skip in the top corner.
+// Welcome (B1) — the signed-out entry, /welcome: three photo slides under the
+// "ON-SET." wordmark and Skip, with one frosted panel at the foot holding the
+// page dots, the slide's title and line, Continue (Get started on the last
+// slide) and Sign in. Drawn the same in light and dark: it is a photo.
 // -----------------------------------------------------------------------------
 //   * Get started and Skip open Create account; Sign in opens Sign in. Each
 //     marks the slides seen, so later visits open on the last slide
 //     (src/lib/intro-gate.ts); the first signed-out launch opens on slide 1.
-//   * The photos are the app's own (assets/images/intro), drifting slowly
-//     behind the scrim (MotionBackdrop); still with Reduce Motion or Motion
-//     effects off. They are decorative: VoiceOver reads the headlines.
-//   * Paging: a plain paged list, no auto-advance. The list is always laid
-//     out left to right and the slides are handed to it in visual order
+//   * The photos drift slowly over the amber glow (WelcomeBackdrop); both are
+//     still under the system Reduce Motion setting. They are decorative:
+//     VoiceOver reads the panel.
+//   * Paging: a plain paged list of photos, no auto-advance; the panel stays
+//     put and shows the current slide's words. The list is always laid out
+//     left to right and the photos are handed to it in visual order
 //     (src/lib/intro-slides.ts): in Arabic slide 1 is the rightmost page and
 //     swiping right brings the next one. Switching language re-keys the list
 //     so it reopens on the same slide. Continue and the dots page for anyone
 //     who cannot swipe.
+//   * Large text: the panel scrolls once it no longer fits under the top row.
 // A signed-in user who lands here by deep link goes to the root gate.
 // =============================================================================
 
-// Text-free photos; originals in docs/round-4/assets.
-const PHOTOS: Record<IntroSlideKey, ImageSource> = {
-  slide1: require('@/assets/images/intro/intro-01-have-a-project.webp'),
-  slide2: require('@/assets/images/intro/intro-02-whats-missing.webp'),
-  slide3: require('@/assets/images/intro/intro-03-time-to-meet.webp'),
+const PHOTOS: Record<IntroSlideKey, ImageSourcePropType> = {
+  slide1: require('@/assets/images/welcome-portrait-1.webp'),
+  slide2: require('@/assets/images/welcome-portrait-2.webp'),
+  slide3: require('@/assets/images/welcome-portrait-3.webp'),
 };
 
 const COUNT = INTRO_SLIDES.length;
-const DOT = 6;
-const DOT_ACTIVE_WIDTH = 18;
+/** Dynamic Type cap for the 40 pt title; the line under it scales freely. */
+const TITLE_MAX_SCALE = 1.6;
+/** The panel's inset from the screen edges, and the top row's from the panel. */
+const PANEL_MARGIN = 18;
+const TOP_ROW_INSET = 6;
+/** The top row's height as drawn: the wordmark and Skip sit centred in it. */
+const TOP_ROW_HEIGHT = 60;
+const PANEL_MAX_WIDTH = 560;
+/** Inside the panel: its padding (compact: 16 all round) and the gaps between parts. */
+const PANEL_PADDING = { top: 22, side: 17, bottom: 24 };
+const DOTS_TO_TITLE = 13;
+const TITLE_TO_BODY = 11;
+const BODY_TO_BUTTONS = 21;
+const BUTTON_GAP = 10;
 
 export default function WelcomeRoute() {
   const access = useSignedOutScreenGuard();
-  if (access.kind === 'wait') return <View style={{ flex: 1, backgroundColor: color.slateInk }} />;
+  if (access.kind === 'wait') return <View style={{ flex: 1, backgroundColor: WELCOME_MEDIA.ground }} />;
   if (access.kind === 'redirect') return <Redirect href={access.href as never} />;
   return <WelcomeScreen />;
 }
@@ -87,11 +106,7 @@ function WelcomeScreen() {
   const [index, setIndex] = useState(() =>
     welcomeOpeningSlide({ introSeen: isIntroSeen(), signedOutSinceLaunch: isSignedOutSinceLaunch(), count: COUNT }),
   );
-  // Dots, the two buttons and the gaps, until the real height is measured.
-  const [chromeHeight, setChromeHeight] = useState(
-    MIN_TOUCH_TARGET + size.controlLg * 2 + space[3] * 2 + insets.bottom,
-  );
-  const listRef = useRef<FlatList<number>>(null);
+  const pagerRef = useRef<ScrollViewInstance>(null);
   // A push takes a frame to cover this screen: a fast double tap must not
   // open two screens. Released when the screen has focus again.
   const leaving = useRef(false);
@@ -102,7 +117,9 @@ function WelcomeScreen() {
   );
 
   const { width, height } = frame;
-  const last = isLastIntroSlide(index, COUNT);
+  const key = INTRO_SLIDES[index].key;
+  const primary = welcomePrimaryAction(index, COUNT);
+  const compact = isCompactWelcome(height, WELCOME_MEDIA.compactHeight);
 
   // The list is re-mounted on a language or size change. Where it opens is
   // fixed per mount — the slide showing at that moment — because a
@@ -130,12 +147,23 @@ function WelcomeScreen() {
 
   const goTo = (next: number) => {
     if (next < 0 || next >= COUNT || next === index) return;
-    listRef.current?.scrollToOffset({
-      offset: introPageOffset(next, COUNT, direction, width),
+    // A plain ScrollView scrolls to exactly this offset. FlatList's
+    // scrollToOffset mirrors a horizontal offset whenever native
+    // I18nManager.isRTL is on (the first launch of a fresh install on an
+    // Arabic phone), ignoring the LTR wrapper: in Arabic, Continue on
+    // slide 2 then went back to slide 1.
+    pagerRef.current?.scrollTo({
+      x: introPageOffset(next, COUNT, direction, width),
+      y: 0,
       animated: motionAllowed,
     });
     // An animated scroll reports its own progress (onScroll); a jump is final.
     if (!motionAllowed) setIndex(next);
+    // The button keeps VoiceOver's focus, so the new slide's title is read
+    // out (TalkBack hears it through the panel's live region).
+    if (Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibility(t(`auth.welcome.${INTRO_SLIDES[next].key}.title`));
+    }
   };
   const goNext = () => goTo(nextIntroSlideIndex(index, COUNT));
 
@@ -148,184 +176,174 @@ function WelcomeScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.slateInk }} onLayout={onFrameLayout}>
+    <View style={{ flex: 1, backgroundColor: WELCOME_MEDIA.ground }} onLayout={onFrameLayout}>
       <StatusBar style="light" />
+      <WelcomeGlow />
 
       {/* The pager is left-to-right in both languages; see intro-slides.ts. */}
       <View style={{ flex: 1, direction: LAYOUT_DIRECTIONS.LTR }}>
-        <FlatList
+        <ScrollView
           // Re-mounted on a language or size change, reopening on the same slide.
           key={listKey}
-          ref={listRef}
-          data={introVisualOrder(COUNT, direction)}
+          ref={pagerRef}
           horizontal
           pagingEnabled
           bounces={false}
           showsHorizontalScrollIndicator={false}
-          keyExtractor={(slideIndex) => INTRO_SLIDES[slideIndex].key}
           // Starts on the right page in the first frame: in Arabic slide 1
-          // is the last page, and initialScrollIndex alone scrolls there
-          // only after layout. Both name the same page.
+          // is the last page. A ScrollView takes the offset as given, with
+          // no RTL mirroring (see goTo).
           contentOffset={openingOffset}
-          initialScrollIndex={introPagePosition(openingIndex, COUNT, direction)}
-          initialNumToRender={COUNT}
-          getItemLayout={(_, page) => ({ length: width, offset: width * page, index: page })}
           onScroll={onScroll}
           scrollEventThrottle={16}
-          renderItem={({ item: slideIndex }) => {
-            const { key } = INTRO_SLIDES[slideIndex];
-            return (
-              <IntroSlide
-                id={key}
-                photo={PHOTOS[key]}
-                title={t(`auth.welcome.${key}.title`)}
-                body={t(`auth.welcome.${key}.body`)}
-                width={width}
-                height={height}
-                direction={direction}
-                bottomReserve={chromeHeight}
-              />
-            );
-          }}
-        />
+        >
+          {introVisualOrder(COUNT, direction).map((slideIndex) => {
+            const slide = INTRO_SLIDES[slideIndex].key;
+            return <WelcomePhoto key={slide} id={slide} photo={PHOTOS[slide]} width={width} height={height} />;
+          })}
+        </ScrollView>
       </View>
 
-      {/* Keeps the status bar and the top controls legible on a bright photo. */}
-      <View pointerEvents="none" style={{ position: 'absolute', top: 0, start: 0, end: 0 }}>
-        <ScrimFade
-          id="welcomeTopScrim"
-          height={insets.top + INTRO_SCRIM.topHeight}
-          from={INTRO_SCRIM.topOpacity}
-          to={0}
-        />
-      </View>
+      <WelcomeGlow over />
+      <WelcomeScrim />
 
       <View
         pointerEvents="box-none"
-        style={{
-          position: 'absolute',
-          top: insets.top + space[1],
-          start: space[4],
-          end: space[4],
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            paddingTop: insets.top + space[2],
+            paddingBottom: Math.max(space[6], insets.bottom),
+            paddingHorizontal: PANEL_MARGIN,
+          },
+        ]}
       >
-        <LanguageButton />
-        {/* On the last slide Get started says the same, right under the thumb. */}
-        {last ? null : (
-          <SkipButton
-            label={t('auth.welcome.skip')}
-            a11yLabel={t('auth.welcome.skipA11y')}
-            onPress={() => leave(AUTH_ROUTES.SignUp)}
-          />
-        )}
-      </View>
-
-      <View
-        pointerEvents="box-none"
-        onLayout={(event) => setChromeHeight(event.nativeEvent.layout.height)}
-        style={{
-          position: 'absolute',
-          start: 0,
-          end: 0,
-          bottom: 0,
-          paddingHorizontal: space[6],
-          paddingBottom: insets.bottom + space[4],
-        }}
-      >
-        {/* The dots: a tap pages on; for a screen reader one adjustable
-            control ("Welcome slides, slide 2 of 3"), swiped up or down to
-            move between the slides. */}
-        <Pressable
-          // Not disabled on the last slide: a screen reader still moves back.
-          onPress={goNext}
-          accessibilityRole="adjustable"
-          accessibilityLabel={t('auth.welcome.pager')}
-          accessibilityValue={{
-            min: 1,
-            max: COUNT,
-            now: index + 1,
-            text: t('auth.welcome.pageOf', { current: index + 1, total: COUNT }),
-          }}
-          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-          onAccessibilityAction={(event) => {
-            if (event.nativeEvent.actionName === 'increment') goTo(index + 1);
-            if (event.nativeEvent.actionName === 'decrement') goTo(index - 1);
-          }}
+        <View
+          pointerEvents="box-none"
           style={{
-            alignSelf: 'flex-start',
-            minHeight: MIN_TOUCH_TARGET,
-            minWidth: MIN_TOUCH_TARGET * 2,
-            justifyContent: 'center',
+            minHeight: TOP_ROW_HEIGHT,
+            paddingHorizontal: TOP_ROW_INSET,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: space[3],
           }}
         >
-          <Dots count={COUNT} active={index} />
-        </Pressable>
-        <Stack gap={3}>
+          <Wordmark />
           <Button
-            label={last ? t('auth.welcome.getStarted') : t('common.continue')}
-            size="lg"
-            fullWidth
-            onPress={last ? () => leave(AUTH_ROUTES.SignUp) : goNext}
+            label={t('auth.welcome.skip')}
+            accessibilityLabel={t('auth.welcome.skipA11y')}
+            variant="mediaPill"
+            size="sm"
+            onPress={() => leave(AUTH_ROUTES.SignUp)}
           />
-          <Button
-            label={t('auth.signIn.cta')}
-            variant="secondary"
-            size="lg"
-            fullWidth
-            onPress={() => leave(AUTH_ROUTES.SignIn)}
-          />
-        </Stack>
+        </View>
+
+        {/* The photo shows here; swipes on it page the slides. */}
+        <View pointerEvents="none" style={{ flex: 1, minHeight: space[6] }} />
+
+        {/* Sized to the panel; it scrolls only when large text outgrows the screen. */}
+        <ScrollView
+          style={{ flexGrow: 0, flexShrink: 1 }}
+          contentContainerStyle={{ alignItems: 'center' }}
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+        >
+          <MediaPanel
+            style={{
+              width: '100%',
+              maxWidth: PANEL_MAX_WIDTH,
+              paddingTop: compact ? space[4] : PANEL_PADDING.top,
+              paddingHorizontal: compact ? space[4] : PANEL_PADDING.side,
+              paddingBottom: compact ? space[4] : PANEL_PADDING.bottom,
+            }}
+          >
+            {/* The dots: a tap pages on; for a screen reader one adjustable
+                control ("Welcome slides, slide 2 of 3"), swiped up or down to
+                move between the slides. Its touch box overhangs the 7 pt
+                row without moving the title. */}
+            <Pressable
+              // Not disabled on the last slide: a screen reader still moves back.
+              onPress={goNext}
+              accessibilityRole="adjustable"
+              accessibilityLabel={t('auth.welcome.pager')}
+              accessibilityValue={{
+                min: 1,
+                max: COUNT,
+                now: index + 1,
+                text: t('auth.welcome.pageOf', { current: index + 1, total: COUNT }),
+              }}
+              accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+              onAccessibilityAction={(event) => {
+                if (event.nativeEvent.actionName === 'increment') goTo(index + 1);
+                if (event.nativeEvent.actionName === 'decrement') goTo(index - 1);
+              }}
+              style={{
+                alignSelf: 'flex-start',
+                minHeight: MIN_TOUCH_TARGET,
+                minWidth: MIN_TOUCH_TARGET * 2,
+                marginVertical: -(MIN_TOUCH_TARGET - WELCOME_MEDIA.dots.size) / 2,
+                justifyContent: 'center',
+              }}
+            >
+              <Dots count={COUNT} active={index} />
+            </Pressable>
+
+            <Animated.View
+              // Re-keyed per slide: the new words fade in (none with motion off).
+              key={key}
+              entering={motionAllowed ? FadeIn.duration(motion.duration.base) : undefined}
+              accessibilityLiveRegion="polite"
+              style={{ marginTop: DOTS_TO_TITLE, gap: TITLE_TO_BODY }}
+            >
+              <Text
+                variant={compact ? 'largeTitle' : 'hero'}
+                accessibilityRole="header"
+                maxFontSizeMultiplier={TITLE_MAX_SCALE}
+                style={{ color: color.onMedia.primary }}
+              >
+                {t(`auth.welcome.${key}.title`)}
+              </Text>
+              <Text variant="callout" style={{ color: color.onMedia.body }}>
+                {t(`auth.welcome.${key}.body`)}
+              </Text>
+            </Animated.View>
+
+            <View style={{ marginTop: BODY_TO_BUTTONS, gap: BUTTON_GAP }}>
+              <Button
+                label={primary === 'getStarted' ? t('auth.welcome.getStarted') : t('common.continue')}
+                fullWidth
+                onPress={primary === 'getStarted' ? () => leave(AUTH_ROUTES.SignUp) : goNext}
+              />
+              <Button
+                label={t('auth.signIn.cta')}
+                variant="media"
+                fullWidth
+                onPress={() => leave(AUTH_ROUTES.SignIn)}
+              />
+            </View>
+          </MediaPanel>
+        </ScrollView>
       </View>
     </View>
   );
 }
 
-// White label on a scrim pill: the "pills over a camera frame" token, which
-// holds 4.5:1 even on a white photo (intro-scrim.test.ts).
-function SkipButton({ label, a11yLabel, onPress }: { label: string; a11yLabel: string; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={a11yLabel}
-      style={{ minHeight: MIN_TOUCH_TARGET, minWidth: MIN_TOUCH_TARGET, justifyContent: 'center' }}
-    >
-      {({ pressed }) => (
-        <View
-          style={{
-            minHeight: size.controlSm,
-            justifyContent: 'center',
-            paddingHorizontal: space[4],
-            borderRadius: radius.pill,
-            backgroundColor: pressed ? color.slateInk : color.scrim.overlay,
-          }}
-        >
-          <Text variant="label" compact maxFontSizeMultiplier={1.6} style={{ color: color.onMedia.primary }}>
-            {label}
-          </Text>
-        </View>
-      )}
-    </Pressable>
-  );
-}
-
 // The row follows the layout direction, so dot 1 sits on the reading-start
-// side in both languages. The current page is a white pill, the others faint
-// dots: shape as well as tone.
+// side in both languages. The current slide is a wide amber pill, the others
+// faint dots: shape as well as tone.
 function Dots({ count, active }: { count: number; active: number }) {
+  const { size, activeWidth, gap, active: on, inactive } = WELCOME_MEDIA.dots;
   return (
-    <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
+    <View style={{ flexDirection: 'row', gap, alignItems: 'center' }}>
       {Array.from({ length: count }, (_, i) => (
         <View
           key={i}
           style={{
-            width: i === active ? DOT_ACTIVE_WIDTH : DOT,
-            height: DOT,
-            borderRadius: DOT / 2,
-            backgroundColor: i === active ? color.onMedia.primary : color.onMedia.faint,
+            width: i === active ? activeWidth : size,
+            height: size,
+            borderRadius: size / 2,
+            backgroundColor: i === active ? on : inactive,
           }}
         />
       ))}

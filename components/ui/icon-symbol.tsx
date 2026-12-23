@@ -21,6 +21,10 @@ const MAPPING = {
   'paperplane.fill': 'send',
   'chevron.left.forwardslash.chevron.right': 'code',
   'chevron.right': 'chevron-right',
+  // The applicant page's "…": previous and next applicant, Remove from shortlist.
+  'chevron.up': 'keyboard-arrow-up',
+  'chevron.down': 'keyboard-arrow-down',
+  'arrow.uturn.backward': 'undo',
   'person.fill': 'person',
   'pencil': 'edit',
   'film.fill': 'movie',
@@ -49,6 +53,7 @@ const MAPPING = {
   // compiles while each option has a mapping here.
   'theatermasks': 'theater-comedy',
   'mic': 'mic',
+  'play': 'play-arrow',
   'figure.dance': 'directions-run',
   'soccerball': 'sports-soccer',
   'music.note': 'music-note',
@@ -94,9 +99,13 @@ const MAPPING = {
   'eye.slash': 'visibility-off',
   'exclamationmark.triangle': 'warning-amber',
   'hand.raised': 'block',
+  // The chat's Conversation sheet (pin, send an offer).
+  'pin': 'push-pin',
+  'paperplane': 'send',
   'flag': 'outlined-flag',
   'doc.text': 'description',
   'questionmark.circle': 'help-outline',
+  'info.circle': 'info-outline',
   'rectangle.portrait.and.arrow.right': 'logout',
   // Talent screens: the row icons of Up next, the timeline and the shoot.
   'clock': 'schedule',
@@ -106,6 +115,9 @@ const MAPPING = {
   'banknote': 'payments',
   'building.2': 'business',
   'number': 'tag',
+  // Producer casting screens: invitations, bookings and notes.
+  'checkmark': 'check',
+  'note.text': 'sticky-note-2',
 } satisfies IconMapping;
 
 /**

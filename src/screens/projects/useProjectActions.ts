@@ -20,7 +20,7 @@ import { isProjectTeamRefusal } from '@/src/lib/project-team';
 import type { ProjectView } from '@/src/shared/dto/project';
 
 // =============================================================================
-// The project actions that are more than a link, as Project settings offers
+// The project actions that are more than a link, as the project page's "…" menu offers
 // them: Finish (close), Archive (UX B3b) and delete a never-published draft.
 // -----------------------------------------------------------------------------
 // Finish and Archive ask first, and name the live bookings in the way BEFORE

@@ -1,0 +1,51 @@
+# The talent has an offer (scripts/setup.mjs) and declines it with a reason: the reason sheet,
+# then the page says Declined and shows the reason, and the offer has left Today.
+appId: ${APP_ID}
+name: 08-talent-declines-offer
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "08"
+- extendedWaitUntil:
+    visible: ".*كومبارس مشاهد السوق.*"
+    timeout: 20000
+- tapOn: "${OFFER_CTA}"
+- extendedWaitUntil:
+    visible: "${OFFER_TITLE}"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "${DECLINE_OFFER}"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "${DECLINE_OFFER}"
+- extendedWaitUntil:
+    visible: "${DECLINE_SHEET_TITLE}"
+    timeout: 15000
+- tapOn: ".*${REASON_PH}.*"
+- inputText: E2E another shoot on those days
+- takeScreenshot: ${LANG}-08-decline-sheet
+# The sheet's verb, in its top bar.
+- tapOn: "${DECLINE_CTA}"
+- extendedWaitUntil:
+    visible:
+      id: booking-status
+      text: "${STATUS_DECLINED}"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "${DECLINE_REASON_LINE}"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: ".*E2E another shoot on those days.*"
+- assertNotVisible: "${ACCEPT_OFFER}"
+- takeScreenshot: ${LANG}-08-declined
+- tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${TAB_TODAY}"
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: "${OFFER_CTA}"
+    timeout: 15000
+- takeScreenshot: ${LANG}-08-today-after

@@ -158,6 +158,9 @@ describe('roleDetailActions', () => {
     expect(roleDetailActions({ applyState: 'deadlinePassed', myApplicationStatus: null, applicationId: null }).primary).toBe(
       'closed',
     );
+    expect(roleDetailActions({ applyState: 'closed', myApplicationStatus: null, applicationId: null }).primary).toBe(
+      'unavailable',
+    );
     expect(
       roleDetailActions({ applyState: 'applied', myApplicationStatus: 'BOOKED', applicationId: 'a1' }).primary,
     ).toBe('applied');

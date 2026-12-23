@@ -1,0 +1,70 @@
+# A demo talent who has not applied yet (scripts/setup.mjs gives TALENT_EMAIL the run's password)
+# signs in, finds the seeded extras role in the "[E2E] Cairo 2040" film, ticks both boxes and
+# applies.
+appId: ${APP_ID}
+name: 05-talent-signs-in-and-applies
+---
+- runFlow: common/launch-fresh.yaml
+- extendedWaitUntil:
+    visible: "${SIGN_IN}"
+    timeout: 60000
+- tapOn: "${SIGN_IN}"
+- extendedWaitUntil:
+    visible: "${SIGN_IN_LEAD}"
+    timeout: 15000
+- tapOn: "${EMAIL_PH}"
+- inputText: ${TALENT_EMAIL}
+- tapOn: "${PASSWORD_PH}"
+- inputText: ${PASSWORD_VALUE}
+- takeScreenshot: ${LANG}-05-sign-in
+- tapOn:
+    text: "${SIGN_IN}"
+    below: "${FORGOT}"
+- runFlow:
+    file: common/after-sign-in.yaml
+    env:
+      TAB: ${TAB_TODAY}
+      SHOT: "05"
+- tapOn: "${TAB_ROLES}"
+- extendedWaitUntil:
+    visible: "${SEARCH_PH}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-05-roles
+# The seeded test projects' titles start with "[E2E]", and the role search matches project
+# titles too. Arabic can't be typed: the simulator's keyboard is English (scripts/run.sh).
+- tapOn: "${SEARCH_PH}"
+- inputText: E2E
+# Return closes the search field's keyboard.
+- pressKey: Enter
+- scrollUntilVisible:
+    element: ".*كومبارس مشاهد السوق.*"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: ${LANG}-05-roles-search
+- tapOn: ".*كومبارس مشاهد السوق.*"
+# Apply is the last thing on the role page, below the fold.
+- scrollUntilVisible:
+    element: "${APPLY_CTA}"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: ${LANG}-05-role-details
+- tapOn: "${APPLY_CTA}"
+- extendedWaitUntil:
+    visible: "${SUBMIT_APPLICATION}"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "${TICK_SHARE}"
+    direction: DOWN
+- tapOn: "${TICK_AVAILABLE}"
+- tapOn: "${TICK_SHARE}"
+- takeScreenshot: ${LANG}-05-apply
+- tapOn: "${SUBMIT_APPLICATION}"
+- extendedWaitUntil:
+    visible: "${APPLIED}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-05-applied
+- tapOn: "${VIEW_APPLICATIONS}"
+- extendedWaitUntil:
+    visible: ".*كومبارس مشاهد السوق.*"
+    timeout: 20000
+- takeScreenshot: ${LANG}-05-my-applications

@@ -21,14 +21,14 @@ beforeEach(async () => {
 
 test('another account never inherits the photo step or personal details', async () => {
   await hydrateTalentOnboarding('first');
-  saveTalentOnboarding({ userId: 'first', step: 1, basics: { ...EMPTY_BASICS_DRAFT, typedName: 'First account' } });
+  saveTalentOnboarding({ userId: 'first', step: 1, basics: { ...EMPTY_BASICS_DRAFT, displayName: 'First account' } });
   await hydrateTalentOnboarding('second');
   expect(getTalentOnboarding()).toBeNull();
   // An old mounted component cannot write into the new account’s draft.
   saveTalentOnboarding({ userId: 'first', step: 2 });
   expect(getTalentOnboarding()).toBeNull();
   await hydrateTalentOnboarding('first');
-  expect(getTalentOnboarding()).toMatchObject({ step: 1, basics: { typedName: 'First account' } });
+  expect(getTalentOnboarding()).toMatchObject({ step: 1, basics: { displayName: 'First account' } });
 });
 
 test('unowned legacy drafts cannot skip a new account past Basics', async () => {

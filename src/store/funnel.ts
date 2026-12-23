@@ -1,15 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { TalentCategory } from '../shared/enums';
-import type { SkillPick } from '../shared/dto/talent';
 
 // =============================================================================
 // Pre-auth funnel state (ON-SET Phase 3).
 // -----------------------------------------------------------------------------
 // The sign-up draft. Round 4 set 2 (email-first): account type + consent and
 // the name are collected BEFORE the account exists (between the two code
-// verifies); a talent's categories and skills right after it, before the
-// profile wizard. Every selection lives in AsyncStorage: the screens unmount
+// verifies); a talent's categories on the setup's "What do you do?" step.
+// Skills are added from the profile, not at sign-up. Every selection lives in AsyncStorage: the screens unmount
 // as the user moves back and forth, and the app may be closed mid-flow.
 // Cleared on successful profile create and on clearSession.
 // =============================================================================
@@ -27,10 +26,8 @@ export interface FunnelState {
   email?: string;
   /** Present once the consent box was ticked for `email`. */
   consent?: SignupConsentDraft;
-  /** Canonical category enum values picked on the cats screen. */
+  /** Canonical category values picked on the setup's categories step. */
   categories: TalentCategory[];
-  /** Canonical Arabic skill values + optional level (skills accordion). */
-  skills: SkillPick[];
   /** Legal name from the name step (or Apple) — saved with PATCH /me; read by the profile wizard. */
   fullName: string;
   /** Optional working name — sent as TalentProfile.stageName at create. */
@@ -45,7 +42,6 @@ export interface FunnelState {
 
 const EMPTY: FunnelState = {
   categories: [],
-  skills: [],
   fullName: '',
 };
 

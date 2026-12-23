@@ -32,13 +32,18 @@ export function createAccessibilitySettingStore(
     listeners.forEach((listener) => listener());
   };
 
-  query()
-    .then(set)
-    .catch(() => {
-      // Unknown: keep the default (setting off).
-    });
-  // App-lifetime subscription; the store is never torn down.
-  AccessibilityInfo.addEventListener(event, set);
+  try {
+    query()
+      .then(set)
+      .catch(() => {
+        // Unknown: keep the default (setting off).
+      });
+    // App-lifetime subscription; the store is never torn down. The web
+    // ignores events it does not know; nothing here may stop the app loading.
+    AccessibilityInfo.addEventListener(event, set);
+  } catch {
+    // Unknown: keep the default (setting off).
+  }
 
   return {
     subscribe: (onChange) => {

@@ -19,6 +19,8 @@ import {
 import {
   Button,
   Chip,
+  EmptyState,
+  KeyboardAvoider,
   RoundButton,
   ScreenHeader,
   ScreenShell,
@@ -37,29 +39,38 @@ import { isolate } from '@/src/lib/bidi';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import {
   projectTypeFilterForServer,
+  projectTypeFilterLabel,
   projectTypeFilterSignature,
 } from '@/src/lib/project-types';
 import { inPairs } from '@/src/lib/role-tile';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import {
-  decodeFiltersParam,
-  encodeFiltersParam,
-  feedFromFilters,
-  filtersFromFeed,
-} from '@/src/lib/saved-search';
-import {
   listOpenRoles,
   listSavedRoles,
-  saveRole,
-  unsaveRole,
 } from '@/src/lib/discovery-client';
-import { EmptyMessage } from '@/src/screens/my-application/rows';
 import { RoleTile, TileGridRow } from '@/src/screens/search/RoleTile';
-import { RoleFilterSheet, type RoleFilters } from '@/src/screens/search/RoleFilterSheet';
+import { RoleFilterSheet } from '@/src/screens/search/RoleFilterSheet';
+import { FilterSuggestions } from '@/src/screens/search/FilterSuggestions';
+import { governorateLabel } from '@/src/lib/location-labels';
+import {
+  EMPTY_ROLE_FILTERS,
+  appliedRoleSuggestionKeys,
+  removeRoleFilterChip,
+  roleFilterChips,
+  toRoleQuery,
+  withRoleSuggestion,
+  type RoleFilterChip,
+  type RoleFilterState,
+} from '@/src/lib/role-search-filters';
+import { roleCapsFor } from '@/src/lib/search-seams';
+import { useSearchSupport } from '@/src/store/search-support';
+import { categorySources, citySources, suggestFilters } from '@/src/lib/search-suggestions';
+import { displayTalentCategory, offeredCategories, talentCategoryLabel } from '@/src/lib/talent-types';
+import { FadingResult, RefreshingMark, useResultsFade } from '@/src/screens/search/ResultsRefresh';
 import { RolesSegmentList, type RolesSegmentKind } from '@/src/screens/search/RolesSegmentList';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
-import type { DiscoverSort } from '@/src/shared/enums';
-import { ensureProjectTypesFresh, useProjectTypes } from '@/src/store/project-types';
+import type { DiscoverSort, TalentCategory } from '@/src/shared/enums';
+import { useProjectTypes } from '@/src/store/project-types';
 
 // =============================================================================
 // Talent Roles tab.
@@ -67,11 +78,17 @@ import { ensureProjectTypesFresh, useProjectTypes } from '@/src/store/project-ty
 // The tab root's header (large title; Saved roles and Filters as round
 // glass buttons), the search field, then All / Invited / Applied:
 //   All      the open roles as tiles in two columns, ranked Best match or
-//            Newest, narrowed by the search text and the filter sheet;
-//            bookmark toggles on each tile.
+//            Newest (picked in the filter sheet), narrowed by the search
+//            text and the filter sheet. Saving a role happens on its page.
 //   Invited  the producers' invitations to apply (RolesSegmentList).
 //   Applied  the roles applied to (RolesSegmentList).
 // My applications and Invitations, the whole lists, sit one step in.
+// The filters applied to All show under the search field as chips that
+// remove themselves, then Clear filters (src/lib/role-search-filters.ts);
+// typing a city or talent type offers it as a filter (search-suggestions).
+// A new search or filter keeps the header and the tiles on screen: the
+// tiles fade back with a small spinner in the header until the new ones
+// land (ResultsRefresh). Only the first load shows a spinner alone.
 //
 // The route file is still `explore.tsx` on purpose. Persisted
 // `Notification.actionRoute` values point at /(tabs)/explore, and renaming
@@ -79,10 +96,6 @@ import { ensureProjectTypesFresh, useProjectTypes } from '@/src/store/project-ty
 // (Home / Search / Chat / Me) together with the deep-link aliases
 // that make the rename safe — they are the same change and belong in the
 // same phase. Only the visible label moves now.
-//
-// ON-SET 2 (T-04 / T-05): a narrowed feed offers "Save search" (T-05 sheet,
-// filters carried as one encoded param), and opening a saved search lands
-// here with `?savedFilters=…&savedName=…`, applied exactly, then cleared.
 // =============================================================================
 
 type RolesSegment = 'all' | RolesSegmentKind;
@@ -122,18 +135,13 @@ function SearchScreen() {
   const theme = useTheme(lang);
   const tabBar = useTabBarInset();
   const router = useRouter();
-  const toast = useToast();
 
-  const {
-    tab: tabParam,
-    savedFilters: savedFiltersParam,
-    savedName: savedNameParam,
-  } = useLocalSearchParams<{ tab?: string; savedFilters?: string; savedName?: string }>();
+  const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
 
   const [sort, setSort] = useState<DiscoverSort>('MATCH');
   const [queryText, setQueryText] = useState('');
   const [appliedQuery, setAppliedQuery] = useState('');
-  const [filters, setFilters] = useState<RoleFilters>({});
+  const [filters, setFilters] = useState<RoleFilterState>(EMPTY_ROLE_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [segment, setSegment] = useState<RolesSegment>('all');
 
@@ -149,13 +157,14 @@ function SearchScreen() {
    * changes to trigger the fetch.
    */
   const [reloadKey, setReloadKey] = useState(0);
-  // Saved count for the bookmark's label. Read on focus (Saved can change it),
-  // then kept in step locally as bookmarks toggle.
+  // Saved count for the bookmark's label. Read on focus (Saved and the role
+  // page can change it).
   const [savedCount, setSavedCount] = useState<number | null>(null);
-  // Pending invitations, as the Invited segment last read them (no read of
-  // its own): shown on the Invitations link once known.
-  const [invitationCount, setInvitationCount] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  // A new search or filter is loading over the tiles on screen.
+  const [reloading, setReloading] = useState(false);
+  const tilesOpacity = useResultsFade(reloading);
+  const toast = useToast();
   const [loadingMore, setLoadingMore] = useState(false);
   const hasLoadedRef = useRef(false);
   // Synchronous in-flight guard — useState read inside onEndReached is
@@ -169,14 +178,22 @@ function SearchScreen() {
    */
   const requestSeq = useRef(0);
 
-  const filterCount = Object.values(filters).filter((v) => v !== undefined).length;
+  // What the server takes of the search plan (src/lib/search-seams.ts).
+  // The talent count probe answers for roles too (one backend release); the
+  // feed never waits on it, only the new sheet rows do.
+  const searchSupport = useSearchSupport();
+  const caps = useMemo(() => roleCapsFor(searchSupport), [searchSupport]);
+  // Applied filters, one chip each under the search field; the Filters
+  // button's count is the same number.
+  const chips = useMemo(() => roleFilterChips(filters, caps), [filters, caps]);
+  const filterCount = chips.length;
 
   // Round 4 set 3 (§3.5): a project-type filter as this server takes it —
   // the list's key or group to a new server, the old enum to an old one.
   const projectTypes = useProjectTypes();
   const serverFilters = useMemo(
-    () => projectTypeFilterForServer(filters, projectTypes.support, projectTypes.index),
-    [filters, projectTypes.support, projectTypes.index],
+    () => projectTypeFilterForServer(toRoleQuery(filters, caps), projectTypes.support, projectTypes.index),
+    [filters, caps, projectTypes.support, projectTypes.index],
   );
 
   const fetchPage = useCallback(
@@ -196,23 +213,25 @@ function SearchScreen() {
     try {
       const result = await fetchPage();
       if (seq !== requestSeq.current) return;
+      setReloading(false);
       setLoad({
         status: 'ready',
         items: result.items,
         nextCursor: result.nextCursor,
         truncated: result.truncated,
       });
+      setReloading(false);
       hasLoadedRef.current = true;
     } catch (err) {
       if (seq !== requestSeq.current) return;
-      // First-load errors surface; later ones keep the list on screen and
-      // let the user pull again.
-      if (!hasLoadedRef.current) {
-        const message = apiErrorCopy(err, t, { fallbackKey: 'explore.errorLoad' });
-        setLoad({ status: 'error', message });
-      }
+      setReloading(false);
+      // First-load errors surface; later ones keep the list on screen, say
+      // the new search failed and let the user pull again.
+      const message = apiErrorCopy(err, t, { fallbackKey: 'explore.errorLoad' });
+      if (!hasLoadedRef.current) setLoad({ status: 'error', message });
+      else toast.showError(message);
     }
-  }, [fetchPage, t]);
+  }, [fetchPage, t, toast]);
 
   // Held in a ref so the focus effect can call the CURRENT refresh without
   // taking a dependency on its identity — which is what caused the double
@@ -244,6 +263,8 @@ function SearchScreen() {
 
   const loadMore = useCallback(async () => {
     if (load.status !== 'ready' || !load.nextCursor) return;
+    // The cursor belongs to the search that made it: not while a new one loads.
+    if (reloading) return;
     if (loadingMoreRef.current) return;
     loadingMoreRef.current = true;
     setLoadingMore(true);
@@ -269,16 +290,19 @@ function SearchScreen() {
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [load, fetchPage]);
+  }, [load, fetchPage, reloading]);
 
   /**
    * Re-run the query from scratch. Safe to call when nothing actually
    * changed — the reloadKey bump guarantees the fetch that clears the
-   * spinner this sets.
+   * spinner this sets. A list already on screen stays there, under the
+   * small spinner, until the new answer swaps in; with nothing on screen
+   * yet, the list's own spinner shows.
    */
   const restart = useCallback(() => {
-    hasLoadedRef.current = false;
-    setLoad({ status: 'loading' });
+    // Tiles on screen stay, faded, until the new ones land.
+    if (hasLoadedRef.current) setReloading(true);
+    else setLoad({ status: 'loading' });
     setReloadKey((k) => k + 1);
   }, []);
 
@@ -306,41 +330,6 @@ function SearchScreen() {
       router.push('/saved' as never);
     }, [tabParam, router]),
   );
-
-  // A saved search opened from Saved › Searches: apply its exact filters and
-  // text, then clear the params so a later return to the tab keeps whatever
-  // the talent changes next.
-  useFocusEffect(
-    useCallback(() => {
-      if (!savedFiltersParam) return;
-      const decoded = decodeFiltersParam(savedFiltersParam);
-      router.setParams({ savedFilters: '', savedName: '' });
-      if (!decoded) return;
-      const state = feedFromFilters(decoded);
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      setFilters(state.filters);
-      setQueryText(state.q);
-      setAppliedQuery(state.q);
-      restart();
-      if (savedNameParam) {
-        toast.showInfo(t('savedSearches.showing', { name: isolate(savedNameParam) }));
-      }
-    }, [savedFiltersParam, savedNameParam, router, restart, toast, t]),
-  );
-
-  /** T-05: save what the feed is showing now, said the way this server takes it. */
-  const openSaveSearch = useCallback(() => {
-    void (async () => {
-      // As a project save does: a recent answer about the list decides the body.
-      const types = await ensureProjectTypesFresh();
-      const forServer = projectTypeFilterForServer(filters, types.support, types.index);
-      const current = filtersFromFeed({ filters: forServer, q: appliedQuery });
-      router.push({
-        pathname: '/saved-searches/edit',
-        params: { filters: encodeFiltersParam(current) },
-      } as never);
-    })();
-  }, [filters, appliedQuery, router]);
 
   const segmentRef = useRef<RolesSegment>(segment);
   const onSegmentChange = useCallback(
@@ -378,6 +367,61 @@ function SearchScreen() {
     [restart],
   );
 
+  // The search box's city and talent type suggestions (the same matcher as
+  // Talent's); a tap adds the filter as a chip and clears the text.
+  const suggestionSources = useMemo(() => {
+    const en = i18n.getFixedT('en');
+    const ar = i18n.getFixedT('ar');
+    return [
+      ...citySources(),
+      ...categorySources(offeredCategories('unknown', []), (c) => ({
+        en: talentCategoryLabel(en, c),
+        ar: talentCategoryLabel(ar, c),
+      })),
+    ];
+  }, [i18n]);
+  const suggestions = useMemo(
+    () =>
+      segment === 'all' ? suggestFilters(queryText, suggestionSources, appliedRoleSuggestionKeys(filters)) : [],
+    [segment, queryText, suggestionSources, filters],
+  );
+  const applyRoleFilters = useCallback(
+    (next: RoleFilterState) => {
+      setFilters(next);
+      restart();
+    },
+    [restart],
+  );
+  const pickSuggestion = useCallback(
+    (suggestion: Parameters<typeof withRoleSuggestion>[1]) => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      setQueryText('');
+      setAppliedQuery('');
+      applyRoleFilters(withRoleSuggestion(filters, suggestion, caps.multiValue));
+    },
+    [applyRoleFilters, filters, caps.multiValue],
+  );
+  const chipLabel = useCallback(
+    (chip: RoleFilterChip): string => {
+      switch (chip.kind) {
+        case 'fitsMe':
+          return t('search.filters.fitsMeChip');
+        case 'governorate':
+          return governorateLabel(chip.value ?? '', lang);
+        case 'category':
+          return talentCategoryLabel(t, displayTalentCategory(chip.value as TalentCategory));
+        case 'payStatus':
+          return t(`projects.role.payStatus.${chip.value}`, { defaultValue: chip.value });
+        case 'projectType':
+          return (
+            projectTypeFilterLabel(filters, projectTypes.taxonomy, projectTypes.index, lang, t) ??
+            t('search.filters.projectType')
+          );
+      }
+    },
+    [t, lang, filters, projectTypes.taxonomy, projectTypes.index],
+  );
+
   /**
    * The saved count, read on every focus: one `limit=1` request buys it, and
    * coming back from Saved may have changed it.
@@ -405,47 +449,6 @@ function SearchScreen() {
     [],
   );
 
-  /**
-   * Optimistic bookmark toggle. The list repaints before the request lands
-   * — a bookmark that waits on a round-trip feels broken — and reverts with
-   * a toast if the server disagrees.
-   */
-  const onToggleSave = useCallback(
-    async (role: DiscoverRoleView) => {
-      const next = !role.savedByMe;
-
-      setSavedCount((c) => (c === null ? c : Math.max(0, c + (next ? 1 : -1))));
-      setLoad((prev) => {
-        if (prev.status !== 'ready') return prev;
-        return {
-          ...prev,
-          items: prev.items.map((i) =>
-            i.id === role.id ? { ...i, savedByMe: next } : i,
-          ),
-        };
-      });
-
-      try {
-        await (next ? saveRole(role.id) : unsaveRole(role.id));
-      } catch (err) {
-        setSavedCount((c) => (c === null ? c : Math.max(0, c + (next ? -1 : 1))));
-        setLoad((prev) => {
-          if (prev.status !== 'ready') return prev;
-          return {
-            ...prev,
-            items: prev.items.map((i) =>
-              i.id === role.id ? { ...i, savedByMe: !next } : i,
-            ),
-          };
-        });
-        toast.showError(
-          apiErrorCopy(err, t, { fallbackKey: 'search.saved.error' }),
-        );
-      }
-    },
-    [toast, t],
-  );
-
   const pairs = useMemo(() => (load.status === 'ready' ? inPairs(load.items) : []), [load]);
 
   const openRole = useCallback(
@@ -461,30 +464,13 @@ function SearchScreen() {
     ({ item }: ListRenderItemInfo<readonly [DiscoverRoleView] | readonly [DiscoverRoleView, DiscoverRoleView]>) => (
       <TileGridRow>
         {item.map((role) => (
-          <RoleTile
-            key={role.id}
-            role={role}
-            lang={lang}
-            onToggleSave={onToggleSave}
-            onPress={() => openRole(role)}
-          />
+          <FadingResult key={role.id} opacity={tilesOpacity}>
+            <RoleTile role={role} lang={lang} onPress={() => openRole(role)} />
+          </FadingResult>
         ))}
       </TileGridRow>
     ),
-    [lang, openRole, onToggleSave],
-  );
-
-  const sortChip = (value: DiscoverSort, label: string) => (
-    <Chip
-      label={label}
-      selected={sort === value}
-      size="sm"
-      onPress={() => {
-        if (sort === value) return;
-        setSort(value);
-        restart();
-      }}
-    />
+    [lang, openRole, tilesOpacity],
   );
 
   const savedLabel =
@@ -502,6 +488,7 @@ function SearchScreen() {
         title={t('search.title')}
         actions={
           <>
+            {reloading && segment === 'all' ? <RefreshingMark label={t('common.loading')} /> : null}
             <RoundButton accessibilityLabel={savedLabel} onPress={() => router.push('/saved' as never)}>
               {({ color }) => <BookmarkGlyph size={size.icon} color={color} />}
             </RoundButton>
@@ -553,6 +540,33 @@ function SearchScreen() {
         placeholder={t('search.placeholder')}
         clearLabel={t('search.clearSearch')}
       />
+      <FilterSuggestions suggestions={suggestions} lang={lang} onPick={pickSuggestion} />
+
+      {/* The filters applied to the All feed, each a chip that removes
+          itself, then Clear filters (the way Talent shows its own). */}
+      {segment === 'all' && chips.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          style={{ marginHorizontal: -space[4] }}
+          contentContainerStyle={{ paddingHorizontal: space[4], gap: space[2] }}
+        >
+          {chips.map((chip) => {
+            const label = chipLabel(chip);
+            return (
+              <Chip
+                key={chip.key}
+                label={label}
+                selected
+                onPress={() => applyRoleFilters(removeRoleFilterChip(filters, chip))}
+                accessibilityLabel={t('discover.filters.removeA11y', { label })}
+              />
+            );
+          })}
+          <Chip label={t('search.clearFilters')} onPress={() => applyRoleFilters(EMPTY_ROLE_FILTERS)} />
+        </ScrollView>
+      ) : null}
 
       <Segment<RolesSegment>
         value={segment}
@@ -565,44 +579,25 @@ function SearchScreen() {
         ]}
       />
 
-      {/* The talent's applications and invitations, whole, one step in. */}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      {/* The talent's applications and invitations, whole, one step in.
+          Between them, while a changed search or filter is read, a small
+          spinner: the list below stays until the answer swaps in. */}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <Button
-          label={t('applications.myTitle')}
+          label={t('search.myApplicationsLink')}
+          accessibilityLabel={t('applications.myTitle')}
           variant="ghost"
           size="sm"
           onPress={() => router.push('/my-applications' as never)}
         />
         <Button
-          label={
-            invitationCount ? `${t('invitations.title')} · ${invitationCount}` : t('invitations.title')
-          }
+          label={t('invitations.title')}
           variant="ghost"
           size="sm"
           onPress={() => router.push('/invitations' as never)}
         />
       </View>
 
-      {/* The order of the grid, and saving what it shows. */}
-      {segment === 'all' ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ marginHorizontal: -space[4] }}
-          contentContainerStyle={{ paddingHorizontal: space[4], gap: space[2] }}
-        >
-          {sortChip('MATCH', t('search.sort.match'))}
-          {sortChip('NEWEST', t('search.sort.newest'))}
-          {filterCount > 0 || appliedQuery.length >= SEARCH_MIN_LENGTH ? (
-            <Chip
-              label={t('savedSearches.saveSearch')}
-              size="sm"
-              onPress={openSaveSearch}
-              accessibilityLabel={t('savedSearches.saveSearchA11y')}
-            />
-          ) : null}
-        </ScrollView>
-      ) : null}
     </Stack>
   );
 
@@ -610,10 +605,13 @@ function SearchScreen() {
     <RoleFilterSheet
       visible={filtersOpen}
       initial={filters}
+      initialSort={sort}
+      caps={caps}
       onCancel={() => setFiltersOpen(false)}
-      onApply={(next) => {
+      onApply={(next, nextSort) => {
         setFiltersOpen(false);
         setFilters(next);
+        setSort(nextSort);
         restart();
       }}
     />
@@ -636,7 +634,6 @@ function SearchScreen() {
           header={header}
           contentContainerStyle={contentStyle}
           scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
-          onInvitationCount={setInvitationCount}
         />
         {filterSheet}
       </ScreenShell>
@@ -647,6 +644,8 @@ function SearchScreen() {
 
   return (
     <ScreenShell underTabBar>
+      {/* The keyboard rule (DESIGN.md, Keyboard): the list stays scrollable above the keyboard. */}
+      <KeyboardAvoider>
       <FlatList
         data={pairs}
         keyExtractor={(pair) => pair[0].id}
@@ -664,65 +663,47 @@ function SearchScreen() {
         ItemSeparatorComponent={RowGap}
         ListHeaderComponent={header}
         ListEmptyComponent={
-          load.status === 'loading' || load.status === 'idle' ? (
+          // Nothing on screen to keep while a changed query is read: the
+          // spinner, not the last query's empty line.
+          load.status === 'loading' || load.status === 'idle' || reloading ? (
             <View style={{ paddingVertical: space[8], alignItems: 'center' }}>
               <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
             </View>
           ) : load.status === 'error' ? (
-            <EmptyMessage title={t('explore.errorLoad')} body={load.message}>
-              <Button
-                label={t('explore.retry')}
-                variant="secondary"
-                size="md"
-                onPress={() => {
+            <EmptyState
+              message={load.message}
+              action={{
+                label: t('explore.retry'),
+                onPress: () => {
                   setLoad({ status: 'loading' });
                   void refresh();
-                }}
-              />
-            </EmptyMessage>
+                },
+              }}
+            />
           ) : (
-            <EmptyMessage
-              illustrated
-              title={
+            // Saving a search that found nothing stays in the header's chips.
+            <EmptyState
+              message={
                 isFiltered && filterCount === 0
                   ? t('search.emptyQuery', { query: isolate(appliedQuery) })
                   : isFiltered
                     ? t('search.emptyFiltered')
                     : t('explore.empty')
               }
-              body={
-                isFiltered && filterCount === 0
-                  ? t('search.emptyQueryHint')
-                  : isFiltered
-                    ? t('search.emptyFilteredHint')
-                    : t('explore.emptyHint')
+              action={
+                isFiltered
+                  ? {
+                      label: filterCount === 0 ? t('search.clearSearch') : t('search.clearFilters'),
+                      onPress: () => {
+                        setFilters(EMPTY_ROLE_FILTERS);
+                        setQueryText('');
+                        setAppliedQuery('');
+                        restart();
+                      },
+                    }
+                  : undefined
               }
-            >
-              {isFiltered ? (
-                <Button
-                  label={filterCount === 0 ? t('search.clearSearch') : t('search.clearFilters')}
-                  variant="secondary"
-                  size="md"
-                  onPress={() => {
-                    setFilters({});
-                    setQueryText('');
-                    setAppliedQuery('');
-                    restart();
-                  }}
-                />
-              ) : null}
-              {/* Zero results offer to save the search, so the talent hears
-                  when a matching role is posted. */}
-              {isFiltered ? (
-                <Button
-                  label={t('savedSearches.saveSearch')}
-                  variant="ghost"
-                  size="md"
-                  onPress={openSaveSearch}
-                  accessibilityLabel={t('savedSearches.saveSearchA11y')}
-                />
-              ) : null}
-            </EmptyMessage>
+            />
           )
         }
         ListFooterComponent={
@@ -747,6 +728,7 @@ function SearchScreen() {
           ) : undefined
         }
       />
+      </KeyboardAvoider>
       {filterSheet}
     </ScreenShell>
   );

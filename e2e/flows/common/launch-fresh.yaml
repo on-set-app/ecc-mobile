@@ -1,0 +1,6 @@
+# A first launch: no session, no stored language, slides not seen (all in AsyncStorage).
+appId: ${APP_ID}
+---
+- clearKeychain
+- launchApp:
+    clearState: true

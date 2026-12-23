@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -12,15 +12,14 @@ import {
 
 import {
   Button,
+  EmptyState,
   ScreenHeader,
   ScreenShell,
-  Segment,
-  Stack,
   Text,
   useToast,
 } from '@/src/design/components';
-import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
 import { useTheme } from '@/src/design/theme';
+import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolate } from '@/src/lib/bidi';
@@ -28,7 +27,6 @@ import { listSavedRoles, unsaveRole } from '@/src/lib/discovery-client';
 import { gridRows, type GridRow } from '@/src/lib/role-tile';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
-import { segmentFromParam, type SavedSegment } from '@/src/lib/saved-search';
 import {
   SAVED_UNDO_WINDOW_MS,
   appendPage,
@@ -39,18 +37,17 @@ import {
   type PendingRemoval,
   type SavedEntry,
 } from '@/src/lib/saved-roles';
-import { SavedSearchesSegment } from '@/src/screens/saved/SavedSearchesSegment';
 import { RoleTile, TileGridRow } from '@/src/screens/search/RoleTile';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 
 // =============================================================================
-// Saved roles — the roles a talent bookmarked, and their saved searches.
+// Saved roles — the roles a talent bookmarked.
 // -----------------------------------------------------------------------------
-// Back and the title drawn in the page, then Roles / Searches; `?seg=searches`
-// (the SAVED_SEARCH_MATCH notification, the "Open" toast after saving a
-// search) lands on Searches (src/screens/saved/SavedSearchesSegment.tsx).
+// Back and the title drawn in the page, then the roles. Saved searches were
+// removed: an old `?seg=searches` link (the retired saved-search notice) is
+// ignored and lands here on the roles (src/lib/notice-route.ts).
 //
-// Roles: pushed from the bookmark button in the Roles tab's header. Newest
+// Pushed from the bookmark button in the Roles tab's header. Newest
 // save first (the server's order), as tiles in two columns, then a "Closed"
 // group: closed roles are labelled and grouped, never hidden, with one
 // "Remove all" for them.
@@ -73,19 +70,10 @@ function SavedScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
+  // The tab bar floats over this list: rows scroll beneath its glass.
+  const tabBar = useTabBarInset();
   const router = useRouter();
   const toast = useToast();
-  const { seg: segParam } = useLocalSearchParams<{ seg?: string }>();
-
-  // The param wins whenever it changes (a notification tap while Saved is
-  // open); the control owns the segment otherwise. Adjusted during render on
-  // the param's edge, not in an effect.
-  const [segment, setSegment] = useState<SavedSegment>(() => segmentFromParam(segParam));
-  const [lastSegParam, setLastSegParam] = useState(segParam);
-  if (segParam !== lastSegParam) {
-    setLastSegParam(segParam);
-    if (segParam) setSegment(segmentFromParam(segParam));
-  }
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [pending, setPending] = useState<PendingRemoval[]>([]);
@@ -277,52 +265,24 @@ function SavedScreen() {
   const goBack = () => safeBack(router, '/(tabs)/explore');
   const header = <ScreenHeader title={t('savedRoles.title')} onBack={goBack} />;
 
-  const segmentControl = (
-    <Segment<SavedSegment>
-      value={segment}
-      onChange={setSegment}
-      fullWidth
-      options={[
-        { value: 'roles', label: t('savedSearches.segRoles') },
-        { value: 'searches', label: t('savedSearches.segSearches') },
-      ]}
-    />
-  );
-
-  if (segment === 'searches') {
-    return (
-      <ScreenShell>
-        <View style={styles.headerOnly}>{header}</View>
-        <SavedSearchesSegment segmentControl={segmentControl} />
-      </ScreenShell>
-    );
-  }
-
   if (load.status !== 'ready') {
     return (
       <ScreenShell>
-        <View style={styles.headerOnly}>
-          {header}
-          {segmentControl}
-        </View>
+        <View style={styles.headerOnly}>{header}</View>
         <View style={styles.center} accessibilityLiveRegion="polite">
           {load.status === 'loading' ? (
             <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
           ) : (
-            <Stack gap={4} style={{ alignItems: 'center' }}>
-              <Text variant="callout" tone="secondary" align="center">
-                {load.message}
-              </Text>
-              <Button
-                label={t('explore.retry')}
-                variant="secondary"
-                size="md"
-                onPress={() => {
+            <EmptyState
+              message={load.message}
+              action={{
+                label: t('explore.retry'),
+                onPress: () => {
                   setLoad({ status: 'loading' });
                   void refresh();
-                }}
-              />
-            </Stack>
+                },
+              }}
+            />
           )}
         </View>
       </ScreenShell>
@@ -330,43 +290,29 @@ function SavedScreen() {
   }
 
   return (
-    <ScreenShell>
+    <ScreenShell underTabBar>
       <FlatList
         data={rows}
         keyExtractor={rowKey}
         renderItem={renderRow}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: space[16] + tabBar.overlap }]}
+        scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
         ItemSeparatorComponent={RowGap}
-        ListHeaderComponent={
-          <View style={styles.listHeader}>
-            {header}
-            {segmentControl}
-          </View>
-        }
+        ListHeaderComponent={<View style={styles.listHeader}>{header}</View>}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
         }
         onEndReached={() => void loadMore()}
         onEndReachedThreshold={END_REACHED_THRESHOLD}
         ListEmptyComponent={
-          // No box: the one thing to do here is go and find a role.
-          <View style={styles.empty}>
-            <Stack gap={3} style={{ alignItems: 'center' }}>
-              <StateIllustration kind="next-scene" />
-              <Text variant="title3" align="center">
-                {t('search.emptyDrafts')}
-              </Text>
-              <Text variant="callout" tone="secondary" align="center">
-                {t('search.emptyDraftsHint')}
-              </Text>
-              <Button
-                label={t('savedRoles.browse')}
-                variant="secondary"
-                size="md"
-                onPress={() => router.navigate('/(tabs)/explore' as never)}
-              />
-            </Stack>
-          </View>
+          // The one thing to do here is go and find a role.
+          <EmptyState
+            message={t('search.emptyDrafts')}
+            action={{
+              label: t('savedRoles.browse'),
+              onPress: () => router.navigate('/(tabs)/explore' as never),
+            }}
+          />
         }
         ListFooterComponent={
           loadingMore ? (
@@ -395,11 +341,10 @@ function RowGap() {
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space[6] },
+  center: { flex: 1, justifyContent: 'center', padding: space[4] },
   headerOnly: { paddingHorizontal: space[4], paddingTop: space[2], gap: space[4] },
   listHeader: { gap: space[4], marginBottom: space[2] },
   content: { paddingHorizontal: space[4], paddingTop: space[2], paddingBottom: space[16] },
-  empty: { paddingVertical: space[8], paddingHorizontal: space[4] },
   closedHeader: {
     flexDirection: 'row',
     alignItems: 'center',

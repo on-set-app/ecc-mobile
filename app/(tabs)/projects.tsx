@@ -1,11 +1,11 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
 import {
   Button,
-  ListGroup,
+  EmptyState,
   ListRow,
   NotificationBell,
   RoundButton,
@@ -16,8 +16,7 @@ import {
   Stack,
   Text,
 } from '@/src/design/components';
-import { PersonGlyph, PlusGlyph } from '@/src/design/icons/glyphs';
-import { StateIllustration } from '@/src/design/illustrations/StateIllustration';
+import { PlusGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
@@ -43,16 +42,9 @@ import {
   PROJECT_SEGMENTS,
   type ProjectSegment,
 } from '@/src/lib/project-segments';
-import {
-  indexStats,
-  statsByProjectId,
-  toCardCounters,
-  type StatsIndex,
-} from '@/src/lib/project-stats';
 import { ProjectRow } from '@/src/screens/projects/ProjectRow';
-import { VerifyBanner, VerifyPendingNote } from '@/src/screens/projects/VerifyBanner';
 import type { ProjectView } from '@/src/shared/dto/project';
-import { Roles, type ProjectStatus } from '@/src/shared/enums';
+import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
 // =============================================================================
@@ -62,7 +54,8 @@ import { useSession } from '@/src/store/session';
 // the producer's home tab) and a round "+" for a new project trailing. No
 // floating primary on a tab root (DESIGN.md).
 //
-// Then "Needs you": one inset group with up to three rows (new applicants on
+// Then "Needs you": one inset group, led by the account's rows (verify the
+// account, the verification in review, project invitations), then up to three rows (new applicants on
 // a role, offers waiting for a reply, a shoot coming up or bookings to mark
 // complete; src/lib/producer-today.ts), each opening the project board on the
 // right segment or the booking. The list paints first; "Needs you" fills in
@@ -70,10 +63,10 @@ import { useSession } from '@/src/store/session';
 // down under the producer's thumb (it closes if nothing needs them). The producer Bookings tab is retired: a
 // project's bookings live on its board's Booked segment.
 //
-// Then one segmented control, Live · Drafts · Finished with their counts,
-// and a card per project (ProjectRow); an archived draft says Archived. A
-// card opens the project. Finishing or archiving a project lives in its
-// Project settings, which lands back here on the shelf it moved to
+// Then one segmented control, Live · Drafts · Finished, and a card per
+// project (ProjectRow) with its status chip; an archived draft says
+// Archived. A card opens the project page. Finishing or archiving a project
+// is in that page's "…" menu, which lands back here on the shelf it moved to
 // (`?segment=drafts|finished`, applied once). Last, "Create a project".
 // Talents who reach this route directly see a quiet "this is for producers"
 // view; the tab bar hides the tab from them.
@@ -87,12 +80,6 @@ type Load =
 /** The summary read failed (not a 404): nothing is known about the banner. */
 const SUMMARY_FAILED = 'failed';
 type SummaryRead = ProducerVerificationSummary | null | typeof SUMMARY_FAILED;
-
-/** The status a whole shelf shares: repeating it on every card is noise. */
-const SHELF_STATUS: Partial<Record<ProjectSegment, ProjectStatus>> = {
-  live: 'PUBLISHED',
-  finished: 'CLOSED',
-};
 
 const ADD_GLYPH_SIZE = 20;
 /** The slot held for "Needs you" on the first load: its header and one row. */
@@ -136,7 +123,7 @@ function ProjectsList() {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [segment, setSegment] = useState<ProjectSegment>(DEFAULT_PROJECT_SEGMENT);
-  // Project settings lands here on the shelf a project moved to. The param
+  // The project page's "…" menu lands here on the shelf a project moved to. The param
   // is applied once and cleared, so the next visit keeps the producer's pick.
   const params = useLocalSearchParams<{ segment?: string }>();
   const [seenSegment, setSeenSegment] = useState<string | undefined>(undefined);
@@ -148,7 +135,6 @@ function ProjectsList() {
   useEffect(() => {
     if (params.segment !== undefined) router.setParams({ segment: undefined });
   }, [router, params.segment]);
-  const [stats, setStats] = useState<StatsIndex | null>(null);
   // "Needs you" rows. Best-effort like the stats: a failed read leaves its
   // row out, never the screen or the other rows.
   const [needsYou, setNeedsYou] = useState<NeedsYouState>(null);
@@ -189,9 +175,8 @@ function ProjectsList() {
 
   const refresh = useCallback(async () => {
     try {
-      // Counts are decoration on a list that must render without them. The
-      // list is awaited; the stats settle alongside and a failure there
-      // leaves the cards countless rather than taking the screen down.
+      // The list is awaited; the stats (for Needs you) and the rest settle
+      // alongside, and a failure there never takes the screen down.
       const [projects, statRows, profile, verifications, summary, inviteCount] = await Promise.all([
         listOwnProjects(),
         listOwnProjectStats().catch(() => null),
@@ -206,7 +191,6 @@ function ProjectsList() {
       ]);
       setLoad({ status: 'ready', projects });
       setProjectInvites(inviteCount);
-      if (statRows) setStats(indexStats(statRows));
       // "Needs you" needs the projects (live ones only) and the stats. Read
       // after the list paints, into its held slot; each row settles on its
       // own and the read never throws.
@@ -253,6 +237,44 @@ function ProjectsList() {
 
   const projects = load.status === 'ready' ? load.projects : null;
   const shelves = useMemo(() => partitionProjects(projects ?? []), [projects]);
+
+  // The account's own rows, first in Needs you (the design draws no banner):
+  // Q2.2 (P-17) says up front that verification gates publishing, before a
+  // producer walks the whole composer and gets refused at Submit (only once
+  // we know for sure, never during the first fetch); B6's invitations onto
+  // other producers' projects follow.
+  const accountRows: ReactElement[] = [];
+  if (verification === 'none') {
+    accountRows.push(
+      <ListRow
+        key="verify"
+        icon="lock"
+        title={t('projects.verifyBanner.title')}
+        subtitle={t('projects.needsYou.verifySubtitle')}
+        onPress={() => router.push(VERIFY_PRODUCER_ROUTE as never)}
+      />,
+    );
+  } else if (verification === 'pending') {
+    accountRows.push(
+      <ListRow
+        key="verify-pending"
+        icon="clock"
+        title={t('projects.verifyBanner.pendingTitle')}
+        subtitle={t('projects.needsYou.verifyPendingSubtitle')}
+      />,
+    );
+  }
+  if (projectInvites > 0) {
+    accountRows.push(
+      <ListRow
+        key="invites"
+        icon="paperplane"
+        title={t('projectInvites.row', { count: projectInvites })}
+        subtitle={t('projectInvites.rowSubtitle')}
+        onPress={() => router.push('/project-invites' as never)}
+      />,
+    );
+  }
 
   // The page header: large title leading, bell and "+" trailing. "+" hides
   // on the empty state, whose own button says the same.
@@ -332,28 +354,8 @@ function ProjectsList() {
     >
       {titleRow}
 
-      {/* Q2.2 (P-17): say up front that verification gates publishing,
-          before a producer walks the whole composer and gets refused at
-          Submit. Only once we know for sure — never during the first fetch. */}
-      {verification === 'none' ? (
-        <VerifyBanner onPress={() => router.push(VERIFY_PRODUCER_ROUTE as never)} />
-      ) : null}
-      {verification === 'pending' ? <VerifyPendingNote /> : null}
-
-      {projectInvites > 0 ? (
-        <ListGroup>
-          <ListRow
-            title={t('projectInvites.row', { count: projectInvites })}
-            subtitle={t('projectInvites.rowSubtitle')}
-            leading={<PersonGlyph size={20} color={theme.text.primary} />}
-            chevron
-            onPress={() => router.push('/project-invites' as never)}
-          />
-        </ListGroup>
-      ) : null}
-
       {needsYou ? (
-        <NeedsYou rows={needsYou.rows} capped={needsYou.capped} onOpen={onOpenNeed} />
+        <NeedsYou rows={needsYou.rows} capped={needsYou.capped} onOpen={onOpenNeed} accountRows={accountRows} />
       ) : (
         <View
           style={{ minHeight: NEEDS_YOU_SLOT_HEIGHT, alignItems: 'center', justifyContent: 'center' }}
@@ -365,34 +367,27 @@ function ProjectsList() {
       )}
 
       {load.projects.length === 0 ? (
-        <EmptyState onCreate={onCreate} />
+        <EmptyState message={t('projects.empty')} />
       ) : (
         <Stack gap={3}>
-          {/* Counts live on the segments so an empty shelf reads as "nothing
-              here yet" rather than "the list failed to load". */}
+          {/* No counts on the segments or the cards (the design): an empty
+              shelf says so in its own line. */}
           <Segment
             value={segment}
             onChange={setSegment}
             options={PROJECT_SEGMENTS.map((key) => ({
               value: key,
-              label: `${t(`projects.segments.${key}`)} ${shelves[key].length}`,
+              label: t(`projects.segments.${key}`),
             }))}
           />
           {shelves[segment].length === 0 ? (
-            <Stack gap={3} style={{ alignItems: 'center', paddingVertical: space[8], paddingHorizontal: space[4] }}>
-              <StateIllustration kind="next-scene" />
-              <Text variant="callout" tone="secondary" align="center">
-                {t(`projects.segmentEmpty.${segment}`)}
-              </Text>
-            </Stack>
+            <EmptyState message={t(`projects.segmentEmpty.${segment}`)} />
           ) : (
             <Stack gap={3}>
               {shelves[segment].map((p) => (
                 <ProjectRow
                   key={p.id}
                   project={p}
-                  showStatus={SHELF_STATUS[segment] !== p.status}
-                  counters={stats ? toCardCounters(statsByProjectId(stats, p.id)) : null}
                   onPress={() => onOpen(p.id)}
                 />
               ))}
@@ -401,37 +396,18 @@ function ProjectsList() {
         </Stack>
       )}
 
-      {load.projects.length > 0 ? (
-        <Section title={t('projects.createSection')}>
-          <Button
-            label={t('projects.createCta')}
-            variant="secondary"
-            size="lg"
-            fullWidth
-            leadingIcon={<PlusGlyph size={16} color={theme.text.primary} />}
-            onPress={onCreate}
-          />
-        </Section>
-      ) : null}
+      {/* The way to a first project, and to every next one. */}
+      <Section title={t('projects.createSection')}>
+        <Button
+          label={t('projects.createCta')}
+          variant="secondary"
+          size="lg"
+          fullWidth
+          leadingIcon={<PlusGlyph size={16} color={theme.text.primary} />}
+          onPress={onCreate}
+        />
+      </Section>
     </ScrollView>
-  );
-}
-
-function EmptyState({ onCreate }: { onCreate: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <Stack gap={3} style={{ alignItems: 'center', paddingTop: space[10], paddingHorizontal: space[4] }}>
-      <StateIllustration kind="next-scene" />
-      <Text variant="title3" align="center">
-        {t('projects.empty.title')}
-      </Text>
-      <Text variant="callout" tone="secondary" align="center">
-        {t('projects.empty.subtitle')}
-      </Text>
-      <View style={{ paddingTop: space[2] }}>
-        <Button label={t('projects.addA11y')} variant="primary" size="md" onPress={onCreate} />
-      </View>
-    </Stack>
   );
 }
 

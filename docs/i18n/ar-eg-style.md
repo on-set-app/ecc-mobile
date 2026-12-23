@@ -1,3 +1,5 @@
+> Superseded: the app now uses formal Modern Standard Arabic. See `docs/i18n/ar-style.md`. This file is kept as history.
+
 # صوت ON-SET بالمصري
 
 بنكتب لحد ممكن يكون بين مشهدين وبيقرأ من موبايله. في الإشعار نبدأ بالخبر اللي يهمّه، وفي رسالة الخطأ نقول إيه اللي حصل وإيه اللي ممكن يعمله. «صلاحية الكود خلصت. اطلب كود جديد.» جملتين كفاية.

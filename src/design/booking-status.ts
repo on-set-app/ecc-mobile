@@ -1,4 +1,4 @@
-import { BookingStatuses, type BookingStatus } from '../shared/enums';
+import type { BookingStatus } from '../shared/enums';
 
 /**
  * Visual tone — indexes into color.booking.* design tokens (theme.booking.*).
@@ -23,23 +23,4 @@ const META: Record<BookingStatus, BookingStatusMeta> = {
 
 export function bookingStatusMeta(status: BookingStatus): BookingStatusMeta {
   return META[status];
-}
-
-/**
- * Whether the "booked" art on a booking's page is news to the person: the
- * booking became ACCEPTED while the page was open (the talent just accepted,
- * or the producer's page refreshed onto the acceptance). Only then does the
- * art play its entrance (a success moment, docs/design/motion-guideline.md);
- * opening a booking that was already accepted shows it still.
- * `firstSeen` is the status the page first loaded with (null before that).
- */
-export function bookingAcceptedWhileOpen(input: {
-  firstSeen: BookingStatus | null;
-  current: BookingStatus;
-}): boolean {
-  return (
-    input.firstSeen !== null &&
-    input.firstSeen !== BookingStatuses.ACCEPTED &&
-    input.current === BookingStatuses.ACCEPTED
-  );
 }

@@ -1,33 +1,32 @@
-import {
-  useState,
-} from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { Switch, View } from 'react-native';
 
-import { Button, Chip, FormSheet, Stack, Text } from '@/src/design/components';
+import { Button, Chip, FormSheet, ListGroup, ListRow, Segment, Stack, Text } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
-import {
-  RoleGenderValues,
-  RolePayStatusValues,
-  type Gender,
-  type PayStatus,
-  type ProjectType,
-  type TalentCategory,
-} from '@/src/shared/enums';
-import { EgyptGovernorates, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
+import { RolePayStatusValues, type DiscoverSort, type TalentCategory } from '@/src/shared/enums';
+import { EgyptGovernorates } from '@/src/shared/taxonomy/egypt';
 import { governorateLabel } from '@/src/lib/location-labels';
-import { offeredCategories } from '@/src/lib/talent-types';
+import { EMPTY_ROLE_FILTERS, type RoleFilterState } from '@/src/lib/role-search-filters';
+import type { RoleSearchCaps } from '@/src/lib/search-seams';
+import { togglePick } from '@/src/lib/talent-search-filters';
+import { displayTalentCategory, offeredCategories, talentCategoryLabel } from '@/src/lib/talent-types';
 import { withProjectTypeFilter } from '@/src/lib/project-types';
 import { useTalentTypesServer } from '@/src/store/talent-types';
 
 import { ProjectTypeFilterSection } from './ProjectTypeFilterSection';
 
 // =============================================================================
-// RoleFilterSheet — "Filter roles", the Roles tab's filter sheet: the
-// shared form sheet (grabber, Cancel leading, "Apply filters" trailing),
-// chip sections for type, pay, project type, governorate and gender, and
-// "Clear filters" as a quiet text action at the end. There is no count
-// endpoint, so the verb does not promise a number it cannot know.
+// RoleFilterSheet — "Filter roles", the Roles tab's filter sheet, laid out
+// like Talent's (the approved search plan): Cancel at the top, then
+// "Only roles that fit my profile" first (shown once the server takes
+// fitsMe), City, Talent type, Pay, Project type and the feed's order; the
+// footer holds the gold "Apply filters" and "Clear filters" under it.
+// Clear filters empties the sheet; nothing reaches the feed until Apply.
+// There is no count for roles, so Apply carries no number.
+//
+// City and Talent type hold lists; until the server takes several
+// (RoleSearchCaps.multiValue) a pick replaces the one held.
 //
 // A note on `payStatus` being here at all: filtering for paid work is the
 // TALENT's preference, applied after ranking. It is the opposite of the
@@ -35,35 +34,32 @@ import { ProjectTypeFilterSection } from './ProjectTypeFilterSection';
 // shared/matching/role-match.ts.
 // =============================================================================
 
-export interface RoleFilters {
-  category?: TalentCategory;
-  gender?: Gender;
-  governorate?: EgyptGovernorate;
-  payStatus?: PayStatus;
-  /** An old server, or an old saved search (§3.5). */
-  projectType?: ProjectType;
-  /** Round 4 set 3: one type from the list, or any type in a group. */
-  projectTypeKey?: string;
-  projectTypeGroup?: string;
-}
+/** The feed's orders, in the order the Sort control lists them. */
+const SORTS: readonly { value: DiscoverSort; key: string }[] = [
+  { value: 'MATCH', key: 'search.sort.match' },
+  { value: 'NEWEST', key: 'search.sort.newest' },
+];
 
 interface Props {
   visible: boolean;
-  initial: RoleFilters;
-  onApply: (filters: RoleFilters) => void;
+  initial: RoleFilterState;
+  initialSort: DiscoverSort;
+  caps: RoleSearchCaps;
+  onApply: (filters: RoleFilterState, sort: DiscoverSort) => void;
   onCancel: () => void;
 }
 
-export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) {
+export function RoleFilterSheet({ visible, initial, initialSort, caps, onApply, onCancel }: Props) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const [filters, setFilters] = useState<RoleFilters>(initial);
-  // Round 4 set 3 (B1): the nine types (the old five on a server known to
-  // be pre-set-3, once Today or Edit profile has read the talent's own
-  // profile; before that, the nine); a MODEL filter already applied stays listed, labelled
-  // "Modeling (any type)", but is never offered for a new pick.
+  const [filters, setFilters] = useState<RoleFilterState>(initial);
+  const [sort, setSort] = useState<DiscoverSort>(initialSort);
+  // The design's 5 (TALENT_CATEGORY_CHOICES; on a server known to be
+  // pre-set-3, the ones it knows). A filter applied before shows as the
+  // chip it folds into (Fashion as Model, Extra as Actor), and the search
+  // sends that chip's value (talentCategoryFilterValue).
   const typesServer = useTalentTypesServer();
-  const categoryOptions = offeredCategories(typesServer, initial.category ? [initial.category] : []);
+  const categoryOptions = offeredCategories(typesServer, initial.categories);
 
   // Re-seed the draft each time the sheet opens. The Modal stays mounted
   // across open/close, so without this the draft drifts from the chips the
@@ -73,10 +69,48 @@ export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) 
   const [wasVisible, setWasVisible] = useState(visible);
   if (visible !== wasVisible) {
     setWasVisible(visible);
-    if (visible) setFilters(initial);
+    if (visible) {
+      setFilters(initial);
+      setSort(initialSort);
+    }
   }
 
-  const draftCount = Object.values(filters).filter((v) => v !== undefined).length;
+  const empty =
+    filters.governorates.length === 0 &&
+    filters.categories.length === 0 &&
+    !filters.payStatus &&
+    !filters.projectType &&
+    !filters.projectTypeKey &&
+    !filters.projectTypeGroup &&
+    !(caps.fitsMe && filters.fitsMe);
+
+  const categoryPicked = (c: TalentCategory) => filters.categories.some((v) => displayTalentCategory(v) === c);
+  const toggleCategory = (c: TalentCategory) =>
+    setFilters((p) =>
+      categoryPicked(c)
+        ? { ...p, categories: p.categories.filter((v) => displayTalentCategory(v) !== c) }
+        : { ...p, categories: togglePick(p.categories, c, caps.multiValue) },
+    );
+
+  const footer = (
+    <Stack gap={2}>
+      <Button
+        label={t('search.filters.apply')}
+        variant="primary"
+        size="lg"
+        fullWidth
+        onPress={() => onApply(filters, sort)}
+      />
+      <Button
+        label={t('search.filters.resetAll')}
+        variant="ghost"
+        size="md"
+        fullWidth
+        disabled={empty}
+        onPress={() => setFilters(EMPTY_ROLE_FILTERS)}
+      />
+    </Stack>
+  );
 
   return (
     <FormSheet
@@ -84,21 +118,47 @@ export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) 
       title={t('search.filters.sheetTitle')}
       onCancel={onCancel}
       scrimLabel={t('search.filters.closeA11y')}
-      verb={{ label: t('search.filters.apply'), onPress: () => onApply(filters) }}
+      footer={footer}
     >
-      <FilterSection label={t('search.filters.category')}>
+      {caps.fitsMe ? (
+        <ListGroup>
+          <ListRow
+            kind="fact"
+            title={t('search.filters.fitsMe')}
+            subtitle={t('search.filters.fitsMeHint')}
+            trailing={
+              <Switch
+                value={filters.fitsMe === true}
+                onValueChange={(on) => setFilters((p) => ({ ...p, fitsMe: on ? true : undefined }))}
+                accessibilityLabel={t('search.filters.fitsMe')}
+              />
+            }
+          />
+        </ListGroup>
+      ) : null}
+
+      <FilterSection label={t('search.filters.city')}>
+        {EgyptGovernorates.map((g) => (
+          <Chip
+            key={g}
+            label={governorateLabel(g, lang)}
+            selected={filters.governorates.includes(g)}
+            size="sm"
+            onPress={() =>
+              setFilters((p) => ({ ...p, governorates: togglePick(p.governorates, g, caps.multiValue) }))
+            }
+          />
+        ))}
+      </FilterSection>
+
+      <FilterSection label={t('search.filters.talentType')}>
         {categoryOptions.map((c) => (
           <Chip
             key={c}
-            label={t(`projects.role.categoryOptions.${c}`, { defaultValue: c })}
-            selected={filters.category === c}
+            label={talentCategoryLabel(t, c)}
+            selected={categoryPicked(c)}
             size="sm"
-            onPress={() =>
-              setFilters((p) => ({
-                ...p,
-                category: p.category === c ? undefined : c,
-              }))
-            }
+            onPress={() => toggleCategory(c)}
           />
         ))}
       </FilterSection>
@@ -127,53 +187,15 @@ export function RoleFilterSheet({ visible, initial, onApply, onCancel }: Props) 
         />
       </FilterSection>
 
-      <FilterSection label={t('search.filters.governorate')}>
-        {EgyptGovernorates.map((g) => (
-          <Chip
-            key={g}
-            label={governorateLabel(g, lang)}
-            selected={filters.governorate === g}
-            size="sm"
-            onPress={() =>
-              setFilters((p) => ({
-                ...p,
-                governorate: p.governorate === g ? undefined : g,
-              }))
-            }
-          />
-        ))}
-      </FilterSection>
-
-      <FilterSection label={t('search.filters.gender')}>
-        {RoleGenderValues.map((g) => (
-          <Chip
-            key={g}
-            label={t(`projects.role.genderOptions.${g}`, { defaultValue: g })}
-            selected={filters.gender === g}
-            size="sm"
-            onPress={() =>
-              setFilters((p) => ({
-                ...p,
-                gender: p.gender === g ? undefined : g,
-              }))
-            }
-          />
-        ))}
-      </FilterSection>
-
-      {/* TODO(profile values): eyes, hair, build, size and levels go here. */}
-
-      {/* Clearing is a quiet text action at the end: the bar holds only
-          Cancel and the verb. */}
-      <View style={{ alignItems: 'center' }}>
-        <Button
-          label={t('search.filters.resetAll')}
-          variant="ghost"
-          size="sm"
-          disabled={draftCount === 0}
-          onPress={() => setFilters({})}
+      {/* The order of the feed: one of two, always one picked. */}
+      <FilterSection label={t('search.filters.sort')} stacked>
+        <Segment<DiscoverSort>
+          value={sort}
+          onChange={setSort}
+          fullWidth
+          options={SORTS.map((o) => ({ value: o.value, label: t(o.key) }))}
         />
-      </View>
+      </FilterSection>
     </FormSheet>
   );
 }

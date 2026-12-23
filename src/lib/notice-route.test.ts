@@ -4,6 +4,14 @@ import {
   pushTapRoute,
   RETIRED_APPLICATIONS_TAB_ROUTE,
   RETIRED_CALENDAR_ROUTE,
+  PRIVACY_ROUTE,
+  RETIRED_PLAN_LANDING,
+  RETIRED_PLAN_ROUTE,
+  RETIRED_SHARE_VISIBILITY_ROUTE,
+  RETIRED_SAVED_SEARCH_NOTICE_TYPE,
+  RETIRED_SAVED_SEARCHES_ROUTE,
+  RETIRED_SAVED_SEARCHES_SEGMENT_ROUTE,
+  SAVED_ROLES_ROUTE,
 } from './notice-route';
 import { INVITE_FRIENDS_ROUTE } from './referral-routes';
 import { RETIRED_TAPES_ROUTE } from './retired-tape-routes';
@@ -67,6 +75,14 @@ describe('noticeRoute', () => {
     expect(noticeRoute(`${VERIFY_IDENTITY_ROUTE}/`)).toBe(VERIFY_IDENTITY_ROUTE);
   });
 
+  it('opens Edit project or the project page for the retired project editing routes', () => {
+    expect(noticeRoute('/projects/p1/logistics?mode=edit')).toBe('/projects/p1/edit');
+    expect(noticeRoute('/projects/new?id=p1')).toBe('/projects/p1/edit');
+    expect(noticeRoute('/projects/p1/settings')).toBe('/projects/p1');
+    expect(noticeRoute('/projects/p1/roles')).toBe('/projects/p1');
+    expect(noticeRoute('/projects/p1')).toBe('/projects/p1');
+  });
+
   it('passes every other route through untouched', () => {
     expect(noticeRoute('/bookings/b1')).toBe('/bookings/b1');
     expect(noticeRoute('/threads/t1?focus=1')).toBe('/threads/t1?focus=1');
@@ -125,6 +141,60 @@ describe('noticeRoute', () => {
     });
   });
 
+  // Plans are hidden (Pro will be sold through the app stores later): the
+  // plan screens are gone and their routes only redirect to Settings.
+  describe('the retired plan routes', () => {
+    it('open Settings, a screen that exists', () => {
+      expect(RETIRED_PLAN_ROUTE).toBe('/plan');
+      expect(RETIRED_PLAN_LANDING).toBe('/settings');
+      expect(existsSync(join(APP, 'settings.tsx'))).toBe(true);
+      for (const route of ['/plan', '/plan?from=notice', '/plan/confirm?plan=PRO', '/plan/updated']) {
+        expect(noticeRoute(route)).toBe('/settings');
+        expect(pushTapRoute({ actionRoute: route })).toBe('/settings');
+        expect(bellRowRoute({ actionRoute: route })).toBe('/settings');
+      }
+    });
+
+    it('leaves other routes that start the same way alone', () => {
+      expect(noticeRoute('/planner')).toBe('/planner');
+    });
+
+    it('leaves the old routes answering, as redirects, for links that skip this fold', () => {
+      expect(existsSync(join(APP, 'plan', 'index.tsx'))).toBe(true);
+      expect(existsSync(join(APP, 'plan', '[...rest].tsx'))).toBe(true);
+      expect(existsSync(join(APP, 'plan', 'confirm.tsx'))).toBe(false);
+      expect(existsSync(join(APP, 'plan', 'updated.tsx'))).toBe(false);
+    });
+  });
+
+  // The trust checks page was retired with the profile redesign.
+  describe('the retired trust checks page', () => {
+    it("opens My profile, or the talent's profile it named", () => {
+      expect(noticeRoute('/trust-checks')).toBe('/(tabs)/me');
+      expect(pushTapRoute({ actionRoute: '/trust-checks?id=t1' })).toBe('/profiles/talent/t1');
+      expect(bellRowRoute({ actionRoute: '/trust-checks' })).toBe('/(tabs)/me');
+    });
+
+    it('leaves the old route answering, as a redirect, for links that skip this fold', () => {
+      expect(existsSync(join(APP, 'trust-checks.tsx'))).toBe(true);
+    });
+  });
+
+  // Share & visibility was folded into Privacy & security.
+  describe('the retired share & visibility route', () => {
+    it('opens Privacy & security, a screen that exists', () => {
+      expect(RETIRED_SHARE_VISIBILITY_ROUTE).toBe('/share-visibility');
+      expect(PRIVACY_ROUTE).toBe('/privacy');
+      expect(existsSync(join(APP, 'privacy.tsx'))).toBe(true);
+      expect(existsSync(join(APP, 'share-visibility.tsx'))).toBe(true);
+      for (const route of ['/share-visibility', '/share-visibility?from=notice']) {
+        expect(noticeRoute(route)).toBe('/privacy');
+        expect(pushTapRoute({ actionRoute: route })).toBe('/privacy');
+        expect(bellRowRoute({ actionRoute: route })).toBe('/privacy');
+      }
+    });
+  });
+
   it('has nowhere to go without a route', () => {
     for (const value of [null, undefined, '', 42, {}]) expect(noticeRoute(value)).toBeNull();
   });
@@ -166,6 +236,53 @@ describe('retired tape notices', () => {
     expect(noticeRoute('/applications/a1')).toBe('/applications/a1');
     expect(noticeRoute('/tapes-archive')).toBe('/tapes-archive');
     expect(bellRowRoute({ type: 'BOOKING_ISSUED', actionRoute: '/bookings/b1' })).toBe('/bookings/b1');
+  });
+});
+
+// Saved searches were removed (talents keep Saved roles). Old notices stay
+// in the bell and old links exist: each opens Saved roles.
+describe('retired saved-search notices and links', () => {
+  it('are the strings old notices and builds carry', () => {
+    expect(RETIRED_SAVED_SEARCH_NOTICE_TYPE).toBe('SAVED_SEARCH_MATCH');
+    expect(RETIRED_SAVED_SEARCHES_ROUTE).toBe('/saved-searches');
+    expect(RETIRED_SAVED_SEARCHES_SEGMENT_ROUTE).toBe('/saved?seg=searches');
+  });
+
+  it('land on Saved roles, a screen that exists', () => {
+    expect(SAVED_ROLES_ROUTE).toBe('/saved');
+    expect(existsSync(join(APP, 'saved.tsx'))).toBe(true);
+  });
+
+  it('a SAVED_SEARCH_MATCH push or bell row opens Saved roles whatever its route', () => {
+    for (const actionRoute of [null, '/saved?seg=searches', '/saved-searches/edit?id=s1', '/(tabs)/explore']) {
+      expect(pushTapRoute({ type: 'SAVED_SEARCH_MATCH', actionRoute })).toBe('/saved');
+      expect(bellRowRoute({ type: 'SAVED_SEARCH_MATCH', subjectType: 'saved_search', subjectId: 's1', actionRoute })).toBe(
+        '/saved',
+      );
+    }
+  });
+
+  it.each(['/saved?seg=searches', '/saved-searches', '/saved-searches/edit', '/saved-searches/edit?id=s1'])(
+    'an old saved-search route %s opens Saved roles, with or without a type',
+    (actionRoute) => {
+      expect(noticeRoute(actionRoute)).toBe('/saved');
+      expect(pushTapRoute({ actionRoute })).toBe('/saved');
+      expect(bellRowRoute({ type: 'ROLE_MATCHED', actionRoute })).toBe('/saved');
+    },
+  );
+
+  it('leaves Saved roles and look-alike routes alone', () => {
+    expect(noticeRoute('/saved')).toBe('/saved');
+    expect(noticeRoute('/saved-talent')).toBe('/saved-talent');
+    expect(noticeRoute('/saved-searches-archive')).toBe('/saved-searches-archive');
+  });
+
+  it('keeps the old routes answering with a redirect, for links that skip this fold', () => {
+    expect(existsSync(join(APP, 'saved-searches', 'edit.tsx'))).toBe(false);
+    for (const file of ['index.tsx', '[...rest].tsx']) {
+      const source = readFileSync(join(APP, 'saved-searches', file), 'utf8');
+      expect(source).toMatch(/\bRetiredSavedSearchRedirect\b/);
+    }
   });
 });
 

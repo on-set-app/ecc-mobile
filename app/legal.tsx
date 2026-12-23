@@ -9,19 +9,16 @@ import {
 } from 'react-native';
 
 import {
+  Button,
   ListGroup,
   ListRow,
-  SheetHeader,
+  ScreenHeader,
+  ScreenShell,
   Segment,
   Stack,
   Surface,
   Text,
 } from '@/src/design/components';
-import {
-  PageIllustration,
-  usePageIllustrationSize,
-} from '@/src/design/illustrations/PageIllustration';
-import { PAGE_ILLUSTRATION_TITLE_GAP } from '@/src/design/illustrations/page-illustration-size';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { formatDayYear } from '@/src/lib/date-format';
@@ -43,10 +40,11 @@ import {
 // only, forced LTR, with a placeholder footer). The document follows the app
 // language and its direction; the chrome goes through i18n as usual.
 //
-// N-05. Presented as a modal: native bar, title "Terms & privacy", Done
-// trailing (a read-only sheet has only Done). The Terms tab opens with the
-// platform principles in one card, the short version of the rules.
-// Params: { tab?: 'terms' | 'privacy', from?: string }. Done pops the stack;
+// The design's Terms & privacy: a pushed page with the header drawn in it
+// (round Back, "Terms & privacy"), the platform principles in one card (the
+// short version of the rules), then the full documents under a sticky
+// Terms / Privacy segment, and a Back button at the end.
+// Params: { tab?: 'terms' | 'privacy', from?: string }. Back pops the stack;
 // with no history (a deep link) it goes to `from` (the signup consent line
 // passes it), else home.
 // =============================================================================
@@ -59,12 +57,6 @@ const VERSION_DATE_LENGTH = 10;
 const SCROLL_ANCHOR_PADDING = space[4];
 /** Room above the segment, so it does not touch the bar once it sticks. */
 const SEGMENT_PADDING_TOP = space[2];
-/**
- * The art cannot share a view with the segment (only a direct scroll child
- * can stick), so it pads itself down to the shared art-to-title gap, counting
- * the segment's own top padding.
- */
-const ART_PADDING_BOTTOM = Math.max(PAGE_ILLUSTRATION_TITLE_GAP - SEGMENT_PADDING_TOP, 0);
 
 export default function LegalScreen() {
   const { t, i18n } = useTranslation();
@@ -86,10 +78,9 @@ export default function LegalScreen() {
   // The document block sits under the sticky segment, so section offsets
   // (measured inside it) are shifted by its own top.
   const documentTop = useRef(0);
+  const segmentTop = useRef(0);
+  const scrollY = useRef(0);
   const segmentHeight = useRef(0);
-  // The binder scrolls away above the sticky segment; when it is hidden (large
-  // text, short windows) the segment is the first child again.
-  const showArt = usePageIllustrationSize() !== null;
 
   const sections: LegalSection[] =
     lang === 'ar'
@@ -119,7 +110,10 @@ export default function LegalScreen() {
 
   const onTabChange = (next: LegalTab) => {
     setTab(next);
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    // The new document starts under the segment; above it nothing moves.
+    if (scrollY.current > segmentTop.current) {
+      scrollRef.current?.scrollTo({ y: segmentTop.current, animated: false });
+    }
   };
 
   const rememberOffset = (id: string) => (event: LayoutChangeEvent) => {
@@ -138,35 +132,37 @@ export default function LegalScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* Presented as a modal and read-only: the native bar with Done only
-          (modal grammar), no Back and no hand-drawn header row. */}
-      <SheetHeader
+    <ScreenShell>
+      <ScreenHeader
         title={t('legal.label')}
-        rightAction={{ label: t('common.done'), emphasized: true, onPress: onBack }}
+        onBack={onBack}
+        style={{ paddingHorizontal: space[4], paddingTop: space[2] }}
       />
       <ScrollView
         ref={scrollRef}
         style={{ flex: 1 }}
-        contentInsetAdjustmentBehavior="automatic"
-        stickyHeaderIndices={[showArt ? 1 : 0]}
+        stickyHeaderIndices={[1]}
+        scrollEventThrottle={64}
+        onScroll={(e) => {
+          scrollY.current = e.nativeEvent.contentOffset.y;
+        }}
       >
-        {showArt ? (
-          <View
-            style={{
-              paddingHorizontal: space[4],
-              paddingTop: SEGMENT_PADDING_TOP,
-              paddingBottom: ART_PADDING_BOTTOM,
-            }}
-          >
-            <PageIllustration kind="binder" />
-          </View>
-        ) : null}
+        <View style={{ paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[4] }}>
+          <Surface padding={4}>
+            <Stack gap={2}>
+              <Text variant="title3" accessibilityRole="header">
+                {t('legal.principles.title')}
+              </Text>
+              <Text variant="callout">{t('legal.principles.body')}</Text>
+            </Stack>
+          </Surface>
+        </View>
 
         {/* Sticky: the Terms / Privacy segment stays reachable while the
             document scrolls under it. */}
         <View
           onLayout={(e) => {
+            segmentTop.current = e.nativeEvent.layout.y;
             segmentHeight.current = e.nativeEvent.layout.height;
           }}
           style={{
@@ -201,17 +197,6 @@ export default function LegalScreen() {
             gap: space[6],
           }}
         >
-          {tab === 'terms' ? (
-            <Surface padding={4}>
-              <Stack gap={2}>
-                <Text variant="headline" accessibilityRole="header">
-                  {t('legal.principles.title')}
-                </Text>
-                <Text variant="callout">{t('legal.principles.body')}</Text>
-              </Stack>
-            </Surface>
-          ) : null}
-
           <Text variant="footnote" tone="secondary">
             {t('legal.lastUpdated', { date: lastUpdated })}
           </Text>
@@ -247,8 +232,10 @@ export default function LegalScreen() {
           <Text variant="footnote" tone="secondary">
             {t('legal.footer')}
           </Text>
+
+          <Button label={t('common.back')} variant="secondary" size="lg" fullWidth onPress={onBack} />
         </View>
       </ScrollView>
-    </View>
+    </ScreenShell>
   );
 }

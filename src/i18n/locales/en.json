@@ -16,12 +16,11 @@
     },
     "notFoundScreen": {
       "title": "This page doesn't exist",
-      "body": "The link may be old, or the page was moved. Go back, or start again from home.",
-      "home": "Go home"
+      "home": "Go home",
+      "message": "The link may be old, or the page was moved."
     },
     "continue": "Continue",
     "back": "Back",
-    "skip": "Skip",
     "done": "Done",
     "cancel": "Cancel",
     "ok": "OK",
@@ -29,6 +28,13 @@
     "optional": "Optional",
     "dismiss": "Dismiss",
     "pickDate": "Pick a date",
+    "timePicker": {
+      "pick": "Pick a time",
+      "am": "AM",
+      "pm": "PM",
+      "hour": "Hour",
+      "minute": "Minutes"
+    },
     "pickRange": "Pick a date range",
     "pickStart": "Pick a start date",
     "pickEnd": "Now pick an end date",
@@ -145,19 +151,7 @@
       "notPast": "The application deadline must be today or later."
     }
   },
-  "locale": {
-    "toggle": "العربية"
-  },
   "auth": {
-    "signup": {
-      "title": "What's your name?",
-      "subTalent": "Two minutes now, and producers can find you today.",
-      "subProducer": "We check every production licence before your first post goes live.",
-      "fullName": "Full name",
-      "stageName": "Stage name (optional)",
-      "stagePh": "The name you work under",
-      "stageHelp": "If different from your legal name"
-    },
     "welcome": {
       "skip": "Skip",
       "skipA11y": "Skip to Create account",
@@ -168,7 +162,7 @@
         "body": "Get discovered for your talent, wherever you are in Egypt."
       },
       "slide2": {
-        "title": "Some are what's missing",
+        "title": "Some are what’s missing",
         "body": "Explore film, advertising, modeling and creative projects across Egypt."
       },
       "slide3": {
@@ -178,21 +172,19 @@
       "pager": "Welcome slides"
     },
     "social": {
+      "apple": "Continue with Apple",
       "appleBusy": "Continuing with Apple…",
       "google": "Continue with Google",
+      "googleBusy": "Continuing with Google…",
       "failed": "We couldn't finish that sign-in. Try again, or use your email.",
       "notConfigured": "This sign-in isn't available yet. Use your email for now.",
       "tokenInvalid": "We couldn't confirm that Apple or Google sign-in. Try again, or use your email.",
       "emailInUse": "This email already has an ON-SET account."
     },
-    "legal": {
-      "terms": "Terms",
-      "privacy": "Privacy Policy",
-      "end": "."
-    },
     "form": {
       "password": "Password",
       "passwordHint": "At least 8 characters",
+      "passwordPh": "Your password",
       "show": "Show",
       "hide": "Hide",
       "showA11y": "Show password",
@@ -203,25 +195,25 @@
         "emailInvalid": "Enter a valid email, like name@example.com.",
         "passwordRequired": "Enter your password.",
         "passwordShort": "Use at least 8 characters.",
-        "emailInUse": "This email already has an account. Sign in instead.",
+        "emailInUse": "An account with this email already exists.",
         "weakPassword": "Choose a password of at least 8 characters.",
         "passwordLong": "Use 128 characters or fewer."
       }
     },
     "signIn": {
       "title": "Sign in",
-      "or": "or",
+      "orContinue": "or continue with",
       "forgot": "Forgot password?",
       "cta": "Sign in",
       "errors": {
         "invalidCredentials": "That email and password don't match. Check them and try again. If you joined with Apple or Google, continue with it, or tap Forgot password? to set a password."
       },
       "lead": "Welcome back to ON-SET.",
-      "newHere": "New to ON-SET?"
+      "noAccount": "Don't have an account?"
     },
     "forgot": {
       "title": "Forgot password",
-      "lead": "Enter your email and we'll send you a 6-digit code to set a new password.",
+      "lead": "We'll email you a 6-digit code to set a new one.",
       "send": "Send reset code"
     },
     "notices": {
@@ -239,6 +231,8 @@
       "lead": "If an account exists for {{email}}, we've sent it a 6-digit code. Enter it with your new password."
     },
     "name": {
+      "title": "Your name",
+      "lead": "Add the name people will see on ON-SET.",
       "saveFailed": "We couldn't save your name. Try again.",
       "refused": "We can't use this name. Use letters, 2 to 120 characters."
     },
@@ -258,17 +252,13 @@
     "phoneSaveFailed": "We couldn't save the number. Try again.",
     "signUp": {
       "title": "Create account",
+      "lead": "Join ON-SET. It takes a minute.",
       "fullName": "Full name",
-      "signInInstead": "Sign in with this email",
+      "fullNamePh": "e.g. Nour Fathy",
       "haveAccount": "Already have an account?",
-      "terms": {
-        "lead": "I agree to the",
-        "joiner": "and"
-      },
-      "adult": "I am 18 or older",
-      "childNote": "For children, a parent or legal guardian creates and manages the account.",
+      "consent": "I'm 18 or older and I agree to the <terms>Terms</terms> and the <privacy>Privacy Policy</privacy>.",
       "errors": {
-        "ticks": "Tick both boxes to create your account."
+        "consent": "Tick the box to continue."
       }
     },
     "code": {
@@ -298,7 +288,6 @@
     },
     "accountType": {
       "title": "Choose your account",
-      "subtitle": "Pick the one that fits you. You choose once.",
       "TALENT": {
         "title": "Talent",
         "sub": "Actor, model, creator or voice talent"
@@ -318,70 +307,28 @@
     }
   },
   "funnel": {
-    "cats": {
-      "title": "What do you do?",
-      "sub": "Pick everything that applies — at least one. Producers search by it.",
-      "hintPick": "Pick at least one to continue",
-      "count": "{{n}} of {{max}} selected"
-    },
     "skills": {
-      "title": "Your skills",
       "tagAdult": "Adult 18+",
-      "sub": "Optional. Pick only what you can really do; better matches if you add a few.",
-      "selected": "Selected",
       "warnTip": "This skill is checked at booking. Declaring it falsely leads to account suspension.",
       "skip": "Skip for now",
       "capReached": "You can pick up to {{max}} skills.",
       "count_one": "1 skill",
       "count_other": "{{count}} skills"
-    },
-    "steps": {
-      "label": "Sign-up steps",
-      "cats": "What you do",
-      "skills": "Skills",
-      "account": "Account",
-      "profile": "Profile"
     }
   },
   "wizard": {
-    "step": "Step {{current}} of {{total}}",
-    "stepsLabel": "Profile steps",
-    "stepLabels": {
-      "basics": "Basics",
-      "photos": "Photos",
-      "trust": "Trust"
-    },
-    "finishCta": "Finish and see my profile",
     "basics2": {
-      "title": "Your basics",
-      "sub": "Producers filter by these first, so keep them accurate.",
       "required": "Required",
-      "later": "You can add these later",
       "skip": "Skip for now",
-      "weight": "Weight (kg)",
-      "alreadySaved": "Your basics are already saved — edit them any time from your profile."
+      "weight": "Weight (kg)"
     },
     "photos": {
-      "title": "Add three photos",
-      "sub": "A clear headshot doubles the chance a producer opens your profile.",
-      "headshot": "Headshot",
-      "fullBody": "Full body",
-      "profile": "Side profile",
-      "note": "Plain background, daylight, no filters. Photos are yours — you can delete them any time.",
       "capturedQ": "When was this photo taken?",
       "capturedHelp": "Not the upload date — when the photo was actually taken"
     },
     "verifyChecklist": {
-      "title": "Get verified",
-      "sub": "Verified profiles get 5× more callbacks. It takes about a minute.",
-      "email": "Email confirmed",
-      "id": "National ID",
-      "idSub": "ID scan and selfie match",
-      "statusUnavailable": "Could not check your ID status. Tap to try again.",
       "face": "Face match with your photos",
-      "soon": "Coming soon",
-      "whyId": "Didit checks your ID and selfie. Producers see your verified badge, never your documents.",
-      "start": "Start"
+      "soon": "Coming soon"
     },
     "basics": {
       "title": "Who should producers see?",
@@ -390,7 +337,6 @@
       "displayNamePlaceholder": "e.g. Nour Fathy",
       "dob": "Date of birth",
       "dobPlaceholder": "YYYY-MM-DD",
-      "dobHelper": "Format: 1998-03-24. Used to compute age buckets.",
       "gender": "Gender"
     },
     "location": {
@@ -402,23 +348,7 @@
     },
     "categories": {
       "title": "What do you do?",
-      "subtitle": "Pick up to {{max}} categories.",
-      "options": {
-        "ACTOR": "Actor",
-        "MODEL": "Modeling (any type)",
-        "EXTRA": "Extra / Background",
-        "CONTENT_CREATOR": "Content Creator / UGC",
-        "COMMERCIAL_TALENT": "Commercial Talent",
-        "FASHION_MODEL": "Fashion / editorial modeling",
-        "BEAUTY_MODEL": "Beauty modeling",
-        "FITNESS_MODEL": "Fitness / sports modeling",
-        "PARTS_MODEL": "Parts modeling",
-        "VOICE_OVER": "Voice acting",
-        "DANCER": "Dancer",
-        "SINGER": "Singer",
-        "PRESENTER": "Presenter",
-        "PROMOTER": "Promoter"
-      }
+      "subtitle": "Pick up to {{max}} categories."
     },
     "skills": {
       "title": "Your skills & languages",
@@ -473,14 +403,8 @@
       "submit": "Create my profile"
     },
     "errors": {
-      "displayName": "Display name must be at least 2 characters.",
-      "dob": "Enter a valid date of birth.",
-      "dobUnderage": "Minors require guardian consent — coming soon.",
       "gender": "Select a gender.",
-      "location": "Select a governorate and city.",
-      "categories": "Pick at least one category.",
       "bio": "Keep it under 500 characters.",
-      "submit": "Couldn't create your profile. Try again.",
       "height": "Height must be between 100 and 230 cm."
     },
     "identity": {
@@ -499,16 +423,13 @@
   },
   "profile": {
     "header": {
-      "recommended": "{{n}}% recommended",
       "projects_one": "{{count}} project",
       "projects_other": "{{count}} projects"
     },
     "edit": "Edit profile",
     "editTitle": "Edit profile",
-    "editShort": "Edit",
     "saveShort": "Save",
     "accountTitle": "Account",
-    "checksDone": "{{n}} of {{max}} checks done",
     "ratedBy": "rated {{avg}} by {{count}}",
     "noHeadshot": "No headshot yet",
     "headshotA11y": "Headshot of {{name}}",
@@ -606,7 +527,8 @@
       },
       "yourAccount": "Your account",
       "companyProfile": "Company profile",
-      "companyProfileSub": "Logo, name, type and website"
+      "companyProfileSub": "Logo, name, type and website",
+      "publicTitle": "Producer profile"
     },
     "errors": {
       "title": "Something went wrong",
@@ -632,9 +554,6 @@
       "age": "Age",
       "languages": "Languages",
       "location": "Based in",
-      "travel": "Travel",
-      "travelYes": "Open to travel",
-      "dialects": "Dialects",
       "heightCm": "Height / cm",
       "ratingValue": "{{avg}} ★",
       "reviews_one": "{{count}} review",
@@ -646,21 +565,11 @@
       "playingAgeA11y": "Playing age {{min}} to {{max}}"
     },
     "sections": {
-      "about": "About",
       "craft": "Craft",
-      "skills": "Skills",
-      "videos": "Videos",
       "links": "Links",
-      "manage": "Manage your profile",
-      "reviews": "Reviews & credits",
-      "lookChanges": "Look changes I accept",
-      "modelKinds": "What you model",
-      "modelKindsViewer": "What they model",
-      "digitals": "Digitals",
       "measurements": "Measurements",
       "playingAge": "Playing age",
       "training": "Training",
-      "naturalPhotos": "Natural photos",
       "recentBrands": "Brands in the last 12 months",
       "notOpenTo": "Not open to",
       "voiceSample": "Voice sample"
@@ -703,7 +612,6 @@
         "shotTypeInvalidKind": "Only photos take a shot type, not videos.",
         "slotFullNoMax": "That's the most photos of this type. Remove one first."
       },
-      "addShort": "Add",
       "addShot": "Add a photo: {{slot}}",
       "slotFilledA11y": "{{slot}} photo",
       "photoMenuHint": "Opens what you can do with it.",
@@ -735,20 +643,10 @@
     "showDetails": "Show details",
     "hideDetails": "Hide details",
     "editSections": {
-      "identity": "Identity",
-      "bio": "Bio",
-      "bioEmpty": "Add a short bio",
-      "craft": "Craft",
-      "craftSummary": "Skills: {{skills}}",
       "role": "Role",
-      "profile": "Profile",
       "photoAdd": "Tap to add a headshot",
       "photoChange": "Tap to change",
-      "gallery": "Gallery",
-      "gallerySummary": "Photos and videos on your public profile",
-      "social": "Social links",
-      "socialEmpty": "Link Instagram, TikTok, YouTube…",
-      "socialCount": "{{count}} linked"
+      "social": "Social links"
     },
     "about": "About",
     "memberSince": "Member since {{year}}",
@@ -784,8 +682,8 @@
       "set": "Set as showreel",
       "badge": "Showreel",
       "setFailed": "Could not set the showreel.",
-      "uploaded": "Uploaded {{month}}",
-      "playHint": "Plays the showreel full screen."
+      "pill": "Showreel {{duration}}",
+      "playHint": "Plays the showreel"
     },
     "spec": {
       "height": "Height",
@@ -799,7 +697,8 @@
       "hips": "Hips",
       "inseam": "Inseam",
       "shoulders": "Shoulders",
-      "topSize": "Top size"
+      "topSize": "Top size",
+      "weight": "Weight"
     },
     "external": {
       "title": "External work",
@@ -859,54 +758,21 @@
       "why": "Complete profiles appear first to producers."
     },
     "trustChecks": {
-      "title": "Trust checks",
       "email": "Email confirmed",
       "profile": "Profile complete enough",
       "age": "Adult, or guardian consent",
-      "id": "Government ID checked",
-      "done": "Done",
-      "doneOn": "Done {{date}}",
-      "notYet": "Not yet",
-      "openA11y": "{{summary}}. Opens trust checks.",
-      "footer": "Every profile shows the same four checks, all done by ON-SET. Email: we sent a sign-in code to it. Profile: a headshot, the basics and at least {{min}}% of the comp card. Age: 18 or older, or a guardian's consent we approved. ID: a national ID or passport checked by one reviewer. Phone numbers aren't verified, so they don't count."
-    },
-    "complete": {
-      "headline": "Portfolio is {{n}}% complete",
-      "items": {
-        "headshot": "You're missing a headshot — complete profiles appear first",
-        "full_body": "You're missing a full-body shot — complete profiles appear first",
-        "profile_shot": "You're missing a profile shot — complete profiles appear first",
-        "three_quarter": "You're missing a 3/4 shot — complete profiles appear first",
-        "digitals": "You're missing digitals — complete profiles appear first",
-        "showreel": "You're missing a showreel — complete profiles appear first",
-        "bio": "You're missing a short bio — complete profiles appear first",
-        "skills": "You're missing your skills — complete profiles appear first",
-        "attributes": "You're missing your appearance details — complete profiles appear first",
-        "primary_photo": "You're missing a cover photo — complete profiles appear first",
-        "social_links": "You're missing your social links — complete profiles appear first",
-        "languages": "You're missing your languages — complete profiles appear first",
-        "height": "You're missing your height — complete profiles appear first",
-        "categories": "You're missing your categories — complete profiles appear first",
-        "display_name": "You're missing your display name — complete profiles appear first"
-      },
-      "generic": "Complete your profile — complete profiles appear first"
+      "id": "Government ID checked"
     },
     "redactedOnSave": "Saved. We hid the phone numbers, emails or handles you wrote — producers see contact details only once a booking is accepted.",
     "myProfile": "My profile",
     "nameAge": "{{name}}, {{age}}",
-    "photosFrom": "Photos from {{month}}",
-    "editProfile": "Edit profile",
-    "previewProfile": "Preview profile",
+    "previewProfile": "Producer preview",
     "previewHint": "Shows your profile the way producers see it.",
-    "previewBanner": "This is how producers see your profile.",
     "completeTitle": "Complete your profile",
-    "editSectionA11y": "Edit {{section}}",
     "hero": {
       "counterA11y": "Photo {{current}} of {{total}}",
       "previous": "Previous photo",
       "next": "Next photo",
-      "editPhotos": "Edit photos",
-      "addPhotos": "Add photos",
       "openHint": "Opens the photo full screen."
     },
     "tabs": {
@@ -916,71 +782,33 @@
       "modeling": "Modeling"
     },
     "manage": {
-      "languages": "Languages & dialects",
       "look": "Look & sizes",
       "availability": "Availability & travel",
-      "availabilityEmpty": "Add how far you can travel",
       "workTypes": "Work types"
     },
     "look": {
       "weight": "Weight",
       "clothingShoe": "Clothing · Shoe",
       "hair": "Hair",
-      "eyesSkin": "Eyes · Skin",
-      "shoeShort": "Shoe {{n}}",
-      "topShort": "Top {{size}}"
+      "eyesSkin": "Eyes · Skin"
     },
     "availability": {
-      "passport": "Passport",
-      "yes": "Yes",
       "no": "No",
-      "statusRow": "Status",
       "a11y": "Work status: {{status}}",
       "changeHint": "Opens your availability to change it.",
       "limitedFrom": "Limited · open from {{date}}",
       "notAvailableFrom": "Available from {{date}}"
     },
-    "reviews": {
-      "rating_one": "{{avg}} ★ from {{count}} producer",
-      "rating_other": "{{avg}} ★ from {{count}} producers",
-      "onSetCredits_one": "{{count}} ON-SET credit",
-      "onSetCredits_other": "{{count}} ON-SET credits"
-    },
     "empty": {
-      "about": "Tell producers who you are in a few lines.",
-      "skills": "Add what you can do: a sport, a dance, an accent.",
-      "showreel": "Add a short reel of your best scenes.",
-      "credits": "Your ON-SET work shows here once a booking is done. You can add work from outside the app too.",
-      "lookChanges": "Say which changes to your look you accept for a role.",
-      "playingAge": "Add the ages you can play. Roles match on them, not only on your real age.",
       "training": "Add where you trained: a workshop, a drama school or a university theatre group.",
-      "naturalPhotos": "Add natural photos: no makeup, daylight, a smile and a neutral face. Commercial clients look at these first.",
-      "recentBrands": "Say which kinds of brands you advertised for in the last 12 months, so clients can avoid a clash.",
-      "notOpenTo": "Say what you won't do, so you aren't sent roles that need it.",
-      "introVideo": "Add a short video introducing yourself. Producers watch it before they invite you."
+      "recentBrands": "Say which kinds of brands you advertised for in the last 12 months, so clients can avoid a clash."
     },
     "add": {
-      "lookChanges": "Add look changes",
-      "playingAge": "Add playing age",
       "training": "Add training",
-      "naturalPhotos": "Add natural photos",
-      "recentBrands": "Add brands",
-      "notOpenTo": "Choose what you're not open to",
-      "introVideo": "Add an introduction video"
+      "recentBrands": "Add brands"
     },
     "modeling": {
-      "digitalsHint": "Plain wall, no makeup, no filter.",
-      "digitalsTaken": "Taken {{month}}.",
       "digitalA11y": "Digital photo, opens full screen"
-    },
-    "measure": {
-      "add": "Add",
-      "addA11y": "Add your {{field}}"
-    },
-    "playingAge": {
-      "years": "years",
-      "ownerLine": "You're {{age}}. Roles match on the ages you can play, so a {{max}}-year-old part can still find you.",
-      "ownerLineNoAge": "Roles match on the ages you can play, so a {{max}}-year-old part can still find you."
     },
     "readiness": {
       "title": {
@@ -1010,9 +838,7 @@
       }
     },
     "recentBrands": {
-      "footnoteOwner": "Producers see the category and month, so a competing brand can avoid a clash. Brand names stay hidden unless you choose to show them.",
-      "footnoteViewer": "Category and month, so you can avoid a clash with a competing brand. Brand names show only when the talent shares them.",
-      "none": "No brand work in the last 12 months."
+      "footnoteOwner": "Producers see the category and month, so a competing brand can avoid a clash. Brand names stay hidden unless you choose to show them."
     },
     "notOpenTo": {
       "none": "You're open to everything on the list."
@@ -1022,12 +848,7 @@
     },
     "intro": {
       "title": "Introduction video",
-      "meet": "Meet {{name}}",
-      "playHint": "Plays the video full screen.",
       "badge": "Intro"
-    },
-    "lookChanges": {
-      "none": "You don't accept any look changes."
     },
     "editors": {
       "errors": {
@@ -1130,7 +951,9 @@
           "sizes": "Clothing and shoe size",
           "digitals": "Four digitals",
           "measurements": "Chest, waist and hips"
-        }
+        },
+        "modelingKind": "What kind of modeling?",
+        "modelingKindHint": "Optional. Pick one or more so producers find you for the right roles."
       },
       "availability": {
         "intro": "Producers see this on your profile and when they search.",
@@ -1169,7 +992,99 @@
       }
     },
     "talentProfileTitle": "Talent profile",
-    "shareTalentA11y": "Share {{name}}'s profile"
+    "shareTalentA11y": "Share {{name}}'s profile",
+    "modelingKind": {
+      "MODEL": "Any kind",
+      "FASHION_MODEL": "Fashion / editorial",
+      "BEAUTY_MODEL": "Beauty",
+      "FITNESS_MODEL": "Fitness / sports",
+      "PARTS_MODEL": "Parts"
+    },
+    "book": {
+      "meet": "Meet {{name}}.",
+      "introVideo": "Introduction video",
+      "about": "About me",
+      "languages": "Languages & dialects",
+      "skills": "Skills",
+      "appearance": "Appearance",
+      "gender": "Gender",
+      "eyes": "Eyes",
+      "hair": "Hair",
+      "skin": "Skin tone",
+      "build": "Build",
+      "availability": "Availability & travel",
+      "basedIn": "Based in",
+      "workLocations": "Work locations",
+      "travel": "Travel",
+      "openToTravel": "Open to travel",
+      "passport": "Passport",
+      "yes": "Yes",
+      "no": "No",
+      "experience": "Professional experience",
+      "completedBookings": "Completed bookings",
+      "reviews": "Reviews & trust",
+      "identity": "Identity",
+      "notVerified": "Not verified",
+      "reviewsRow": "Reviews",
+      "ratingOutOf": "{{avg}} / 5",
+      "profilePhotos": "Profile photos",
+      "recentlyUpdated": "Recently updated",
+      "photosFrom": "From {{month}}",
+      "links": "Portfolio & links",
+      "stageName": "Stage name",
+      "filmTv": "Film & TV",
+      "actingShowreel": "Acting showreel",
+      "training": "Training",
+      "performanceSamples": "Performance samples",
+      "sampleN": "Sample {{n}}",
+      "actingCredits": "Acting credits",
+      "naturalDigitals": "Natural digitals",
+      "commercialDetails": "Commercial details",
+      "lookChanges": "Look changes accepted",
+      "notOpenTo": "Not open to",
+      "modelingPreferences": "Modeling preferences",
+      "language": "Language",
+      "dialect": "Dialect"
+    },
+    "video": {
+      "preview": "Preview",
+      "playHint": "Plays the video full screen."
+    },
+    "options": {
+      "title": "Profile options",
+      "openA11y": "Profile options"
+    },
+    "safety": {
+      "title": "Trust & safety",
+      "report": "Report profile",
+      "reportHint": "Let us know about a concern"
+    },
+    "manageProfile": "Manage profile →",
+    "manageProfileHint": "Opens Edit profile.",
+    "completePercent": "{{n}}%",
+    "skills": {
+      "title": "Skills",
+      "picked": "Your skills",
+      "pickedCount": "{{picked}} of {{max}}",
+      "none": "No skills yet. Pick them from the groups below.",
+      "saveNote": "Your picks are saved when you save Skills & languages.",
+      "removeA11y": "Remove {{skill}}"
+    },
+    "media": {
+      "title": "Manage media",
+      "rowSummary": "Photos and videos: {{n}}",
+      "photos": "Photos & digitals",
+      "videos": "Video and showreel",
+      "addPhoto": "Add a photo",
+      "coverPhoto": "Cover photo",
+      "taken": "Taken {{month}}",
+      "photoN": "Photo {{n}}",
+      "photo": "Photo",
+      "video": "Video",
+      "change": "Change",
+      "introNone": "Not added · Choose one of your videos",
+      "showreelNone": "Add a performance video"
+    }
   },
   "notifPrimer": {
     "titleTalent": "Know the moment they reply",
@@ -1190,45 +1105,22 @@
   "notifTip": {
     "turnOn": "Turn on notifications",
     "openSettings": "Open Settings",
-    "notNow": "Not now",
-    "notNowHint": "Hides this tip for 30 days",
-    "offBody": "Notifications are off on this device.",
-    "inbox": {
-      "title": "Notifications are off",
-      "body": "Turn them on so replies, offers and messages reach you as they happen."
-    },
-    "applicationSent": {
-      "title": "Get told the moment the producer replies"
-    },
-    "projectSubmitted": {
-      "title": "Know when talent apply"
-    },
-    "messages": {
-      "title": "Know when a new message arrives"
-    },
-    "settingsRow": "Notifications on this device"
+    "settingsRow": "Notifications on this device",
+    "turnOnShort": "Turn on",
+    "notice": {
+      "inbox": "Notifications are off on this device, so replies, offers and messages won't reach you as they happen.",
+      "applicationSent": "Turn on notifications to hear the moment the producer replies.",
+      "projectSubmitted": "Turn on notifications to hear the moment talent apply.",
+      "messages": "Turn on notifications to hear when a new message arrives."
+    }
   },
   "producerWizard": {
-    "steps": {
-      "label": "Profile steps",
-      "group": "Group",
-      "type": "Type",
-      "about": "About you",
-      "verify": "Verification"
-    },
-    "accountType": {
-      "title": "What describes you best?",
-      "subtitle": "Choose the type that fits your work."
-    },
     "contact": {
       "name": "Contact person",
       "namePlaceholder": "e.g. Mona Adel",
       "jobTitle": "Job title",
       "jobTitlePlaceholder": "e.g. Casting director",
       "helper": "Only you and the ON-SET team see the contact person. Talent don't."
-    },
-    "extras": {
-      "title": "More about you (optional)"
     },
     "about": {
       "label": "About",
@@ -1239,8 +1131,6 @@
       "note": "Talent see these on your profile."
     },
     "role": {
-      "title": "How do you cast?",
-      "subtitle": "Choose what fits best. It decides which documents we ask for.",
       "options": {
         "studio": {
           "title": "Production company",
@@ -1264,16 +1154,13 @@
       "title": "Your identity",
       "subtitle": "Shown to talent when you reach out.",
       "companyName": "Company name",
-      "companyNamePlaceholder": "e.g. Nile Pictures",
-      "freelanceName": "Your professional name",
-      "freelanceNamePlaceholder": "e.g. Omar Hassan"
+      "freelanceName": "Your professional name"
     },
     "presence": {
       "title": "Your presence",
       "subtitle": "Optional. Adds credibility to your profile.",
       "website": "Website or link",
-      "websitePlaceholder": "https://…",
-      "websiteHelper": "IMDb, Instagram, Behance, or your own site."
+      "websitePlaceholder": "https://…"
     },
     "errors": {
       "companyName": "Name must be at least 2 characters.",
@@ -1291,18 +1178,7 @@
       "linkPhone": "This link shares a phone number. Use another link."
     },
     "profile": {
-      "title": "Tell us about you",
-      "subtitle": "Who you are, how to reach you, and where you're based.",
-      "location": "Location",
-      "submit": "Create my profile"
-    },
-    "verification": {
-      "title": "Verify your account",
-      "subtitleCompany": "To verify a company, we only need the national ID of the person who represents it. The other documents are optional.",
-      "subtitleIndividual": "To verify you, we only need your national ID.",
-      "goLiveNote": "You can do this later, but your first project can't go live until your verification is approved.",
-      "start": "Start verification",
-      "later": "Later"
+      "location": "Location"
     }
   },
   "tabs": {
@@ -1323,7 +1199,6 @@
   "explore": {
     "subtitle": "Roles open right now. Tap any to see details and apply.",
     "empty": "No open roles right now. Check back soon.",
-    "emptyHint": "New casting calls land here as producers publish them.",
     "emptyRefresh": "Refresh",
     "errorLoad": "Couldn't load castings.",
     "retry": "Try again",
@@ -1473,7 +1348,8 @@
       },
       "updateNeeded": "This version of the app can't show everything we need from you. Update ON-SET to see the full list.",
       "contactSupport": "We still need a document the app can't take. Contact ON-SET support.",
-      "optionalRenewNote": "Renewing the required document is enough. The others are optional."
+      "optionalRenewNote": "Renewing the required document is enough. The others are optional.",
+      "cardTitle": "Account verification"
     },
     "row": {
       "notSubmitted": "Your first project can't go live until you're verified.",
@@ -1489,29 +1365,16 @@
     "title": "Projects",
     "newCta": "New",
     "addA11y": "New project",
-    "steps": {
-      "basics": "Basics",
-      "dates": "Dates & place",
-      "roles": "Roles",
-      "review": "Review"
-    },
     "navTitles": {
       "new": "New project",
-      "logistics": "Dates & location",
-      "roles": "Roles",
       "review": "Review project"
     },
     "overview": {
       "closesOn": "Applications close {{date}}",
       "details": "Details",
       "noDeadline": "None",
-      "editSchedule": "Edit dates & location",
       "continue": "Continue",
       "casting": "Casting"
-    },
-    "roleModal": {
-      "save": "Save",
-      "add": "Add"
     },
     "status": {
       "DRAFT": "Draft",
@@ -1522,10 +1385,11 @@
       "ARCHIVED": "Archived"
     },
     "submitted": {
-      "title": "Sent for review",
-      "body": "Your casting call is in review. It's usually reviewed within a few hours — we'll notify you as soon as it's live.",
-      "home": "Back to projects",
-      "viewProject": "View project"
+      "title": "Your project is in review.",
+      "body": "We usually review a casting call within a few hours, and we'll notify you as soon as it's live.",
+      "viewProject": "Open project",
+      "titleLive": "Your project is live.",
+      "bodyLive": "Talent can discover your role and apply. Manage your shortlist from Projects."
     },
     "needsYou": {
       "title": "Needs you",
@@ -1544,7 +1408,9 @@
       "complete_one": "1 booking to mark complete",
       "complete_other": "{{count}} bookings to mark complete",
       "completeCapped": "Bookings to mark complete",
-      "completeSpread": "On more than one project"
+      "completeSpread": "On more than one project",
+      "verifySubtitle": "Calls go live once your account is verified",
+      "verifyPendingSubtitle": "Usually 2 working days. No need to send it again."
     },
     "board": {
       "segments": {
@@ -1555,26 +1421,21 @@
         "rejected": "Rejected"
       },
       "hint": {
-        "new": "Swipe right to shortlist, left for Not this time.",
-        "shortlist": "Tap a person to make an offer.",
+        "new": "Open an applicant to shortlist, reject or send an offer. Swipe right to shortlist, left for Not this time.",
+        "shortlist": "Open a person to send an offer.",
         "offers": "Offers move to Booked when the talent accepts."
       },
-      "waiting": "Waiting",
       "moreA11y": "Sort and project options",
       "menu": {
         "backToNew": "Back to New",
         "closedOffers": "Cancelled and declined",
-        "schedule": "Dates, deadline and address",
         "details": "Project details"
       },
       "empty": {
-        "shortlist": "Shortlist people from New. Anyone with an offer out is under Offers.",
-        "offersTitle": "No offers out",
-        "offersBody": "Tap someone on the Shortlist to make an offer.",
-        "bookedTitle": "No one booked yet",
-        "bookedBody": "Offers move here when the talent accepts.",
-        "closedTitle": "Nothing cancelled or declined",
-        "closedBody": "Offers the talent declined and bookings that were cancelled show here."
+        "offersTitle": "No offers out.",
+        "bookedTitle": "No one booked yet.",
+        "closedTitle": "Nothing cancelled or declined.",
+        "stage": "No talent in this stage."
       },
       "bookingsError": "Couldn't load the offers and bookings.",
       "capped": "Showing the latest {{max}}.",
@@ -1608,10 +1469,7 @@
       "roleCount_one": "{{count}} role",
       "roleCount_other": "{{count}} roles"
     },
-    "empty": {
-      "title": "Post your first project",
-      "subtitle": "Talent finds work through the projects you publish here."
-    },
+    "empty": "No projects yet.",
     "verifyBanner": {
       "title": "Verify your account to publish",
       "body": "Casting calls only go live after our team verifies your producer account.",
@@ -1630,16 +1488,15 @@
     },
     "new": {
       "subtitle": "You can refine this anytime before submitting.",
-      "stepLabel": "Step {{current}} of {{total}}",
-      "titleLabel": "Project title",
+      "titleLabel": "Project name",
       "titlePlaceholder": "e.g. Ramadan series 2027",
       "typeLabel": "Project type",
       "descriptionLabel": "Project brief",
       "descriptionPlaceholder": "Brief description, concept, shooting style…",
-      "saveAndContinue": "Next: dates and location",
+      "saveAndContinue": "Next: create role",
       "saveChanges": "Save changes",
       "editTitle": "Edit project",
-      "editSubtitle": "Change the title, type or description. The rest of the call stays as it is.",
+      "editSubtitle": "Changing the name, type, brief or location sends this call back to review. Dates, the deadline and the map pin apply straight away.",
       "backToReview": "Your call went back to review. It's hidden from talent until a moderator approves it again — usually within a few hours.",
       "errors": {
         "type": "Pick a project type.",
@@ -1650,8 +1507,7 @@
       "liveEditConfirmBody": "You changed the title, type, description or location. The whole call is hidden from talent until a moderator approves it again — usually within a few hours.",
       "liveEditConfirmCta": "Save and send to review",
       "saveDraft": "Save as draft",
-      "draftSaved": "Draft saved.",
-      "title": "Tell us about your project"
+      "draftSaved": "Draft saved."
     },
     "leave": {
       "discardTitle": "Discard this project?",
@@ -1671,21 +1527,17 @@
       "shootEndLabel": "Shoot ends",
       "datesHint": "Pick the first and last shoot day.",
       "endBeforeStart": "End date is before start. We'll flag this on save.",
-      "locationHeader": "Location",
+      "locationHeader": "Shoot location",
       "changeLocation": "Change",
       "placeLabel": "Governorate & city",
       "placePlaceholder": "Choose",
       "addressLabel": "Shoot address",
       "addressHint": "Only shared with talent once you confirm their booking.",
-      "locationReviewBody": "Moving a live call to another governorate or city sends it back to review. It's hidden from talent until a moderator approves it again — usually within a few hours.",
-      "saveChanges": "Save changes",
       "savedChanges": "Changes saved.",
-      "saveAndContinue": "Save & continue",
       "dateFormatHint": "Format YYYY-MM-DD",
       "errors": {
         "shootDates": "Shoot end must be on or after shoot start.",
         "dateFormat": "Date format must be YYYY-MM-DD.",
-        "save": "Couldn't save the schedule. Try again.",
         "notEditable": "This call can't be edited right now — it's either in review or closed.",
         "deadlineAfterShoot": "The application deadline has to be on or before the first shoot day.",
         "deadlineRequired": "Pick an application deadline.",
@@ -1708,14 +1560,7 @@
     "roles": {
       "title": "Who are you casting?",
       "subtitle": "Add the roles you need for this project.",
-      "header": "Roles ({{count}})",
       "addCta": "Add role",
-      "addFirstCta": "Add the first role",
-      "empty": {
-        "title": "No roles yet",
-        "subtitle": "The first role makes your project ready to publish."
-      },
-      "reviewCta": "Review & submit",
       "reviewSoon": "Review and submit lands in the next update.",
       "delete": {
         "title": "Delete the role \"{{name}}\"?",
@@ -1736,22 +1581,19 @@
     },
     "role": {
       "section": {
-        "basics": "Basics",
-        "specs": "Specs",
-        "skillsDialects": "Skills & dialects",
-        "pay": "Pay",
-        "description": "Description"
+        "pay": "Indicative compensation (optional)",
+        "appearance": "Appearance & availability"
       },
       "modal": {
-        "createTitle": "New role",
+        "createTitle": "Create role",
         "editTitle": "Edit role",
         "saveCreate": "Save role",
         "saveEdit": "Save changes",
         "deleteCta": "Delete role"
       },
-      "titleLabel": "Role title",
-      "titlePlaceholder": "e.g. Lead / Extra / Show host",
-      "headcountLabel": "Headcount",
+      "titleLabel": "Role name",
+      "titlePlaceholder": "e.g. Lead / Supporting / Show host",
+      "headcountLabel": "Number of people",
       "headcountHelper": "How many people for this role?",
       "genderLabel": "Gender",
       "genderUnset": "Not specified",
@@ -1760,26 +1602,17 @@
         "FEMALE": "Female",
         "OTHER": "Other"
       },
-      "ageLabel": "Age range",
+      "ageLabel": "Playing age",
       "ageMinPlaceholder": "From",
       "ageMaxPlaceholder": "To",
       "ageHelper": "Every role on ON-SET is 18+. Leave a box empty for no limit.",
-      "categoryLabel": "Category",
+      "categoryLabel": "Talent type",
       "categoryOptions": {
         "ACTOR": "Actor",
-        "MODEL": "Modeling (any type)",
-        "EXTRA": "Extra / Background",
-        "CONTENT_CREATOR": "Content Creator / UGC",
         "COMMERCIAL_TALENT": "Commercial Talent",
-        "FASHION_MODEL": "Fashion / editorial modeling",
-        "BEAUTY_MODEL": "Beauty modeling",
-        "FITNESS_MODEL": "Fitness / sports modeling",
-        "PARTS_MODEL": "Parts modeling",
-        "VOICE_OVER": "Voice acting",
-        "DANCER": "Dancer",
-        "SINGER": "Singer",
-        "PRESENTER": "Presenter",
-        "PROMOTER": "Promoter"
+        "MODEL": "Model",
+        "CONTENT_CREATOR": "Content Creator",
+        "VOICE_OVER": "Voice Talent"
       },
       "skills": {
         "requiredLabel": "Must have",
@@ -1819,14 +1652,12 @@
       },
       "payAmountLabel": "Amount (EGP)",
       "payAmountHelper": "Optional. Total per person — leave it blank and the role just shows “Paid”.",
-      "descriptionLabel": "Description",
+      "descriptionLabel": "Role description",
       "descriptionPlaceholder": "What you're looking for: appearance, experience, anything that matters.",
       "unpaidPill": "Unpaid",
       "deferredPill": "Deferred",
-      "ageInline": "{{range}} yrs",
       "ageInlineMinOnly": "{{min}}+ yrs",
       "ageInlineMaxOnly": "up to {{max}} yrs",
-      "ageInlineUnset": "Any age",
       "heightLabel": "Height (cm)",
       "weightLabel": "Weight (kg)",
       "lookHelper": "Optional, like age. Leave a box empty for no limit.",
@@ -1871,8 +1702,6 @@
         "added": "Role added to your live call.",
         "confirmBodyAdd": "Adding a role to a live call sends it back to review. The whole call is hidden from talent until it's approved again — usually within a few hours."
       },
-      "headcountInline_one": "{{count}} person",
-      "headcountInline_other": "{{count}} people",
       "ageGroupLabel": "Age eligibility",
       "ageGroupOptions": {
         "ADULT": "Adults 18+",
@@ -1881,7 +1710,8 @@
       "ageGroupKidNote": "Minors can only apply through their legal guardian; no direct messaging with minors.",
       "verifyCta": "Verify your account",
       "ageHelperAdult": "A role for adults is 18+. Leave a box empty for no limit.",
-      "ageHelperKid": "Ages 17 and under. Set the upper age."
+      "ageHelperKid": "Ages 17 and under. Set the upper age.",
+      "reviewCta": "Review project"
     },
     "cover": {
       "uploadFailed": "Couldn't upload that image. Try again."
@@ -1891,10 +1721,8 @@
       "shootDatesLabel": "Shoot dates",
       "tbd": "TBD",
       "noLocation": "No location yet",
-      "rolesLabel": "Roles ({{count}})",
       "noRolesTitle": "No roles yet",
       "noRolesHint": "Add the roles you need before sending for review.",
-      "draftProgressLabel": "Draft — keep going",
       "draftCompletion": "{{completed}}/{{total}} done",
       "submitCta": "Submit for review",
       "resubmitCta": "Try again",
@@ -1902,10 +1730,6 @@
       "pendingReviewBody": "Your project is in review. It's usually reviewed within a few hours.",
       "publishedLabel": "Casting is live",
       "publishedBody": "Your project is published and visible to talent. You can now browse the talent directory.",
-      "draftReentry": {
-        "editLogistics": "Shoot dates & location",
-        "manageRoles": "Manage roles"
-      },
       "editLive": {
         "label": "Edit this call",
         "details": "Title, type, description & location",
@@ -1932,7 +1756,11 @@
       "archivedBodyTeam": "Archived: talent can't see it. Only the project's owner can publish it again.",
       "briefLabel": "Project brief",
       "manage": "Manage project",
-      "settingsSubtitle": "Edit, finish or archive"
+      "rolesTitle": "Roles",
+      "applicants": "Applicants",
+      "team": "Team & collaborators",
+      "bookings": "Bookings",
+      "bookingsSubtitle": "Offers and shoot logistics"
     },
     "review": {
       "title": "Review & submit",
@@ -1940,8 +1768,6 @@
       "submitCta": "Submit for review",
       "submitting": "Submitting…",
       "teamCannotSubmit": "Your role on this project doesn't include submitting it for review.",
-      "sectionIdentity": "Project",
-      "sectionLogistics": "Dates & location",
       "sectionRoles": "Roles ({{count}})",
       "headcountInline_one": "{{count}} person",
       "headcountInline_other": "{{count}} people",
@@ -1963,7 +1789,10 @@
       "noAddress": "Not set yet",
       "locationFixHint": "Opens Dates & location to pick the governorate and city.",
       "editDetails": "Edit details",
-      "beforePublishing": "Before publishing"
+      "beforePublishing": "Before publishing",
+      "typeLabel": "Type",
+      "locationLabel": "Location",
+      "datesLabel": "Dates"
     },
     "reopen": {
       "label": "Applications closed",
@@ -1999,7 +1828,6 @@
       "blockerMore_other": "· and {{count}} more"
     },
     "counts": {
-      "applied": "{{count}} applied",
       "toReview": "{{count}} to review",
       "shortlisted": "{{count}} shortlisted",
       "booked": "{{count}} booked",
@@ -2008,12 +1836,9 @@
     },
     "dashboard": {
       "title": "Casting",
-      "viewAll": "All applicants",
       "applied": "Applied",
       "shortlisted": "Shortlisted",
       "booked": "Booked",
-      "roleNew_one": "1 new",
-      "roleNew_other": "{{count}} new",
       "roleApplied_zero": "No applicants",
       "roleApplied_one": "1 applicant",
       "roleApplied_other": "{{count}} applicants",
@@ -2037,36 +1862,6 @@
     },
     "sharedBy": "Shared by {{owner}} · {{permission}}",
     "createSection": "Create a project",
-    "settings": {
-      "title": "Project settings",
-      "project": "Project",
-      "status": "Status",
-      "actions": "Actions",
-      "edit": {
-        "title": "Edit project",
-        "subtitle": "Change project information"
-      },
-      "schedule": {
-        "title": "Dates and location",
-        "subtitle": "Shoot dates, deadline and address"
-      },
-      "addRole": {
-        "title": "Add a role",
-        "subtitle": "Create another casting role"
-      },
-      "roles": {
-        "title": "Edit roles"
-      },
-      "statusHeader": "Project status",
-      "finish": {
-        "title": "Finish project",
-        "subtitle": "Move to Finished"
-      },
-      "archive": {
-        "title": "Archive project",
-        "subtitle": "Move to Drafts and stop discovery"
-      }
-    },
     "archive": {
       "confirmTitle": "Archive this project?",
       "confirmBody": "“{{title}}” moves to Drafts and stops showing to talent. Applications and chats stay as they are. Submit it for review to publish it again.",
@@ -2081,20 +1876,24 @@
       "cannotArchiveYet": "This project can't be archived yet.",
       "notFound": "This isn't available for this project right now."
     },
-    "createCta": "New project"
+    "createCta": "New project",
+    "menu": {
+      "a11y": "Project actions",
+      "edit": "Edit project",
+      "finish": "Finish project",
+      "archive": "Archive project"
+    },
+    "edit": {
+      "saveFailed": "Couldn't save the project. Try again."
+    }
   },
   "applications": {
     "tabTitle": "Applications",
     "myTitle": "My applications",
     "subtitle": "Tap any to revisit the role.",
     "myEmpty": "You haven't applied to any roles yet.",
-    "myEmptyHint": "Browse projects to find your next casting.",
     "segmentApplications": "Applications",
-    "sectionInProgress": "In progress",
-    "sectionClosed": "Closed",
-    "invitationsEmpty": "No invitations right now.",
     "invitationsEmptyHint": "When a producer invites you to a role, it appears here.",
-    "emptyForProducer": "No applications yet for this project.",
     "applyCta": "Apply for this role",
     "alreadyAppliedLabel": "You applied",
     "applyTitle": "Apply to role",
@@ -2107,7 +1906,7 @@
     "shortlistCta": "Shortlist",
     "rejectCta": "Not this time",
     "status": {
-      "SUBMITTED": "Sent",
+      "SUBMITTED": "Submitted",
       "SHORTLISTED": "Shortlisted",
       "REJECTED": "Not this time",
       "BOOKED": "Booked",
@@ -2131,7 +1930,6 @@
     "rejectSuccess": "Moved to Not this time.",
     "rejectedBanner": "You chose Not this time for this applicant.",
     "withdrawnBanner": "Talent withdrew their application.",
-    "coverNoteLabel": "Cover note",
     "attachmentsLabel": "Attachments",
     "attachmentsCount": "{{count}} files attached",
     "minor": "Minor",
@@ -2169,7 +1967,17 @@
       "ageAbove": "The producer wrote this role for ages up to {{bound}}. You're {{age}}.",
       "height": "The producer wrote this role for a height of {{range}}. Your profile says {{value}} cm.",
       "weight": "The producer wrote this role for a weight of {{range}}. Your profile says {{value}} kg.",
-      "applyAnyway": "Apply anyway"
+      "applyAnyway": "Apply anyway",
+      "fits_age": "Age fits the role",
+      "fits_height": "Height fits the role",
+      "fits_weight": "Weight fits the role",
+      "fits_ageHeight": "Age and height fit the role",
+      "fits_ageWeight": "Age and weight fit the role",
+      "fits_heightWeight": "Height and weight fit the role",
+      "fitsAll": "Age, height and weight fit the role",
+      "outside_age": "Outside the age range",
+      "outside_height": "Outside the height range",
+      "outside_weight": "Outside the weight range"
     },
     "applySuccessRedacted": "Applied. We hid the contact details in your note — they're shared once a booking is accepted.",
     "rejectConfirmTitle": "Not this time for {{name}}?",
@@ -2177,13 +1985,7 @@
     "appliedFor": "Applied for {{role}}",
     "roleAgeRange": "role age {{range}}",
     "attachmentsUnavailable": "Files that can't be shown here: {{count}}",
-    "attachmentPhotoA11y": "Open attached photo {{index}}",
-    "attachmentVideoA11y": "Play attached video {{index}}",
-    "attachmentVideoBadge": "Video",
     "closedProjectHint": "This project is closed, so you can't shortlist.",
-    "outsideAgeRange": "outside the age range",
-    "outsideHeightRange": "outside the height range",
-    "outsideWeightRange": "outside the weight range",
     "producer": {
       "switchRoleTitle": "Show applicants for",
       "switchRoleHint": "Switches the role",
@@ -2191,18 +1993,15 @@
       "moreActionsA11y": "More actions",
       "sortNewest": "Show newest first",
       "sortTrust": "Show fair order",
-      "emptyReviewTitle": "All caught up",
-      "emptyReviewBody": "New applicants will appear here.",
-      "emptyFolderTitle": "No one here yet",
       "outsideAgeShort": "outside range",
-      "makeOfferCta": "Make an offer",
+      "makeOfferCta": "Send offer",
       "viewOfferCta": "View offer",
       "sendOfferCta": "Send offer",
-      "payLabel": "Pay",
-      "offerFooter": "Pay comes from the role as it stands, and you settle it directly with {{name}}. They can accept or decline.",
-      "offerNoteLabel": "Note, optional",
-      "offerReplyByLabel": "Reply by, optional",
-      "offerReplyByHint": "Just for reference. They can still answer after this day.",
+      "payLabel": "Proposed compensation",
+      "offerFooter": "Compensation comes from the role as it stands, and you settle it directly with {{name}}. They can accept or decline.",
+      "offerNoteLabel": "Notes (optional)",
+      "offerReplyByLabel": "Reply deadline (optional)",
+      "offerReplyByHint": "For reference only. They can still reply after this day.",
       "offerReplyByClear": "Remove date",
       "offerReplyByClearA11y": "Remove reply-by date",
       "offerUsageLabel": "Usage rights, optional",
@@ -2214,7 +2013,6 @@
         "usageTooLong": "Keep it to {{max}} characters.",
         "usageInvalid": "Check this text and try again."
       },
-      "viewFullProfile": "View full profile",
       "headshotA11y": "Headshot of {{name}}",
       "select": {
         "cta": "Select",
@@ -2233,7 +2031,11 @@
         "bulkFailed": "Couldn't confirm {{count}}. The list shows where everyone stands now.",
         "bulkSkipped_one": "1 person couldn't be changed.",
         "bulkSkipped_other": "{{count}} people couldn't be changed.",
-        "bulkUncertain": "We couldn't confirm the change. The list shows where everyone stands now."
+        "bulkUncertain": "We couldn't confirm the change. The list shows where everyone stands now.",
+        "shortlistDone_one": "Shortlisted 1 person.",
+        "shortlistDone_other": "Shortlisted {{count}} people.",
+        "shortlistFailed_one": "Couldn't shortlist 1 person.",
+        "shortlistFailed_other": "Couldn't shortlist {{count}} people."
       },
       "compare": {
         "title": "Compare talent",
@@ -2255,14 +2057,16 @@
         "fitMissing": "Not given",
         "hits": "{{hits}} of {{total}}",
         "openA11y": "Open {{name}}",
-        "note": "Comparison uses only professional profile information."
+        "note": "Comparison uses only professional profile information.",
+        "back": "Back to applicants"
       },
       "contextFailed": "Couldn't load this project, so its actions are hidden for now.",
-      "detailTitle": "Application",
+      "detailTitle": "Talent profile",
       "messageA11y": "Message {{name}}",
-      "profileSection": "Profile",
+      "profileSection": "Application",
       "offerTerms": "Terms",
-      "offerDates": "Shoot dates"
+      "offerDates": "Shoot dates",
+      "appliedFor": "Applied for {{role}}"
     },
     "segment": {
       "all": "All",
@@ -2270,12 +2074,18 @@
       "offers": "Offers"
     },
     "segmentEmpty": "No applications in this state.",
-    "segmentEmptyHint": "Choose All to see every application.",
     "showMore": "Show more",
     "segmentOlder": "Nothing here among your recent applications.",
-    "segmentOlderHint": "Older applications may have some.",
     "loadOlder": "Check older applications",
-    "archivedProjectHint": "This project is archived, so shortlisting and offers wait until it is live again."
+    "archivedProjectHint": "This project is archived, so shortlisting and offers wait until it is live again.",
+    "rowOffer": "Offer",
+    "decision": {
+      "movedShortlist": "{{name}} moved to Shortlist",
+      "movedNotThisTime": "{{name}} moved to Not this time",
+      "notThisTimeFailed": "Couldn't move {{name}} to Not this time. They're back in the list.",
+      "tooLateToUndo": "Too late to undo. {{name}} has already been told.",
+      "undoFailed": "Couldn't undo. They're still on the shortlist."
+    }
   },
   "applicantNotes": {
     "title": "Notes · {{name}}",
@@ -2283,8 +2093,8 @@
     "privateLabel": "Private",
     "fieldLabel": "New note",
     "placeholder": "What stood out?",
-    "helper": "Shared within project only",
-    "add": "Add",
+    "helper": "Shared within project only.",
+    "add": "Add note",
     "added": "Note added",
     "deleted": "Note deleted",
     "deleteLabel": "Delete note",
@@ -2309,7 +2119,6 @@
     "title": "Project team",
     "rowSubtitle": "Producers who work on this project with you",
     "youAre": "You're {{permission}} on this project",
-    "inviteA11y": "Invite to the team",
     "you": "You",
     "permission": {
       "OWNER": "Owner",
@@ -2347,14 +2156,16 @@
     "leaveBody": "You lose access right away. Your notes and messages stay, and the owner can invite you again.",
     "left": "You left the project",
     "inviteSheet": {
-      "title": "Invite to project",
-      "emailLabel": "Email",
+      "title": "Invite collaborator",
+      "emailLabel": "Email address",
       "emailPlaceholder": "name@company.com",
-      "roleLabel": "Role",
-      "send": "Send",
+      "roleLabel": "Permission",
+      "send": "Send invite",
       "footnote_one": "We email them an invitation. They join from ON-SET with a producer account on this email. It lasts {{count}} day.",
       "footnote_other": "We email them an invitation. They join from ON-SET with a producer account on this email. It lasts {{count}} days.",
-      "sent": "Invitation sent to {{email}}"
+      "sent": "Invitation sent to {{email}}",
+      "emailRequired": "Enter their email address.",
+      "emailInvalid": "Enter a valid email address."
     },
     "errors": {
       "load": "Couldn't load the team. Try again.",
@@ -2390,22 +2201,18 @@
     "expires": "Expires {{date}}.",
     "accept": "Accept",
     "decline": "Decline",
-    "acceptA11y": "Accept the invitation to {{project}}",
-    "declineA11y": "Decline the invitation to {{project}}",
     "joined": "You joined {{project}}",
-    "declineTitle": "Decline this invitation?",
-    "declineBody": "{{owner}} can invite you again later.",
     "declined": "Invitation declined",
-    "empty": "No invitations right now",
-    "emptyHint": "When a producer invites you onto a project, it shows up here.",
-    "unverified": "Confirm your email to see invitations",
+    "emptyHint": "Project invitations will appear here.",
+    "unverified": "Confirm your email to see invitations.",
     "unverifiedHint": "Invitations go to your sign-in email. Sign in once with a code sent to it, and they show up here.",
     "errors": {
       "load": "Couldn't load your invitations. Try again.",
       "accept": "Couldn't accept the invitation. Try again.",
       "decline": "Couldn't decline the invitation. Try again."
     },
-    "alreadyMember": "You're already on this project."
+    "alreadyMember": "You're already on this project.",
+    "expiresShort": "Expires {{date}}"
   },
   "clientLinks": {
     "title": "Client links",
@@ -2488,7 +2295,9 @@
       "nothingExtra": "Names and details only",
       "people": "People, in this order",
       "notShown": "Not shown to your client",
-      "footnote": "Contact details are always hidden."
+      "footnote": "Contact details are always hidden.",
+      "peopleCount": "People",
+      "status": "Status"
     },
     "new": {
       "title": "New client link",
@@ -2520,9 +2329,8 @@
       "createdWithPin": "Link copied. Send the PIN separately: {{pin}}",
       "movedTo": "{{name}}, now number {{position}}",
       "entryLimit": "A link can show up to {{count}} people.",
-      "noShortlistTitle": "Shortlist someone first",
-      "noShortlistBody": "A client link shares the people you shortlisted on a role.",
-      "noPeople": "No one has applied to this role yet."
+      "noPeople": "No one has applied to this role yet.",
+      "noShortlist": "A client link shows the people you shortlist on a role, so shortlist someone first."
     },
     "errors": {
       "load": "Couldn't load your client links. Try again.",
@@ -2533,7 +2341,9 @@
       "share": "Couldn't open the share sheet. The link is copied.",
       "projectNotLive": "This project isn't live, so it can't get a new link.",
       "applicationsInvalid": "Someone on the list isn't on this role any more. The list is updated; check it and try again."
-    }
+    },
+    "moreA11y": "Link actions",
+    "tagActive": "Active"
   },
   "bookings": {
     "bookCta": "Book talent",
@@ -2549,7 +2359,7 @@
     "cancelCta": "Cancel booking",
     "cancelSuccess": "Booking cancelled.",
     "cancelSheetTitle": "Cancel this booking?",
-    "completeCta": "Mark complete",
+    "completeCta": "Complete booking",
     "completeSuccess": "Booking marked complete.",
     "completeConfirm": {
       "title": "Mark this booking complete?",
@@ -2643,12 +2453,12 @@
     "callA11y": "Call {{name}}, {{phone}}",
     "callHint": "Opens your phone app",
     "callFailed": "Couldn't open your phone app.",
-    "offerNote": "ON-SET does not handle payments, contracts or negotiations between talent and producer. Confirm the dates and agree the pay and usage terms directly.",
+    "offerNote": "ON-SET does not manage payments, contracts or negotiations between talent and producer. Confirm dates and agree all compensation and usage terms directly.",
     "discussTerms": "Discuss terms",
     "declineOffer": "Decline offer",
     "accepted": {
       "title": "You're booked.",
-      "body": "The producer can now share the shoot plan. Agree all the commercial terms directly.",
+      "body": "The producer can now share the shoot plan. Confirm all commercial terms directly.",
       "viewShoot": "View shoot details"
     },
     "referenceLabel": "Reference",
@@ -2677,19 +2487,51 @@
     "detailTitle": "Booking details",
     "manageSection": "Manage booking",
     "viewApplication": "View application",
-    "producerPaysDirectly": "The fee is paid directly to the talent. ON-SET doesn't handle payments or contracts.",
+    "producerPaysDirectly": "No financial settlement occurs within ON-SET. The fee is paid directly to the talent.",
     "replyByPassedProducer": "The day has passed. They can still answer.",
     "talentAttendanceConfirmedAtLabel": "Talent confirmed attendance",
-    "talentCompletedAtLabel": "Talent marked the shoot done"
+    "talentCompletedAtLabel": "Talent marked the shoot done",
+    "talentPending": "Pending",
+    "addressFromProducer": "Exact address shared by producer",
+    "usageDiscuss": "Discuss directly",
+    "preparation": "Preparation",
+    "confirmTerms": "Confirm the terms",
+    "historyTitle": "History",
+    "projectLabel": "Project",
+    "locationLabel": "Location",
+    "messageTalent": "Message talent",
+    "callTimeLabel": "Call time",
+    "shootPlan": {
+      "title": "Call time & preparation",
+      "sheetTitle": "Shoot plan",
+      "share": "Share call time & preparation",
+      "edit": "Edit call time & preparation",
+      "notSet": "Not shared yet",
+      "save": "Save",
+      "dayLabel": "Day",
+      "timeLabel": "Time",
+      "callTimeHelper": "Cairo time",
+      "clearCallTime": "Clear call time",
+      "prepLabel": "Preparation",
+      "prepPlaceholder": "What to bring, wear or prepare",
+      "clearNotes": "Clear notes",
+      "talentSees": "The booked talent sees these on their booking.",
+      "saved": "Call time and preparation saved",
+      "errors": {
+        "pickTime": "Pick a time as well.",
+        "pickDay": "Pick a day as well.",
+        "past": "This time has passed. Pick a later one.",
+        "tooLong": "Keep it to {{max}} characters.",
+        "saveFailed": "Couldn't save. Try again."
+      }
+    }
   },
   "rating": {
     "sectionLabel": "Ratings",
-    "title": "Rate your experience",
     "yourRating": "Your rating",
     "theirRating": "Their rating",
     "pendingReveal": "They've rated — submit yours to reveal their review.",
     "commentPlaceholder": "Share a few words about working together (optional)",
-    "submit": "Submit rating",
     "submitted": "Rating submitted.",
     "alreadyRated": "You've already rated this booking.",
     "notEligible": "Rating isn't available for this booking.",
@@ -2702,10 +2544,9 @@
   },
   "notifications": {
     "title": "Notifications",
-    "empty": "No notifications yet",
     "emptyHint": "Updates on your applications and bookings will show up here.",
     "unreadSubtitle": "{{count}} unread",
-    "markAllRead": "Mark all read",
+    "markAllRead": "Mark all as read",
     "bellA11y": "Notifications",
     "bellA11yUnread": "Notifications, unread",
     "unreadA11y": "Unread",
@@ -2714,31 +2555,21 @@
       "markAllFailed": "Couldn't mark all as read."
     },
     "emptyHintProducer": "Updates on your projects, applicants and bookings will show up here.",
-    "group": {
-      "today": "Today",
-      "week": "This week",
-      "earlier": "Earlier"
-    },
-    "markedRead": "Notifications marked read"
+    "markedRead": "Notifications marked read",
+    "notice": {
+      "shownHere": "New notifications are shown here.",
+      "allRead": "All notifications marked as read."
+    }
   },
   "messaging": {
     "title": "Messages",
     "searchPlaceholder": "Search people, projects or messages",
     "searchClear": "Clear search",
+    "youPrefix": "You · ",
     "empty": "No conversations yet",
-    "emptyHint": "When a producer shortlists you, the conversation lands here.",
-    "emptySearch": {
-      "title": "No results for “{{query}}”",
-      "hint": "Try a name, a project or a word from the chat."
-    },
-    "emptyUnread": {
-      "title": "You're all caught up",
-      "hint": "Conversations with new messages show up here."
-    },
-    "emptyPinned": {
-      "title": "No pinned conversations",
-      "hint": "Press and hold a conversation to pin it to the top."
-    },
+    "emptySearch": "No results for “{{query}}”",
+    "emptyUnread": "You're all caught up",
+    "emptyPinned": "No pinned conversations",
     "unreadSubtitle": "{{count}} unread",
     "markAllRead": {
       "cta": "Mark all as read",
@@ -2768,9 +2599,8 @@
       "youBlocked": "You blocked this producer",
       "closed": "This conversation is closed"
     },
-    "emptyThread": "No messages yet. Say hello and get the conversation going.",
     "openThreadA11y": "Open conversation with {{name}}",
-    "composerPlaceholder": "Type a message…",
+    "composerPlaceholder": "Message…",
     "sendCta": "Send",
     "contactRedactionRule": "Contact details are hidden until a booking is confirmed.",
     "contactSharingOpen": "Booking confirmed — you can share contact details here.",
@@ -2812,13 +2642,6 @@
       "sendOffer": "Send an offer"
     },
     "quickReplyHint": "Puts this line in the message box. Nothing is sent.",
-    "actionsMenu": {
-      "title": "Actions",
-      "a11y": "Applicant actions"
-    },
-    "emptyHintProducer": "Shortlist an applicant to start a conversation.",
-    "emptyThreadHintProducer": "Introduce the role and check their availability.",
-    "emptyThreadHintTalent": "You've been shortlisted. Say hello or ask about the shoot.",
     "today": "Today",
     "yesterday": "Yesterday",
     "openApplicantA11y": "Open {{name}}'s application",
@@ -2835,29 +2658,41 @@
         "notInThread": "That message can't be replied to any more, so the quote was removed. Your text is still here.",
         "systemMessage": "Updates from ON-SET can't be replied to, so the quote was removed. Your text is still here."
       }
+    },
+    "startConversation": "Start a conversation",
+    "menu": {
+      "title": "Conversation",
+      "projectDetails": "Project details",
+      "report": "Report conversation",
+      "reportLabel": "Report your conversation with {{name}}"
+    },
+    "outgoing": {
+      "sending": "Sending",
+      "failed": "Not sent",
+      "retry": "Try again",
+      "remove": "Remove"
     }
   },
   "discover": {
     "title": "Talent",
-    "orderNote": "Recently active first",
     "card": {
       "reel": "Reel",
       "reelWithDurationA11y": "Reel, {{duration}}"
     },
     "subtitle": "Browse talents on ON-SET.",
     "empty": {
-      "noResults": "No talents match these filters.",
-      "hint": "Try removing one to widen the pool.",
+      "noResults": "No matches. Adjust your filters.",
       "clearFilters": "Clear filters",
       "noTalents": "No talent profiles yet.",
-      "checkBack": "Check back as new talents join ON-SET.",
       "noNameMatch": "No one by that name.",
-      "noNameMatchHint": "Check the spelling, or clear the search."
+      "without_one": "Without {{filter}}: {{count}} person",
+      "without_other": "Without {{filter}}: {{count}} people",
+      "noMatches": "No matches"
     },
     "locked": {
-      "title": "Talent search opens after your first project",
-      "body": "Submit a casting call for our team to review. Once your first project is approved and live, you can browse talent directly.",
-      "cta": "Create a project"
+      "body": "Talent search opens once your first project is approved and live.",
+      "cta": "Create a project",
+      "title": "Talent search opens after your first project"
     },
     "errors": {
       "load": "Could not load talents.",
@@ -2875,24 +2710,71 @@
       "removeA11y": "Remove filter {{label}}",
       "category": "Talent type",
       "gender": "Gender",
-      "governorate": "Location",
-      "age": "Age",
-      "ageRangeInvalid": "Max must be ≥ Min",
-      "ageFrom": "Age from",
-      "ageTo": "to",
-      "ageFromChip": "From {{age}}",
-      "ageToChip": "Up to {{age}}",
-      "resetAll": "Reset filters",
-      "openToTravel": "Open to travel",
-      "openToTravelHint": "Only talents willing to travel for shoots.",
-      "apply": "Apply",
+      "governorate": "City",
+      "resetAll": "Clear filters",
+      "apply": "Apply filters",
       "closeA11y": "Close filters",
       "openCountA11y": "Filters, {{count}} applied",
-      "sheetTitle": "Filter talent"
+      "sheetTitle": "Filter talent",
+      "appearance": "Appearance & availability",
+      "playingAge": "Playing age",
+      "from": "From",
+      "to": "To",
+      "rangeOrder": "Must be at least the first number",
+      "rangeBounds": "Enter a number from {{min}} to {{max}}",
+      "applyWithCount": "Apply filters ({{shown}})",
+      "anyCity": "Any",
+      "citySearch": "Search a governorate or city",
+      "skillsLanguages": "Skills and languages",
+      "skillsSearch": "Search skills and languages",
+      "skillsAllHint": "Results have everything you pick.",
+      "noMatch": "No matches.",
+      "pickedCount": "{{picked}} picked",
+      "groupPicked": "{{group}} · {{picked}}",
+      "languages": "Languages",
+      "dialects": "Dialects",
+      "height": "Height (cm)",
+      "build": "Build",
+      "hairColor": "Hair color",
+      "freeFrom": "Free on my dates",
+      "freeFromHint": "Free from the first shoot day.",
+      "firstShootDay": "First shoot day",
+      "hasReel": "Has a showreel",
+      "sort": "Sort"
     },
     "search": {
-      "placeholder": "Search by name",
+      "placeholder": "Name, skills, city or talent type",
       "clear": "Clear search"
+    },
+    "types": {
+      "all": "All",
+      "ACTOR": "Actor",
+      "MODEL": "Model",
+      "COMMERCIAL_TALENT": "Commercial"
+    },
+    "sort": {
+      "BEST_FIT": "Best fit",
+      "RECENT": "Recently active"
+    },
+    "chips": {
+      "ageRange": "{{min}}–{{max}}",
+      "ageFrom": "{{min}}+",
+      "ageTo": "Up to {{max}}",
+      "heightRange": "{{min}}–{{max}} cm",
+      "heightFrom": "{{min}}+ cm",
+      "heightTo": "Up to {{max}} cm",
+      "hair": "Hair: {{value}}",
+      "freeFrom": "Free from {{day}}"
+    },
+    "alsoFit": {
+      "title": "Might also fit",
+      "missing": "Missing: {{missing}}"
+    },
+    "missing": {
+      "HEIGHT": "height",
+      "BUILD": "build",
+      "HAIR_COLOR": "hair color",
+      "FREE_FROM": "your dates"
     }
   },
   "report": {
@@ -2919,11 +2801,9 @@
     }
   },
   "offerCard": {
-    "title": "Offer",
-    "bookingWord": "Booking",
-    "datesLabel": "Shoot days",
+    "datesLabel": "Shoot dates",
     "feeLabel": "Fee",
-    "whereLabel": "Where",
+    "whereLabel": "Location",
     "noteLabel": "Note, optional",
     "shootDates": "Shoot: {{start}} – {{end}}",
     "payAmount": "{{amount}} EGP",
@@ -2942,7 +2822,9 @@
     "sendOffer": "Send offer",
     "sendOfferHint": "Pay terms come from the role and are locked when you send.",
     "sendOfferFailed": "Couldn't send the offer. Try again.",
-    "notePlaceholder": "Optional note (e.g. shoot date)"
+    "notePlaceholder": "Optional note (e.g. shoot date)",
+    "roleLabel": "Role",
+    "projectLabel": "Project"
   },
   "acceptOffer": {
     "title": "Accept this offer?",
@@ -2963,17 +2845,15 @@
     "noteLabel": "Note (optional)",
     "notePlaceholder": "Why they fit — the talent sees this with the invite.",
     "sendCta": "Send invitation",
-    "sendVerb": "Send",
+    "sendVerb": "Send invitation",
     "sendSuccess": "Invitation sent. {{name}} will be notified.",
     "alreadyInvited": "You already invited {{name}} to this role.",
-    "noOpenRoles": "No open roles to invite to.",
-    "noOpenRolesHint": "Publish a project with an open role first, then invite talents to it.",
+    "noOpenRolesHint": "No open roles yet. Publish a project with an open role, then invite talent to it.",
     "unknownProducer": "A producer",
     "noteQuote": "“{{note}}”",
     "viewRoleCta": "View role",
     "viewRoleA11y": "View the role you were invited to",
     "declineCta": "Decline",
-    "declineA11y": "Decline this invitation",
     "declineConfirmTitle": "Decline this invitation?",
     "declineConfirmBody": "The producer won't be able to invite you to this role again.",
     "declineSuccess": "Invitation declined.",
@@ -2984,7 +2864,7 @@
     },
     "invitedTag": "Invited",
     "roles": {
-      "footnote": "The talent decides whether to apply. Roles they already applied to or were invited to can't be picked.",
+      "footnote": "The talent decides whether to apply. Duplicate invitations are prevented.",
       "applied": "Applied",
       "view": "View",
       "viewA11y": "View the application for {{role}}",
@@ -3001,7 +2881,12 @@
       "notAllowed": "You can't invite {{name}} to this role.",
       "ageGroupMismatch": "You can't invite {{name}} to this role: it's for a different age group."
     },
-    "title": "Invitations"
+    "title": "Invitations",
+    "rowInvited": "Invited to apply",
+    "rowFrom": "Invited to apply · {{producer}}",
+    "invitedBy": "Invited by {{producer}}",
+    "otherTitle": "Other invitations",
+    "otherEmpty": "Project invitations will appear here."
   },
   "reel": {
     "closeA11y": "Close video",
@@ -3035,15 +2920,6 @@
       "body": "This role may have closed or been withdrawn. Check Explore for open roles."
     },
     "req": {
-      "title": "The details",
-      "lookingFor": "Looking for",
-      "location": "Location",
-      "shootWindow": "Shoot dates",
-      "compensation": "Compensation",
-      "perPerson": "per person",
-      "slots": "Casting",
-      "slotsCount_one": "1 person",
-      "slotsCount_other": "{{count}} people",
       "ageFrom": "{{age}} and up",
       "ageUpTo": "up to {{age}}",
       "look": "Height & weight"
@@ -3063,46 +2939,44 @@
       }
     },
     "detail": {
-      "apply": "Apply",
       "freeToApply": "Free to apply",
-      "whoTheyWant": "Who they want",
-      "yourCalendar": "Your schedule",
-      "calendarFree": "Free",
-      "addressNote": "The street address is shared only after you accept a booking.",
-      "withdraw": "Withdraw",
       "closedTitle": "Applications have closed",
       "closedBody": "The apply-by date for this role has passed.",
       "rating_one": "Rated {{rating}} by {{count}}",
       "rating_other": "Rated {{rating}} by {{count}}",
       "paidOnTime": "{{pct}}% paid on time",
-      "paidOnTimeNote": "Paid on time is reported by talent who worked with them, not checked by ON-SET.",
-      "verifiedProducer": "Verified by ON-SET",
+      "verifiedProducer": "Verified producer",
       "notVerified": "Not verified yet",
       "title": "Role details",
       "brief": "Casting brief",
       "deadline": "Application deadline",
       "whatToSubmit": "What to submit",
-      "whatToSubmitBody": "Your profile, a recent headshot and a short introduction.",
+      "whatToSubmitBody": "Profile, recent headshot and a short introduction.",
       "owner": "Project owner",
-      "payNote": "Compensation is indicative; agree terms and usage rights directly with the producer."
+      "payNote": "Compensation is indicative; negotiate terms and usage rights directly with the producer.",
+      "playingAge": "Playing age",
+      "location": "Location",
+      "compensation": "Compensation",
+      "applyCta": "Apply to role",
+      "viewApplication": "View application",
+      "contactAfter": "Contact after application"
     },
     "project": {
       "rolesTitle": "Roles ({{count}})",
       "rolesTitleNoCount": "Roles",
-      "applyA11y": "Apply for {{role}}",
       "footnote": "Free to apply. The street address is shared only after you accept a booking.",
-      "openA11y": "View the project {{title}}"
+      "openA11y": "View the project {{title}}",
+      "title": "Project details"
     },
     "apply": {
       "noteLabel": "Optional message",
-      "noteHint": "The producer sees this with your headshot.",
       "send": "Submit application",
       "yourApplication": "Your application",
-      "privacyNote": "Your contact details stay private until you choose to share them.",
+      "privacyNote": "Your contact details remain private until you choose to share them.",
       "notOpen": "You can't apply to this role now: you've applied already, or it has closed."
     },
     "applied": {
-      "body": "Follow it in My applications. The producer's answer shows there too.",
+      "body": "Track your application and respond to callbacks in My applications.",
       "viewApplications": "View applications"
     }
   },
@@ -3138,13 +3012,6 @@
     "language": "Language",
     "languageArabic": "العربية",
     "languageEnglish": "English",
-    "motionEffects": "Motion effects",
-    "motionEffectsOn": "On",
-    "motionEffectsOnGlass": "On · Liquid Glass",
-    "motionEffectsOff": "Reduced · still backgrounds",
-    "motionEffectsSystem": "Reduced by your device's Reduce Motion setting",
-    "motionEffectsEnabled": "Motion effects enabled",
-    "motionEffectsDisabled": "Reduced motion enabled",
     "signOut": "Sign out",
     "deleteAccount": "Delete my account",
     "deleteConfirmTitle": "Delete your account?",
@@ -3162,13 +3029,18 @@
     "deleteConfirmProducer": "Closing your account also removes your project teams and your memberships on other producers' projects, and turns off the client links you made. Memberships don't come back if the account is restored.",
     "profileAccount": "Profile / account",
     "profileAccountHint": "Edit account information",
+    "availability": "Availability",
+    "availabilityHint": "Work status, dates and travel",
+    "portfolio": "Portfolio",
+    "portfolioHint": "Photos and video",
     "on": "On",
     "off": "Off",
     "languageHint": "Switches the app to {{language}}",
     "darkMode": "Dark mode",
     "privacySecurity": "Privacy & security",
     "privacySecurityHint": "Control profile visibility",
-    "privacySecurityHintProducer": "Safety and reporting",
+    "privacySecurityHintProducer": "Password, reporting and your account",
+    "blockedHint": "Producers you blocked",
     "verification": "Identity verification",
     "verificationHint": "Confirm your identity",
     "verified": "Verified",
@@ -3177,11 +3049,12 @@
     "supportHint": "FAQs and contact",
     "termsPrivacy": "Terms & privacy",
     "termsPrivacyHint": "Platform rules",
+    "agreementsHint": "Terms and ticks you agreed to",
     "signOutHint": "End session"
   },
   "reminders": {
     "title": "Keep your profile current",
-    "sub": "Up-to-date profiles rank higher in search results",
+    "sub": "Up-to-date profiles rank higher in search results.",
     "s1": "Needs updating now",
     "s2": "Coming up soon",
     "s3": "Up to date",
@@ -3193,25 +3066,7 @@
     "updateCta": "Update photos"
   },
   "hub": {
-    "title": "Complete your profile",
-    "save": "Save",
-    "note": "All optional — the more you complete, the more opportunities you appear in",
     "progressCount": "{{n}} of {{total}} fields completed",
-    "progressOf": "{{filled}} of {{total}}",
-    "g1": "Contact & bio",
-    "g2": "Appearance & details",
-    "event": {
-      "title": "Has your look changed?",
-      "body": "If any of these happened, update your photos now",
-      "chip": {
-        "cutHair": "Cut my hair",
-        "beard": "Grew/shaved beard",
-        "weight": "Weight changed",
-        "tattoo": "New tattoo",
-        "braces": "Braces on/off",
-        "dyeHair": "Dyed my hair"
-      }
-    },
     "opt": {
       "skinTone": {
         "FAIR": "Fair",
@@ -3270,10 +3125,6 @@
       }
     },
     "field": {
-      "bio": "Short bio",
-      "instagram": "Instagram",
-      "tiktok": "TikTok",
-      "other": "Other profile",
       "skinTone": "Skin tone",
       "clothingSize": "Clothing size",
       "shoeSizeEu": "Shoe size (EU)",
@@ -3283,14 +3134,10 @@
       "eyeColor": "Eye colour",
       "tattooLocation": "Location on body",
       "lookChanges": "Open to changing my look?",
-      "allergies": "Allergies or health limits",
       "eyewear": "Glasses or lenses",
       "fears": "Fears",
       "fearsHelper": "Helps us match you safely",
       "scars": "Scars or distinctive marks",
-      "bloodType": "Blood type",
-      "maritalStatus": "Marital status",
-      "educationLevel": "Education",
       "tattoo": "Tattoo",
       "braces": "Dental braces",
       "union": "Actors' union member",
@@ -3307,30 +3154,25 @@
   },
   "myApplication": {
     "title": "Application details",
-    "steps": {
-      "offer": "Offer",
-      "seen": "Seen"
-    },
-    "line": {
-      "sent": "We'll tell you when anything changes.",
-      "shortlisted": "You're on the shortlist. They may make an offer.",
-      "offer": "You have an offer waiting for your answer.",
-      "booked": "You're booked. The shoot details are in your booking.",
-      "notThisTime": "They went another way this time. Thanks for applying.",
-      "withdrawn": "You withdrew this application. The producer no longer sees it.",
-      "seen": "The producer has seen your application."
-    },
-    "whatYouSent": "What you sent",
-    "viewRole": "View role",
-    "action": {
-      "viewOffer": "View offer",
-      "viewBooking": "View booking"
-    },
     "notFound": "We couldn't find this application.",
     "messageProducer": "Message producer",
     "timeline": "Timeline",
-    "notYet": "Not yet",
-    "currentA11y": "current step"
+    "currentA11y": "current step",
+    "stages": {
+      "received": "Application received",
+      "review": "Review by production team",
+      "outcome": "Offer or booking",
+      "outcomes": {
+        "notYet": "Not yet",
+        "offer": "Offer waiting for your answer",
+        "booked": "Booked",
+        "notThisTime": "Not this time",
+        "withdrawn": "Withdrawn"
+      },
+      "receivedLine": "Profile sent",
+      "reviewLine": "Status updates appear here",
+      "seenLine": "Seen by the producer"
+    }
   },
   "verifyIdentity": {
     "title": "Verify your identity",
@@ -3384,7 +3226,9 @@
       "loadError": "Could not check your latest status. Tap Check status to try again.",
       "unavailable": "Camera verification is temporarily unavailable.",
       "sandboxRetention": "Sandbox sessions are retained by Didit for up to one month.",
-      "requiresBuild": "Install the latest ON-SET app to verify your identity with the camera."
+      "requiresBuild": "Install the latest ON-SET app to verify your identity with the camera.",
+      "cardTitle": "Confirm your identity",
+      "checkTitle": "Identity check"
     }
   },
   "trust": {
@@ -3420,57 +3264,7 @@
     "removedMany_one": "Removed {{count}} role",
     "removedMany_other": "Removed {{count}} roles",
     "undo": "Undo",
-    "browse": "Browse roles"
-  },
-  "savedSearches": {
-    "segRoles": "Roles",
-    "segSearches": "Searches",
-    "allRoles": "All roles",
-    "saveSearch": "Save search",
-    "saveSearchA11y": "Save this search and get alerts",
-    "frequency": {
-      "instantRow": "Instant alerts",
-      "dailyRow": "Daily summary",
-      "offRow": "Alerts off",
-      "instant": "Instant",
-      "instantHint": "As soon as a role is posted",
-      "daily": "Daily summary",
-      "dailyHint": "One message at 9 AM",
-      "off": "Off"
-    },
-    "newCount_one": "{{count}} new",
-    "newCount_other": "{{count}} new",
-    "optionsA11y": "Search options",
-    "menuEdit": "Edit alert",
-    "menuDelete": "Delete search",
-    "deleted": "Search deleted",
-    "showing": "Showing: {{name}}",
-    "emptyTitle": "No saved searches",
-    "emptyBody": "Save a search to get alerts for new roles.",
-    "emptyAction": "Search roles",
-    "footnote": "Change alert frequency any time. We never alert you about paid placements; there aren't any.",
-    "sheet": {
-      "titleNew": "Save search",
-      "titleEdit": "Edit search",
-      "save": "Save",
-      "name": "Name",
-      "alerts": "Alerts",
-      "pushNotice": "Push alerts need notifications on.",
-      "pushTurnOn": "Turn on",
-      "deleteCta": "Delete search",
-      "deleteTitle": "Delete this search?",
-      "deleteBody": "You'll stop getting alerts for {{name}}.",
-      "saved": "Search saved",
-      "updated": "Alert updated",
-      "open": "Open"
-    },
-    "errors": {
-      "load": "Couldn't load your saved searches.",
-      "save": "Couldn't save the search. Try again.",
-      "delete": "Couldn't delete the search. Try again.",
-      "limit": "You've saved as many searches as you can. Delete one to save another.",
-      "missing": "This search isn't saved any more."
-    }
+    "browse": "Find roles"
   },
   "search": {
     "title": "Roles",
@@ -3478,7 +3272,7 @@
     "savedTitleCount_one": "{{count}} saved role",
     "savedTitleCount_other": "{{count}} saved roles",
     "subtitle": "Casting calls ranked by how well they fit your profile.",
-    "placeholder": "Search roles, projects…",
+    "placeholder": "Search roles, projects or locations",
     "tabs": {
       "open": "Open calls"
     },
@@ -3509,11 +3303,9 @@
       "removed": "Removed from saved.",
       "error": "Could not update your saved roles. Try again."
     },
-    "truncated": "That's the end of your best matches. Switch to Newest to see older roles.",
-    "emptyDrafts": "No saved roles yet",
-    "emptyDraftsHint": "Tap the bookmark on any role to keep it here. We'll remind you before it closes.",
-    "emptyFiltered": "Nothing matches those filters",
-    "emptyFilteredHint": "Try widening the search or clearing a filter or two.",
+    "truncated": "That's the end of your best matches. Sort by Newest in Filters to see older roles.",
+    "emptyDrafts": "No saved roles yet.",
+    "emptyFiltered": "No matches. Adjust your filters.",
     "clearFilters": "Clear filters",
     "filters": {
       "title": "Filters",
@@ -3524,22 +3316,36 @@
       "showResults": "Show results",
       "applyFilters_one": "Apply 1 filter",
       "applyFilters_other": "Apply {{count}} filters",
-      "category": "Category",
       "projectType": "Project type",
       "anyInGroup": "All {{group}}",
+      "fitsMe": "Only roles that fit my profile",
+      "fitsMeHint": "Leaves out roles that don't match your profile.",
+      "fitsMeChip": "Fits my profile",
+      "city": "City",
+      "talentType": "Talent type",
       "pay": "Compensation",
-      "gender": "Gender",
-      "governorate": "Governorate",
       "sheetTitle": "Filter roles",
-      "apply": "Apply filters"
+      "apply": "Apply filters",
+      "sort": "Sort"
     },
     "emptyQuery": "Nothing matches “{{query}}”",
-    "emptyQueryHint": "Try a shorter or different word.",
     "clearSearch": "Clear search",
     "savedRoles": "Saved roles",
     "segment": {
       "invited": "Invited",
       "applied": "Applied"
+    },
+    "myApplicationsLink": "My applications →",
+    "suggest": {
+      "kinds": {
+        "skill": "Skill",
+        "language": "Language",
+        "dialect": "Dialect",
+        "city": "City",
+        "category": "Talent type"
+      },
+      "via": "{{kind}} · {{place}}",
+      "addA11y": "Add filter: {{kind}}, {{label}}"
     }
   },
   "home": {
@@ -3549,15 +3355,15 @@
       "saveError": "Couldn't save your answer. Try again.",
       "modelingKind": {
         "title": "What kind of modeling do you do?",
-        "body": "Modeling is now four types. Pick yours so producers find you for the right roles.",
+        "body": "Pick yours so producers find you for the right roles.",
         "optionsA11y": "Modeling types",
         "cta": "Save",
         "pickOne": "Pick at least one type."
       },
       "voiceActing": {
-        "title": "Voice acting is back",
+        "title": "Voice Talent is back",
         "body": "Add it to your types so producers casting voice roles can find you.",
-        "cta": "Add voice acting"
+        "cta": "Add Voice Talent"
       }
     },
     "title": "Today",
@@ -3573,22 +3379,22 @@
       "more_one": "{{count}} more offer",
       "more_other": "{{count}} more offers",
       "moreHint": "Shows your other offers here",
-      "less": "Show less"
+      "less": "Show less",
+      "answerBy": "Offer · answer by {{date}}"
     },
     "upNext": {
       "title": "Up next",
       "shoot": "Shoot {{when}}",
       "shootToday": "Shoot today",
       "shootTomorrow": "Shoot tomorrow",
-      "invites_one": "{{count}} invitation to apply",
-      "invites_other": "{{count}} invitations to apply",
       "invitesHint": "Opens your invitations",
       "deadline": "Saved role closes {{when}}",
       "deadlineToday": "Saved role closes today",
       "deadlineTomorrow": "Saved role closes tomorrow",
       "photos_one": "Add {{count}} photo to your profile",
       "photos_other": "Add {{count}} photos to your profile",
-      "applicationsSubtitle": "Track your applications and offers"
+      "applicationsSubtitle": "Manage applications and callbacks",
+      "invites": "Invitations to apply"
     },
     "roles": {
       "title": "Roles for you",
@@ -3696,12 +3502,9 @@
     "moreRuns_other": "+{{count}} more"
   },
   "visibility": {
-    "title": "Share & visibility",
     "rowTitle": "Visibility",
-    "groupHeader": "Who can see your profile",
     "footer": "Producers you blocked never see your profile, whatever you choose.",
     "shareFooter": "The link opens your comp card without signing up.",
-    "selectedA11y": "Selected",
     "seeGroupHeader": "What producers see",
     "hideAge": {
       "title": "Hide my age",
@@ -3727,7 +3530,6 @@
       }
     },
     "errors": {
-      "save": "Couldn't change who can see your profile. Try again.",
       "savePrivacy": "Couldn't save that change. Try again.",
       "moderation": "ON-SET hid your profile, so only support can change this. Contact support@on-set.app."
     }
@@ -3736,8 +3538,7 @@
     "title": "Blocked accounts",
     "footer": "They can't find you in search or invite you, and they aren't told you blocked them.",
     "capped": "Showing your {{count}} most recent blocks.",
-    "emptyTitle": "You haven't blocked anyone",
-    "emptyBody": "If you block a producer from their profile or a chat, they show up here.",
+    "empty": "You haven't blocked anyone. If you block a producer from their profile or a chat, they show up here.",
     "rowA11y": "{{name}}, blocked. Double-tap to unblock.",
     "errors": {
       "load": "Couldn't load your blocked accounts. Try again."
@@ -3873,8 +3674,7 @@
     "saveA11y": "Save {{name}}",
     "list": {
       "title": "Saved talent",
-      "emptyTitle": "No saved talent yet",
-      "emptyBody": "Tap the bookmark on a profile to keep it here.",
+      "emptyTitle": "No saved talent yet.",
       "browse": "Browse talent",
       "remove": "Remove from saved",
       "removed": "Removed {{name}} from saved"
@@ -3952,9 +3752,6 @@
       },
       "REPORT_GOOD_FAITH": {
         "2026-12-21": "I confirm this report is submitted in good faith."
-      },
-      "PLAN_CONFIRMATION": {
-        "2026-12-21": "I confirm my plan selection."
       }
     },
     "tickToContinue": "Tick the agreement to continue.",
@@ -3988,37 +3785,6 @@
       "errors": {
         "load": "Couldn't load your agreements. Try again."
       }
-    }
-  },
-  "plan": {
-    "title": "Plan",
-    "lead": "You're on {{plan}}. Plans are free: nothing is charged.",
-    "chooseTitle": "Choose a plan",
-    "current": "Current plan",
-    "choose": "Switch to {{plan}}",
-    "plans": {
-      "FREE": {
-        "name": "Free",
-        "body": "Everything in ON-SET, as it is today."
-      },
-      "PRO": {
-        "name": "Pro",
-        "body": "The same as Free."
-      }
-    },
-    "confirm": {
-      "title": "Confirm plan",
-      "planLabel": "Plan",
-      "chargeLabel": "Charge",
-      "chargeValue": "Nothing, it's free",
-      "footer": "No payment is taken, and you can switch back any time."
-    },
-    "errors": {
-      "save": "Couldn't change your plan. Try again."
-    },
-    "updated": {
-      "title": "Plan updated",
-      "body": "You're on {{plan}} now. Nothing was charged."
     }
   },
   "values": {
@@ -4083,7 +3849,7 @@
     "rowSubtitle": "Rate working with this producer",
     "rating": "Rating",
     "yourReview": "Your review",
-    "note": "Reviews are about professionalism and the experience, not anyone's appearance.",
+    "note": "Reviews are about professionalism and experience, not personal appearance.",
     "submit": "Submit review"
   },
   "support": {
@@ -4146,11 +3912,287 @@
   "privacyPage": {
     "visibility": "Profile visibility",
     "visibilityHint": "Who can find and open your profile",
-    "blockedHint": "Producers you blocked",
-    "safety": "Safety"
+    "safety": "Safety",
+    "visibilityPick": "Choose who can see your profile",
+    "save": "Save preferences",
+    "saved": "Preferences saved",
+    "changePassword": "Change password",
+    "changePasswordHint": "Get a reset code by email",
+    "deleteFooter": "Closes your account. You will be asked to confirm first."
   },
   "signOutPage": {
     "question": "Sign out of ON-SET?",
     "body": "You can sign in again at any time."
+  },
+  "setup": {
+    "basics": {
+      "title": "Your talent profile",
+      "displayName": "Display name",
+      "dob": "Date of birth (18+)",
+      "dobPlaceholder": "Choose a date",
+      "gender": "Gender",
+      "place": "Governorate / city",
+      "height": "Height / cm",
+      "playingAge": "Playing age",
+      "from": "From",
+      "to": "To",
+      "errors": {
+        "displayName": "Enter a name of 2 to 80 characters.",
+        "dob": "Choose your date of birth.",
+        "adultsOnly": "You need to be 18 or older to sign up.",
+        "gender": "Choose a gender.",
+        "governorate": "Choose your governorate and city.",
+        "height": "Enter a height from 100 to 230 cm.",
+        "playingAgeBoth": "Enter both ages, or leave both empty.",
+        "playingAgeRange": "Use ages from 13 to 99, the first no higher than the second."
+      }
+    },
+    "categories": {
+      "title": "What do you do?",
+      "sub": "Choose all the categories that fit your work.",
+      "notice": "Choose more than one talent type in a single account.",
+      "errors": {
+        "none": "Choose at least one category.",
+        "submit": "Your profile could not be saved. Try again."
+      }
+    },
+    "portfolio": {
+      "title": "Add your portfolio",
+      "notice": "Use recent, natural and representative photos. No filters needed.",
+      "photos": "Photo slots",
+      "video": "Introduction video",
+      "slots": {
+        "headshot": "Natural headshot",
+        "fullBody": "Full-body photo",
+        "alternate": "Alternate headshot",
+        "lifestyle": "Lifestyle / smile"
+      },
+      "mainPhoto": "Main profile photo",
+      "addOrReplace": "Add or replace",
+      "added": "Added",
+      "uploadSample": "Upload sample",
+      "finish": "Finish setup",
+      "skip": "Skip for now",
+      "errors": {
+        "upload": "The photo could not be uploaded. Try again."
+      }
+    },
+    "done": {
+      "headline": "You're on set.",
+      "body": "Your profile is ready to explore. Complete verification and portfolio details at any time.",
+      "open": "Open ON-SET"
+    },
+    "producer": {
+      "title": "Producer information",
+      "accountType": "Account type",
+      "accountTypePlaceholder": "Choose your account type",
+      "companyName": "Company / professional name",
+      "website": "Website (optional)",
+      "email": "Email address",
+      "country": "Country",
+      "egypt": "Egypt",
+      "city": "City",
+      "biography": "Biography",
+      "social": "Social",
+      "portfolio": "Portfolio",
+      "portfolioPlaceholder": "https://",
+      "save": "Save",
+      "errors": {
+        "accountType": "Choose your account type.",
+        "portfolio": "Enter a full link that starts with https://, or leave it empty."
+      }
+    },
+    "gate": {
+      "title": "Verify your account first",
+      "discoverBody": "Talent search opens to verified producers. Verification takes a few minutes to start.",
+      "cta": "Start verification"
+    }
+  },
+  "profileFields": {
+    "values": {
+      "facialHair": {
+        "NONE": "Clean-shaven",
+        "STUBBLE": "Stubble",
+        "SHORT_BEARD": "Short beard",
+        "FULL_BEARD": "Full beard",
+        "MOUSTACHE": "Moustache",
+        "GOATEE": "Goatee"
+      },
+      "workSchedule": {
+        "FLEXIBLE": "Flexible",
+        "WEEKDAYS": "Weekdays",
+        "WEEKENDS": "Weekends",
+        "EVENINGS": "Evenings"
+      },
+      "experienceLevel": {
+        "BEGINNER": "Beginner",
+        "INTERMEDIATE": "Intermediate",
+        "ADVANCED": "Advanced"
+      },
+      "specialization": {
+        "FILM_TV": "Film & TV",
+        "THEATRE": "Theatre",
+        "COMEDY": "Comedy",
+        "COMMERCIAL_ACTING": "Commercial acting",
+        "PRODUCT_DEMO": "Product demonstration",
+        "TESTIMONIAL": "Testimonials",
+        "PRESENTING": "Presenting"
+      },
+      "actingGenre": {
+        "DRAMA": "Drama",
+        "COMEDY": "Comedy",
+        "THRILLER": "Thriller",
+        "ACTION": "Action",
+        "ROMANCE": "Romance",
+        "HORROR": "Horror",
+        "HISTORICAL": "Historical",
+        "FAMILY": "Family"
+      },
+      "rolePreference": {
+        "LEAD": "Lead",
+        "SUPPORTING": "Supporting",
+        "SPEAKING": "Speaking",
+        "NON_SPEAKING": "Non-speaking",
+        "BACKGROUND": "Background / crowd"
+      },
+      "modelingPreference": {
+        "ECOMMERCE": "E-commerce",
+        "LOOKBOOK": "Lookbook",
+        "STREETWEAR": "Streetwear",
+        "FASHION_CAMPAIGN": "Fashion campaigns",
+        "EDITORIAL": "Editorial"
+      },
+      "industry": {
+        "FOOD_DRINKS": "Food & drinks",
+        "TELECOM": "Telecom",
+        "BANKING": "Banking",
+        "CARS": "Cars",
+        "BEAUTY": "Beauty",
+        "FASHION": "Fashion",
+        "TECH": "Technology",
+        "RETAIL": "Retail",
+        "HOSPITALITY": "Hospitality",
+        "OTHER": "Other"
+      },
+      "contentType": {
+        "UGC": "UGC",
+        "PRODUCT_PRESENTATION": "Product presentations",
+        "LIFESTYLE": "Lifestyle",
+        "REVIEW": "Reviews",
+        "TUTORIAL": "Tutorials",
+        "LIVE": "Live streams"
+      },
+      "creditBilling": {
+        "LEAD": "Lead role",
+        "SUPPORTING": "Supporting role",
+        "FEATURED": "Featured",
+        "BACKGROUND": "Background"
+      }
+    },
+    "rows": {
+      "nationality": "Nationality",
+      "facialHair": "Facial hair",
+      "remoteWork": "Remote work",
+      "remoteAvailable": "Available",
+      "remoteUnavailable": "Not available",
+      "schedule": "Schedule",
+      "experienceActing": "Acting",
+      "experienceModeling": "Modeling",
+      "experienceCommercial": "Commercial",
+      "experience": "Experience",
+      "specialization": "Specialization",
+      "genres": "Genres",
+      "rolePreferences": "Role preferences",
+      "commercialSkills": "Commercial skills",
+      "onCameraSpeaking": "On-camera speaking",
+      "industries": "Preferred industries",
+      "contentCreator": "Content creator / UGC",
+      "preferences": "Preferences"
+    },
+    "editors": {
+      "clearHint": "Tap a chosen answer again to clear it.",
+      "look": {
+        "title": "Nationality & look",
+        "intro": "Producers and admins see your nationality. It never shows on a public link.",
+        "nationality": "Nationality",
+        "nationalityNone": "Not set",
+        "nationalityA11y": "Nationality: {{country}}. Opens the list of countries.",
+        "nationalitySearch": "Search countries",
+        "nationalityNoMatch": "No country matches that name.",
+        "nationalityClear": "Clear nationality",
+        "facialHair": "Facial hair"
+      },
+      "work": {
+        "title": "Work preferences",
+        "intro": "Shown under Availability & travel on your profile.",
+        "remoteWork": "Remote work",
+        "remoteYes": "Available for remote work",
+        "remoteNo": "Not available for remote work",
+        "schedule": "Schedule"
+      },
+      "specialties": {
+        "title": "Experience & preferences",
+        "intro": "Answer what fits your work. Only what you answer shows on your profile.",
+        "acting": "Acting",
+        "commercial": "Commercial",
+        "modeling": "Modeling",
+        "content": "Content creator / UGC",
+        "experience": "Experience",
+        "specialization": "Specialization",
+        "genres": "Genres",
+        "rolePreferences": "Role preferences",
+        "onCameraSpeaking": "On-camera speaking",
+        "industries": "Preferred industries",
+        "contentTypes": "Content types",
+        "modelingPreferences": "Modeling preferences"
+      }
+    },
+    "credit": {
+      "format": "Format",
+      "billing": "Your role",
+      "formatInvalid": "That format is no longer offered. Pick another, or none."
+    }
+  },
+  "editProfile": {
+    "pages": {
+      "media": "Photos & video",
+      "basics": "Basics",
+      "about": "About & links",
+      "skills": "Skills & languages",
+      "look": "Look & sizes",
+      "work": "Work & experience",
+      "availability": "Availability & travel"
+    },
+    "changePhoto": "Change photo",
+    "missing": {
+      "title_one": "One thing left",
+      "title_other": "{{count}} things left"
+    },
+    "summary": {
+      "notYet": "Not filled in yet",
+      "bio": "Bio",
+      "links_one": "{{count}} link",
+      "links_other": "{{count}} links",
+      "skills_one": "{{count}} skill",
+      "skills_other": "{{count}} skills",
+      "languages_one": "{{count}} language",
+      "languages_other": "{{count}} languages",
+      "dialects_one": "{{count}} dialect",
+      "dialects_other": "{{count}} dialects",
+      "weight": "{{value}} kg"
+    },
+    "about": {
+      "bio": "About me"
+    },
+    "look": {
+      "photosNotice": "Has your look changed? Update your photos so producers see you as you are now.",
+      "updatePhotos": "Update photos",
+      "body": "Body & sizes",
+      "faceHair": "Face & hair",
+      "marks": "Distinctive features"
+    },
+    "work": {
+      "more": "More about your work"
+    }
   }
 }

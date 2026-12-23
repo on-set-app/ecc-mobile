@@ -551,8 +551,9 @@ export const NotificationTypeValues = [
   'CONTENT_HIDDEN',
   'CONTENT_RESTORED',
   'REPORT_RESOLVED',
-  // ON-SET 2 (T-05): roles went live for a saved search. Opens /saved?seg=searches.
-  'SAVED_SEARCH_MATCH',
+  // Saved searches were removed from the app (2026-12-22). An old
+  // SAVED_SEARCH_MATCH notice still arrives as a plain string and opens
+  // Saved roles (src/lib/notice-route.ts).
   // ON-SET 2 (R-18): a client sent picks through a client link. Opens /client-links/:id.
   'CLIENT_PICKS_RECEIVED',
   // Round 4 set 2: a producer approval runs out 12 months after it was
@@ -606,7 +607,6 @@ export const NotificationTypes = {
   ContentHidden: 'CONTENT_HIDDEN',
   ContentRestored: 'CONTENT_RESTORED',
   ReportResolved: 'REPORT_RESOLVED',
-  SavedSearchMatch: 'SAVED_SEARCH_MATCH',
   ClientPicksReceived: 'CLIENT_PICKS_RECEIVED',
   ProducerVerificationExpiring: 'PRODUCER_VERIFICATION_EXPIRING',
   ProducerVerificationExpired: 'PRODUCER_VERIFICATION_EXPIRED',
@@ -680,7 +680,9 @@ export const NotificationSubjectTypeValues = [
   'profile',
   'message',
   'report',
-  // ON-SET 2 (T-05) — a saved search's new-roles alert.
+  // ON-SET 2 (T-05) — a saved search's new-roles alert. Saved searches were
+  // removed from the app, but stored notices still carry it and this list
+  // is a strict enum on NotificationView, so it stays parseable.
   'saved_search',
 ] as const;
 export type NotificationSubjectType = (typeof NotificationSubjectTypeValues)[number];
@@ -865,6 +867,99 @@ export type HairLength = (typeof HairLengthValues)[number];
 export const EyeColorValues = ['BROWN', 'HAZEL', 'GREEN', 'BLUE', 'GREY', 'BLACK'] as const;
 export type EyeColor = (typeof EyeColorValues)[number];
 
+// --- Design profile fields (UX phase B9). Mirror backend ------------------
+// Wire identifiers for the talent profile fields the new design shows. The
+// labels live in i18n (values.<list>.<VALUE>, src/lib/design-fields.ts).
+export const FacialHairValues = [
+  'NONE',
+  'STUBBLE',
+  'SHORT_BEARD',
+  'FULL_BEARD',
+  'MOUSTACHE',
+  'GOATEE',
+] as const;
+export type FacialHair = (typeof FacialHairValues)[number];
+
+export const WorkScheduleValues = ['FLEXIBLE', 'WEEKDAYS', 'WEEKENDS', 'EVENINGS'] as const;
+export type WorkSchedule = (typeof WorkScheduleValues)[number];
+
+/** The design's Beginner / Intermediate / Advanced, one per profile tab. */
+export const ExperienceLevelValues = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] as const;
+export type ExperienceLevel = (typeof ExperienceLevelValues)[number];
+
+/**
+ * Actor (FILM_TV … COMEDY) and commercial (COMMERCIAL_ACTING … PRESENTING)
+ * specializations. A model's is the modeling kind, a voice talent's comes
+ * from the voice skills and a content creator's from contentTypes.
+ */
+export const TalentSpecializationValues = [
+  'FILM_TV',
+  'THEATRE',
+  'COMEDY',
+  'COMMERCIAL_ACTING',
+  'PRODUCT_DEMO',
+  'TESTIMONIAL',
+  'PRESENTING',
+] as const;
+export type TalentSpecialization = (typeof TalentSpecializationValues)[number];
+
+export const ActingGenreValues = [
+  'DRAMA',
+  'COMEDY',
+  'THRILLER',
+  'ACTION',
+  'ROMANCE',
+  'HORROR',
+  'HISTORICAL',
+  'FAMILY',
+] as const;
+export type ActingGenre = (typeof ActingGenreValues)[number];
+
+/** The kinds of part the talent wants (BACKGROUND: background / crowd work). */
+export const RolePreferenceValues = ['LEAD', 'SUPPORTING', 'SPEAKING', 'NON_SPEAKING', 'BACKGROUND'] as const;
+export type RolePreference = (typeof RolePreferenceValues)[number];
+
+export const ModelingPreferenceValues = [
+  'ECOMMERCE',
+  'LOOKBOOK',
+  'STREETWEAR',
+  'FASHION_CAMPAIGN',
+  'EDITORIAL',
+] as const;
+export type ModelingPreference = (typeof ModelingPreferenceValues)[number];
+
+/**
+ * The brand categories plus RETAIL and HOSPITALITY. Its own list, so builds
+ * that read recentBrands (BrandCategoryValues) never meet a value they
+ * don't know.
+ */
+export const IndustryValues = [
+  'FOOD_DRINKS',
+  'TELECOM',
+  'BANKING',
+  'CARS',
+  'BEAUTY',
+  'FASHION',
+  'TECH',
+  'RETAIL',
+  'HOSPITALITY',
+  'OTHER',
+] as const;
+export type Industry = (typeof IndustryValues)[number];
+
+export const ContentTypeValues = [
+  'UGC',
+  'PRODUCT_PRESENTATION',
+  'LIFESTYLE',
+  'REVIEW',
+  'TUTORIAL',
+  'LIVE',
+] as const;
+export type ContentType = (typeof ContentTypeValues)[number];
+
+export const CreditBillingValues = ['LEAD', 'SUPPORTING', 'FEATURED', 'BACKGROUND'] as const;
+export type CreditBilling = (typeof CreditBillingValues)[number];
+
 /** B3a: build (TalentProfile.build and a role criterion). */
 export const BodyBuildValues = ['SLIM', 'AVERAGE', 'ATHLETIC', 'BROAD'] as const;
 export type BodyBuild = (typeof BodyBuildValues)[number];
@@ -976,3 +1071,48 @@ export type ProjectAction = (typeof ProjectActionValues)[number];
 /** Which side wrote a message (MessageView.fromSide). */
 export const MessageSideValues = ['TALENT', 'PRODUCER'] as const;
 export type MessageSide = (typeof MessageSideValues)[number];
+
+// Talent search (backend PR #73; same names and values as the server's
+// shared enums).
+/** GET /v1/talents `sort`. Absent: the order the search always had. */
+export const TalentSearchSortValues = ['BEST_FIT', 'RECENT'] as const;
+export type TalentSearchSort = (typeof TalentSearchSortValues)[number];
+
+/** The blank details a "Might also fit" row is let in on (TalentSearchRow.missing). */
+export const TalentSearchMissingValues = ['HEIGHT', 'BUILD', 'HAIR_COLOR', 'FREE_FROM'] as const;
+export type TalentSearchMissing = (typeof TalentSearchMissingValues)[number];
+
+/** The languages the search's `languages` filter takes (the English names). */
+export const TalentSearchLanguageValues = [
+  'Arabic',
+  'English',
+  'French',
+  'German',
+  'Italian',
+  'Spanish',
+  'Turkish',
+  'Russian',
+  'Chinese',
+] as const;
+export type TalentSearchLanguage = (typeof TalentSearchLanguageValues)[number];
+
+/**
+ * The filters a zero count can suggest dropping (TalentCountResult.without).
+ * "age" is ageMin with ageMax, "height" heightMin with heightMax; skills,
+ * languages and dialects drop one value, the others the whole filter.
+ */
+export const TalentCountFilterValues = [
+  'governorate',
+  'category',
+  'gender',
+  'age',
+  'skills',
+  'languages',
+  'dialects',
+  'height',
+  'build',
+  'hairColor',
+  'freeFrom',
+  'hasReel',
+] as const;
+export type TalentCountFilter = (typeof TalentCountFilterValues)[number];

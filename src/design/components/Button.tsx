@@ -1,9 +1,16 @@
 import { ActivityIndicator, Pressable, type PressableProps, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { AccentSurface, MaterialSurface } from '@/components/ui/chrome-material';
+import { AccentSurface, MaterialSurface, useSystemPressResponse } from '@/components/ui/chrome-material';
 
-import { MIN_TOUCH_TARGET, radius, size as controlSize, space, type GlassTone } from '../tokens';
+import {
+  MIN_TOUCH_TARGET,
+  color,
+  radius,
+  size as controlSize,
+  space,
+  type MaterialTone,
+} from '../tokens';
 import { useTheme } from '../theme';
 import { usePressFeedback } from './Ripple';
 import { Text } from './Text';
@@ -13,21 +20,27 @@ import { Text } from './Text';
 // -----------------------------------------------------------------------------
 //   primary     — the amber gradient (AccentSurface) with a dark ink label.
 //                 One per screen.
-//   secondary   — the `button` glass tone, ink label.
-//   outline     — the same glass button: the action beside the primary
+//   secondary   — the plain `button` tone (opaque), ink label.
+//   outline     — the same button: the action beside the primary
 //                 ("Preview profile" beside "Edit profile").
-//   tinted      — the amber `chipAccent` tone with the amber ink label.
+//   tinted      — the plain amber `chipAccent` tone with the amber ink label.
 //   ghost       — a text button: amber ink, no fill, never underlined.
 //   destructive — the soft danger fill with the danger label.
 //   success     — the success morph ("Saved"): green soft fill and ink.
+//   media       — on a photo, inside the media panel (Welcome's Sign in):
+//                 clear glass, a light rim and a white label, in every theme.
+//   mediaPill   — on the photo itself (Welcome's Skip): smoked glass and a
+//                 white label that holds on any photo, in every theme.
 //
-// Buttons sit in rows and cards (an Apply in every role row), so a button
-// never mounts its own glass view: it draws the tone's veil where glass is
-// allowed. `glass` opts one in, for a lone button standing on a screen.
+// A button in the page is content, so it is never glass: secondary,
+// outline and tinted are plain tones, opaque everywhere. Only the media
+// variants are glass, being chrome over a photo: `mediaPill` on its own
+// glass, `media` as its veil on the media panel's glass.
 //
 // Pill radius (25), heights sm 40, md 50, lg 53. Pressed: the pressed fill
 // (or the darker amber), a ripple and a slight scale; the last two only with
-// motion allowed. Disabled is a state swap (chip fill, muted label), never an
+// motion allowed. On its own glass the system's touch response replaces all
+// three. Disabled is a state swap (chip fill, muted label), never an
 // opacity fade.
 // =============================================================================
 
@@ -38,7 +51,9 @@ type Variant =
   | 'outline'
   | 'ghost'
   | 'destructive'
-  | 'success';
+  | 'success'
+  | 'media'
+  | 'mediaPill';
 type Size = 'sm' | 'md' | 'lg';
 
 interface Props extends Omit<PressableProps, 'style' | 'children'> {
@@ -48,8 +63,6 @@ interface Props extends Omit<PressableProps, 'style' | 'children'> {
   loading?: boolean;
   fullWidth?: boolean;
   leadingIcon?: React.ReactNode;
-  /** A lone button standing on a screen may own glass. Never in a row or list. */
-  glass?: boolean;
 }
 
 const HEIGHTS: Record<Size, number> = {
@@ -59,11 +72,13 @@ const HEIGHTS: Record<Size, number> = {
 };
 const PADDING: Record<Size, number> = { sm: space[3] + 2, md: space[4], lg: space[5] };
 
-/** Variants drawn on a glass tone. */
-const GLASS_VARIANTS: Partial<Record<Variant, GlassTone>> = {
+/** Variants drawn by the material, and their tone. */
+const MATERIAL_VARIANTS: Partial<Record<Variant, MaterialTone>> = {
   secondary: 'button',
   outline: 'button',
   tinted: 'chipAccent',
+  media: 'mediaButton',
+  mediaPill: 'mediaPill',
 };
 
 export function Button({
@@ -73,7 +88,6 @@ export function Button({
   loading = false,
   fullWidth = false,
   leadingIcon,
-  glass = false,
   disabled,
   onPressIn,
   onPressOut,
@@ -84,6 +98,11 @@ export function Button({
   const press = usePressFeedback(corner);
   const h = HEIGHTS[size];
   const inactive = Boolean(disabled);
+  // On its own glass the system answers the touch: no ripple, no scale.
+  const systemPress = useSystemPressResponse(
+    inactive ? undefined : MATERIAL_VARIANTS[variant],
+    variant !== 'media',
+  );
 
   const ink = inactive
     ? theme.text.tertiary
@@ -95,7 +114,9 @@ export function Button({
           ? theme.danger
           : variant === 'success'
             ? theme.successInk
-            : theme.text.primary;
+            : variant === 'media' || variant === 'mediaPill'
+              ? color.onMedia.primary
+              : theme.text.primary;
 
   const box = {
     minHeight: h,
@@ -129,7 +150,7 @@ export function Button({
   );
 
   const surface = (pressed: boolean) => {
-    const tone = GLASS_VARIANTS[variant];
+    const tone = MATERIAL_VARIANTS[variant];
     if (variant === 'primary') {
       return (
         <AccentSurface pressed={pressed} disabled={inactive} shadow="float" cornerRadius={corner} style={box}>
@@ -140,9 +161,17 @@ export function Button({
     }
     if (tone && !inactive) {
       return (
-        <MaterialSurface tone={tone} pressed={pressed} ownGlass={glass} cornerRadius={corner} style={box}>
+        <MaterialSurface
+          tone={tone}
+          pressed={pressed}
+          interactive
+          // `media` always sits on the media panel's glass: it draws its veil there.
+          ownGlass={variant !== 'media'}
+          cornerRadius={corner}
+          style={box}
+        >
           {content}
-          {press.layer}
+          {systemPress ? null : press.layer}
         </MaterialSurface>
       );
     }
@@ -172,7 +201,7 @@ export function Button({
         accessibilityState={{ disabled: Boolean(disabled || loading), busy: loading }}
         disabled={disabled || loading}
         onPressIn={(e) => {
-          press.onPressIn(e);
+          if (!systemPress) press.onPressIn(e);
           onPressIn?.(e);
         }}
         onPressOut={(e) => {

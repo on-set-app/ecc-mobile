@@ -11,7 +11,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { Button } from '@/src/design/components';
+import { EmptyState } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -23,9 +23,9 @@ import { matchesQuery } from '@/src/lib/role-tile';
 import { rememberApplications } from '@/src/screens/my-application/application-cache';
 import {
   ApplicationRows,
-  EmptyMessage,
-  InvitationCard,
+  InvitationRows,
   useDeclineInvitation,
+  useOpenInvitedRole,
 } from '@/src/screens/my-application/rows';
 import type { ApplicationView } from '@/src/shared/dto/application';
 import type { InvitationView } from '@/src/shared/dto/invitation';
@@ -131,14 +131,10 @@ function SegmentScroll({
 }
 
 /** Nothing to list: the segment's own empty line, or the search's. */
-function NoRows({ query, title, body }: { query: string; title: string; body: string }) {
+function NoRows({ query, message }: { query: string; message: string }) {
   const { t } = useTranslation();
   const searched = query.trim();
-  return searched ? (
-    <EmptyMessage title={t('search.emptyQuery', { query: isolate(searched) })} body={t('search.emptyQueryHint')} />
-  ) : (
-    <EmptyMessage illustrated title={title} body={body} />
-  );
+  return <EmptyState message={searched ? t('search.emptyQuery', { query: isolate(searched) }) : message} />;
 }
 
 function readInvitations(): Promise<InvitationView[]> {
@@ -153,7 +149,7 @@ function readApplications(): Promise<ApplicationView[]> {
 
 function InvitedList({ query, lang, onInvitationCount, ...scroll }: ListProps) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const openInvitedRole = useOpenInvitedRole();
   const reportCount = useCallback(
     (items: InvitationView[]) => onInvitationCount?.(items.length),
     [onInvitationCount],
@@ -185,23 +181,13 @@ function InvitedList({ query, lang, onInvitationCount, ...scroll }: ListProps) {
       {load.status !== 'ready' ? (
         <Pending load={load} onRetry={() => void refresh()} />
       ) : items.length === 0 ? (
-        <NoRows
-          query={query}
-          title={t('applications.invitationsEmpty')}
-          body={t('applications.invitationsEmptyHint')}
-        />
+        <NoRows query={query} message={t('applications.invitationsEmptyHint')} />
       ) : (
-        <View style={{ gap: space[3] }}>
-          {items.map((invite) => (
-            <InvitationCard
-              key={invite.id}
-              invite={invite}
-              lang={lang}
-              onViewRole={(roleId) => router.push({ pathname: '/roles/[id]', params: { id: roleId } } as never)}
-              onDecline={onDecline}
-            />
-          ))}
-        </View>
+        <InvitationRows
+          invites={items}
+          onViewRole={openInvitedRole}
+          onDecline={onDecline}
+        />
       )}
     </SegmentScroll>
   );
@@ -220,11 +206,10 @@ function AppliedList({ query, lang, ...scroll }: ListProps) {
       {load.status !== 'ready' ? (
         <Pending load={load} onRetry={() => void refresh()} />
       ) : items.length === 0 ? (
-        <NoRows query={query} title={t('applications.myEmpty')} body={t('applications.myEmptyHint')} />
+        <NoRows query={query} message={t('applications.myEmpty')} />
       ) : (
         <ApplicationRows
           apps={items}
-          lang={lang}
           onOpen={(app) => {
             rememberApplications([app]);
             router.push({ pathname: '/my-applications/[id]', params: { id: app.id } });
@@ -252,8 +237,6 @@ function Pending({
     );
   }
   return (
-    <EmptyMessage title={t('applications.errors.load')} body={load.message}>
-      <Button label={t('common.retry')} variant="secondary" size="md" onPress={onRetry} />
-    </EmptyMessage>
+    <EmptyState message={load.message} action={{ label: t('common.retry'), onPress: onRetry }} />
   );
 }

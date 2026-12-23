@@ -3,19 +3,25 @@
 // -----------------------------------------------------------------------------
 // One set of tokens for the whole app, taken from the approved design: warm
 // ivory grounds, ink text, one amber (a gradient fill on the primary button,
-// a deep amber ink for text), frosted glass on cards, tiles, chips, segments,
-// search, sheets, buttons, the tab bar and the floating dock, and a solid twin
-// for every glass surface. DESIGN.md is the short, binding version.
+// a deep amber ink for text), the system's Liquid Glass on the chrome over
+// the content (round buttons, the tab bar, the floating dock, sheets, the
+// controls over a photo) with a solid fallback, and opaque content. DESIGN.md
+// is the short, binding version.
 //
 // The token NAMES of the previous system were kept and given the new values,
 // so there is one system, not two: `accent` is the gold fill, `accentText`
 // the deep amber ink, `accentSoft` the amber selection fill. Rules:
 //   1. Amber is a FILL. Text on it is `accentContrast` (dark ink). Amber as
 //      text is `accentText`, never the raw fill.
-//   2. Every glass surface has a solid twin (`glass.<tone>.solid`). The veil
-//      laid on glass is opaque enough that text holds AA over a pure black or
-//      a pure white backdrop with the glass fully clear (iOS 27), so no text
-//      depends on the glass. scripts/check-contrast.ts checks it that way.
+//   2. Glass is for the chrome that floats over the content (round buttons,
+//      the tab bar, the floating dock, sheets, the controls over a photo),
+//      never for the content itself: cards, tiles, chips, fields and in-page
+//      buttons are plain tones, always opaque. Every glass tone has a solid
+//      twin (`glass.<tone>.solid`) for Reduce Transparency, Increase
+//      Contrast, Android, older iOS and web, and a thin veil laid on the
+//      glass that keeps its inks at a minimum contrast over a pure black or
+//      a pure white backdrop even with the glass set to clear (iOS 26/27).
+//      scripts/check-contrast.ts checks it that way.
 // =============================================================================
 
 export interface Duo {
@@ -39,60 +45,91 @@ const GREEN_SOFT: Duo = { light: '#E6F2E9', dark: '#1D3A2E' };
 const DANGER: Duo = { light: '#A12121', dark: '#FFBBB4' };
 const INFO: Duo = { light: '#2357B8', dark: '#86B2F4' };
 const INFO_SOFT: Duo = { light: '#E7EEFB', dark: '#16243C' };
-/** The neutral glass veil (cards, the bar): bright ivory, or warm charcoal. */
-const NEUTRAL_VEIL: readonly [Duo, Duo] = [
-  { light: 'rgba(255, 255, 255, 0.95)', dark: 'rgba(53, 52, 49, 0.94)' },
-  { light: 'rgba(250, 248, 244, 0.93)', dark: 'rgba(34, 33, 31, 0.92)' },
-];
 const DARK_RIM = 'rgba(255, 255, 255, 0.13)';
+const CONTROL_EDGE: Duo = { light: '#E0DBD1', dark: DARK_RIM };
+const CHIP_EDGE: Duo = { light: 'rgba(255, 255, 255, 0.8)', dark: DARK_RIM };
 
 /**
- * One material tone: the solid twin, and the veil laid over Liquid Glass as a
- * gradient (from the top-start corner to the bottom-end one).
+ * A plain tone: an opaque fill and its rim, in every material. The content
+ * layer (cards, tiles, chips, fields, in-page buttons) is drawn in these.
  */
-export interface MaterialTone {
-  /** Fill of the solid twin (Reduce Transparency, Increase Contrast, Android, older iOS). */
+export interface PlainTone {
+  /** The opaque fill. */
   readonly solid: Duo;
-  /** Rim of the surface in both materials. */
+  /** The rim. */
   readonly edge: Duo;
-  /** The translucent veil over glass: [start, end], as rgba(). */
+}
+
+/**
+ * A glass tone, for chrome that floats over the content: the system's
+ * regular Liquid Glass with a thin veil over it, and the solid twin where
+ * glass is not drawn.
+ */
+export interface GlassToneSpec extends PlainTone {
+  /**
+   * The veil laid over the glass: [start, end], as rgba(), drawn as a
+   * gradient from the top-start corner to the bottom-end one. Only as
+   * opaque as the tone's inks need to hold their minimum contrast over a
+   * pure black and a pure white backdrop with the glass fully clear.
+   */
   readonly veil: readonly [Duo, Duo];
 }
 
-const glass = {
+const material = {
+  // ---------------------------------------------------------------------------
+  // Plain tones: the content layer. Opaque everywhere, never glass.
+  // ---------------------------------------------------------------------------
   /** Cards and tiles. */
-  card: { solid: SURFACE, edge: { light: '#FFFFFF', dark: DARK_RIM }, veil: NEUTRAL_VEIL },
+  card: { solid: SURFACE, edge: { light: '#FFFFFF', dark: DARK_RIM } },
   /** Search, text fields and the segmented track. */
-  control: { solid: SURFACE, edge: { light: '#E0DBD1', dark: DARK_RIM }, veil: NEUTRAL_VEIL },
+  control: { solid: SURFACE, edge: CONTROL_EDGE },
   /** Chips at rest. */
-  chip: {
-    solid: CHIP,
-    edge: { light: 'rgba(255, 255, 255, 0.8)', dark: DARK_RIM },
-    veil: [
-      { light: 'rgba(254, 251, 245, 0.94)', dark: 'rgba(64, 62, 58, 0.94)' },
-      { light: 'rgba(242, 238, 231, 0.96)', dark: 'rgba(48, 46, 43, 0.94)' },
-    ],
-  },
+  chip: { solid: CHIP, edge: CHIP_EDGE },
   /** Selected chips and amber tags. Carries `accentText`. */
-  chipAccent: {
-    solid: AMBER_SOFT,
-    edge: { light: 'rgba(255, 255, 255, 0.8)', dark: DARK_RIM },
-    veil: [
-      { light: 'rgba(255, 243, 214, 0.95)', dark: 'rgba(84, 66, 36, 0.95)' },
-      { light: 'rgba(244, 226, 194, 0.96)', dark: 'rgba(64, 50, 27, 0.95)' },
-    ],
-  },
+  chipAccent: { solid: AMBER_SOFT, edge: CHIP_EDGE },
   /** Green chips (Live, Verified). Carries `successInk`. */
-  chipSuccess: {
-    solid: GREEN_SOFT,
-    edge: { light: 'rgba(255, 255, 255, 0.8)', dark: DARK_RIM },
+  chipSuccess: { solid: GREEN_SOFT, edge: CHIP_EDGE },
+  /** Secondary and outline buttons in the page, and the segment thumb. */
+  button: { solid: { light: '#FFFFFF', dark: '#363532' }, edge: { light: '#DCD8D0', dark: '#595651' } },
+
+  // ---------------------------------------------------------------------------
+  // Glass tones: chrome over the content.
+  // ---------------------------------------------------------------------------
+  /** Round buttons (header, detail top bar, photo arrows) and the dock's round secondaries. Icons only. */
+  roundButton: {
+    solid: { light: '#FFFFFF', dark: '#363532' },
+    edge: { light: '#DCD8D0', dark: '#595651' },
     veil: [
-      { light: 'rgba(240, 249, 238, 0.95)', dark: 'rgba(33, 66, 52, 0.95)' },
-      { light: 'rgba(228, 241, 231, 0.95)', dark: 'rgba(26, 52, 41, 0.95)' },
+      { light: 'rgba(255, 255, 255, 0.46)', dark: 'rgba(54, 53, 50, 0.62)' },
+      { light: 'rgba(250, 248, 244, 0.44)', dark: 'rgba(48, 47, 44, 0.6)' },
     ],
   },
-  /** Round buttons and secondary buttons. */
-  button: {
+  /** The tab bar and the floating dock. Tab labels on glass are `text.primary`. */
+  bar: {
+    solid: SURFACE,
+    edge: { light: 'rgba(255, 255, 255, 0.88)', dark: DARK_RIM },
+    veil: [
+      { light: 'rgba(255, 255, 255, 0.56)', dark: 'rgba(53, 52, 49, 0.75)' },
+      { light: 'rgba(250, 248, 244, 0.54)', dark: 'rgba(34, 33, 31, 0.72)' },
+    ],
+  },
+  /**
+   * Sheets. They carry secondary text, amber links and form fields, so their
+   * veil stays close to opaque: the glass shows at the rim and the edges.
+   */
+  sheet: {
+    solid: BG,
+    edge: { light: '#FFFFFF', dark: DARK_RIM },
+    veil: [
+      { light: 'rgba(252, 250, 245, 0.91)', dark: 'rgba(53, 52, 49, 0.88)' },
+      { light: 'rgba(244, 240, 233, 0.94)', dark: 'rgba(34, 33, 31, 0.88)' },
+    ],
+  },
+  /**
+   * A label or labelled button laid over a photo (OverlayChip, OverlayPill).
+   * Text over any photo, so its veil stays near opaque.
+   */
+  overlay: {
     solid: { light: '#FFFFFF', dark: '#363532' },
     edge: { light: '#DCD8D0', dark: '#595651' },
     veil: [
@@ -100,18 +137,54 @@ const glass = {
       { light: 'rgba(250, 248, 244, 0.9)', dark: 'rgba(48, 47, 44, 0.94)' },
     ],
   },
-  /** The tab bar and the floating dock. */
-  bar: { solid: SURFACE, edge: { light: 'rgba(255, 255, 255, 0.88)', dark: DARK_RIM }, veil: NEUTRAL_VEIL },
-  /** Sheets. */
-  sheet: {
-    solid: BG,
-    edge: { light: '#FFFFFF', dark: DARK_RIM },
+  // On a photo (Welcome). The same in every theme and carrying the light
+  // `onMedia` inks; the material draws their glass dark in both themes.
+  /** The frosted panel over a photo. Carries `onMedia.primary` and `onMedia.body`. */
+  mediaPanel: {
+    solid: { light: '#2C221C', dark: '#2C221C' },
+    edge: { light: 'rgba(255, 255, 255, 0.33)', dark: 'rgba(255, 255, 255, 0.33)' },
     veil: [
-      { light: 'rgba(252, 250, 245, 0.96)', dark: 'rgba(53, 52, 49, 0.96)' },
-      { light: 'rgba(244, 240, 233, 0.95)', dark: 'rgba(34, 33, 31, 0.95)' },
+      { light: 'rgba(74, 56, 48, 0.8)', dark: 'rgba(74, 56, 48, 0.8)' },
+      { light: 'rgba(32, 24, 16, 0.82)', dark: 'rgba(32, 24, 16, 0.82)' },
     ],
   },
-} as const satisfies Record<string, MaterialTone>;
+  /** A secondary button inside the media panel: clear glass with a light rim. */
+  mediaButton: {
+    solid: { light: '#3B302A', dark: '#3B302A' },
+    edge: { light: 'rgba(255, 255, 255, 0.3)', dark: 'rgba(255, 255, 255, 0.3)' },
+    veil: [
+      { light: 'rgba(255, 255, 255, 0.12)', dark: 'rgba(255, 255, 255, 0.12)' },
+      { light: 'rgba(255, 255, 255, 0)', dark: 'rgba(255, 255, 255, 0)' },
+    ],
+  },
+  /** A small pill standing on the photo itself (Skip): smoked, so its label holds on any photo. */
+  mediaPill: {
+    solid: { light: '#2C221C', dark: '#2C221C' },
+    edge: { light: 'rgba(255, 255, 255, 0.33)', dark: 'rgba(255, 255, 255, 0.33)' },
+    veil: [
+      { light: 'rgba(28, 22, 18, 0.62)', dark: 'rgba(28, 22, 18, 0.62)' },
+      { light: 'rgba(28, 22, 18, 0.62)', dark: 'rgba(28, 22, 18, 0.62)' },
+    ],
+  },
+} as const satisfies Record<string, PlainTone | GlassToneSpec>;
+
+/** The tones drawn as glass where glass is allowed: chrome over the content. */
+export const GLASS_TONES = ['roundButton', 'bar', 'sheet', 'overlay', 'mediaPanel', 'mediaButton', 'mediaPill'] as const;
+export type GlassMaterialTone = (typeof GLASS_TONES)[number];
+
+/** Whether a tone is glass (chrome), rather than a plain content tone. */
+export function isGlassTone(tone: string): tone is GlassMaterialTone {
+  return (GLASS_TONES as readonly string[]).includes(tone);
+}
+
+/** The glass tones drawn on a photo: fixed in both themes, light ink, dark glass. */
+export const MEDIA_GLASS_TONES = ['mediaPanel', 'mediaButton', 'mediaPill'] as const;
+export type MediaGlassTone = (typeof MEDIA_GLASS_TONES)[number];
+
+/** Whether a glass tone sits on a photo (see MEDIA_GLASS_TONES). */
+export function isMediaGlassTone(tone: string): tone is MediaGlassTone {
+  return (MEDIA_GLASS_TONES as readonly string[]).includes(tone);
+}
 
 export const color = {
   // ==========================================================================
@@ -119,7 +192,7 @@ export const color = {
   // ==========================================================================
   /** Page canvas behind every screen: warm ivory in light, warm charcoal in dark. */
   bg: BG,
-  /** Opaque cards, inputs and list groups (the solid twin of the card glass). */
+  /** Opaque cards, inputs and list groups (the `card` material tone's fill). */
   surface: SURFACE,
   /** Third neutral: segment tracks, chips at rest, skeletons, disabled buttons. */
   chip: CHIP,
@@ -218,14 +291,24 @@ export const color = {
   // ==========================================================================
   // Media: the same in every theme
   // ==========================================================================
-  /** The tally light: REC dot, unread badges. */
+  /** The tally light: the REC dot and an error toast's dot. Unread marks are gold (`unread`). */
   tally: '#E5484D',
+  /** Unread marks (the inbox count pill, a notification's dot, the bell's dot): the gold pill with dark ink. */
+  unread: '#EDB352',
+  unreadInk: '#221700',
+  /** The viewer's own chat bubbles: amber with dark ink, the same in both themes. */
+  bubbleMine: '#F7DA9E',
+  bubbleMineInk: '#30210C',
+  /** A quoted reply inside a bubble: a faint grey wash that reads on either bubble. */
+  bubbleQuote: 'rgba(136, 136, 136, 0.14)',
   slateInk: '#151515',
   slatePaper: '#F6F5F3',
   onMedia: {
     primary: '#FFFFFF',
     secondary: 'rgba(255, 255, 255, 0.86)',
     faint: 'rgba(255, 255, 255, 0.38)',
+    /** Reading text on the media panel: a warm white. */
+    body: 'rgba(243, 236, 224, 0.92)',
   },
   scrim: {
     soft: 'rgba(22, 21, 20, 0.32)',
@@ -237,10 +320,12 @@ export const color = {
   scrimSheet: { light: 'rgba(22, 21, 20, 0.4)', dark: 'rgba(0, 0, 0, 0.5)' },
 
   // ==========================================================================
-  // Glass. Each tone is one kind of surface; components name the tone and
-  // never pick a fill themselves (components/ui/chrome-material.tsx).
+  // Materials. Each tone is one kind of surface; components name the tone
+  // and never pick a fill themselves (components/ui/chrome-material.tsx).
+  // Plain tones are opaque everywhere; glass tones are Liquid Glass with a
+  // thin veil on iOS 26+ and their solid twin everywhere else.
   // ==========================================================================
-  glass,
+  material,
 
   /**
    * The tab bar's sliding highlight. It rides on the bar, so its label is
@@ -259,6 +344,39 @@ export const color = {
   /** The ripple that spreads from a touch on glass and on the amber primary. */
   ripple: { light: 'rgba(255, 255, 255, 0.4)', dark: 'rgba(255, 255, 255, 0.14)' },
 
+  /**
+   * The success moment (SuccessScreen): the ivory glass circle and its
+   * check, the body ink, and the texture behind them.
+   */
+  successMoment: {
+    /** The circle's radial fill, from the lit top-start to the rim; the same in both schemes. */
+    circle: {
+      light: 'rgba(255, 254, 249, 0.87)',
+      middle: 'rgba(230, 210, 168, 0.49)',
+      rim: 'rgba(216, 190, 167, 0.5)',
+    },
+    /** The circle's solid twin (Reduce Transparency, Increase Contrast). */
+    circleSolid: { light: '#EFE3CC', dark: '#D9C7A6' },
+    circleEdge: '#FFFFFF',
+    /** The two halo rings around the circle, inner then outer. */
+    halo: ['rgba(255, 255, 255, 0.27)', 'rgba(255, 255, 255, 0.145)'],
+    /** The warm drop under the circle. */
+    shadow: 'rgba(164, 122, 60, 0.25)',
+    /** The drawn check: warm brown, or near-black on the ivory circle in dark. */
+    check: { light: '#865825', dark: '#241B12' },
+    /** The line under the title. */
+    body: { light: '#655B4B', dark: '#FFFFFF' },
+    /**
+     * The lightest and darkest points of the texture behind the screen, over
+     * every frame and the still (ivory in light; amber at 0.45 over the
+     * canvas in dark). scripts/check-contrast.ts checks the text on both.
+     */
+    texture: {
+      lightest: { light: '#FCF8ED', dark: '#5C5446' },
+      darkest: { light: '#E5D3BB', dark: '#121110' },
+    },
+  },
+
   /** Shadow colours, from faint (cards) to strong (bars and sheets). */
   shadow: {
     sm: { light: 'rgba(70, 59, 37, 0.06)', dark: 'rgba(0, 0, 0, 0.30)' },
@@ -267,7 +385,8 @@ export const color = {
   },
 } as const;
 
-export type GlassTone = keyof typeof glass;
+/** Any material tone, plain or glass. */
+export type MaterialTone = keyof typeof material;
 
 // =============================================================================
 // Typography
@@ -417,6 +536,8 @@ export const radius = {
   hero: 25,
   /** Sheets. */
   xl: 30,
+  /** The frosted panel over a photo (Welcome). */
+  panel: 32,
   /** The tab bar and the floating dock. */
   bar: 35,
   pill: 999,

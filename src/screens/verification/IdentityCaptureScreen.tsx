@@ -1,13 +1,22 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { Stack as RouterStack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AppState, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppState } from 'react-native';
 
-import { Button, ListGroup, ListRow, NativeHeader, Stack, Text, useToast } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
-import { useTheme } from '@/src/design/theme';
-import { space } from '@/src/design/tokens';
+import {
+  Button,
+  FormMessage,
+  ListGroup,
+  ListRow,
+  Notice,
+  Section,
+  Stack,
+  Surface,
+  Tag,
+  Text,
+  type TagTone,
+  useToast,
+} from '@/src/design/components';
 import { ApiError } from '@/src/lib/api';
 import { formatDayYear } from '@/src/lib/date-format';
 import {
@@ -27,7 +36,9 @@ import {
   type IdentityVerificationConfig,
 } from '@/src/lib/verification-client';
 import { VERIFY_PRODUCER_SUBMIT_ROUTE, VERIFY_SUBMIT_KIND_PARAM } from '@/src/lib/verification-routes';
+import { safeBack } from '@/src/lib/safe-back';
 import { identityVerificationStatusKey } from '@/src/lib/verification-status';
+import { SettingsPage } from '@/src/screens/settings/SettingsPage';
 import type { VerificationView } from '@/src/shared/dto/verification';
 
 // =============================================================================
@@ -48,7 +59,20 @@ import type { VerificationView } from '@/src/shared/dto/verification';
 // that is already approved: `action` carries that, and Start is then offered
 // over the approved row. What is offered, and how a failed session start is
 // read, are src/lib/identity-capture.
+//
+// The layout is the design's Identity verification: the Settings frame (round
+// Back, compact title), one card with where the check stands (a status tag
+// over the latest check's sentence) and what to use, then "Identity check"
+// with the one gold action and Check status. One message at a time says what
+// failed (a refused session, else a failed status read); the privacy line is
+// the closing amber note.
 // =============================================================================
+
+/** The tag on the card: green once approved, gold while it runs, neutral otherwise. */
+function statusTone(row: VerificationView): TagTone {
+  if (row.status === 'APPROVED') return 'success';
+  return row.status === 'PENDING' ? 'accent' : 'neutral';
+}
 
 interface Props {
   audience: VerificationAudience;
@@ -59,10 +83,8 @@ interface Props {
 export function IdentityCaptureScreen({ audience, action = null }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language.startsWith('en') ? 'en' : 'ar';
-  const theme = useTheme(lang);
   const toast = useToast();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const [existing, setExisting] = useState<VerificationView | null>(null);
   const [config, setConfig] = useState<IdentityVerificationConfig | null>(null);
   const [busy, setBusy] = useState(false);
@@ -148,83 +170,89 @@ export function IdentityCaptureScreen({ audience, action = null }: Props) {
       params: { [VERIFY_SUBMIT_KIND_PARAM]: submitKindsParam(['NATIONAL_ID']) },
     } as never);
 
+  const fallback = audience === 'producer' ? '/verify-producer' : '/verify-identity';
+  const message = notice
+    ? t(notice.key, notice.date ? { date: formatDayYear(calendarDate(notice.date), lang) } : undefined)
+    : failed
+      ? t('verifyIdentity.camera.loadError')
+      : null;
+  // Why the camera cannot run here, said once, in the card.
+  const blocker = offerUpload
+    ? t('verifyProducer.identity.unavailable')
+    : config && !config.enabled
+      ? t('verifyIdentity.camera.unavailable')
+      : !nativeAvailable
+        ? t('verifyIdentity.camera.requiresBuild')
+        : null;
+
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <NativeHeader title={t('verifyIdentity.title')} gestureEnabled={!busy} />
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{
-          paddingHorizontal: space[4],
-          paddingTop: space[4],
-          paddingBottom: insets.bottom + space[8],
-          gap: space[6],
-        }}
-      >
-        <WithPageIllustration kind="crew-pass">
-          <Text variant="callout" tone="secondary">
+    <SettingsPage title={t('verifyIdentity.title')} onBack={() => (busy ? undefined : safeBack(router, fallback))}>
+      {/* No swipe back while the provider's session is opening. */}
+      <RouterStack.Screen options={{ gestureEnabled: !busy }} />
+      <Surface padding={4}>
+        <Stack gap={2}>
+          {existing && statusKey ? (
+            <Tag label={t(`verifyIdentity.camera.${statusKey}`)} tone={statusTone(existing)} alignSelf="flex-start" />
+          ) : null}
+          <Text variant="headline" accessibilityRole="header">
+            {t('verifyIdentity.camera.cardTitle')}
+          </Text>
+          <Text variant="subhead" tone="secondary">
             {t(audience === 'producer' ? 'verifyProducer.identity.cameraIntro' : 'verifyIdentity.camera.intro')}
           </Text>
-        </WithPageIllustration>
-        {sandbox && (
-          <ListGroup>
-            <ListRow
-              title={t('verifyIdentity.camera.sandboxTitle')}
-              subtitle={t('verifyIdentity.camera.sandboxBody')}
-            />
-          </ListGroup>
-        )}
-        {existing && (
-          <ListGroup>
-            <ListRow
-              title={t(`verifyIdentity.camera.${statusKey}`)}
-              subtitle={existing.status === 'REJECTED' ? t('verifyIdentity.camera.retryHint') : undefined}
-            />
-          </ListGroup>
-        )}
-        {failed && (
-          <Text variant="callout" tone="secondary">
-            {t('verifyIdentity.camera.loadError')}
-          </Text>
-        )}
-        {offerUpload ? (
-          <Text variant="callout">{t('verifyProducer.identity.unavailable')}</Text>
-        ) : (
-          <>
-            {config && !config.enabled && (
-              <Text variant="callout" tone="secondary">
-                {t('verifyIdentity.camera.unavailable')}
-              </Text>
-            )}
-            {!nativeAvailable && (
-              <Text variant="callout" tone="secondary">
-                {t('verifyIdentity.camera.requiresBuild')}
-              </Text>
-            )}
-          </>
-        )}
-        {notice ? (
-          <Text variant="callout" tone="danger" accessibilityLiveRegion="polite">
-            {t(notice.key, notice.date ? { date: formatDayYear(calendarDate(notice.date), lang) } : undefined)}
-          </Text>
-        ) : null}
+          {existing?.status === 'REJECTED' ? (
+            <Text variant="subhead" tone="secondary">
+              {t('verifyIdentity.camera.retryHint')}
+            </Text>
+          ) : null}
+          {blocker ? (
+            <Text variant="subhead" tone="secondary">
+              {blocker}
+            </Text>
+          ) : null}
+        </Stack>
+      </Surface>
+
+      {sandbox ? (
+        <ListGroup>
+          <ListRow
+            icon="exclamationmark.triangle"
+            title={t('verifyIdentity.camera.sandboxTitle')}
+            subtitle={t('verifyIdentity.camera.sandboxBody')}
+            chevron={false}
+          />
+        </ListGroup>
+      ) : null}
+
+      <Section title={t('verifyIdentity.camera.checkTitle')}>
         <Stack gap={3}>
           {offerUpload ? (
-            <Button label={t('verifyProducer.identity.uploadInstead')} onPress={openUpload} />
+            <Button label={t('verifyProducer.identity.uploadInstead')} size="lg" fullWidth onPress={openUpload} />
           ) : startButton ? (
             <Button
               label={t(startButton === 'resume' ? 'verifyIdentity.camera.resume' : 'verifyIdentity.camera.start')}
+              size="lg"
+              fullWidth
               onPress={start}
               loading={busy}
               disabled={loading || busy || !config?.enabled || !nativeAvailable}
             />
           ) : null}
-          <Button label={t('verifyIdentity.camera.refresh')} onPress={() => void reload()} disabled={busy} />
-          <Text variant="footnote" tone="secondary">
-            {t('verifyIdentity.camera.privacy')}
-            {sandbox ? ` ${t('verifyIdentity.camera.sandboxRetention')}` : ''}
-          </Text>
+          <Button
+            label={t('verifyIdentity.camera.refresh')}
+            variant="secondary"
+            size="lg"
+            fullWidth
+            onPress={() => void reload()}
+            disabled={busy}
+          />
+          <FormMessage message={message} />
         </Stack>
-      </ScrollView>
-    </View>
+      </Section>
+
+      <Notice
+        message={`${t('verifyIdentity.camera.privacy')}${sandbox ? ` ${t('verifyIdentity.camera.sandboxRetention')}` : ''}`}
+      />
+    </SettingsPage>
   );
 }

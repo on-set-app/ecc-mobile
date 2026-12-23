@@ -17,7 +17,6 @@ describe('consent ticks', () => {
     expect(CONSENT_TICKS_FOR.projectSubmit).toEqual(['PROJECT_LEGITIMATE_CASTING']);
     expect(CONSENT_TICKS_FOR.offer).toEqual(['OFFER_NO_PAYMENTS_OR_CONTRACTS']);
     expect(CONSENT_TICKS_FOR.report).toEqual(['REPORT_GOOD_FAITH']);
-    expect(CONSENT_TICKS_FOR.plan).toEqual(['PLAN_CONFIRMATION']);
     const asked = Object.values(CONSENT_TICKS_FOR).flat();
     expect([...asked].sort()).toEqual([...ConsentTickKindValues].sort());
   });

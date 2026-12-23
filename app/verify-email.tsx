@@ -3,8 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ScrollViewInstance } from 'react-native';
 
-import { Button, FormMessage, Stack, Text } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
+import { Button, FormCard, FormMessage } from '@/src/design/components';
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { getMe, sendEmailVerification, verifyEmail } from '@/src/lib/auth-client';
 import { verifyCheckPlacement, verifySendOutcome } from '@/src/lib/code-auth';
@@ -22,7 +21,7 @@ import { clearEmailVerifyOffer } from '@/src/store/email-verify-offer';
 import { setSessionUser, useSession } from '@/src/store/session';
 
 // =============================================================================
-// Verify your email (B1) — /verify-email. Offered once, right after a
+// Verify your email (B1; minimal layout 2026-12-22) — /verify-email. Offered once, right after a
 // password sign-up whose address is not verified (after Choose your
 // account); the gate sends the account here until it verifies or skips.
 //   * On arrival the server emails a 6-digit code (POST
@@ -159,57 +158,41 @@ function VerifyEmailScreen() {
   return (
     <AuthScreen
       title={t('auth.verify.title')}
+      lead={email ? t('auth.verify.lead', { email }) : t('auth.verify.leadNoEmail')}
       scrollRef={scrollRef}
-      footer={
-        <>
-          <Button
-            label={t('auth.verify.submit')}
-            variant="primary"
-            size="lg"
-            fullWidth
-            loading={submitting}
-            onPress={() => void onVerify()}
-          />
-          <Button
-            label={t('auth.verify.skip')}
-            variant="ghost"
-            fullWidth
-            disabled={submitting}
-            onPress={() => void goOn()}
-          />
-        </>
-      }
     >
-      <WithPageIllustration kind="envelope">
-        <Text variant="callout" tone="secondary">
-          {email ? t('auth.verify.lead', { email }) : t('auth.verify.leadNoEmail')}
-        </Text>
-      </WithPageIllustration>
-      <Stack gap={4}>
-        <Stack gap={1}>
-          <CodeInput
-            ref={form.inputRef('code')}
-            value={code}
-            onChangeText={(next) => {
-              setCode(next);
-              setSentAgain(false);
-            }}
-            onBlur={() => form.blur('code')}
-            onSubmitEditing={() => void onVerify()}
-            returnKeyType="go"
-            readOnly={submitting}
-            helper={sentAgain ? t('auth.code.sentAgain') : undefined}
-            error={form.errorFor('code')}
-          />
-          <ResendButton
-            secondsLeft={cooldown.secondsLeft}
-            busy={sending}
-            emphasized={offerResend && !waiting}
-            onPress={() => void onResend()}
-          />
-        </Stack>
-        <FormMessage ref={form.messageRef()} message={form.message} />
-      </Stack>
+      <FormCard>
+        <CodeInput
+          ref={form.inputRef('code')}
+          value={code}
+          onChangeText={(next) => {
+            setCode(next);
+            setSentAgain(false);
+          }}
+          onBlur={() => form.blur('code')}
+          onSubmitEditing={() => void onVerify()}
+          returnKeyType="go"
+          readOnly={submitting}
+          helper={sentAgain ? t('auth.code.sentAgain') : undefined}
+          error={form.errorFor('code')}
+        />
+      </FormCard>
+      <ResendButton
+        secondsLeft={cooldown.secondsLeft}
+        busy={sending}
+        emphasized={offerResend && !waiting}
+        onPress={() => void onResend()}
+      />
+      <FormMessage ref={form.messageRef()} message={form.message} />
+      <Button
+        label={t('auth.verify.submit')}
+        variant="primary"
+        size="lg"
+        fullWidth
+        loading={submitting}
+        onPress={() => void onVerify()}
+      />
+      <Button label={t('auth.verify.skip')} variant="ghost" fullWidth disabled={submitting} onPress={() => void goOn()} />
     </AuthScreen>
   );
 }

@@ -6,6 +6,8 @@ import {
   RETIRED_TAPES_ROUTE,
   TALENT_APPLICATIONS_ROUTE,
 } from './retired-tape-routes';
+import { retiredProfileCompleteRouteLanding, retiredTrustChecksRouteLanding } from './retired-profile-routes';
+import { retiredProjectRouteLanding } from './retired-project-routes';
 import { homeHrefForRole } from './route-access';
 import { VERIFICATION_STATUS_ROUTES } from './verification-routes';
 
@@ -24,9 +26,26 @@ import { VERIFICATION_STATUS_ROUTES } from './verification-routes';
 // bell, so an `actionRoute` can still name a screen this build no longer has.
 // Those are folded to a screen that exists instead of landing on +not-found.
 //
+// Plans are hidden (Pro will be sold through the app stores later): a notice
+// naming /plan or anything under it opens Settings. Share & visibility was
+// folded into Privacy & security: /share-visibility opens /privacy.
+//
 // Self-tapes were removed (retired-tape-routes.ts). A tape notice — any TAPE_*
 // type, or any route under /tapes, /tape-requests or /(tabs)/tapes — opens
 // the /tapes redirect, which lands on Applications for the viewer's role.
+//
+// A project's settings, roles list and Dates & location pages were folded
+// into the project page and its one Edit project form
+// (retired-project-routes.ts): a notice naming one opens where it went.
+//
+// Saved searches were removed (talents keep Saved roles). A saved-search
+// notice — SAVED_SEARCH_MATCH, or its /saved?seg=searches route — and any
+// route under /saved-searches open Saved roles.
+//
+// The trust checks page was retired with the profile redesign: /trust-checks
+// opens My profile, and /trust-checks?id=<talent> that talent's profile
+// (retired-profile-routes.ts). Complete your profile (/profile-complete)
+// was folded into Edit profile: its links open Edit profile.
 // =============================================================================
 
 /**
@@ -44,9 +63,47 @@ export const RETIRED_CALENDAR_ROUTE = '/calendar';
  */
 export const RETIRED_APPLICATIONS_TAB_ROUTE = '/(tabs)/applications';
 
+/** Saved roles: where every retired saved-search link and notice lands. */
+export const SAVED_ROLES_ROUTE = '/saved';
+
+/**
+ * The saved-search sheet (/saved-searches/edit), removed 2026-12-22. The
+ * route still redirects (app/saved-searches/*), for links that skip this.
+ */
+export const RETIRED_SAVED_SEARCHES_ROUTE = '/saved-searches';
+
+/** The Searches segment of Saved, which the saved-search notice opened. */
+export const RETIRED_SAVED_SEARCHES_SEGMENT_ROUTE = `${SAVED_ROLES_ROUTE}?seg=searches`;
+
+/**
+ * The saved-search alert the backend may still send, and old ones stay in
+ * the bell. The app no longer knows it as a type (NotificationTypes).
+ */
+export const RETIRED_SAVED_SEARCH_NOTICE_TYPE = 'SAVED_SEARCH_MATCH';
+/**
+ * The plan screens (/plan, /plan/confirm, /plan/updated), retired when plans
+ * were hidden. Settings, where the Plan row was, is where they land; the
+ * routes themselves still redirect there (app/plan/*), for links that skip
+ * this.
+ */
+export const RETIRED_PLAN_ROUTE = '/plan';
+export const RETIRED_PLAN_LANDING = '/settings';
+/**
+ * Share & visibility (/share-visibility), folded into Privacy & security
+ * with the Settings redesign: who can see the profile and what producers
+ * see are saved there now. The route still redirects (app/share-visibility.tsx),
+ * for links that skip this.
+ */
+export const RETIRED_SHARE_VISIBILITY_ROUTE = '/share-visibility';
+export const PRIVACY_ROUTE = '/privacy';
+
 const RETIRED_ROUTES: readonly { route: string; landing: string; keepQuery?: boolean }[] = [
   { route: RETIRED_CALENDAR_ROUTE, landing: homeHrefForRole(Roles.TALENT) },
   { route: RETIRED_APPLICATIONS_TAB_ROUTE, landing: TALENT_APPLICATIONS_ROUTE, keepQuery: true },
+  { route: RETIRED_SAVED_SEARCHES_ROUTE, landing: SAVED_ROLES_ROUTE },
+  { route: RETIRED_SAVED_SEARCHES_SEGMENT_ROUTE, landing: SAVED_ROLES_ROUTE },
+  { route: RETIRED_PLAN_ROUTE, landing: RETIRED_PLAN_LANDING },
+  { route: RETIRED_SHARE_VISIBILITY_ROUTE, landing: PRIVACY_ROUTE },
 ];
 
 function isRouteOrUnder(route: string, base: string): boolean {
@@ -75,10 +132,12 @@ function statusRouteFor(route: string): string | null {
  * friends, from a bell row (which has the type) and from a push that carries
  * it. The backend also sends `actionRoute: '/invite-friends'`
  * (INVITE_FRIENDS_ROUTE) on the stored row and in the push data, which a
- * push without the type follows like any other route.
+ * push without the type follows like any other route. The retired
+ * SAVED_SEARCH_MATCH opens Saved roles, whatever route it carries.
  */
 const TYPE_ROUTES: Readonly<Record<string, string>> = {
   [NotificationTypes.ReferralSeatEarned]: INVITE_FRIENDS_ROUTE,
+  [RETIRED_SAVED_SEARCH_NOTICE_TYPE]: SAVED_ROLES_ROUTE,
 };
 
 /** The in-app route for a notice's `actionRoute`, or null when it has none. */
@@ -86,7 +145,14 @@ export function noticeRoute(actionRoute: unknown, type?: unknown): string | null
   if (typeof type === 'string' && Object.prototype.hasOwnProperty.call(TYPE_ROUTES, type)) return TYPE_ROUTES[type];
   if (isRetiredTapeNoticeType(type) || isRetiredTapeRoute(actionRoute)) return RETIRED_TAPES_ROUTE;
   if (typeof actionRoute !== 'string' || actionRoute.length === 0) return null;
-  return statusRouteFor(actionRoute) ?? retiredRouteLanding(actionRoute) ?? actionRoute;
+  return (
+    statusRouteFor(actionRoute) ??
+    retiredRouteLanding(actionRoute) ??
+    retiredTrustChecksRouteLanding(actionRoute) ??
+    retiredProfileCompleteRouteLanding(actionRoute) ??
+    retiredProjectRouteLanding(actionRoute) ??
+    actionRoute
+  );
 }
 
 /** Push tap: `data` is the notification's untyped data payload. */

@@ -1,0 +1,62 @@
+# A new talent: Create account (name, email, password, the consent tick) → Choose your account →
+# Verify your email with the 6-digit code → the talent setup's first step (basics).
+appId: ${APP_ID}
+name: 02-sign-up
+---
+- runFlow: common/launch-fresh.yaml
+- extendedWaitUntil:
+    visible: "${SKIP_A11Y}"
+    timeout: 60000
+- tapOn: "${SKIP_A11Y}"
+- extendedWaitUntil:
+    visible:
+      id: signup-full-name
+    timeout: 15000
+- tapOn:
+    id: signup-full-name
+- inputText: E2E Talent
+- tapOn: "${EMAIL_PH}"
+- inputText: new-${RUN}@demo.on-set.app
+- tapOn: "${PASSWORD_PH}"
+- inputText: ${PASSWORD_VALUE}
+# Return closes the field (Maestro's hideKeyboard can't dismiss this keyboard).
+- pressKey: Enter
+# The one consent tick: the box by its id (its sentence's Terms and Privacy words are links).
+- scrollUntilVisible:
+    element:
+      id: signup-consent
+    direction: DOWN
+- tapOn:
+    id: signup-consent
+- takeScreenshot: ${LANG}-02-create-account-filled
+- tapOn:
+    text: "${CONTINUE}"
+    below:
+      id: signup-consent
+- extendedWaitUntil:
+    visible: "${ACCOUNT_TYPE_TITLE}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-02-choose-account
+# A tap on a row chooses that type and goes on; there is no separate Continue (app/role.tsx).
+- tapOn: "${TYPE_TALENT}.*"
+- extendedWaitUntil:
+    visible: "${VERIFY_TITLE}"
+    timeout: 20000
+- tapOn:
+    id: auth-code-input
+# Typing starts once the screen has settled; then the code must be in the box before Verify,
+# so a lost keystroke fails here and a refused code fails at the next step.
+- waitForAnimationToEnd:
+    timeout: 5000
+- inputText: ${CODE}
+- extendedWaitUntil:
+    visible:
+      id: auth-code-input
+      text: "${CODE}"
+    timeout: 5000
+- takeScreenshot: ${LANG}-02-verify-email
+- tapOn: "${VERIFY}"
+- extendedWaitUntil:
+    visible: "${SETUP_BASICS_TITLE}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-02-talent-setup

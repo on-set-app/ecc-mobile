@@ -44,12 +44,35 @@ const SUCCESS_STATES: ReadonlySet<VerificationSummaryState> = new Set(['inReview
 /**
  * The success-moment trigger for a verification state icon
  * (docs/design/motion-guideline.md): the state itself when it confirms
- * something, else null. Fed to AnimatedIcon, the icon bounces once when the
- * state changes INTO one of these (not submitted → in review after the
- * person submits, in review → approved) and stays still otherwise.
+ * something, else null. The icon fades in once, quietly, when the state
+ * changes INTO one of these (not submitted → in review after the person
+ * submits, in review → approved) and stays still otherwise
+ * (`successFadePlays`).
  */
 export function verificationSuccessTrigger(
   state: VerificationSummaryState,
 ): VerificationSummaryState | null {
   return SUCCESS_STATES.has(state) ? state : null;
+}
+
+/**
+ * Whether the icon's quiet fade plays as the trigger goes from `previous` to
+ * `current`: only on a change into a success, never on the same one again or
+ * on a change out of one.
+ */
+export function successFadePlays(
+  previous: VerificationSummaryState | null,
+  current: VerificationSummaryState | null,
+): boolean {
+  return current !== null && current !== previous;
+}
+
+/**
+ * The state as a status tag (DESIGN.md: three status tones): green once
+ * approved, gold while in review, neutral otherwise. A rejection says so in
+ * words and in the row's icon, never in red on the tag.
+ */
+export function verificationStateTagTone(state: VerificationSummaryState): 'neutral' | 'accent' | 'success' {
+  if (state === 'approved') return 'success';
+  return state === 'inReview' ? 'accent' : 'neutral';
 }

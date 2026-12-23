@@ -7,8 +7,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Button,
   type ConfirmSheetAction,
+  EmptyState,
   HeaderTextButton,
   ListGroup,
+  Notice,
   RoundButton,
   Section,
   Segment,
@@ -28,7 +30,9 @@ import {
   shortlistApplication,
 } from '@/src/lib/application-client';
 import { isApplicationClosedError } from '@/src/lib/application-error-codes';
-import { canCompare, COMPARE_MIN, isRejectable, serializeCompareIds } from '@/src/lib/applicant-compare';
+import { canCompare, COMPARE_MIN, serializeCompareIds } from '@/src/lib/applicant-compare';
+import { DecisionEvents, isDecisionPending, onDecisionChange, scheduleDecision, undoAction } from '@/src/lib/applicant-decision';
+import { firstName } from '@/src/lib/applicant-notes';
 import { setApplicantQueue } from '@/src/lib/applicant-queue';
 import {
   applicantRoleHint,
@@ -38,6 +42,8 @@ import {
 import { isolate } from '@/src/lib/bidi';
 import { listProducerBookings } from '@/src/lib/booking-client';
 import { bulkRejectToasts } from '@/src/lib/bulk-reject';
+import { selectActions, shortlistMany } from '@/src/lib/board-select-actions';
+import { appDeferredCommits, UNDO_COMMIT_DELAY_MS } from '@/src/lib/deferred-commit';
 import { toCalendarDay, todayCalendarDay } from '@/src/lib/calendar-days';
 import { collectPages } from '@/src/lib/collect-pages';
 import { cityLabel, governorateLabel, locationLabel } from '@/src/lib/location-labels';
@@ -68,7 +74,8 @@ import {
 } from '@/src/lib/project-board';
 import { getProject, getProjectStats, markApplicationsSeen } from '@/src/lib/project-client';
 import { applicantMarks } from '@/src/lib/guardian-minors';
-import { hasProjectSettings, isArchivedDraft } from '@/src/lib/project-lifecycle';
+import { isArchivedDraft, mayEditProject } from '@/src/lib/project-lifecycle';
+import { projectEditHref } from '@/src/lib/retired-project-routes';
 import { isProjectTeamRefusal, projectAllows } from '@/src/lib/project-team';
 import { safeBack } from '@/src/lib/safe-back';
 import { skillMatchTags } from '@/src/lib/skill-match';
@@ -80,7 +87,9 @@ import { formatSentDay, formatShootDay } from '@/src/screens/projects/sent-day';
 import type { ApplicantSort, ApplicationView } from '@/src/shared/dto/application';
 import type { BookingView } from '@/src/shared/dto/booking';
 import type { ProjectStats, ProjectView } from '@/src/shared/dto/project';
-import { ApplicationStatuses, BookingStatuses, ProjectStatuses } from '@/src/shared/enums';
+import { ApplicationStatuses, BookingStatuses } from '@/src/shared/enums';
+import { talentCategoryLabel } from '@/src/lib/talent-types';
+import type { TFunction } from 'i18next';
 import { useGuardianMinors } from '@/src/store/public-features';
 
 import { metaLine, PersonRow, SelectToolbar, type RowStatus } from './BoardRows';
@@ -88,15 +97,15 @@ import { metaLine, PersonRow, SelectToolbar, type RowStatus } from './BoardRows'
 // =============================================================================
 // Project board (simplification step 4).
 // -----------------------------------------------------------------------------
-// The project page of a live or closed project, and an archived draft's
-// applicants (opened from its details): its applicants, one role at a time
-// (UI/UX step 4b layout). The header is drawn in the page: the round
-// Back, the role title as a menu to switch role (or all roles), and a round
-// "…" holding sort, Select, the cancelled and declined offers, and the
-// project's own screens and actions (dates, deadline and address; client
-// links; project details; Project team; Project settings, which holds
-// editing, finishing and archiving). UX phase B6: each entry shows only
-// where the caller's permission allows it.
+// A project's applicants, one role at a time (UI/UX step 4b layout), opened
+// from the project page's Applicants, Bookings and role rows and from the
+// Needs you rows. The header is drawn in the page: the round Back, the role
+// title as a menu to switch role (or all roles), Select (while there is a
+// list to pick from), and a round "…" holding sort, the cancelled and
+// declined offers, and the project's own
+// screens (Edit project; client links; project details; Project team).
+// Finishing, archiving and deleting are in the project page's "…". UX phase
+// B6: each entry shows only where the caller's permission allows it.
 //
 // Content: the facts line "Project · dates · place", then one segmented
 // control, scrolling sideways when the five do not fit:
@@ -113,16 +122,19 @@ import { metaLine, PersonRow, SelectToolbar, type RowStatus } from './BoardRows'
 // Shortlist, Casting actions compares the people on it.
 //
 // New rows swipe: toward the end edge to shortlist, toward the start for Not
-// this time (asked first: it is final and tells the talent). Both are
-// optimistic, rolled back with a message when the server refuses, and both
-// are offered as accessibility actions and on long press.
+// this time (held for its Undo window before it is sent, as on the
+// applicant page: it tells the talent). Both leave the list at once, come
+// back with a message when the server refuses, and both are offered as
+// accessibility actions and on long press.
 //
 // Tapping a person opens the applicant (app/applications/[id]); an Offers or
 // Booked row opens the booking, where an offer is cancelled or a shoot marked
 // complete. "…" also lists the project's cancelled and declined bookings,
-// read-only. Select mode (from "…", or Compare on a Shortlist longer than
-// Compare takes): Compare and bulk Not this time, as on the old applicants
-// screen this board folds in. Its title and Done take the header's place.
+// read-only. Select mode (the header's Select, or Compare on a Shortlist
+// longer than Compare takes): Compare, Shortlist (one call per person) and
+// bulk Not this time (board-select-actions.ts). Its title and Done take the
+// header's place. A person whose decision the applicant page holds for its
+// Undo window is left out until it settles (applicant-decision.ts).
 //
 // The bookings are read a bounded number of pages per folder: when a read
 // stops short, its segment shows no number and its list says it is capped.
@@ -391,11 +403,31 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   // Shortlist leaves out the people with an offer out, so it waits for the
   // bookings (a failed read shows everyone rather than nothing).
   const shortlistPending = view === BoardSegments.Shortlist && bookings.status === 'loading';
+  // A decision held for its Undo window (the applicant page's Not this
+  // time) is not on the server yet: the person is left out until it settles.
+  const [decisionsSeen, setDecisionsSeen] = useState(0);
   const appItems = useMemo(() => {
     if (apps.status !== 'ready') return [];
-    if (view !== BoardSegments.Shortlist) return apps.items;
-    return withoutOffers(apps.items, issuedApplicationIds(scoped ?? []));
-  }, [apps, scoped, view]);
+    // decisionsSeen: filter again whenever a decision is held or settles.
+    void decisionsSeen;
+    const live = apps.items.filter((app) => !isDecisionPending(appDeferredCommits, app.id));
+    if (view !== BoardSegments.Shortlist) return live;
+    return withoutOffers(live, issuedApplicationIds(scoped ?? []));
+  }, [apps, scoped, view, decisionsSeen]);
+
+  // The applicant page decides while this board waits under it: leave a held
+  // person out at once, and read the list and counts again once it settles
+  // (sent, refused, or undone).
+  useEffect(
+    () =>
+      onDecisionChange((event) => {
+        setDecisionsSeen((n) => n + 1);
+        if (event.kind === DecisionEvents.Pending) return;
+        if (view !== CLOSED_OFFERS_VIEW) void refreshApps(view, sort);
+        void refreshCounts();
+      }),
+    [refreshApps, refreshCounts, sort, view],
+  );
   const today = todayCalendarDay();
   const rolesById = new Map(project.roles.map((role) => [role.id, role]));
   const showRoleTitle = !roleId && project.roles.length > 1;
@@ -407,14 +439,16 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     if (!folder || apps.status !== 'ready') return;
     const total =
       view === NOT_THIS_TIME_VIEW ? counts.rejected : view === BoardSegments.New ? counts.new : counts.shortlist;
+    // The server still counts a person whose decision is held: not the list.
+    const held = apps.status === 'ready' ? apps.items.filter((app) => isDecisionPending(appDeferredCommits, app.id)).length : 0;
     setApplicantQueue({
       projectId: id,
       roleId,
       folder,
       ids: appItems.map((app) => app.id),
-      total: total ?? appItems.length,
+      total: total === null || total === undefined ? appItems.length : Math.max(0, total - held),
     });
-  }, [apps.status, appItems, counts.new, counts.shortlist, counts.rejected, folder, id, roleId, view]);
+  }, [apps, appItems, counts.new, counts.shortlist, counts.rejected, folder, id, roleId, view]);
 
   // Mark seen once New applicants have actually landed: the one thing the
   // server cannot know (it never clears the badge on a GET). Once per role,
@@ -453,8 +487,12 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
       try {
         if (action === SwipeActions.Shortlist) await shortlistApplication(app.id);
         else await rejectApplication(app.id);
-        toast.showInfo(
-          t(action === SwipeActions.Shortlist ? 'applications.shortlistSuccess' : 'applications.rejectSuccess'),
+        // The same words as the applicant page: "Omar moved to Shortlist".
+        const name = isolate(firstName(app.talent?.displayName) || app.talent?.displayName || '');
+        toast.showSuccess(
+          action === SwipeActions.Shortlist
+            ? t('applications.decision.movedShortlist', { name })
+            : t('applications.decision.movedNotThisTime', { name }),
         );
       } catch (err) {
         // Roll back: the person returns where they were, the counts with them.
@@ -486,28 +524,37 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     [apps, counts, refreshApps, refreshProject, settleTriage, sort, t, toast, view],
   );
 
-  // Not this time is final and tells the talent, so it asks first.
-  const confirmReject = useCallback(
+  // Not this time tells the talent, so it is held for the Undo window
+  // first (applicant-decision.ts), as on the applicant page: no "Are you
+  // sure?", an Undo instead. The held person leaves the list at once (the
+  // decision listener above), and the list is read again once it settles.
+  const deferReject = useCallback(
     (app: ApplicationView) => {
-      confirmSheet.show({
-        title: t('applications.rejectConfirmTitle', { name: isolate(app.talent?.displayName ?? '') }),
-        message: t('applications.rejectConfirmBody'),
-        actions: [
-          {
-            label: t('applications.rejectCta'),
-            variant: 'destructive',
-            onPress: () => void triage(app, SwipeActions.Reject),
-          },
-        ],
-        cancelLabel: t('common.cancel'),
+      const name = isolate(firstName(app.talent?.displayName) || app.talent?.displayName || '');
+      const decision = scheduleDecision({
+        scheduler: appDeferredCommits,
+        applicationId: app.id,
+        delayMs: UNDO_COMMIT_DELAY_MS,
+        send: () => rejectApplication(app.id),
+        onFailed: (err) => {
+          if (isProjectTeamRefusal(err)) void refreshProject();
+          toast.showServerError(
+            isApplicationClosedError(err)
+              ? apiErrorCopy(err, t, { fallbackKey: 'applications.errors.rejectFailed', audience: API_ERROR_AUDIENCES.PRODUCER })
+              : t('applications.decision.notThisTimeFailed', { name }),
+          );
+        },
+      });
+      toast.showSuccess(t('applications.decision.movedNotThisTime', { name }), {
+        action: undoAction({ decision, name, label: t('common.undo'), t, toast }),
       });
     },
-    [confirmSheet, t, triage],
+    [refreshProject, t, toast],
   );
 
   const onSwipe = (app: ApplicationView, action: SwipeAction) => {
     if (action === SwipeActions.Shortlist) void triage(app, action);
-    else if (canDecide) confirmReject(app);
+    else if (canDecide) deferReject(app);
   };
 
   const openRowActions = (app: ApplicationView) => {
@@ -520,7 +567,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
           onPress: () => void triage(app, SwipeActions.Shortlist),
         },
         ...(canDecide
-          ? [{ label: t('applications.rejectCta'), variant: 'destructive' as const, onPress: () => confirmReject(app) }]
+          ? [{ label: t('applications.rejectCta'), variant: 'destructive' as const, onPress: () => deferReject(app) }]
           : []),
       ],
       cancelLabel: t('common.cancel'),
@@ -532,8 +579,16 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   // ---------------------------------------------------------------------------
 
   const selectedApps = appItems.filter((app) => selected.includes(app.id));
-  const rejectableIds = selectedApps.filter((app) => isRejectable(app.status)).map((app) => app.id);
-  const compareEnabled = canCompare(selectedApps);
+  const {
+    compareEnabled,
+    shortlistIds,
+    rejectIds: rejectableIds,
+  } = selectActions({
+    selected: selectedApps,
+    mayShortlist: can('APPLICANT_SHORTLIST'),
+    mayDecide: canDecide,
+    castingOpen,
+  });
 
   const exitSelect = () => {
     setSelectMode(false);
@@ -579,8 +634,30 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     }
   };
 
+  // Shortlist from Select mode: one shortlist per person (the server has no
+  // bulk route), then the list says where everyone stands.
+  const doBulkShortlist = async () => {
+    const ids = shortlistIds ?? [];
+    if (ids.length === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      const result = await shortlistMany(ids, shortlistApplication);
+      if (result.shortlisted.length > 0) {
+        toast.showSuccess(t('applications.producer.select.shortlistDone', { count: result.shortlisted.length }));
+      }
+      if (result.failed.length > 0) {
+        if (isProjectTeamRefusal(result.firstError)) void refreshProject();
+        toast.showServerError(t('applications.producer.select.shortlistFailed', { count: result.failed.length }));
+      }
+    } finally {
+      exitSelect();
+      await Promise.all([refreshApps(view, sort), refreshCounts()]);
+      setBulkBusy(false);
+    }
+  };
+
   const openBulkReject = () => {
-    const ids = rejectableIds;
+    const ids = rejectableIds ?? [];
     if (ids.length === 0 || bulkBusy) return;
     confirmSheet.show({
       title: t('applications.producer.select.bulkTitle'),
@@ -625,22 +702,18 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   const go = (pathname: string, extra: Record<string, string> = {}) =>
     router.push({ pathname, params: { id, ...extra } } as never);
 
-  // "…": the list's own controls first (Select, sort, Not this time), then
-  // the project's screens and actions. The message names the ranking inputs
+  // Select is in the header, beside "…", while there is a list to pick from.
+  const canSelect = folder !== null && appItems.length > 0;
+  const enterSelect = () => {
+    setSelected([]);
+    setSelectMode(true);
+  };
+
+  // "…": the list's own controls first (sort, Not this time), then the
+  // project's screens and actions. The message names the ranking inputs
   // when the list is ordered by them.
   const openMoreMenu = () => {
-    const live = project.status === ProjectStatuses.PUBLISHED;
     const actions: ConfirmSheetAction[] = [];
-    if (folder && appItems.length > 0) {
-      actions.push({
-        label: t('applications.producer.select.cta'),
-        variant: 'secondary',
-        onPress: () => {
-          setSelected([]);
-          setSelectMode(true);
-        },
-      });
-    }
     if (folder) {
       actions.push({
         label: sort === 'TRUST' ? t('applications.producer.sortNewest') : t('applications.producer.sortTrust'),
@@ -666,11 +739,13 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         },
       });
     }
-    if (live && can('PROJECT_EDIT')) {
+    // The one Edit project form (details, dates and location), where the
+    // project page's "…" offers it too.
+    if (mayEditProject(project)) {
       actions.push({
-        label: t('projects.board.menu.schedule'),
+        label: t('projects.menu.edit'),
         variant: 'secondary',
-        onPress: () => go('/projects/[id]/logistics', { mode: 'edit' }),
+        onPress: () => router.push(projectEditHref(project.id) as never),
       });
     }
     // An archived draft's board is opened from its details: client links
@@ -700,16 +775,8 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         onPress: () => go('/projects/[id]/team'),
       });
     }
-    // Editing, finishing and archiving the project live in its settings
-    // (UI/UX step 4a); a finished project has none of them, and B6 hides it
-    // from a teammate it has nothing for (a reviewer or a viewer).
-    if (hasProjectSettings(project)) {
-      actions.push({
-        label: t('projects.settings.title'),
-        variant: 'secondary',
-        onPress: () => go('/projects/[id]/settings'),
-      });
-    }
+    // Finish, Archive and Delete are in the project page's "…" menu
+    // (Project details above).
     confirmSheet.show({
       presentation: 'menu',
       title: project.title,
@@ -725,7 +792,11 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   // Rows
   // ---------------------------------------------------------------------------
 
+  // A row's status shows only where the segment does not already say it
+  // (the design's rows carry none): Rejected tells Not this time from
+  // withdrawn.
   const appStatus = (app: ApplicationView): RowStatus | null => {
+    if (view !== NOT_THIS_TIME_VIEW) return null;
     switch (app.status) {
       case ApplicationStatuses.SHORTLISTED:
         return { label: t('applications.status.SHORTLISTED'), tone: 'accent' };
@@ -757,6 +828,9 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
       // UI-language place only (the governorate): the stored city is often
       // Arabic, and a mixed row truncates mid-word.
       talent.governorate ? isolate(governorateLabel(talent.governorate, lang)) : null,
+      // The design's "age · city · talent type": the type the role asks for
+      // when the talent has it, else their first.
+      talentTypeLabel(talent.categories, role?.category, t),
       outsideAge ? t('applications.producer.outsideAgeShort') : null,
       showRoleTitle && hint ? isolate(hint.roleTitle) : null,
       ...skillMatchTags(app.skillMatch).map((tag) =>
@@ -788,7 +862,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
           canTriage && !selectMode
             ? {
                 onShortlist: () => void triage(app, SwipeActions.Shortlist),
-                onReject: canDecide ? () => confirmReject(app) : undefined,
+                onReject: canDecide ? () => deferReject(app) : undefined,
               }
             : undefined
         }
@@ -804,7 +878,8 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     const role = booking.role;
     const place = role?.city ? isolate(cityLabel(role.city, lang)) : null;
     let meta: string;
-    let status: RowStatus;
+    // Only what the segment does not say: declined or cancelled, completed.
+    let status: RowStatus | null;
     // Every booking row opens the booking: an offer is cancelled there, a
     // shoot marked complete there.
     const onPress = () => router.push({ pathname: '/bookings/[id]', params: { id: booking.id } } as never);
@@ -820,7 +895,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         day: formatSentDay(toCalendarDay(new Date(booking.issuedAt)), today, lang),
       });
       meta = metaLine([sent, bookingDates(booking, lang, t)]);
-      status = { label: t('projects.board.waiting'), tone: 'neutral' };
+      status = null;
     } else {
       // "Sun 12 Jan · Giza": the next shoot day (the last, once it is over);
       // a completed booking keeps its whole span. No call time exists on a
@@ -833,7 +908,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
       status =
         booking.status === BookingStatuses.COMPLETED
           ? { label: t('bookings.status.completed'), tone: 'neutral' }
-          : { label: t('bookings.status.accepted'), tone: 'success' };
+          : null;
     }
     return (
       <PersonRow
@@ -885,12 +960,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   const closedRows = closed.status === 'ready' ? scopeBookings(closed.items, roleId) : [];
 
   const retry = (onRetry: () => void) => (
-    <Stack gap={3} style={{ alignItems: 'center', paddingVertical: space[8] }}>
-      <Text variant="callout" tone="secondary" align="center">
-        {t('projects.board.bookingsError')}
-      </Text>
-      <Button label={t('common.retry')} variant="secondary" size="md" onPress={onRetry} />
-    </Stack>
+    <EmptyState message={t('projects.board.bookingsError')} action={{ label: t('common.retry'), onPress: onRetry }} />
   );
   const retryBookings = () => {
     setBookings({ status: 'loading' });
@@ -906,7 +976,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         void refreshClosed();
       })
     ) : closedRows.length === 0 ? (
-      <Empty title={t('projects.board.empty.closedTitle')} body={t('projects.board.empty.closedBody')} />
+      <EmptyState message={t('projects.board.empty.closedTitle')} />
     ) : (
       <ListGroup>{closedRows.map(renderBooking)}</ListGroup>
     )
@@ -914,24 +984,9 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     apps.status === 'loading' || shortlistPending ? (
       <Spinner />
     ) : apps.status === 'error' ? (
-      <Text variant="callout" tone="secondary" align="center" style={{ paddingVertical: space[8] }}>
-        {apps.message}
-      </Text>
+      <EmptyState message={apps.message} />
     ) : appItems.length === 0 ? (
-      <Empty
-        title={
-          view === BoardSegments.New
-            ? t('applications.producer.emptyReviewTitle')
-            : t('applications.producer.emptyFolderTitle')
-        }
-        body={
-          view === BoardSegments.New
-            ? t('applications.producer.emptyReviewBody')
-            : view === BoardSegments.Shortlist
-              ? t('projects.board.empty.shortlist')
-              : t('applications.emptyForProducer')
-        }
-      />
+      <EmptyState message={t('projects.board.empty.stage')} />
     ) : (
       <Stack gap={4}>
         {view === BoardSegments.Shortlist && bookings.status === 'error' ? retry(retryBookings) : null}
@@ -953,9 +1008,8 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   ) : bookings.status === 'error' ? (
     retry(retryBookings)
   ) : bookingRows.length === 0 ? (
-    <Empty
-      title={view === BoardSegments.Offers ? t('projects.board.empty.offersTitle') : t('projects.board.empty.bookedTitle')}
-      body={view === BoardSegments.Offers ? t('projects.board.empty.offersBody') : t('projects.board.empty.bookedBody')}
+    <EmptyState
+      message={view === BoardSegments.Offers ? t('projects.board.empty.offersTitle') : t('projects.board.empty.bookedTitle')}
     />
   ) : (
     <ListGroup>{bookingRows.map(renderBooking)}</ListGroup>
@@ -986,21 +1040,10 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     setSelectMode(true);
   };
 
+  // The design's labels, without counts: the list under it says how many.
   const tabs: { value: BoardTab; label: string }[] = [
-    ...BOARD_SEGMENTS.map((segment) => ({
-      value: segment,
-      label:
-        counts[segment] === null
-          ? t(SEGMENT_LABEL_KEYS[segment])
-          : `${t(SEGMENT_LABEL_KEYS[segment])} ${counts[segment]}`,
-    })),
-    {
-      value: NOT_THIS_TIME_VIEW,
-      label:
-        counts.rejected === null
-          ? t('projects.board.segments.rejected')
-          : `${t('projects.board.segments.rejected')} ${counts.rejected}`,
-    },
+    ...BOARD_SEGMENTS.map((segment) => ({ value: segment, label: t(SEGMENT_LABEL_KEYS[segment]) })),
+    { value: NOT_THIS_TIME_VIEW, label: t('projects.board.segments.rejected') },
   ];
 
   return (
@@ -1017,9 +1060,12 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         selectMode ? (
           <HeaderTextButton label={t('applications.producer.select.done')} onPress={exitSelect} emphasized />
         ) : (
-          <RoundButton accessibilityLabel={t('projects.board.moreA11y')} onPress={openMoreMenu}>
-            {({ color }) => <MoreIcon size={MORE_ICON_SIZE} color={color} />}
-          </RoundButton>
+          <>
+            {canSelect ? <HeaderTextButton label={t('applications.producer.select.cta')} onPress={enterSelect} /> : null}
+            <RoundButton accessibilityLabel={t('projects.board.moreA11y')} onPress={openMoreMenu}>
+              {({ color }) => <MoreIcon size={MORE_ICON_SIZE} color={color} />}
+            </RoundButton>
+          </>
         )
       }
       bottomBar={
@@ -1028,9 +1074,11 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
             bottomInset={insets.bottom}
             busy={bulkBusy}
             compareEnabled={compareEnabled}
-            rejectEnabled={rejectableIds.length > 0}
+            shortlistEnabled={(shortlistIds?.length ?? 0) > 0}
+            rejectEnabled={(rejectableIds?.length ?? 0) > 0}
             onCompare={openCompare}
-            onReject={canDecide ? openBulkReject : undefined}
+            onShortlist={shortlistIds ? () => void doBulkShortlist() : undefined}
+            onReject={rejectableIds ? openBulkReject : undefined}
           />
         ) : undefined
       }
@@ -1067,21 +1115,13 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
           />
         ) : null}
 
-        {/* One control row: the four stages and Rejected. It scrolls
-            sideways rather than cut a label at large text sizes. */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ marginHorizontal: -space[4] }}
-          contentContainerStyle={{ paddingHorizontal: space[4] }}
-        >
-          <Segment<BoardTab>
-            value={view === CLOSED_OFFERS_VIEW ? null : view}
-            onChange={setView}
-            fullWidth={false}
-            options={tabs}
-          />
-        </ScrollView>
+        {/* One full-width control: the four stages and Rejected. */}
+        <Segment<BoardTab>
+          value={view === CLOSED_OFFERS_VIEW ? null : view}
+          onChange={setView}
+          options={tabs}
+          widths="content"
+        />
 
         {view === CLOSED_OFFERS_VIEW ? (
           <Text variant="headline" accessibilityRole="header" style={{ paddingHorizontal: space[1] }}>
@@ -1097,12 +1137,6 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
           </Text>
         ) : null}
 
-        {showHint && hintKey ? (
-          <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-            {t(hintKey)}
-          </Text>
-        ) : null}
-
         {showCastingActions ? (
           <Section title={t('projects.board.castingActions')}>
             <Button
@@ -1114,6 +1148,9 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
             />
           </Section>
         ) : null}
+
+        {/* The design's closing note: what to do on this stage. */}
+        {showHint && hintKey ? <Notice message={t(hintKey)} /> : null}
       </ScrollView>
     </ProjectPage>
   );
@@ -1128,17 +1165,10 @@ function Spinner() {
   );
 }
 
-function Empty({ title, body }: { title: string; body: string }) {
-  return (
-    <Stack gap={1} style={{ alignItems: 'center', paddingVertical: space[10] }}>
-      <Text variant="headline" align="center">
-        {title}
-      </Text>
-      <Text variant="subhead" tone="secondary" align="center">
-        {body}
-      </Text>
-    </Stack>
-  );
+function talentTypeLabel(categories: readonly string[], roleCategory: string | undefined, t: TFunction): string | null {
+  const category = roleCategory && categories.includes(roleCategory) ? roleCategory : categories[0];
+  // Worded through the fold: any modeling type reads "Model".
+  return category ? talentCategoryLabel(t, category) : null;
 }
 
 function completedLast(booking: BookingView): number {

@@ -5,27 +5,25 @@ import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
   Share,
   View,
 } from 'react-native';
 
 import {
+  BottomBar,
   Button,
+  EmptyState,
   Input,
+  KeyboardScrollView,
   ListGroup,
   ListRow,
+  Notice,
+  Section,
   Segment,
-  SheetHeader,
-  Stack,
-  Text,
   useConfirmSheet,
-  withScreenConfirmSheet,
   useToast,
+  withScreenConfirmSheet,
 } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -51,7 +49,7 @@ import {
 import { getProject, getProjectStats } from '@/src/lib/project-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
-import { LockGlyph } from '@/src/screens/applicant-notes/NoteGlyphs';
+import { ProjectPage } from '@/src/screens/projects/ProjectPage';
 import { PersonPickRow, SwitchRow } from '@/src/screens/client-links/PersonPickRow';
 import type { ApplicationListResult } from '@/src/shared/dto/application';
 import {
@@ -64,10 +62,13 @@ import {
 import type { RoleView } from '@/src/shared/dto/project';
 
 // =============================================================================
-// R-18-new Create client link (producer) — a modal sheet over R-18.
+// R-18-new Create client link (producer) — pushed over R-18, in the
+// ProjectPage frame (the design draws no client links): Cancel leading, and
+// "Create link" in the bottom bar.
 // -----------------------------------------------------------------------------
-// `?id=<projectId>[&roleId=]`. Cancel leading, Create trailing (off until a
-// role, a name and at least one person are set, and while saving).
+// `?id=<projectId>[&roleId=]`. Create link is off until a role, a name and
+// at least one person are set, and while saving. A closing Notice says
+// contact details are always hidden.
 //   Name    — prefilled "{role} shortlist" until the producer types their own.
 //   Role    — the project's roles with someone shortlisted (a menu when > 1).
 //   People  — the shortlist pre-checked in shortlist order, then everyone to
@@ -282,68 +283,59 @@ function NewClientLinkSheet() {
   }));
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SheetHeader
-        title={t('clientLinks.new.title')}
-        leftAction={{ label: t('common.cancel'), onPress: close, disabled: busy }}
-        rightAction={{
-          label: t('clientLinks.new.create'),
-          emphasized: true,
-          disabled: !ready,
-          onPress: () => void onCreate(),
-        }}
-      />
+    <ProjectPage
+      title={t('clientLinks.new.title')}
+      onBack={() => {
+        if (!busy) close();
+      }}
+      backKind="cancel"
+      bottomBar={
+        load.status === 'ready' && roles.length > 0 ? (
+          <BottomBar>
+            <Button
+              label={t('clientLinks.create')}
+              variant="primary"
+              size="lg"
+              fullWidth
+              loading={busy}
+              disabled={!ready}
+              onPress={() => void onCreate()}
+            />
+          </BottomBar>
+        ) : undefined
+      }
+    >
       {load.status === 'loading' ? (
         <Centered>
           <ActivityIndicator color={theme.text.secondary} />
         </Centered>
       ) : load.status === 'error' ? (
-        <Centered>
-          <Stack gap={3} style={{ alignItems: 'center' }}>
-            <Text variant="callout" tone="secondary" align="center">
-              {load.message}
-            </Text>
-            <Button label={t('common.retry')} variant="secondary" size="md" onPress={retryLoad} />
-          </Stack>
-        </Centered>
+        <EmptyState
+          message={load.message}
+          action={{ label: t('common.retry'), onPress: retryLoad }}
+          style={EMPTY_STYLE}
+        />
       ) : roles.length === 0 ? (
-        <Centered>
-          <WithPageIllustration kind="monitor" align="center">
-            <Stack gap={2} style={{ alignItems: 'center' }}>
-              <Text variant="title3" align="center">
-                {t('clientLinks.new.noShortlistTitle')}
-              </Text>
-              <Text variant="callout" tone="secondary" align="center">
-                {t('clientLinks.new.noShortlistBody')}
-              </Text>
-            </Stack>
-          </WithPageIllustration>
-        </Centered>
+        <EmptyState message={t('clientLinks.new.noShortlist')} style={EMPTY_STYLE} />
       ) : (
-        <KeyboardAvoidingView
-          style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <ScrollView
+          <KeyboardScrollView
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{
               paddingHorizontal: space[4],
-              paddingTop: space[4],
-              paddingBottom: space[12],
+              paddingTop: space[2],
+              paddingBottom: space[8],
               gap: space[6],
             }}
           >
-            <WithPageIllustration kind="monitor">
-              <Input
-                label={t('clientLinks.new.name')}
-                helper={t('clientLinks.new.nameHelper')}
-                value={name}
-                onChangeText={setCustomName}
-                maxLength={CLIENT_LINK_NAME_MAX}
-                returnKeyType="done"
-                editable={!busy}
-              />
-            </WithPageIllustration>
+            <Input
+              label={t('clientLinks.new.name')}
+              helper={t('clientLinks.new.nameHelper')}
+              value={name}
+              onChangeText={setCustomName}
+              maxLength={CLIENT_LINK_NAME_MAX}
+              returnKeyType="done"
+              editable={!busy}
+            />
 
             <ListGroup>
               {roles.length > 1 ? (
@@ -361,16 +353,9 @@ function NewClientLinkSheet() {
             {!peopleState || peopleState.roleId !== roleId ? (
               <ActivityIndicator color={theme.text.secondary} />
             ) : peopleState.status === 'error' ? (
-              <Stack gap={3} style={{ alignItems: 'center' }}>
-                <Text variant="callout" tone="secondary" align="center">
-                  {peopleState.message}
-                </Text>
-                <Button label={t('common.retry')} variant="secondary" size="md" onPress={refetchPeople} />
-              </Stack>
+              <EmptyState message={peopleState.message} action={{ label: t('common.retry'), onPress: refetchPeople }} />
             ) : people.length === 0 ? (
-              <Text variant="callout" tone="secondary" align="center">
-                {t('clientLinks.new.noPeople')}
-              </Text>
+              <EmptyState message={t('clientLinks.new.noPeople')} />
             ) : (
               <ListGroup header={t('clientLinks.new.people')} footer={t('clientLinks.new.peopleFooter')}>
                 {people.map((p, index) => (
@@ -418,10 +403,7 @@ function NewClientLinkSheet() {
               />
             </ListGroup>
 
-            <Stack gap={2}>
-              <Text variant="footnote" tone="secondary" accessibilityRole="header" style={{ paddingHorizontal: space[4] }}>
-                {t('clientLinks.new.expiresAfter')}
-              </Text>
+            <Section title={t('clientLinks.new.expiresAfter')}>
               <Segment
                 value={String(expiresInDays)}
                 options={expiryOptions}
@@ -431,24 +413,17 @@ function NewClientLinkSheet() {
                   if (days) setExpiresInDays(days);
                 }}
               />
-            </Stack>
+            </Section>
 
-            <View
-              style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[4] }}
-            >
-              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <LockGlyph size={14} color={theme.text.secondary} />
-              </View>
-              <Text variant="footnote" tone="secondary" style={{ flex: 1 }}>
-                {t('clientLinks.new.footnote')}
-              </Text>
-            </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
+            <Notice message={t('clientLinks.new.footnote')} />
+          </KeyboardScrollView>
       )}
-    </View>
+    </ProjectPage>
   );
 }
+
+/** The empty and error cards: in the page flow, under the sheet's header. */
+const EMPTY_STYLE = { marginHorizontal: space[4], marginTop: space[2] };
 
 function Centered({ children }: { children: ReactNode }) {
   return (

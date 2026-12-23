@@ -1,0 +1,47 @@
+# Right after a sign-in or a saved reset, until the role's first tab shows. Needs TAB (that tab's
+# label) and SHOT.
+#   * Your name (app/auth/name.tsx): an account with no name is asked for one first. The seeded
+#     demo accounts have none, so each one's first sign-in in a run meets it.
+#   * The notification primer (app/notification-primer.tsx): a full screen on the first arrival
+#     at home while the OS permission is undetermined. "Not now" closes it. The primer is found by
+#     its footnote, not by "Not now": a talent's Today can show its own "Not now" (the modeling
+#     type card), which stays on screen after the primer has gone.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible: "${NAME_TITLE}|${PRIMER_NOTE}|${TAB}"
+    # A sign-in on a busy runner can take a while; the step trace (failed-steps.py) shows how long.
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "${NAME_TITLE}"
+    commands:
+      - takeScreenshot: ${LANG}-${SHOT}-your-name
+      - tapOn: "${FULL_NAME_PH}"
+      - inputText: E2E Demo
+      - tapOn: "${CONTINUE}"
+      - extendedWaitUntil:
+          visible: "${PRIMER_NOTE}|${TAB}"
+          timeout: 30000
+# The primer is pushed a moment after home first shows (app/_layout.tsx), so give it a few
+# seconds to open before deciding it isn't coming.
+- extendedWaitUntil:
+    visible: "${PRIMER_NOTE}"
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      visible: "${PRIMER_NOTE}"
+    commands:
+      - takeScreenshot: ${LANG}-${SHOT}-notification-primer
+      - tapOn: "${PRIMER_NOT_NOW}"
+      # The tab bar is back in the hierarchy as soon as the primer starts to fade out, so wait for
+      # the primer itself to go: a tap while it fades lands on the primer and is lost.
+      - extendedWaitUntil:
+          notVisible: "${PRIMER_NOTE}"
+          timeout: 15000
+      - waitForAnimationToEnd:
+          timeout: 5000
+- extendedWaitUntil:
+    visible: "${TAB}"
+    timeout: 30000

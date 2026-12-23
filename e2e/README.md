@@ -1,0 +1,116 @@
+# End-to-end regression (iOS simulator, Maestro)
+
+`.github/workflows/e2e.yml` runs these flows on a macOS runner against a **local** backend. It never
+touches production.
+
+## How a run works
+
+1. **Production is blocked.** The runner points `api.on-set.app` and the other production hosts at
+   `0.0.0.0`.
+2. **A local backend starts.**
+   - Postgres 16 and Redis come from Homebrew.
+   - `ecc-backend` is checked out at `backend_ref` (default `main`), migrated and seeded with its
+     demo data (`prisma/seed/fixtures.dev.ts`).
+   - It runs with `NODE_ENV=development`, so every emailed code (sign-up, reset) is the fixed code
+     `000000`. The backend refuses that setting in production.
+   - Its secrets are random for each run, and no repository secret is used.
+3. **The app is built for the simulator.** It is a Release build with
+   `EXPO_PUBLIC_API_URL=http://localhost:3000/v1`, and the run stops if the JS bundle doesn't carry
+   that URL. (A Release build without it would talk to production.)
+4. **The flows run.** One Mac builds the app; for all flows, three Macs test it (two share
+   English, one runs Arabic). `scripts/run.sh` runs each flow as its own Maestro run.
+   - Before each flow, `scripts/setup.mjs` prepares what it needs through the local API: fresh
+     demo accounts, an offer, a booking, a message. So every flow starts by itself, in any order.
+     It also clears the local sign-in counters and keeps the demo shoot dates ahead.
+   - A failed flow gets one clean second try (a new set-up, a fresh launch, and its own `RUN`, so
+     02 signs up with a new email). The run's summary names every flow that needed it.
+   - Screenshots, a video and Maestro's output are kept for 14 days, only when a job fails.
+   - **The repository is public, so others can see those artifacts.** Keep everything in the
+     flows to demo data.
+
+## When it runs
+
+- **Before every TestFlight upload** (`testflight.yml`): all flows. A failure stops the upload.
+  Skipped when the same app and backend commits already passed all flows.
+- **At night** (main): all flows, only when that app commit has not passed all flows yet.
+- **On pull requests** that change `e2e/**` or these workflows: all flows, on every push.
+- **On other app pull requests:** the quick set (02, 05, 06, 07, 12) on one Mac, once, when the
+  pull request is opened as ready or marked ready.
+- **By hand:** Actions → E2E regression → Run workflow. You can pick the backend ref, all flows
+  or the quick set, and a fresh native build.
+- A run that failed because GitHub never found a Mac for a job is started again by
+  `e2e-restart.yml`, up to three times. A real test failure is never restarted that way.
+
+## The flows
+
+| Flow | What it checks |
+|---|---|
+| 01-welcome | The three welcome slides, then Get started opens Create account |
+| 02-sign-up | A new talent: Create account (with the consent tick) → Choose your account → Verify your email (code) → the talent setup's first step |
+| 03-sign-up-existing-email | Create account with a taken address: the one error under Email, then "Already have an account? Sign in" |
+| 04-reset-password | The seeded talent sets a password with a reset code and lands on Today |
+| 05-talent-signs-in-and-applies | That talent signs in, finds the seeded extras role and applies with both ticks |
+| 06-producer-reviews-and-offers | The seeded producer opens the project, shortlists the applicant and sends an offer |
+| 07-talent-accepts-offer | A talent accepts an offer from Today: the booking reads Booked and the offer leaves Today |
+| 08-talent-declines-offer | A talent declines an offer with a reason: the booking reads Declined, shows the reason, and the offer leaves Today |
+| 09-producer-sees-answers | The producer finds an accepted offer under Booked and a declined one under "Cancelled and declined", then cancels the booking with a reason |
+| 10-call-time-and-notes | The producer shares a call time and notes (a time already past is refused); the talent sees both |
+| 11-after-the-shoot | After the shoot the producer marks the booking complete; the talent answers "paid on time" once, then reviews the producer |
+| 12-messages | Unread mark, send, a quoted reply, pin, and a search with no result |
+
+- Arabic runs 01–07 and 12.
+- **Accounts:** seeded demo accounts only. The set-up script picks each flow's talents (an unused
+  one where the flow needs a fresh start) and gives them the run's password. The producer is
+  `studio@demo.on-set.app`.
+
+## Selecting elements
+
+The flows select by the app's own copy:
+
+- `strings.json` maps each variable a flow uses (for example `${SIGN_IN}`) to an i18n key.
+- `scripts/strings-env.mjs` reads that key from `src/i18n/locales/<lang>.json` and passes it to
+  Maestro as a regular expression.
+- So one flow serves both languages, and a copy change moves the test with it.
+- A renamed or removed key fails the run at the start, with the key's name.
+
+Where text alone can't pick the right element, the control carries a `testID`:
+
+| testID | Element |
+|---|---|
+| `auth-code-input` | The 6-digit code field (`src/screens/auth/CodeInput.tsx`) |
+| `signup-full-name` | Full name on Create account (`app/auth/signup.tsx`) |
+| `signup-consent` | The consent tick's box on Create account (`src/components/ConsentCheckbox.tsx`); its sentence holds the Terms and Privacy links |
+| `booking-status` | The booking's status tag (`app/bookings/[id].tsx`, `src/screens/booking/TalentBookingBody.tsx`) |
+| `messages-unread` | An unread conversation's row in Messages (`app/(tabs)/messages.tsx`) |
+| `accept-offer-confirm` | The confirm button in the accept-offer sheet (`src/screens/booking/AcceptOfferSheet.tsx`) |
+
+Keep these IDs when redesigning those screens.
+
+iOS reads some elements as one combined label, so the flows match those with `.*text.*`:
+
+- rows that read several lines (for example "role · project, status");
+- multiline text fields, whose label and placeholder read as one ("Reason, optional Optional
+  reason").
+
+Maestro's `hideKeyboard` can't close a multiline field's keyboard, so after typing in one a flow
+taps a heading or Back instead.
+
+What the flows meet after a sign-in or a saved reset (`flows/common/after-sign-in.yaml`):
+
+- **Your name:** an account with no name is asked for one first (`app/auth/name.tsx`). The seeded demo accounts have none, so the first sign-in of each in a run fills it.
+- **The notification primer:** a full screen on the first arrival at home while the OS permission is undetermined (`app/notification-primer.tsx`). The flows find it by its footnote and choose "Not now" (a talent's Today can show its own "Not now", on the modeling type card).
+
+The simulator keeps an English keyboard in both languages: Maestro types through the keyboard, and an Arabic keyboard drops Latin letters. For the same reason the flows type only Latin text (the role search uses the seeded projects' "[E2E]" tag).
+
+Each flow is its own Maestro run (`scripts/run.sh`). When one fails, the job log shows the screen it stopped on and its last steps with how long each took (`scripts/failed-steps.py`), so a failure can be read without the uploaded screenshots.
+
+## Running it on a Mac
+
+You need Xcode, Maestro 2.13.0, and the backend running locally with `OTP_DEV_FIXED_CODE=000000`
+and its seed.
+
+1. Build and install the app on a booted simulator.
+2. Set `UDID`, `APP` (the `.app` path), `APP_ID`, `OUT`, `E2E_LANGUAGES`, `E2E_CODE`,
+   `E2E_PASSWORD`, `E2E_API` and `E2E_DATABASE_URL` (the local database) the way `e2e.yml` does.
+   `E2E_FLOWS` picks flows; unset runs them all.
+3. Run `e2e/scripts/run.sh`.

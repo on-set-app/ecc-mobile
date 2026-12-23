@@ -3,7 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 
-import { Stack, Text, useConfirmSheet, useToast } from '@/src/design/components';
+import { Button, EmptyState, Notice, Section, Text, useConfirmSheet, useToast } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
 import {
@@ -262,16 +262,16 @@ function ApplicantCompareScreen() {
           gap: space[4],
         }}
       >
-        {/* Which brief the columns are measured against, said once. */}
+        {/* Which brief the columns are measured against, said once; then the
+            design's note on what is compared. */}
         <Text variant="subhead" tone="secondary" uiDirection numberOfLines={2}>
           {[load.role.title, load.project.title].join(' · ')}
         </Text>
+        <Notice message={t('applications.producer.compare.note')} />
         {columns.length < COMPARE_MIN ? (
-          <Text variant="callout" tone="secondary" align="center" style={{ paddingVertical: space[8] }}>
-            {t('applications.producer.compare.tooFew')}
-          </Text>
+          <EmptyState message={t('applications.producer.compare.tooFew')} />
         ) : (
-          <Stack gap={3}>
+          <Section title={t('projects.board.segments.shortlist')}>
             <CompareTable
               lang={lang}
               requirements={requirements}
@@ -281,11 +281,9 @@ function ApplicantCompareScreen() {
               onReject={onReject}
               onOpen={onOpen}
             />
-            <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-              {t('applications.producer.compare.note')}
-            </Text>
-          </Stack>
+          </Section>
         )}
+        <Button label={t('applications.producer.compare.back')} variant="primary" size="lg" fullWidth onPress={onBack} />
       </ScrollView>
     </ProjectPage>
   );

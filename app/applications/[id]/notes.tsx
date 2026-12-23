@@ -1,18 +1,21 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import {
   Button,
+  EmptyState,
   Input,
+  KeyboardAvoider,
+  KeyboardScrollView,
   ListGroup,
+  Notice,
   SheetHeader,
   Stack,
   Text,
   useToast,
 } from '@/src/design/components';
-import { WithPageIllustration } from '@/src/design/illustrations/PageIllustration';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -60,16 +63,16 @@ import type { ProjectPermission } from '@/src/shared/enums';
 // =============================================================================
 // R-16 Team notes (producer) — a modal sheet over R-12.
 // -----------------------------------------------------------------------------
-// `?id=<applicationId>&name=<first name>&projectId=<a hint>`. Cancel
-// leading, Add trailing
-// (disabled while the field is blank or saving). Add saves, dismisses and
-// says "Note added". Below the field, the producer's notes newest first, each
+// `?id=<applicationId>&name=<first name>&projectId=<a hint>`. Built from
+// the design's parts (the design draws no notes screen): the sheet bar with
+// Cancel, the field and a gold "Add" under it (off while the field is blank
+// or saving), the notes, and a closing Notice ("Shared within project only",
+// the design's compare copy). Add saves, dismisses and says "Note added". Below the field, the producer's notes newest first, each
 // with a trash button: the row goes at once and the delete is held for the
 // Undo window (appDeferredCommits), then sent; a failed delete puts it back.
 //
 // Private from the talent: the server returns them to the project team only
-// (UX phase B6), never to the talent. The helper under the field says so,
-// once. Once a teammate has written, each row names its author ("You" or
+// (UX phase B6), never to the talent. The closing Notice says so, once. Once a teammate has written, each row names its author ("You" or
 // their company). A viewer reads without the field; the trash shows on the
 // caller's own notes, and on everyone's for the owner (the matrix). The
 // sheet reads the permission itself (application, then its project): until
@@ -263,23 +266,9 @@ function ApplicantNotesSheet() {
         title={title}
         titleIcon={<LockGlyph color={theme.text.primary} />}
         leftAction={{ label: t('common.cancel'), onPress: close }}
-        rightAction={
-          canWrite
-            ? {
-                label: t('applicantNotes.add'),
-                emphasized: true,
-                disabled: !canAddNote(draft, saving),
-                onPress: () => void onAdd(),
-              }
-            : undefined
-        }
       />
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
-      >
-        <ScrollView
+      <KeyboardAvoider>
+        <KeyboardScrollView
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{
             paddingHorizontal: space[4],
@@ -289,50 +278,56 @@ function ApplicantNotesSheet() {
           keyboardShouldPersistTaps="handled"
         >
           <Stack gap={6}>
-            <WithPageIllustration kind="notebook">
-              {canWrite ? (
+            {canWrite ? (
+              <Stack gap={3}>
                 <Input
                   label={t('applicantNotes.fieldLabel')}
                   placeholder={t('applicantNotes.placeholder')}
-                  helper={t('applicantNotes.helper')}
                   value={draft}
                   onChangeText={setDraft}
                   multiline
                   maxLength={APPLICATION_NOTE_MAX_LENGTH}
                   editable={!saving}
                 />
-              ) : permissionFailed ? (
-                <View accessibilityLiveRegion="polite" style={{ gap: space[2], alignItems: 'flex-start' }}>
-                  <Text variant="callout" tone="secondary">
-                    {t('applications.producer.contextFailed')}
-                  </Text>
-                  <Button
-                    label={t('common.retry')}
-                    variant="secondary"
-                    size="sm"
-                    onPress={() => {
-                      setPermissionFailed(false);
-                      setPermissionRead((n) => n + 1);
-                    }}
-                  />
-                </View>
-              ) : permission !== null ? (
+                <Button
+                  label={t('applicantNotes.add')}
+                  variant="primary"
+                  size="lg"
+                  fullWidth
+                  loading={saving}
+                  disabled={!canAddNote(draft, saving)}
+                  onPress={() => void onAdd()}
+                />
+              </Stack>
+            ) : permissionFailed ? (
+              <View accessibilityLiveRegion="polite" style={{ gap: space[2], alignItems: 'flex-start' }}>
                 <Text variant="callout" tone="secondary">
-                  {t('applicantNotes.readOnly')}
+                  {t('applications.producer.contextFailed')}
                 </Text>
-              ) : (
-                // Reading the permission: room for the field, nothing to act on.
-                <View />
-              )}
-            </WithPageIllustration>
+                <Button
+                  label={t('common.retry')}
+                  variant="secondary"
+                  size="sm"
+                  onPress={() => {
+                    setPermissionFailed(false);
+                    setPermissionRead((n) => n + 1);
+                  }}
+                />
+              </View>
+            ) : permission !== null ? (
+              <Text variant="callout" tone="secondary">
+                {t('applicantNotes.readOnly')}
+              </Text>
+            ) : (
+              // Reading the permission: room for the field, nothing to act on.
+              <View />
+            )}
             {load.status === 'loading' ? (
               <ActivityIndicator color={theme.text.secondary} />
             ) : load.status === 'error' ? (
-              <Text variant="callout" tone="secondary" align="center">
-                {load.message}
-              </Text>
+              <EmptyState message={load.message} />
             ) : notes.length > 0 ? (
-              <ListGroup>
+              <ListGroup header={t('applicantNotes.rowTitle')}>
                 {notes.map((note) => (
                   <NoteRow
                     key={note.id}
@@ -347,9 +342,10 @@ function ApplicantNotesSheet() {
                 ))}
               </ListGroup>
             ) : null}
+            <Notice message={t('applicantNotes.helper')} />
           </Stack>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardScrollView>
+      </KeyboardAvoider>
     </View>
   );
 }

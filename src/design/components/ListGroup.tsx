@@ -14,7 +14,7 @@ import { Text } from './Text';
 // =============================================================================
 // ListGroup / ListRow — the section card of rows (DESIGN.md, Shared parts).
 // -----------------------------------------------------------------------------
-// A `card` glass surface holding rows: an optional icon box (41, amber ink
+// A plain `card` surface (opaque, never glass) holding rows: an optional icon box (41, amber ink
 // on a warm tint) or avatar leading, title and subtitle, value or chevron
 // trailing, hairline separators between rows.
 //
@@ -32,6 +32,9 @@ import { Text } from './Text';
 //     </ListGroupCell>
 //   )}
 //
+// A panel (`title`): the same card with its heading (title2) inside, above
+// the rows — the profile's "Languages & dialects", "Acting credits".
+//
 // Header: footnote, secondary, sentence case (never small caps).
 // Footer: footnote, secondary — the one place for a helper sentence.
 // Row: min 63 high, row title 15 bold, subtitle 13 muted, chevron when it
@@ -41,12 +44,14 @@ import { Text } from './Text';
 
 interface ListGroupProps {
   header?: string;
+  /** The panel's heading, drawn inside the card above the rows. */
+  title?: string;
   footer?: string;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }
 
-export function ListGroup({ header, footer, children, style }: ListGroupProps) {
+export function ListGroup({ header, title, footer, children, style }: ListGroupProps) {
   const theme = useTheme();
   const rimWidth = useRimWidth();
   const rows = Children.toArray(children).filter(isValidElement);
@@ -57,10 +62,18 @@ export function ListGroup({ header, footer, children, style }: ListGroupProps) {
           {header}
         </Text>
       ) : null}
-      {/* Repeated per screen and per list: never owns glass. The clip is on
-          an inner view so the solid twin's shadow is not cut off on iOS. */}
-      <MaterialSurface tone="card" shadow="card" ownGlass={false} cornerRadius={radius.lg}>
+      {/* The clip is on an inner view so the card's shadow is not cut off on iOS. */}
+      <MaterialSurface tone="card" shadow="card" cornerRadius={radius.lg}>
         <View style={{ borderRadius: radius.lg - rimWidth, borderCurve: 'continuous', overflow: 'hidden' }}>
+        {title ? (
+          <Text
+            variant="title2"
+            accessibilityRole="header"
+            style={{ paddingHorizontal: space[3] + 2, paddingTop: space[4], paddingBottom: space[1] }}
+          >
+            {title}
+          </Text>
+        ) : null}
         {rows.map((row, i) => (
           <Fragment key={row.key ?? i}>
             {i > 0 ? (
@@ -86,10 +99,19 @@ export function ListGroup({ header, footer, children, style }: ListGroupProps) {
   );
 }
 
+/** The most lines a row's `detail` takes before it ends in an ellipsis. */
+export const DETAIL_LINES = 2;
+
 export interface ListRowProps {
   title: string;
   /** Second line under the title. */
   subtitle?: string;
+  /**
+   * A third line under the subtitle, for someone's own words (an invite's
+   * note): clamped to DETAIL_LINES lines with an ellipsis, so a long note
+   * never stretches the card. The accessibility label reads it whole.
+   */
+  detail?: string;
   /** Trailing value ("07:30", "English"). */
   value?: string;
   onPress?: () => void;
@@ -122,6 +144,7 @@ export interface ListRowProps {
 export function ListRow({
   title,
   subtitle,
+  detail,
   value,
   onPress,
   chevron,
@@ -162,6 +185,11 @@ export function ListRow({
             {subtitle}
           </Text>
         ) : null}
+        {detail ? (
+          <Text variant="footnote" tone="secondary" numberOfLines={DETAIL_LINES} uiDirection>
+            {detail}
+          </Text>
+        ) : null}
       </View>
       {trailing ??
         (value ? (
@@ -190,7 +218,7 @@ export function ListRow({
 
   if (!onPress) {
     return (
-      <View style={rowStyle} accessible accessibilityLabel={accessibilityLabel ?? [title, subtitle, value].filter(Boolean).join(', ')}>
+      <View style={rowStyle} accessible accessibilityLabel={accessibilityLabel ?? [title, subtitle, detail, value].filter(Boolean).join(', ')}>
         {body}
       </View>
     );
@@ -201,7 +229,7 @@ export function ListRow({
       disabled={disabled}
       accessibilityRole="button"
       accessibilityState={{ disabled, selected }}
-      accessibilityLabel={accessibilityLabel ?? [title, subtitle, value].filter(Boolean).join(', ')}
+      accessibilityLabel={accessibilityLabel ?? [title, subtitle, detail, value].filter(Boolean).join(', ')}
       accessibilityHint={accessibilityHint}
       style={({ pressed }) => [
         rowStyle,
@@ -274,13 +302,11 @@ export interface ListGroupCellProps {
 }
 
 /**
- * One row of a ListGroup card, drawn on its own (DESIGN.md, Materials: never
- * glass per row). The card's veil and its outer rim are split across the
- * cells: the first rounds the top, the last the bottom, the inner edges have
- * no rim, and a hairline separates neighbours. The veil is one flat colour
- * (its midpoint): a diagonal gradient per row would restart at every row
- * and stripe the card at each separator. No shadow, which would fall across
- * the neighbouring cells; the rim lifts the card.
+ * One row of a ListGroup card, drawn on its own. The card's fill and its
+ * outer rim are split across the cells: the first rounds the top, the last
+ * the bottom, the inner edges have no rim, and a hairline separates
+ * neighbours. No shadow, which would fall across the neighbouring cells;
+ * the rim lifts the card.
  */
 export function ListGroupCell({ first, last, separatorInset = space[4], children }: ListGroupCellProps) {
   const theme = useTheme();
@@ -290,11 +316,9 @@ export function ListGroupCell({ first, last, separatorInset = space[4], children
   return (
     <MaterialSurface
       tone="card"
-      ownGlass={false}
       cornerRadius={radius.lg}
       corners={corners}
       openEdges={{ top: !first, bottom: !last }}
-      flatVeil
     >
       <View
         style={{

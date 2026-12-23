@@ -181,3 +181,35 @@ export function slotFullError(err: unknown): unknown {
   const cause = typeof err === 'object' && err !== null ? (err as { cause?: unknown }).cause : undefined;
   return hasCode(cause, MEDIA_SLOT_FULL) ? cause : null;
 }
+
+/** A photo on the Manage media page's large photo, with where it sits in `assets`. */
+export interface ManagedPhoto {
+  readonly id: string;
+  readonly url: string;
+  readonly shotType: MediaAssetView['shotType'];
+  readonly capturedAt: string | null;
+  readonly mediaIndex: number;
+}
+
+/**
+ * The photos the Manage media page pages through, in the page's order: the
+ * one-photo slots (headshot, full body, side profile, 3/4), then the
+ * digitals and the natural photos, then the portfolio's photos. Videos are
+ * not in it (they have their rows).
+ */
+export function managedPhotos(assets: readonly MediaAssetView[], phase: boolean): ManagedPhoto[] {
+  const indexed = assets.map((asset, mediaIndex) => ({ asset, mediaIndex }));
+  const toPhoto = ({ asset, mediaIndex }: { asset: MediaAssetView; mediaIndex: number }): ManagedPhoto => ({
+    id: asset.id,
+    url: asset.url,
+    shotType: asset.shotType,
+    capturedAt: asset.capturedAt,
+    mediaIndex,
+  });
+  const images = indexed.filter(({ asset }) => asset.kind === 'IMAGE');
+  const grouped = galleryShotGroups(phase).flatMap((group) =>
+    images.filter(({ asset }) => asset.shotType === group),
+  );
+  const portfolio = images.filter(({ asset }) => isPortfolioAsset(asset, phase));
+  return [...grouped, ...portfolio].map(toPhoto);
+}

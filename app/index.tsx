@@ -4,10 +4,11 @@ import { View } from 'react-native';
 
 import { ProfileCheckState } from '@/src/components/ProfileCheckState';
 import { useTheme } from '@/src/design/theme';
-import { AUTH_ROUTES, VERIFY_EMAIL_ROUTE } from '@/src/lib/auth-routes';
+import { AUTH_ROUTES, TALENT_ONBOARDING_ROUTE, VERIFY_EMAIL_ROUTE } from '@/src/lib/auth-routes';
 import { talentProfileSetupRoute } from '@/src/lib/guardian-minors';
-import { PRODUCER_ONBOARDING_ROUTE, resumesProducerOnboarding } from '@/src/lib/producer-onboarding-flow';
+import { PRODUCER_ONBOARDING_ROUTE } from '@/src/lib/producer-onboarding-flow';
 import { SIGNED_IN_STEPS, signedInStep } from '@/src/lib/post-auth';
+import { SETUP_DONE_ROUTE } from '@/src/lib/setup-flow';
 import { peekReturnPath, takeReturnPath } from '@/src/lib/return-path';
 import { ROLE_PICKER_HREF, SIGNED_OUT_HREF, homeHrefForRole } from '@/src/lib/route-access';
 import { Roles } from '@/src/shared/enums';
@@ -39,6 +40,10 @@ export default function Index() {
   if (step === SIGNED_IN_STEPS.Name) return <Redirect href={AUTH_ROUTES.Name as never} />;
   if (step === SIGNED_IN_STEPS.AccountType) return <Redirect href={ROLE_PICKER_HREF as never} />;
   if (step === SIGNED_IN_STEPS.VerifyEmail) return <Redirect href={VERIFY_EMAIL_ROUTE as never} />;
+  // A launch with a remembered profile never waits here: the session opens
+  // as 'present' and checks with the server behind it; an answer that
+  // overturns it runs this gate again (src/lib/launch-recheck.ts). Only a
+  // first launch, or one with nothing remembered, holds for the check.
   if (profileStatus === 'loading') return holding;
   if (profileStatus === 'error') return <ProfileCheckState failed />;
   if (profileStatus === 'missing') {
@@ -52,22 +57,16 @@ export default function Index() {
     }
   }
 
-  // T-05: a refresh (or the OS reclaiming the app) part-way through the
-  // talent wizard used to land here, see a profile, and drop the user on
-  // Home — silently skipping photos and verification with nothing offering
-  // to resume. Step 0 is Basics, which creating the profile already got
-  // past, so only a later step is worth going back for.
+  // T-05: a setup left after its profile was made (the talent's portfolio,
+  // or Account ready for either role) used to land here, see a profile and
+  // go home, skipping the rest. The talent's step and the producer's marker
+  // are stored for the account until "Open ON-SET" on Account ready.
   const onboarding = getTalentOnboarding();
   if (pair.user.role === Roles.TALENT && onboarding !== null && onboarding.step > 0) {
-    return <Redirect href={'/talent-onboarding' as never} />;
+    return <Redirect href={TALENT_ONBOARDING_ROUTE as never} />;
   }
-
-  // Round 4 set 2: the producer's profile is created before the wizard's
-  // last step (the verification landing), so an app closed on that step
-  // came back here, saw a profile, and skipped it. The step is remembered
-  // for this account until Start or Later is pressed.
-  if (resumesProducerOnboarding({ role: pair.user.role, pending: isProducerOnboardingPending() })) {
-    return <Redirect href={PRODUCER_ONBOARDING_ROUTE as never} />;
+  if (pair.user.role === Roles.PRODUCER && isProducerOnboardingPending()) {
+    return <Redirect href={SETUP_DONE_ROUTE as never} />;
   }
 
   // Only now, with the account type confirmed and a profile in place, is the

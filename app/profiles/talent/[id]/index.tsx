@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
   FloatingActionBar,
+  useConfirmSheet,
   useFloatingActionBarInset,
   useToast,
   type FloatingActionSecondary,
@@ -25,10 +26,12 @@ import {
   type ProfileLoadError,
 } from '@/src/lib/profile-load-error';
 import {
+  asAudienceSees,
   asProducerSees,
   ProfileModes,
   withoutProducerHiddenFields,
   type OwnAgePrivacy,
+  type ProfileAudience,
 } from '@/src/lib/profile-view-model';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { canProducerShareTalent } from '@/src/lib/profile-visibility';
@@ -53,7 +56,8 @@ import { useSession } from '@/src/store/session';
 // Public talent profile screen (P-08) — the canonical "view a talent" surface.
 // Renders the shared TalentProfileView in the producer layout (talent profile
 // phase, M2: ProducerHero / ProducerOverview boards); this file owns the
-// load/error/refresh state, the round "more" (→ report) and — for producers —
+// load/error/refresh state, the round "…" (the "Profile options" sheet:
+// Report profile), Trust & safety's Report profile and — for producers —
 // "Invite to project", the one committing action, as the amber primary of
 // the floating action bar (UI/UX step 4b: the dock is Save, Share and
 // Invite to project).
@@ -74,8 +78,9 @@ import { useSession } from '@/src/store/session';
 // and the server says the profile is `shareable` now
 // (canProducerShareTalent). An absent flag hides Share.
 //
-// `?preview=1` is the owner's "Preview profile": the same layout over what a
-// producer would be sent (asProducerSees), with no actions at all.
+// `?preview=1` is the owner's "Producer preview": the same layout over what
+// a producer would be sent (asProducerSees), with no actions at all (no
+// "…", no Trust & safety, no dock).
 // =============================================================================
 
 type Load =
@@ -107,6 +112,7 @@ function TalentPublicProfileScreen() {
   // included) that answers after it is dropped.
   const inviteRolesSeqRef = useRef(0);
   const toast = useToast();
+  const confirmSheet = useConfirmSheet();
   // The producer's Save writes for this talent id. Its shown value is
   // written into the loaded profile's `saved`.
   const saveSyncRef = useRef<{ id: string; sync: SingleFlightSync<boolean> } | null>(null);
@@ -256,7 +262,7 @@ function TalentPublicProfileScreen() {
   };
 
   // Loading and error states draw the page header; the loaded profile
-  // draws its own round back button over the hero.
+  // draws its own compact header ("Talent profile", Back, "…").
   const onBack = () => safeBack(router, isPreview ? '/(tabs)/me' : '/(tabs)/explore');
 
   // Never render what a producer must not see, even from an older server;
@@ -265,14 +271,23 @@ function TalentPublicProfileScreen() {
   // asProducerSees mirrors the server's producer projection (age, governorate
   // city, owner-only fields). If the server ever adds a preview endpoint,
   // load that instead and drop the projection here.
+  // B9: nationality is for casting viewers (producers, admins, the owner's
+  // preview); another talent never sees it, even if a server sent it.
+  const audience: ProfileAudience =
+    isPreview ||
+    (session.status === 'signed-in' &&
+      (session.pair.user.role === Roles.PRODUCER || session.pair.user.role === Roles.ADMIN))
+      ? 'casting'
+      : 'public';
   const shown = useMemo(
     () =>
       load.status !== 'ready'
         ? null
-        : isPreview
-          ? asProducerSees(load.data, load.own)
-          : withoutProducerHiddenFields(load.data),
-    [load, isPreview],
+        : asAudienceSees(
+            isPreview ? asProducerSees(load.data, load.own) : withoutProducerHiddenFields(load.data),
+            audience,
+          ),
+    [load, isPreview, audience],
   );
 
   if (load.status === 'loading') {
@@ -314,6 +329,16 @@ function TalentPublicProfileScreen() {
     if (!id || saved === undefined) return;
     saveSyncFor(id, saved)?.set(!saved);
   };
+  const openReport = () => setReportOpen(true);
+  // "…": Profile options. Share stays in the dock (only when the link opens
+  // for anyone); the sheet holds Report profile.
+  const openOptions = () =>
+    confirmSheet.show({
+      title: t('profile.options.title'),
+      presentation: 'menu',
+      actions: [{ label: t('profile.safety.report'), onPress: openReport }],
+      cancelLabel: t('common.cancel'),
+    });
   const onShare = () => {
     const url = buildTalentProfileUrl(load.data.id, load.data.slug);
     void shareTalentProfile(t('share.talentMessage', { name: load.data.displayName, url }));
@@ -349,14 +374,15 @@ function TalentPublicProfileScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* The native bar of the loading state goes; the round back replaces it. */}
+      {/* The native bar of the loading state goes; the page draws its own header. */}
       <RouterStack.Screen options={{ headerShown: false }} />
       <TalentProfileView
         profile={shown}
         mode={isPreview ? ProfileModes.Preview : ProfileModes.Producer}
         credits={{ items: load.data.credits, total: load.data.creditsTotal }}
         onBack={onBack}
-        onMore={isPreview ? undefined : () => setReportOpen(true)}
+        onMore={isPreview ? undefined : openOptions}
+        onReport={isPreview ? undefined : openReport}
         bottomInset={barShown ? barInset.contentPadding : 0}
         scrollIndicatorInsets={barShown ? barInset.scrollIndicatorInsets : undefined}
         refreshing={refreshing}

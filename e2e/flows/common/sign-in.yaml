@@ -1,0 +1,24 @@
+# A fresh launch, then Sign in with email and the run's password (the set-up script gave the
+# account that password), until the role's first tab shows. Needs EMAIL, TAB and SHOT.
+appId: ${APP_ID}
+---
+- runFlow: launch-fresh.yaml
+- extendedWaitUntil:
+    visible: "${SIGN_IN}"
+    timeout: 60000
+- tapOn: "${SIGN_IN}"
+- extendedWaitUntil:
+    visible: "${SIGN_IN_LEAD}"
+    timeout: 15000
+- tapOn: "${EMAIL_PH}"
+- inputText: ${EMAIL}
+- tapOn: "${PASSWORD_PH}"
+- inputText: ${PASSWORD_VALUE}
+- tapOn:
+    text: "${SIGN_IN}"
+    below: "${FORGOT}"
+- runFlow:
+    file: after-sign-in.yaml
+    env:
+      TAB: ${TAB}
+      SHOT: ${SHOT}

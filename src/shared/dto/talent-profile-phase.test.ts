@@ -59,13 +59,13 @@ describe('shared vocabulary', () => {
 
   test('every brand category has both labels', () => {
     expect(Object.keys(BRAND_CATEGORY_LABELS).sort()).toEqual([...BrandCategoryValues].sort());
-    expect(BRAND_CATEGORY_LABELS.FOOD_DRINKS).toEqual({ en: 'Food & drinks', ar: 'أكل ومشروبات' });
+    expect(BRAND_CATEGORY_LABELS.FOOD_DRINKS).toEqual({ en: 'Food & drinks', ar: 'الأغذية والمشروبات' });
     expect(brandCategoryLabelFor('TELECOM', 'en')).toBe('Telecom');
     // A category a newer server adds reads as OTHER, never a crash.
     expect(brandCategoryLabelFor('SPORTS', 'en')).toBe('Other');
     expect(brandCategoryLabelFor('SPORTS', 'ar')).toBe(BRAND_CATEGORY_LABELS.OTHER.ar);
     expect(brandCategoryLabelFor('toString', 'en')).toBe('Other');
-    expect(BRAND_CATEGORY_LABELS.OTHER).toEqual({ en: 'Other', ar: 'حاجة تانية' });
+    expect(BRAND_CATEGORY_LABELS.OTHER).toEqual({ en: 'Other', ar: 'أخرى' });
   });
 
   test('"Not open to" chips are canonical Arabic with an English label each', () => {

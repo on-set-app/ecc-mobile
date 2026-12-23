@@ -1,20 +1,20 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
 
 import {
   Button,
-  HeaderTextButton,
+  EmptyState,
   ListGroup,
   ListRow,
-  NativeHeader,
+  Notice,
+  Section,
   Stack,
   Tag,
   Text,
   useToast,
 } from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolateLines } from '@/src/lib/isolate-lines';
@@ -24,8 +24,8 @@ import {
   inactiveAction,
   isEntryVisible,
   isLinkActive,
-  linkDetailLine,
   orderedPicks,
+  peopleCountLabel,
   picksSummary,
   statusLine,
   submittedLabel,
@@ -33,9 +33,9 @@ import {
 } from '@/src/lib/client-links';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
-import { LockGlyph } from '@/src/screens/applicant-notes/NoteGlyphs';
-import { StarGlyph } from '@/src/screens/client-links/glyphs';
 import { LinkUrl } from '@/src/screens/client-links/LinkCard';
+import { Fact, FactsCard } from '@/src/screens/casting/FactsCard';
+import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { useClientLinkActions } from '@/src/screens/client-links/useClientLinkActions';
 import type { ClientLinkDetail, ClientLinkView } from '@/src/shared/dto/client-link';
 import { isolate } from '@/src/lib/bidi';
@@ -44,12 +44,14 @@ import { isolate } from '@/src/lib/bidi';
 // Client link detail (producer) — pushed from R-18, and the target of the
 // CLIENT_PICKS_RECEIVED notification (`/client-links/:id`).
 // -----------------------------------------------------------------------------
-// Leads with the answer: name, "role · N people", the URL in mono and one
-// status line ("Expires Sun 8 Nov · 14 views", local time). Then Copy, Share
-// and Turn off (Undo turns it back on) — or Turn on / Extend 7 days when it
-// is not active. Then the latest picks (favourites first with a star, the
-// client's comments, who sent them and when), the facts (PIN, last opened,
-// what the page shows), and the people in the order the client sees them.
+// Built from the design's parts (the design draws no client links): the
+// ProjectPage frame, then one facts card (the state chip, the name, the URL
+// in mono, and label-value rows: role, people, "Expires Sun 8 Nov · 14
+// views", PIN, last opened, what the page shows). Then Copy and Share, and
+// the danger Turn off (Undo turns it back on), or Turn on / Extend 7 days
+// when it is not active. Then the latest picks (favourites first with a
+// star, the client's comments, who sent them and when) and the people in the
+// order the client sees them; a closing Notice.
 // Someone the page currently leaves out (withdrawn, blocked, suspended…)
 // stays in the list, unnumbered, with "Not shown to your client"; the
 // "N people" line counts only those the client sees.
@@ -66,7 +68,6 @@ function ClientLinkDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const theme = useTheme(lang);
   const router = useRouter();
   const toast = useToast();
 
@@ -124,29 +125,20 @@ function ClientLinkDetailScreen() {
   }, []);
   const actions = useClientLinkActions(mergeView);
 
+  const onBack = () => safeBack(router, '/(tabs)/projects');
+  const title = t('clientLinks.detail.title');
+
   if (load.status !== 'ready') {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <NativeHeader title={t('clientLinks.detail.title')} />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[6] }}>
-          {load.status === 'loading' ? (
-            <ActivityIndicator color={theme.text.secondary} />
-          ) : (
-            <Stack gap={3} style={{ alignItems: 'center' }}>
-              <Text variant="callout" tone="secondary" align="center">
-                {load.message}
-              </Text>
-              <Button label={t('common.retry')} variant="secondary" size="md" onPress={() => void fetchLink()} />
-              <Button
-                label={t('common.back')}
-                variant="ghost"
-                size="md"
-                onPress={() => safeBack(router, '/(tabs)/projects')}
-              />
-            </Stack>
-          )}
-        </View>
-      </View>
+      <ProjectPage title={title} onBack={onBack}>
+        {load.status === 'loading' ? (
+          <ProjectPageState error={null} errorTitle={title} />
+        ) : (
+          <View style={{ paddingHorizontal: space[4], paddingTop: space[2] }}>
+            <EmptyState message={load.message} action={{ label: t('common.retry'), onPress: () => void fetchLink() }} />
+          </View>
+        )}
+      </ProjectPage>
     );
   }
 
@@ -175,10 +167,8 @@ function ClientLinkDetailScreen() {
     : undefined;
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <NativeHeader title={t('clientLinks.detail.title')} />
+    <ProjectPage title={title} onBack={onBack}>
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />}
         contentContainerStyle={{
           paddingHorizontal: space[4],
@@ -187,128 +177,137 @@ function ClientLinkDetailScreen() {
           gap: space[6],
         }}
       >
-        <Stack gap={2}>
-          {!active ? (
-            <View style={{ alignSelf: 'flex-start' }}>
+        {/* The facts card: the state chip, the name and the URL, then
+            label-value rows. */}
+        <FactsCard
+          head={
+            <>
               <Tag
+                tone={active ? 'success' : 'neutral'}
+                alignSelf="flex-start"
                 label={
-                  inactiveAction(link) === 'extend' ? t('clientLinks.tagExpired') : t('clientLinks.tagOff')
+                  active
+                    ? t('clientLinks.tagActive')
+                    : inactiveAction(link) === 'extend'
+                      ? t('clientLinks.tagExpired')
+                      : t('clientLinks.tagOff')
                 }
               />
-            </View>
-          ) : null}
-          <Text variant="title2" accessibilityRole="header" uiDirection>
-            {link.name}
-          </Text>
-          <Text variant="callout">
-            {linkDetailLine({ ...link, visibleEntryCount: visibleEntryCount(link.entries) }, t)}
-          </Text>
-          <LinkUrl url={link.url} />
-          <Text variant="subhead" tone="secondary">
-            {statusLine(link, lang, t)}
-          </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space[2], paddingTop: space[2] }}>
-            {active ? (
-              <>
-                <Button label={t('clientLinks.copy')} variant="secondary" size="sm" disabled={busy} onPress={() => void actions.copy(link)} />
-                <Button label={t('clientLinks.share')} variant="secondary" size="sm" disabled={busy} onPress={() => void actions.share(link)} />
-                <View style={{ flex: 1 }} />
-                <HeaderTextButton
-                  label={t('clientLinks.turnOff')}
-                  tone="danger"
-                  disabled={busy}
-                  onPress={() => void actions.turnOff(link)}
-                />
-              </>
-            ) : inactiveAction(link) === 'extend' ? (
-              <Button label={t('clientLinks.extend')} variant="secondary" size="sm" disabled={busy} onPress={() => void actions.extend(link)} />
-            ) : (
-              <Button label={t('clientLinks.turnOn')} variant="secondary" size="sm" disabled={busy} onPress={() => void actions.turnOn(link)} />
-            )}
-          </View>
-        </Stack>
-
-        {submission ? (
-          <ListGroup header={`${t('clientLinks.picks.header')} · ${picksSummary(submission.picks, t)}`} footer={from}>
-            {picks.length > 0 ? (
-              picks.map((pick) => (
-                <ListRow
-                  key={pick.applicationId}
-                  title={pick.talentName}
-                  subtitle={pick.comment?.trim() ? isolateLines(pick.comment.trim()) : undefined}
-                  leading={
-                    <View style={{ width: 18 }}>
-                      {pick.favourite ? <StarGlyph color={theme.accentText} /> : null}
-                    </View>
-                  }
-                  accessibilityLabel={[
-                    pick.talentName,
-                    pick.favourite ? t('clientLinks.picks.favouriteA11y') : null,
-                    pick.comment?.trim() || null,
-                  ]
-                    .filter(Boolean)
-                    .join(', ')}
-                />
-              ))
-            ) : (
-              <ListRow kind="fact" title={t('clientLinks.picks.noFavourites')} />
-            )}
-          </ListGroup>
-        ) : (
-          <Stack gap={2}>
-            <Text variant="footnote" tone="secondary" accessibilityRole="header" style={{ paddingHorizontal: space[4] }}>
-              {t('clientLinks.picks.header')}
-            </Text>
-            <Text variant="callout" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-              {t('clientLinks.picks.none')}
-            </Text>
-          </Stack>
-        )}
-
-        <ListGroup>
-          <ListRow kind="fact" title={t('clientLinks.detail.role')} value={link.roleTitle} />
-          <ListRow kind="fact" title={t('clientLinks.detail.pin')} value={link.pin ?? t('clientLinks.detail.noPin')} />
-          <ListRow
-            kind="fact"
-            title={t('clientLinks.detail.lastViewed')}
-            value={
-              link.lastViewedAt
-                ? submittedLabel(link.lastViewedAt, lang, t)
-                : t('clientLinks.detail.neverViewed')
-            }
+              <Text variant="title2" accessibilityRole="header" uiDirection>
+                {link.name}
+              </Text>
+              <LinkUrl url={link.url} />
+            </>
+          }
+        >
+          <Fact label={t('clientLinks.detail.role')} value={link.roleTitle} />
+          <Fact label={t('clientLinks.detail.peopleCount')} value={peopleCountLabel(visibleEntryCount(link.entries), t)} />
+          <Fact label={t('clientLinks.detail.status')} value={statusLine(link, lang, t)} />
+          <Fact label={t('clientLinks.detail.pin')} value={link.pin ?? t('clientLinks.detail.noPin')} />
+          <Fact
+            label={t('clientLinks.detail.lastViewed')}
+            value={link.lastViewedAt ? submittedLabel(link.lastViewedAt, lang, t) : t('clientLinks.detail.neverViewed')}
           />
-          <ListRow
-            kind="fact"
-            title={t('clientLinks.detail.shows')}
+          <Fact
+            label={t('clientLinks.detail.shows')}
             value={shows.length > 0 ? shows.join(' · ') : t('clientLinks.detail.nothingExtra')}
           />
-        </ListGroup>
+        </FactsCard>
+
+        {/* Copy and Share side by side, then the danger action; a link that
+            is off offers Turn on or Extend instead. */}
+        {active ? (
+          <Stack gap={3}>
+            <Stack direction="row" gap={3}>
+              <View style={{ flex: 1 }}>
+                <Button
+                  label={t('clientLinks.copy')}
+                  variant="secondary"
+                  size="lg"
+                  fullWidth
+                  disabled={busy}
+                  onPress={() => void actions.copy(link)}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button
+                  label={t('clientLinks.share')}
+                  variant="secondary"
+                  size="lg"
+                  fullWidth
+                  disabled={busy}
+                  onPress={() => void actions.share(link)}
+                />
+              </View>
+            </Stack>
+            <Button
+              label={t('clientLinks.turnOff')}
+              variant="destructive"
+              size="lg"
+              fullWidth
+              disabled={busy}
+              onPress={() => void actions.turnOff(link)}
+            />
+          </Stack>
+        ) : (
+          <Button
+            label={inactiveAction(link) === 'extend' ? t('clientLinks.extend') : t('clientLinks.turnOn')}
+            variant="secondary"
+            size="lg"
+            fullWidth
+            disabled={busy}
+            onPress={() => void (inactiveAction(link) === 'extend' ? actions.extend(link) : actions.turnOn(link))}
+          />
+        )}
+
+        <Section title={t('clientLinks.picks.header')}>
+          {submission ? (
+            <ListGroup footer={[picksSummary(submission.picks, t), from].filter(Boolean).join(' · ')}>
+              {picks.length > 0 ? (
+                picks.map((pick) => (
+                  <ListRow
+                    key={pick.applicationId}
+                    icon={pick.favourite ? 'star' : 'person.fill'}
+                    title={pick.talentName}
+                    subtitle={pick.comment?.trim() ? isolateLines(pick.comment.trim()) : undefined}
+                    accessibilityLabel={[
+                      pick.talentName,
+                      pick.favourite ? t('clientLinks.picks.favouriteA11y') : null,
+                      pick.comment?.trim() || null,
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
+                  />
+                ))
+              ) : (
+                <ListRow kind="fact" title={t('clientLinks.picks.noFavourites')} />
+              )}
+            </ListGroup>
+          ) : (
+            <EmptyState message={t('clientLinks.picks.none')} />
+          )}
+        </Section>
 
         {people.length > 0 ? (
-          <ListGroup header={t('clientLinks.detail.people')}>
-            {people.map((entry) => {
-              const shown = shownNumbers.get(entry.applicationId);
-              return (
-                <ListRow
-                  key={entry.applicationId}
-                  title={shown !== undefined ? `${shown}. ${isolate(entry.talentName)}` : entry.talentName}
-                  subtitle={shown === undefined ? t('clientLinks.detail.notShown') : undefined}
-                />
-              );
-            })}
-          </ListGroup>
+          <Section title={t('clientLinks.detail.people')}>
+            <ListGroup>
+              {people.map((entry) => {
+                const shown = shownNumbers.get(entry.applicationId);
+                return (
+                  <ListRow
+                    key={entry.applicationId}
+                    title={shown !== undefined ? `${shown}. ${isolate(entry.talentName)}` : entry.talentName}
+                    subtitle={shown === undefined ? t('clientLinks.detail.notShown') : undefined}
+                  />
+                );
+              })}
+            </ListGroup>
+          </Section>
         ) : null}
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[4] }}>
-          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <LockGlyph size={14} color={theme.text.secondary} />
-          </View>
-          <Text variant="footnote" tone="secondary" style={{ flex: 1 }}>
-            {t('clientLinks.detail.footnote')}
-          </Text>
-        </View>
+        <Notice message={t('clientLinks.detail.footnote')} />
       </ScrollView>
-    </View>
+    </ProjectPage>
   );
 }
 

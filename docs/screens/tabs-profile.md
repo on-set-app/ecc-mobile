@@ -13,7 +13,7 @@ The user's own profile. Talent gets `TalentProfileView` in owner mode (see `prof
 **Talent** (`TalentPane` → `TalentProfileView mode="owner"`, full layout in `profile-talent-public.md`):
 - "My profile" title with a round Settings button, the hero pager with "Edit photos", identity with the availability pill (tap to change), stats
 - "Edit profile" (amber primary) · "Preview profile" (outline, opens `/profiles/talent/[id]?preview=1`)
-- One "Complete your profile" card (percentage + next step, to `/profile-complete`)
+- One "Complete your profile" card (percentage, "Manage profile →" to `/profile-edit`)
 - Tabs; each work-type tab starts with its readiness card; Overview ends with the owner slot (account rows)
 
 **Producer** (`ProducerPane`, the Account tab, UI/UX step 4b):
@@ -33,11 +33,11 @@ The user's own profile. Talent gets `TalentProfileView` in owner mode (see `prof
 ## Actions & navigation out
 - Talent fetch: `getOwnTalentProfile()`; producer fetch: `getOwnProducerProfile()` + `listOwnVerifications()` in parallel (verifications failure swallowed to `[]`)
 - Talent also loads its ON-SET credits quietly from `getTalentPublicProfile(id)`
-- "Edit profile" → `/profile-edit` (talent); Company profile → `/producer-profile-edit` (producer); "Complete your profile" → `/profile-complete`
-- Section empty states and readiness hints → `PROFILE_EDIT_TARGET_ROUTES[target]` (`src/lib/profile-edit-routes.ts`, tested; re-exported by `src/screens/talent-profile/profile-routes.ts`). Every target has an editor: the gallery for the showreel, digitals and natural photos; `/profile-edit` for credits and height; `/profile-complete` for look changes and sizes; its own sheet for work types, the intro video, playing age, training, brands, not open to, measurements and availability ([profile-work-types](profile-work-types.md), [profile-field-editors](profile-field-editors.md))
-- Manage rows: Languages → `/profile-edit`; Look → `/profile-complete`; Availability & travel → `/profile-availability`; Work types → `/profile-work-types`
+- "Edit profile" → `/profile-edit` (talent); Company profile → `/producer-profile-edit` (producer); "Complete your profile" → `/profile-edit`
+- Section empty states and readiness hints → `PROFILE_EDIT_TARGET_ROUTES[target]` (`src/lib/profile-edit-routes.ts`, tested; re-exported by `src/screens/talent-profile/profile-routes.ts`). Every target has an editor: the gallery for the showreel, digitals and natural photos; Work & experience (`/profile-work`) for credits; Look & sizes (`/profile-look`) for height, look changes and sizes; its own sheet for work types, the intro video, playing age, training, brands, not open to, measurements and availability ([profile-work-types](profile-work-types.md), [profile-field-editors](profile-field-editors.md))
+- Manage rows: Languages → `/profile-skills-languages`; Look → `/profile-look`; Availability & travel → `/profile-availability`; Work types → `/profile-work-types`
 - Availability pill → `/profile-availability` (the pill no longer writes)
-- Visibility row: the current choice from the value lists (Public, Verified producers only, Hidden; an old APPLICATIONS_ONLY reads Hidden). On Share & visibility, a server before B3a that still stores the old HIDDEN (applying off) shows that on the Hidden row, and tapping it sends APPLICATIONS_ONLY
+- Visibility row: the current choice from the value lists (Public, Verified producers only, Hidden; an old APPLICATIONS_ONLY reads Hidden); opens Privacy & security (`/privacy`), where it is changed. Invite friends and Share my profile are Settings rows
 - The producer's verification row → `/verify-producer`
 
 ## Notes

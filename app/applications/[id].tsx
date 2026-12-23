@@ -1,42 +1,42 @@
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image } from 'expo-image';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
   Avatar,
   Button,
   DateField,
+  EmptyState,
   FloatingActionBar,
   FormSheet,
   Input,
   ListGroup,
   ListRow,
+  Notice,
   RoundButton,
-  Section,
+  ScreenHeader,
   Stack,
+  Surface,
   Tag,
   Text,
   useConfirmSheet,
   useFloatingActionBarInset,
   useToast,
+  type ConfirmSheetAction,
   type FloatingActionSecondary,
 } from '@/src/design/components';
 import { usePayLabel } from '@/src/design/components/PayBadge';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { applicationStatusTone } from '@/src/design/status-tones';
 import { useTheme } from '@/src/design/theme';
-import { color, radius, space } from '@/src/design/tokens';
+import { space } from '@/src/design/tokens';
 import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
-import { governorateLabel } from '@/src/lib/location-labels';
-import { joinList } from '@/src/lib/date-format';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import { applicantMarks } from '@/src/lib/guardian-minors';
-import { skillLabels } from '@/src/lib/skill-labels';
 import { useGuardianMinors } from '@/src/store/public-features';
-import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { safeBack } from '@/src/lib/safe-back';
 import { CONSENT_TICKS_FOR } from '@/src/lib/consent-ticks';
 import { ConsentTicks, useConsentTicks } from '@/src/screens/consents/ConsentTicks';
@@ -53,16 +53,31 @@ import {
   leavesFolder,
   positionOf,
   removeFromQueue,
+  restoreToQueue,
+  type ApplicantQueue,
   type QueuePosition,
 } from '@/src/lib/applicant-queue';
 import {
-  attachmentsOf,
-  resolveAttachments,
-} from '@/src/lib/application-attachments';
+  afterDecision,
+  DecisionEvents,
+  emitDecisionChange,
+  onDecisionChange,
+  positionLabel,
+  scheduleDecision,
+  undoAction,
+  stepTarget,
+  StepDirections,
+  type AfterDecision,
+  type StepDirection,
+} from '@/src/lib/applicant-decision';
+import { applicantFit, fitLineKeys } from '@/src/lib/applicant-fit';
+import { applicantPhotos } from '@/src/lib/applicant-photos';
+import { attachmentsOf, resolveAttachments } from '@/src/lib/application-attachments';
 import { readApplicantProject } from '@/src/lib/applicant-project';
-import { applicantRoleHint, projectAcceptsCastingActions } from '@/src/lib/applicant-role-context';
+import { projectAcceptsCastingActions } from '@/src/lib/applicant-role-context';
 import { getProducerBooking, issueBooking } from '@/src/lib/booking-client';
 import { calendarDayToLocalDate } from '@/src/lib/apply-deadline';
+import { appDeferredCommits, UNDO_COMMIT_DELAY_MS } from '@/src/lib/deferred-commit';
 import {
   issueBookingBody,
   offerFieldErrors,
@@ -74,36 +89,41 @@ import {
   type OfferFieldErrors,
 } from '@/src/lib/offer-extras';
 import { getTalentPublicProfile } from '@/src/lib/profile-client';
-import { talentProfileHref } from '@/src/lib/talent-profile-route';
-import { isOutsideRange, rangeFit } from '@/src/lib/role-look';
+import { ProfileModes, shownAge, withoutProducerHiddenFields } from '@/src/lib/profile-view-model';
 import { isArchivedDraft } from '@/src/lib/project-lifecycle';
 import { isProjectTeamRefusal, projectAllows } from '@/src/lib/project-team';
 import { shootSpan } from '@/src/screens/booking/booking-facts';
 import type { OfferPay } from '@/src/screens/booking/OfferPayLine';
 import { UsageTermsField } from '@/src/screens/booking/UsageTermsField';
-import { PagerChevron, VerifiedCheck } from '@/src/screens/casting/CastingBits';
 import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
-import { MediaViewerModal } from '@/src/screens/talent-profile/MediaViewerModal';
-import type { MediaAssetView } from '@/src/shared/dto/media';
+import { ReportSheet } from '@/src/screens/ReportSheet';
+import { ProfileHeroPager } from '@/src/screens/talent-profile/ProfileHeroPager';
+import { TalentProfileView } from '@/src/screens/talent-profile/TalentProfileView';
+import type { TalentPublicProfile } from '@/src/shared/dto/credits';
 import { shootDayToIso, type ProjectView, type RoleView } from '@/src/shared/dto/project';
 import { CALENDAR_DAY_LENGTH } from '@/src/shared/constants/schedule';
 import type { ApplicationView } from '@/src/shared/dto/application';
 import { BookingStatuses, type ApplicationStatus, type BookingStatus } from '@/src/shared/enums';
-import { isolate, numberRange } from '@/src/lib/bidi';
+import { isolate } from '@/src/lib/bidi';
 import { firstName, noteCountLabel } from '@/src/lib/applicant-notes';
 import { onNoteCountChanged } from '@/src/lib/applicant-notes-events';
-import { LockGlyph } from '@/src/screens/applicant-notes/NoteGlyphs';
 
 // =============================================================================
-// Producer application detail — Sprint 5.
+// Producer applicant page.
 // -----------------------------------------------------------------------------
-// UI/UX step 4b. The header is drawn in the page: round Back, the name,
-// then the up/down applicant pager and, on the shortlist, a round "…"
-// (Remove from shortlist). Media first, then the deciding facts in one line
-// and the one status; the cover note, the profile facts, the private notes
-// and the full profile follow. The floating dock carries the decision:
-// Message (when a thread exists) and Not this time (while the application
-// is live) as round buttons, and one primary, by status:
+// The talent profile's own layout (TalentProfileView, its `applicant` slots),
+// top to bottom:
+//   - the header: Back, "3 of 24" (the place in the list the producer came
+//     from; "Talent profile" with no list) and "…": previous / next
+//     applicant, Remove from shortlist, Report profile;
+//   - the large photo area (the application's picks first), swipeable, with
+//     "1/6"; a tap opens it full screen; "Showreel 0:48" when there is one;
+//   - name and age, the types and the city (ProfileIdentity);
+//   - one card: "Applied for <role>", the cover note, the role-fit line
+//     (applicant-fit.ts: only what is known, never a hidden age);
+//   - the profile's tabs and their content, then Team notes.
+// The decision is in the bottom bar only: Message and Not this time as round
+// buttons, and one primary, by status:
 //
 //   SUBMITTED    → Shortlist
 //   SHORTLISTED  → Make an offer (opens the offer sheet, R-15); View offer
@@ -111,12 +131,19 @@ import { LockGlyph } from '@/src/screens/applicant-notes/NoteGlyphs';
 //                  stays SHORTLISTED until the talent accepts, and a second
 //                  offer is refused: the booking is where it is cancelled)
 //   BOOKED       → Open booking → /bookings/:id
-//   REJECTED     → no bar; "Not this time" status + a footnote
-//   WITHDRAWN    → no bar; a footnote
+//   REJECTED     → no bar; a note
+//   WITHDRAWN    → no bar; a note
+//
+// After Shortlist or Not this time the next person appears by itself, with
+// a toast ("Omar moved to Shortlist") and Undo; after the last, the page
+// goes back to the list (applicant-decision.ts). Not this time is held for
+// the Undo window before it is sent, so an Undo means the talent hears
+// nothing; it still goes through when the page is left or the app goes to
+// the background, and a failed save says so. Shortlist's Undo takes them
+// off the shortlist again on the server.
 //
 // The offer is gated behind its sheet so a fat-finger on the primary never
-// fires a notification + locks the SHORTLISTED app into ISSUED. The producer
-// adds an optional note (shoot-date confirmation, pickup details) and sends.
+// fires a notification + locks the SHORTLISTED app into ISSUED.
 // =============================================================================
 
 type Load =
@@ -124,12 +151,33 @@ type Load =
   | { status: 'error'; message: string }
   | { status: 'ready'; app: ApplicationView };
 
-/** Height of the comp-card strip at the top of the screen. */
-const MEDIA_HEIGHT = 220;
-/** Headshot frame, width : height (4:5 portrait). */
-const HEADSHOT_RATIO = 4 / 5;
+/** The talent's profile, tagged with whose it is so the next person never shows the last one's. */
+type ProfileLoad =
+  | { talentId: string; status: 'ready'; data: TalentPublicProfile }
+  | { talentId: string; status: 'error' };
+
+/** Where an applicant was taken out of the list, to put them back on Undo. */
+interface TakenFromQueue {
+  readonly index: number;
+  readonly from: Pick<ApplicantQueue, 'projectId' | 'roleId' | 'folder'>;
+}
+
 const DOCK_ICON = 22;
-const PAGER_ICON = 22;
+const HEADER_ICON = 22;
+
+/** Takes an applicant out of the list being walked when the new status moves them out of it. */
+function takeFromQueue(applicationId: string, status: ApplicationStatus): TakenFromQueue | null {
+  const queue = getApplicantQueue();
+  if (!queue || !leavesFolder(queue.folder, status)) return null;
+  const index = queue.ids.indexOf(applicationId);
+  if (index < 0) return null;
+  removeFromQueue(applicationId);
+  return { index, from: { projectId: queue.projectId, roleId: queue.roleId, folder: queue.folder } };
+}
+
+function putBackInQueue(applicationId: string, taken: TakenFromQueue | null): void {
+  if (taken) restoreToQueue(applicationId, taken.index, taken.from);
+}
 
 function ProducerApplicationDetailScreen() {
   const { t, i18n } = useTranslation();
@@ -139,57 +187,42 @@ function ProducerApplicationDetailScreen() {
   const router = useRouter();
   const toast = useToast();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const barInset = useFloatingActionBarInset();
-  // Skill labels follow the admin-managed taxonomy.
-  const { index: skillIndex } = useSkillTaxonomy();
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [busy, setBusy] = useState(false);
   const [bookSheetOpen, setBookSheetOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   // The server's refusal of the offer's reply-by day or usage rights, shown
   // under the field until it is edited or the sheet closes.
   const [offerErrors, setOfferErrors] = useState<OfferFieldErrors>({});
   // Where this applicant sits in the list the producer is walking. Null when
   // they did not arrive from one — a producer following a push notification
-  // is not reviewing a queue, and "Applicant 1 of 24" would be a fiction.
+  // is not reviewing a queue, and "3 of 24" would be a fiction.
   const [position, setPosition] = useState<QueuePosition | null>(() =>
     id ? positionOf(getApplicantQueue(), id) : null,
   );
-  // Re-derive when the pager swaps the id in place (adjust-on-change, not an
-  // effect, so there is no render with the old applicant's position).
+  // Re-derive when the id changes in place (adjust-on-change, not an effect,
+  // so there is no render with the old applicant's position).
   const [positionFor, setPositionFor] = useState(id);
   if (positionFor !== id) {
     setPositionFor(id);
     setPosition(id ? positionOf(getApplicantQueue(), id) : null);
   }
   // Which role and project this applicant belongs to. The producer's payload
-  // carries no role embed, and the role label, the CLOSED-call gate and the
+  // carries no role embed, and the role title, the CLOSED-call gate and the
   // caller's permission (UX phase B6) need it. Null until loaded: no gated
   // action shows until then, and a failed read (contextFailed) leaves the
   // screen read-only with a Try again.
-  const [context, setContext] = useState<{ project: ProjectView; role: RoleView } | null>(
-    null,
-  );
+  const [context, setContext] = useState<{ project: ProjectView; role: RoleView } | null>(null);
   const [contextFailed, setContextFailed] = useState(false);
   // Bumped to read the project again when the server says the caller's
   // permission on it changed (UX phase B6): its myPermission gates the bar.
   const [contextRead, setContextRead] = useState(0);
-  // The talent's public gallery, used to turn selectedMediaIds into files
-  // until the application payload carries its own signed attachments.
-  const [gallery, setGallery] = useState<MediaAssetView[] | null>(null);
-  // Decision 14: the talent's height and weight from the same comp-card read,
-  // tagged with whose they are so the pager never marks the next applicant
-  // with the previous one's numbers.
-  const [talentLook, setTalentLook] = useState<{
-    talentId: string;
-    heightCm: number | null;
-    weightKg: number | null;
-  } | null>(null);
-  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
-  const confirmSheet = useConfirmSheet();
+  const [profile, setProfile] = useState<ProfileLoad | null>(null);
+  const [profileRead, setProfileRead] = useState(0);
   // R-16: the producer's private-note count, kept apart from `load` because
   // write responses (shortlist, reject, …) do not carry it. Tagged with the
-  // application id so the pager never shows the previous applicant's count.
+  // application id so the next applicant never shows the previous count.
   const [notes, setNotes] = useState<{ id: string; count: number | null } | null>(null);
   // The status of the booking a SHORTLISTED application points at, tagged
   // with its id. activeBookingId stays on a CANCELLED booking until a new
@@ -197,27 +230,14 @@ function ProducerApplicationDetailScreen() {
   // offer"; until it is known (or when the read fails) the bar says "View
   // offer" and the booking screen is the authority.
   const [offerStatus, setOfferStatus] = useState<{ id: string; status: BookingStatus } | null>(null);
+  // Not this time, held for its Undo window, on a page that stays (no list
+  // to walk): the page shows it as decided until it is sent or undone.
+  const [held, setHeld] = useState<{ id: string; status: ApplicationStatus } | null>(null);
 
   const roleId = load.status === 'ready' ? load.app.roleId : null;
   const offerBookingId =
     load.status === 'ready' && load.app.status === 'SHORTLISTED' ? load.app.activeBookingId : null;
   const talentId = load.status === 'ready' ? load.app.talentId : null;
-  const needsGallery =
-    load.status === 'ready' &&
-    load.app.selectedMediaIds.length > 0 &&
-    attachmentsOf(load.app) === null;
-  // The role asks for a height or weight range: the comp card says whether
-  // this applicant sits inside it (the application preview carries neither).
-  const contextRole = context?.role ?? null;
-  const roleHasLook =
-    contextRole !== null &&
-    [
-      contextRole.heightMinCm,
-      contextRole.heightMaxCm,
-      contextRole.weightMinKg,
-      contextRole.weightMaxKg,
-    ].some((bound) => bound !== null);
-  const needsProfile = needsGallery || roleHasLook;
 
   // Back from a deep link (push, shared link) has no history. The talent
   // Applications tab is not a producer's (its guard sends them home); go to the
@@ -225,6 +245,7 @@ function ProducerApplicationDetailScreen() {
   const queueProjectIdForBack = getApplicantQueue()?.projectId ?? null;
   const backProjectId = context?.project.id ?? queueProjectIdForBack;
   const backFallback = (backProjectId ? `/projects/${backProjectId}` : '/(tabs)/projects') as Href;
+  const onBack = useCallback(() => safeBack(router, backFallback), [router, backFallback]);
 
   useEffect(() => {
     if (!roleId) return;
@@ -261,31 +282,30 @@ function ProducerApplicationDetailScreen() {
     };
   }, [offerBookingId]);
 
+  // The talent's profile: the photos, the identity, the tabs. ApplicationView
+  // .talentId is the TalentProfile id the public read takes.
   useEffect(() => {
-    if (!talentId || !needsProfile) return;
+    if (!talentId) return;
     let cancelled = false;
     void getTalentPublicProfile(talentId)
-      .then((profile) => {
-        if (cancelled) return;
-        setGallery(profile.media);
-        setTalentLook({ talentId, heightCm: profile.heightCm, weightKg: profile.weightKg });
+      .then((data) => {
+        if (!cancelled) setProfile({ talentId, status: 'ready', data });
       })
       .catch((err: unknown) => {
-        // The look marking is an enhancement; the gallery falls back to none.
         // Dev only: TALENT_PROFILE_UNAVAILABLE or NOT_FOUND (profile-load-error).
         if (__DEV__) {
           const { status, code } = (err ?? {}) as { status?: number; code?: string };
           console.warn('[applicant-profile] public profile read failed:', status, code);
         }
-        if (!cancelled) setGallery([]);
+        if (!cancelled) setProfile({ talentId, status: 'error' });
       });
     return () => {
       cancelled = true;
     };
-  }, [talentId, needsProfile]);
+  }, [talentId, profileRead]);
 
   /**
-   * Move to the next/previous applicant.
+   * Show another applicant.
    *
    * `replace`, not `push`: twenty applicants reviewed in a row would
    * otherwise be twenty entries deep in the back stack, and Back should
@@ -301,25 +321,6 @@ function ProducerApplicationDetailScreen() {
     [router],
   );
 
-  /**
-   * Keep the queue honest after an action.
-   *
-   * If the new status moves this applicant out of the folder being walked,
-   * drop them so Next never lands on someone who is no longer in the list.
-   * The pager itself STAYS, holding the neighbours it already had — removing
-   * the current item does not change who came before or after it, and losing
-   * the arrows mid-review is the thing that sends a producer back to the
-   * list they were trying to work through.
-   */
-  const reconcileQueue = useCallback((applicationId: string, status: ApplicationStatus) => {
-    const queue = getApplicantQueue();
-    if (!queue || !leavesFolder(queue.folder, status)) return;
-    removeFromQueue(applicationId);
-    setPosition((prev) =>
-      prev ? { ...prev, total: Math.max(0, prev.total - 1) } : prev,
-    );
-  }, []);
-
   const refresh = useCallback(async () => {
     if (!id) return;
     try {
@@ -327,11 +328,10 @@ function ProducerApplicationDetailScreen() {
       setLoad({ status: 'ready', app });
       setNotes({ id, count: app.noteCount ?? null });
     } catch (err) {
-      const message =
-        apiErrorCopy(err, t, {
-          fallbackKey: 'applications.errors.load',
-          audience: API_ERROR_AUDIENCES.PRODUCER,
-        });
+      const message = apiErrorCopy(err, t, {
+        fallbackKey: 'applications.errors.load',
+        audience: API_ERROR_AUDIENCES.PRODUCER,
+      });
       setLoad({ status: 'error', message });
     }
   }, [id, t]);
@@ -352,14 +352,68 @@ function ProducerApplicationDetailScreen() {
     [],
   );
 
+  // Undo from the toast, while this page shows someone else: bring the
+  // person back. On this person: a held decision settled, so read again.
+  useEffect(
+    () =>
+      onDecisionChange((event) => {
+        if (event.kind === DecisionEvents.Pending) return;
+        if (event.applicationId !== id) {
+          if (event.kind === DecisionEvents.Undone) goTo(event.applicationId);
+          return;
+        }
+        setHeld((prev) => (prev && prev.id === event.applicationId ? null : prev));
+        void refresh();
+      }),
+    [goTo, id, refresh],
+  );
+
+  /** After a decision: the next person, or back to the list after the last. */
+  const moveOn = (after: AfterDecision) => {
+    if (after.kind === 'next') goTo(after.applicationId);
+    else if (after.kind === 'list') onBack();
+  };
+
   const onShortlist = async () => {
-    if (busy || !id) return;
+    if (busy || !id || load.status !== 'ready') return;
+    const appId = id;
+    const name = isolate(firstName(load.app.talent?.displayName) || load.app.talent?.displayName || '');
+    const mayUndo = projectAllows(context?.project, 'APPLICANT_DECIDE');
     setBusy(true);
     try {
-      const updated = await shortlistApplication(id);
-      setLoad({ status: 'ready', app: updated });
-      reconcileQueue(id, updated.status);
-      toast.showSuccess(t('applications.shortlistSuccess'));
+      const updated = await shortlistApplication(appId);
+      const after = afterDecision(position);
+      const taken = takeFromQueue(appId, updated.status);
+      emitDecisionChange({ applicationId: appId, kind: DecisionEvents.Committed });
+      // Undo is the server's unshortlist (SHORTLISTED → SUBMITTED), which
+      // notifies nobody; it needs the permission to decide.
+      toast.showSuccess(
+        t('applications.decision.movedShortlist', { name }),
+        mayUndo
+          ? {
+              action: {
+                label: t('common.undo'),
+                onPress: () => {
+                  void unshortlistApplication(appId).then(
+                    () => {
+                      putBackInQueue(appId, taken);
+                      emitDecisionChange({ applicationId: appId, kind: DecisionEvents.Undone });
+                    },
+                    (err: unknown) =>
+                      toast.showServerError(
+                        apiErrorCopy(err, t, {
+                          fallbackKey: 'applications.decision.undoFailed',
+                          audience: API_ERROR_AUDIENCES.PRODUCER,
+                        }),
+                      ),
+                  );
+                },
+              },
+            }
+          : undefined,
+      );
+      if (after.kind === 'stay') setLoad({ status: 'ready', app: { ...updated, talent: updated.talent ?? load.app.talent } });
+      else moveOn(after);
     } catch (err) {
       // A block closed it: "This application is closed.", then re-read.
       if (isApplicationClosedError(err)) void refresh();
@@ -376,7 +430,49 @@ function ProducerApplicationDetailScreen() {
   };
 
   /**
-   * Take them back off the shortlist.
+   * Not this time: no "Are you sure?", an Undo instead. The decision is held
+   * for the Undo window (the talent is told nothing until it is sent), then
+   * sent from the app-wide scheduler, so leaving the page does not stop it;
+   * the app going to the background sends it at once (app/_layout.tsx).
+   */
+  const onNotThisTime = () => {
+    if (busy || !id || load.status !== 'ready') return;
+    const appId = id;
+    const name = isolate(firstName(load.app.talent?.displayName) || load.app.talent?.displayName || '');
+    const after = afterDecision(position);
+    const taken = takeFromQueue(appId, 'REJECTED');
+    const decision = scheduleDecision({
+      scheduler: appDeferredCommits,
+      applicationId: appId,
+      delayMs: UNDO_COMMIT_DELAY_MS,
+      send: () => rejectApplication(appId),
+      onFailed: (err) => {
+        putBackInQueue(appId, taken);
+        toast.showServerError(
+          isApplicationClosedError(err)
+            ? apiErrorCopy(err, t, { fallbackKey: 'applications.errors.rejectFailed', audience: API_ERROR_AUDIENCES.PRODUCER })
+            : t('applications.decision.notThisTimeFailed', { name }),
+        );
+      },
+    });
+    toast.showSuccess(t('applications.decision.movedNotThisTime', { name }), {
+      // Back in the list before the page (or the board) reads it. Once
+      // sent (the app went to the background) it stands, and Undo says so.
+      action: undoAction({
+        decision,
+        name,
+        label: t('common.undo'),
+        t,
+        toast,
+        beforeNotify: () => putBackInQueue(appId, taken),
+      }),
+    });
+    if (after.kind === 'stay') setHeld({ id: appId, status: 'REJECTED' });
+    else moveOn(after);
+  };
+
+  /**
+   * Take them back off the shortlist ("…").
    *
    * Shortlist used to be a one-way door, so the only correction for a
    * mis-tapped row was Reject — which tells a talent they are out of a job
@@ -387,8 +483,12 @@ function ProducerApplicationDetailScreen() {
     setBusy(true);
     try {
       const updated = await unshortlistApplication(id);
-      setLoad({ status: 'ready', app: updated });
-      reconcileQueue(id, updated.status);
+      setLoad((prev) =>
+        prev.status === 'ready' ? { status: 'ready', app: { ...updated, talent: updated.talent ?? prev.app.talent } } : prev,
+      );
+      takeFromQueue(id, updated.status);
+      setPosition((prev) => (prev ? { ...prev, total: Math.max(0, prev.total - 1) } : prev));
+      emitDecisionChange({ applicationId: id, kind: DecisionEvents.Committed });
       toast.showInfo(t('applications.unshortlistSuccess'));
     } catch (err) {
       if (isApplicationClosedError(err)) void refresh();
@@ -396,47 +496,6 @@ function ProducerApplicationDetailScreen() {
       toast.showServerError(
         apiErrorCopy(err, t, {
           fallbackKey: 'applications.errors.unshortlistFailed',
-          audience: API_ERROR_AUDIENCES.PRODUCER,
-        }),
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  // Pass tells the talent they are out, and there is no way back from it, so
-  // it asks first. Shortlist stays one tap: Remove-from-shortlist undoes it.
-  const onReject = () => {
-    if (busy || !id) return;
-    const name = load.status === 'ready' ? load.app.talent?.displayName ?? '' : '';
-    confirmSheet.show({
-      title: t('applications.rejectConfirmTitle', { name: isolate(name) }),
-      message: t('applications.rejectConfirmBody'),
-      actions: [
-        {
-          label: t('applications.rejectCta'),
-          variant: 'destructive',
-          onPress: () => void doReject(),
-        },
-      ],
-      cancelLabel: t('common.cancel'),
-    });
-  };
-
-  const doReject = async () => {
-    if (busy || !id) return;
-    setBusy(true);
-    try {
-      const updated = await rejectApplication(id);
-      setLoad({ status: 'ready', app: updated });
-      reconcileQueue(id, updated.status);
-      toast.showInfo(t('applications.rejectSuccess'));
-    } catch (err) {
-      if (isApplicationClosedError(err)) void refresh();
-      if (isProjectTeamRefusal(err)) setContextRead((n) => n + 1);
-      toast.showServerError(
-        apiErrorCopy(err, t, {
-          fallbackKey: 'applications.errors.rejectFailed',
           audience: API_ERROR_AUDIENCES.PRODUCER,
         }),
       );
@@ -485,12 +544,21 @@ function ProducerApplicationDetailScreen() {
     setOfferErrors({});
   };
 
-  const onBack = () => safeBack(router, backFallback);
-  const pageTitle = t('applications.producer.detailTitle');
+  const app = load.status === 'ready' ? load.app : null;
+  const profileData =
+    app && profile && profile.talentId === app.talentId && profile.status === 'ready' ? profile.data : null;
+  // As a producer is sent it: the fields a producer must not see go (B2).
+  const shown = useMemo(() => (profileData ? withoutProducerHiddenFields(profileData) : null), [profileData]);
+  const profileFailed =
+    app !== null && profile !== null && profile.talentId === app.talentId && profile.status === 'error';
+  const confirmSheet = useConfirmSheet();
+  const barInset = useFloatingActionBarInset();
 
-  if (load.status !== 'ready') {
+  const headerTitle = positionLabel(position, t) ?? t('applications.producer.detailTitle');
+
+  if (!app || (!shown && !profileFailed)) {
     return (
-      <ProjectPage title={pageTitle} onBack={onBack}>
+      <ProjectPage title={headerTitle} onBack={onBack}>
         <ProjectPageState
           error={load.status === 'error' ? load.message : null}
           errorTitle={t('applications.errors.load')}
@@ -500,30 +568,22 @@ function ProducerApplicationDetailScreen() {
       </ProjectPage>
     );
   }
-
-  const { app } = load;
   if (!app.talent) {
-    return <ProjectPage title={pageTitle} onBack={onBack}>{null}</ProjectPage>;
+    return <ProjectPage title={headerTitle} onBack={onBack}>{null}</ProjectPage>;
   }
   const { talent } = app;
   const marks = applicantMarks(talent, context?.role.ageGroup, guardianMinors);
+  // A held Not this time shows as decided until it is sent or undone.
+  const status: ApplicationStatus = held && held.id === app.id ? held.status : app.status;
 
   const castingOpen = projectAcceptsCastingActions(context?.project ?? null);
-  const roleHint = context ? applicantRoleHint(talent, context.role) : null;
-  const attachments = resolveAttachments(
-    app.selectedMediaIds,
-    attachmentsOf(app),
-    gallery,
-  );
-  const attachmentsLoading =
-    app.selectedMediaIds.length > 0 && attachmentsOf(app) === null && gallery === null;
+  const picks = resolveAttachments(app.selectedMediaIds, attachmentsOf(app), shown?.media ?? null);
 
   // UX phase B6: the caller's permission on the project. Until the project
   // is read nothing gated is offered.
   const can = (action: Parameters<typeof projectAllows>[1]) => projectAllows(context?.project, action);
-  const isLive = app.status === 'SUBMITTED' || app.status === 'SHORTLISTED';
-  // Not this time (the dock) and Remove from shortlist ("…") both decide.
-  const showMore = isLive && can('APPLICANT_DECIDE');
+  const isLive = status === 'SUBMITTED' || status === 'SHORTLISTED';
+  const mayDecide = isLive && can('APPLICANT_DECIDE');
   // Null when the server predates notes: then the row is left out.
   const notesSubtitle = notes && notes.id === id ? noteCountLabel(notes.count, t) : null;
   const openNotes = () =>
@@ -536,23 +596,50 @@ function ProducerApplicationDetailScreen() {
         ...(context ? { projectId: context.project.id } : {}),
       },
     } as never);
-  const openProfile = () =>
-    // ApplicationTalentPreview.id is the TalentProfile id (ecc-backend #33).
-    router.push(talentProfileHref(talent.id) as never);
 
-  // "…": the correction, Remove from shortlist. Not this time is the dock's
-  // round button; Shortlist / Make an offer its primary.
+  const step = (direction: StepDirection) => {
+    const target = stepTarget(position, direction);
+    if (target) goTo(target);
+  };
+
+  // "…": previous and next (the list the producer came from), the
+  // correction Remove from shortlist, and Report profile.
   const openMoreMenu = () => {
+    const actions: ConfirmSheetAction[] = [];
+    if (position?.prevId) {
+      actions.push({
+        label: t('applications.pager.previous'),
+        icon: 'chevron.up',
+        variant: 'secondary',
+        onPress: () => step(StepDirections.Previous),
+      });
+    }
+    if (position?.nextId) {
+      actions.push({
+        label: t('applications.pager.next'),
+        icon: 'chevron.down',
+        variant: 'secondary',
+        onPress: () => step(StepDirections.Next),
+      });
+    }
+    if (status === 'SHORTLISTED' && mayDecide) {
+      actions.push({
+        label: t('applications.unshortlistCta'),
+        icon: 'arrow.uturn.backward',
+        variant: 'secondary',
+        onPress: () => void onUnshortlist(),
+      });
+    }
+    actions.push({
+      label: t('profile.safety.report'),
+      icon: 'flag',
+      variant: 'secondary',
+      onPress: () => setReportOpen(true),
+    });
     confirmSheet.show({
       presentation: 'menu',
       title: talent.displayName,
-      actions: [
-        {
-          label: t('applications.unshortlistCta'),
-          variant: 'secondary' as const,
-          onPress: () => void onUnshortlist(),
-        },
-      ],
+      actions,
       cancelLabel: t('common.cancel'),
     });
   };
@@ -579,25 +666,25 @@ function ProducerApplicationDetailScreen() {
 
   // One primary in the bottom bar; none once the application is closed.
   const primary =
-    app.status === 'SUBMITTED' && can('APPLICANT_SHORTLIST')
+    status === 'SUBMITTED' && can('APPLICANT_SHORTLIST')
       ? {
           label: t('applications.shortlistCta'),
           onPress: () => void onShortlist(),
           disabled: busy || !castingOpen,
         }
-      : app.status === 'SHORTLISTED' && app.activeBookingId && !offerClosed
+      : status === 'SHORTLISTED' && app.activeBookingId && !offerClosed
         ? {
             label: t('applications.producer.viewOfferCta'),
             onPress: openBooking,
             disabled: busy,
           }
-        : app.status === 'SHORTLISTED' && can('OFFER_SEND')
+        : status === 'SHORTLISTED' && can('OFFER_SEND')
           ? {
               label: t('applications.producer.makeOfferCta'),
               onPress: () => setBookSheetOpen(true),
               disabled: busy || archived,
             }
-          : app.status === 'BOOKED'
+          : status === 'BOOKED'
             ? {
                 label: t('bookings.openBookingCta', { defaultValue: 'Open booking' }),
                 onPress: openBooking,
@@ -605,53 +692,35 @@ function ProducerApplicationDetailScreen() {
               }
             : null;
 
-  const meta = [
-    talent.gender
-      ? t(`projects.role.genderOptions.${talent.gender}`, {
-          defaultValue: talent.gender,
-        })
-      : null,
-    talent.ageYears !== null ? `${talent.ageYears}` : null,
-    // The place in the UI language only (stored cities are often Arabic).
-    talent.governorate ? isolate(governorateLabel(talent.governorate, lang)) : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const outsideAge = roleHint?.ageFit === 'below' || roleHint?.ageFit === 'above';
-  // Same advisory as age, for the look ranges: only an outside value is
-  // named; a missing one is a gap in the comp card, not a mismatch.
-  const look = talentLook?.talentId === talent.id ? talentLook : null;
-  const outsideHeight =
-    look !== null &&
-    context !== null &&
-    isOutsideRange(rangeFit(look.heightCm, context.role.heightMinCm, context.role.heightMaxCm));
-  const outsideWeight =
-    look !== null &&
-    context !== null &&
-    isOutsideRange(rangeFit(look.weightKg, context.role.weightMinKg, context.role.weightMaxKg));
-  const statusLabel =
-    app.status === 'REJECTED'
-      ? t('applications.folderNo')
-      : t(`applications.status.${app.status}`, { defaultValue: app.status });
   const closedNote =
-    app.status === 'REJECTED'
+    status === 'REJECTED'
       ? t('applications.rejectedBanner')
-      : app.status === 'WITHDRAWN'
+      : status === 'WITHDRAWN'
         ? t('applications.withdrawnBanner')
-        : archived && (app.status === 'SUBMITTED' || app.status === 'SHORTLISTED')
+        : archived && isLive
           ? t('applications.archivedProjectHint')
-          : !castingOpen && app.status === 'SUBMITTED'
+          : !castingOpen && status === 'SUBMITTED'
             ? t('applications.closedProjectHint')
             : null;
 
-  // Lists use the locale's comma ("، " in Arabic).
-  const categories = joinList(
-    talent.categories.map((c) => t(`projects.role.categoryOptions.${c}`, { defaultValue: c })),
-    lang,
-  );
-  const skills = joinList(skillLabels(skillIndex, talent.highlightSkills, lang), lang);
+  // The fit line: only from what this page shows, and never a hidden age
+  // (the application's age must be there AND the profile must show one).
+  const fit = context
+    ? applicantFit(
+        {
+          ageYears: talent.ageYears,
+          ageShown: shown !== null && shownAge(shown) !== null,
+          heightCm: shown?.heightCm ?? null,
+          weightKg: shown?.weightKg ?? null,
+        },
+        context.role,
+      )
+    : null;
+  const fitLine = fitLineKeys(fit)
+    .map((key) => t(key))
+    .join(' · ');
 
-  // The dock: Message and Not this time as round buttons, the one primary.
+  // The bar: Message and Not this time as round buttons, the one primary.
   // B6: Message for those who may message, Not this time for those who decide.
   const dockSecondary: FloatingActionSecondary[] = [
     ...(app.threadId && can('MESSAGE')
@@ -669,13 +738,13 @@ function ProducerApplicationDetailScreen() {
           },
         ]
       : []),
-    ...(showMore
+    ...(mayDecide
       ? [
           {
             key: 'reject',
             accessibilityLabel: t('applications.rejectCta'),
             icon: ({ color: ink }: { color: string }) => <IconSymbol name="xmark" size={DOCK_ICON} color={ink} />,
-            onPress: onReject,
+            onPress: onNotThisTime,
             disabled: busy,
           },
         ]
@@ -683,295 +752,207 @@ function ProducerApplicationDetailScreen() {
   ];
   const hasDock = primary !== null || dockSecondary.length > 0;
 
-  return (
-    <ProjectPage
-      title={talent.displayName}
+  const header = (
+    <ScreenHeader
+      title={headerTitle}
       onBack={onBack}
+      style={{ marginBottom: 0 }}
       actions={
-        <>
-          {/* Next / previous applicant, only when the producer arrived from
-              an applicant list (up and down: stepping never reads as Back). */}
-          {position ? <ApplicantPager position={position} busy={busy} onGo={goTo} /> : null}
-          {app.status === 'SHORTLISTED' && showMore ? (
-            <RoundButton
-              accessibilityLabel={t('applications.producer.moreActionsA11y')}
-              onPress={openMoreMenu}
-              disabled={busy}
-            >
-              {({ color: ink }) => <MoreIcon color={ink} size={PAGER_ICON} />}
-            </RoundButton>
-          ) : null}
-        </>
+        <RoundButton accessibilityLabel={t('applications.producer.moreActionsA11y')} onPress={openMoreMenu}>
+          {({ color: ink }) => <MoreIcon color={ink} size={HEADER_ICON} />}
+        </RoundButton>
       }
-      bottomBar={
-        hasDock ? (
-          <FloatingActionBar
-            secondary={dockSecondary}
-            primary={
-              primary
-                ? {
-                    label: primary.label,
-                    onPress: primary.onPress,
-                    disabled: primary.disabled,
-                    loading: busy && app.status === 'SUBMITTED',
-                  }
-                : undefined
-            }
-          />
-        ) : undefined
-      }
-      overlays={
-        <>
-          <MediaViewerModal
-            media={[...attachments.items]}
-            initialIndex={viewerIndex ?? 0}
-            visible={viewerIndex !== null}
-            onClose={() => setViewerIndex(null)}
-          />
-          {/* Send offer (R-15) */}
-          <OfferSheet
-            visible={bookSheetOpen}
-            talentName={talent.displayName}
-            talentPhotoUrl={talent.primaryPhotoUrl}
-            role={context?.role ?? null}
-            project={context?.project ?? null}
-            busy={busy}
-            serverErrors={offerErrors}
-            onFieldEdited={(field) => setOfferErrors((prev) => ({ ...prev, [field]: undefined }))}
-            onConfirm={onBookConfirm}
-            onCancel={closeOfferSheet}
-          />
-        </>
-      }
-    >
-      <ScrollView
-        scrollIndicatorInsets={hasDock ? barInset.scrollIndicatorInsets : undefined}
-        contentContainerStyle={{
-          paddingHorizontal: space[4],
-          paddingTop: space[2],
-          paddingBottom: hasDock ? barInset.contentPadding : space[16],
-          gap: space[6],
-        }}
-      >
-        {/* Faces lead: the comp-card picks for this application, else the
-            headshot. Tap opens the full-screen viewer. */}
+    />
+  );
+
+  const applicationCard = (
+    <Stack gap={3}>
+      <Surface>
         <Stack gap={2}>
-          <MediaStrip
-            items={attachments.items}
-            loading={attachmentsLoading}
-            fallbackPhotoUrl={talent.primaryPhotoUrl}
-            name={talent.displayName}
-            onOpen={(index) => setViewerIndex(index)}
-          />
-          {!attachmentsLoading && attachments.unresolvedCount > 0 ? (
-            <Text variant="footnote" tone="secondary">
-              {t('applications.attachmentsUnavailable', {
-                count: attachments.unresolvedCount,
-              })}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+            <Text variant="headline" style={{ flex: 1 }} uiDirection>
+              {context
+                ? t('applications.producer.appliedFor', { role: isolate(context.role.title) })
+                : t('applications.producer.profileSection')}
             </Text>
-          ) : null}
-        </Stack>
-
-        {/* Identity: name with the verified check, the deciding facts in
-            one line, the role, then the one status. */}
-        <Stack gap={3}>
-          <Stack gap={1}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-              <Text variant="title1" accessibilityRole="header" uiDirection style={{ flexShrink: 1 }}>
-                {talent.displayName}
-              </Text>
-              {talent.verifiedAt ? <VerifiedCheck size={20} /> : null}
-            </View>
-            <Text variant="subhead" tone="secondary">
-              {/* Q1 (P-27): a minor is flagged where the age is read; B7
-                  (switch on): a guardian-managed child, calmly on a role
-                  for minors, beside the warning on any other role. */}
-              {marks.minorWarning ? (
-                <Text variant="subhead" tone="danger">
-                  {`${t('applications.minor', { defaultValue: 'Minor' })} · `}
-                </Text>
-              ) : null}
-              {marks.guardianMark ? `${t('guardian.mark')} · ` : null}
-              {meta}
-            </Text>
-            {roleHint ? (
-              <Text variant="subhead" tone="secondary">
-                {t('applications.appliedFor', { role: isolate(roleHint.roleTitle) })}
-                {roleHint.ageMin !== null || roleHint.ageMax !== null
-                  ? ` · ${t('applications.roleAgeRange', {
-                      range: numberRange(roleHint.ageMin ?? '–', roleHint.ageMax ?? '–'),
-                    })}`
-                  : ''}
-                {/* Advisory: words, not a colour alarm (casting is their call). */}
-                {outsideAge ? ` · ${t('applications.outsideAgeRange')}` : ''}
-                {outsideHeight ? ` · ${t('applications.outsideHeightRange')}` : ''}
-                {outsideWeight ? ` · ${t('applications.outsideWeightRange')}` : ''}
-              </Text>
+            {status !== 'SUBMITTED' ? (
+              <Tag
+                label={status === 'REJECTED' ? t('applications.folderNo') : t(`applications.status.${status}`)}
+                tone={applicationStatusTone(status)}
+              />
             ) : null}
-          </Stack>
-          <Tag label={statusLabel} tone={applicationStatusTone(app.status)} alignSelf="flex-start" />
-          {closedNote ? (
-            <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite">
-              {closedNote}
+          </View>
+          {/* Q1 (P-27): a minor in an adult role's inbox is flagged where
+              the age is read; B7 (switch on): a guardian-managed child is
+              marked by the identity above, calmly, on a role for minors. */}
+          {marks.minorWarning ? (
+            <Text variant="subhead" tone="danger">
+              {t('applications.minor')}
+            </Text>
+          ) : null}
+          {app.note ? <Text variant="body">{app.note}</Text> : null}
+          {fitLine ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+              <IconSymbol
+                name={fit && fit.outside.length > 0 ? 'info.circle' : 'checkmark.circle'}
+                size={18}
+                color={theme.text.secondary}
+              />
+              <Text variant="subhead" tone="secondary" style={{ flex: 1 }}>
+                {fitLine}
+              </Text>
+            </View>
+          ) : null}
+          {picks.unresolvedCount > 0 ? (
+            <Text variant="footnote" tone="secondary">
+              {t('applications.attachmentsUnavailable', { count: picks.unresolvedCount })}
             </Text>
           ) : null}
         </Stack>
+      </Surface>
+      {closedNote ? <Notice message={closedNote} /> : null}
+      {contextFailed ? (
+        <EmptyState
+          message={t('applications.producer.contextFailed')}
+          action={{
+            label: t('common.retry'),
+            onPress: () => {
+              setContextFailed(false);
+              setContextRead((n) => n + 1);
+            },
+          }}
+        />
+      ) : null}
+    </Stack>
+  );
 
-        {app.note ? (
-          <Section title={t('applications.coverNoteLabel', { defaultValue: 'Cover note' })}>
-            <Text variant="body">{app.note}</Text>
-          </Section>
-        ) : null}
+  const teamNotes = notesSubtitle ? (
+    <ListGroup>
+      <ListRow icon="note.text" title={t('applicantNotes.rowTitle')} subtitle={notesSubtitle} onPress={openNotes} />
+    </ListGroup>
+  ) : undefined;
 
-        {/* Secondary facts as text rows. Values are lists that wrap, so the
-            label sits above the value, both leading-aligned. */}
-        {categories || skills ? (
-          <Section title={t('applications.producer.profileSection')}>
-            <ListGroup>
-              {categories ? (
-                <StackedFact
-                  label={t('talent.categoriesLabel', { defaultValue: 'Categories' })}
-                  value={categories}
-                />
-              ) : null}
-              {skills ? (
-                <StackedFact label={t('talent.skillsLabel', { defaultValue: 'Skills' })} value={skills} />
-              ) : null}
-            </ListGroup>
-          </Section>
-        ) : null}
+  const bottomBar = hasDock ? (
+    <FloatingActionBar
+      secondary={dockSecondary}
+      primary={
+        primary
+          ? {
+              label: primary.label,
+              onPress: primary.onPress,
+              disabled: primary.disabled,
+              loading: busy && status === 'SUBMITTED',
+            }
+          : undefined
+      }
+    />
+  ) : null;
 
-        {contextFailed ? (
-          <View accessibilityLiveRegion="polite" style={{ gap: space[2], alignItems: 'flex-start' }}>
-            <Text variant="footnote" tone="secondary">
-              {t('applications.producer.contextFailed')}
-            </Text>
-            <Button
-              label={t('common.retry')}
-              variant="secondary"
-              size="sm"
-              onPress={() => {
-                setContextFailed(false);
-                setContextRead((n) => n + 1);
-              }}
-            />
-          </View>
-        ) : null}
+  const overlays = (
+    <>
+      <OfferSheet
+        visible={bookSheetOpen}
+        talentName={talent.displayName}
+        talentPhotoUrl={talent.primaryPhotoUrl}
+        role={context?.role ?? null}
+        project={context?.project ?? null}
+        busy={busy}
+        serverErrors={offerErrors}
+        onFieldEdited={(field) => setOfferErrors((prev) => ({ ...prev, [field]: undefined }))}
+        onConfirm={onBookConfirm}
+        onCancel={closeOfferSheet}
+      />
+      <ReportSheet
+        visible={reportOpen}
+        subjectType="TALENT_PROFILE"
+        subjectId={talent.id}
+        subjectLabel={talent.displayName}
+        onClose={() => setReportOpen(false)}
+      />
+    </>
+  );
 
-        <ListGroup>
-          {notesSubtitle ? (
-            <ListRow
-              title={t('applicantNotes.rowTitle')}
-              subtitle={notesSubtitle}
-              leading={<LockGlyph size={20} color={theme.text.secondary} />}
-              onPress={openNotes}
-            />
-          ) : null}
-          <ListRow
-            title={t('applications.producer.viewFullProfile')}
-            onPress={openProfile}
-            accessibilityLabel={t('profile.openTalentProfile', {
-              defaultValue: 'View {{name}}',
-              name: isolate(talent.displayName),
-            })}
-          />
-        </ListGroup>
-      </ScrollView>
-    </ProjectPage>
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      {shown ? (
+        <TalentProfileView
+          profile={shown}
+          mode={ProfileModes.Producer}
+          credits={profileData ? { items: profileData.credits, total: profileData.creditsTotal } : undefined}
+          bottomInset={hasDock ? barInset.contentPadding : 0}
+          scrollIndicatorInsets={hasDock ? barInset.scrollIndicatorInsets : undefined}
+          applicant={{
+            header,
+            ...applicantPhotos(shown, picks.items),
+            afterIdentity: applicationCard,
+            afterBook: teamNotes,
+          }}
+        />
+      ) : (
+        <ProfileUnavailable
+          header={header}
+          name={talent.displayName}
+          photoUrl={talent.primaryPhotoUrl}
+          bottomInset={hasDock ? barInset.contentPadding : 0}
+          onRetry={() => {
+            setProfile(null);
+            setProfileRead((n) => n + 1);
+          }}
+        >
+          {applicationCard}
+          {teamNotes}
+        </ProfileUnavailable>
+      )}
+      {bottomBar}
+      {overlays}
+    </View>
   );
 }
 
 // =============================================================================
-// MediaStrip — the application's comp-card picks as a horizontal strip of
-// 4:5 frames (radius 12). With no picks, the headshot alone.
+// ProfileUnavailable — the page when the talent's profile could not be read:
+// the same header and photo frame (the application's headshot), the name,
+// the application card, a Try again in place of the tabs, and Team notes.
+// The bottom bar stays: the decision does not need the profile.
 // =============================================================================
-function MediaStrip({
-  items,
-  loading,
-  fallbackPhotoUrl,
+function ProfileUnavailable({
+  header,
   name,
-  onOpen,
+  photoUrl,
+  bottomInset,
+  onRetry,
+  children,
 }: {
-  items: readonly MediaAssetView[];
-  loading: boolean;
-  fallbackPhotoUrl: string | null;
+  header: ReactElement;
   name: string;
-  onOpen: (index: number) => void;
+  photoUrl: string | null;
+  bottomInset: number;
+  onRetry: () => void;
+  children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const theme = useTheme();
-  const frame = {
-    height: MEDIA_HEIGHT,
-    aspectRatio: HEADSHOT_RATIO,
-    borderRadius: radius.md,
-    overflow: 'hidden' as const,
-    backgroundColor: theme.chip,
-  };
-
-  if (loading) return <View style={frame} />;
-
-  if (items.length === 0) {
-    return (
-      <View style={[frame, { alignItems: 'center', justifyContent: 'center' }]}>
-        {fallbackPhotoUrl ? (
-          <Image
-            source={{ uri: fallbackPhotoUrl }}
-            style={{ width: '100%', height: '100%' }}
-            contentFit="cover"
-            accessibilityLabel={t('applications.producer.headshotA11y', { name })}
-          />
-        ) : (
-          <Avatar name={name} size={96} />
-        )}
-      </View>
-    );
-  }
-
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={{ marginHorizontal: -space[4] }}
-      contentContainerStyle={{ paddingHorizontal: space[4], gap: space[2] }}
-    >
-      {items.map((media, index) => (
-        <Pressable
-          key={media.id}
-          onPress={() => onOpen(index)}
-          accessibilityRole="imagebutton"
-          accessibilityLabel={t(
-            media.kind === 'VIDEO'
-              ? 'applications.attachmentVideoA11y'
-              : 'applications.attachmentPhotoA11y',
-            { index: index + 1 },
-          )}
-          style={frame}
-        >
-          <Image
-            source={{ uri: media.thumbUrl ?? media.url }}
-            style={{ width: '100%', height: '100%' }}
-            contentFit="cover"
-          />
-          {media.kind === 'VIDEO' ? (
-            <View
-              style={{
-                position: 'absolute',
-                bottom: space[2],
-                end: space[2],
-                paddingHorizontal: space[2],
-                paddingVertical: 2,
-                borderRadius: radius.pill,
-                backgroundColor: color.scrim.overlay,
-              }}
-            >
-              <Text variant="caption" compact style={{ color: color.onMedia.primary }}>
-                {t('applications.attachmentVideoBadge')}
-              </Text>
-            </View>
-          ) : null}
-        </Pressable>
-      ))}
-    </ScrollView>
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: space[4],
+          paddingTop: space[2],
+          paddingBottom: space[16] + bottomInset,
+          gap: space[4],
+        }}
+      >
+        {header}
+        <ProfileHeroPager
+          photos={photoUrl ? [{ id: 'cover', url: photoUrl, shotType: null, capturedAt: null, mediaIndex: null }] : []}
+          name={name}
+        />
+        <Text variant="title1" accessibilityRole="header">
+          {name}
+        </Text>
+        {children}
+        <EmptyState message={t('profile.errors.load')} action={{ label: t('common.retry'), onPress: onRetry }} />
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
@@ -1131,18 +1112,17 @@ function OfferSheet({
             placeholder={t('common.pickDate')}
             disabled={busy}
           />
-          {replyBy ? (
-            <View style={{ alignSelf: 'flex-start' }}>
-              <Button
-                label={t('applications.producer.offerReplyByClear')}
-                accessibilityLabel={t('applications.producer.offerReplyByClearA11y')}
-                variant="ghost"
-                size="sm"
-                disabled={busy}
-                onPress={() => pickReplyBy(null)}
-              />
-            </View>
-          ) : null}
+          {/* Always drawn (no control appears mid-form); idle until a day is set. */}
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Button
+              label={t('applications.producer.offerReplyByClear')}
+              accessibilityLabel={t('applications.producer.offerReplyByClearA11y')}
+              variant="ghost"
+              size="sm"
+              disabled={busy || !replyBy}
+              onPress={() => pickReplyBy(null)}
+            />
+          </View>
         </Stack>
       ) : null}
 
@@ -1172,68 +1152,6 @@ function OfferPayRow({ pay }: { pay: OfferPay }) {
       value={label}
       accessibilityLabel={a11y}
     />
-  );
-}
-
-/** A list-group fact whose value can wrap: label above, value below. */
-function StackedFact({ label, value }: { label: string; value: string }) {
-  return (
-    <View
-      accessible
-      accessibilityLabel={`${label}, ${value}`}
-      style={{ paddingHorizontal: space[4], paddingVertical: space[3], gap: 2 }}
-    >
-      <Text variant="subhead" tone="secondary">
-        {label}
-      </Text>
-      <Text variant="callout">{value}</Text>
-    </View>
-  );
-}
-
-// =============================================================================
-// ApplicantPager — previous / next applicant as round up and down buttons in
-// the page header (the Mail idiom), so stepping never reads as Back.
-// -----------------------------------------------------------------------------
-// A producer reviewing a shortlist works through it in order; making them
-// back out to the list between every applicant is the difference between
-// triaging twenty people and giving up after five. When the queue holds
-// fewer than the folder total, Next simply stops at the end of what is
-// loaded — the producer goes back and loads more, where that control lives.
-// =============================================================================
-function ApplicantPager({
-  position,
-  busy,
-  onGo,
-}: {
-  position: QueuePosition;
-  busy: boolean;
-  onGo: (applicationId: string) => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <View
-      style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}
-      accessibilityLabel={t('applications.pager.position', {
-        index: position.index,
-        count: position.total,
-      })}
-    >
-      <RoundButton
-        accessibilityLabel={t('applications.pager.previous')}
-        disabled={busy || !position.prevId}
-        onPress={() => position.prevId && onGo(position.prevId)}
-      >
-        {({ color: ink }) => <PagerChevron direction="up" color={ink} />}
-      </RoundButton>
-      <RoundButton
-        accessibilityLabel={t('applications.pager.next')}
-        disabled={busy || !position.nextId}
-        onPress={() => position.nextId && onGo(position.nextId)}
-      >
-        {({ color: ink }) => <PagerChevron direction="down" color={ink} />}
-      </RoundButton>
-    </View>
   );
 }
 

@@ -5,16 +5,11 @@ import { useEffect } from 'react';
 import { Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { TabBar, type TabBarItem } from '@/src/design/components/TabBar';
+import { TabBar } from '@/src/design/components/TabBar';
 import { useToastBottomBar } from '@/src/design/components/ToastProvider';
 import { useRouteGuard } from '@/src/lib/route-guard';
-import {
-  floatingTabBarFrame,
-  PRODUCER_TAB_ROUTES,
-  TabBarLabelsByRole,
-  TALENT_TAB_ROUTES,
-  tabBarFloats,
-} from '@/src/lib/tab-bar-layout';
+import { floatingTabBarFrame, tabBarFloats } from '@/src/lib/tab-bar-layout';
+import { useTabBarItems } from '@/src/screens/navigation/use-tab-bar-items';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
@@ -23,10 +18,13 @@ import { useSession } from '@/src/store/session';
 //   Talent:   Today · Roles · Messages · Profile
 //   Producer: Projects · Talent · Messages · Account
 // The talent's applications list is My applications (app/my-applications),
-// reached from Roles; /(tabs)/applications redirects there.
+// reached from Roles; /(tabs)/applications redirects there. It, Saved roles,
+// Saved talent and Notifications keep the bar with the lens on their parent
+// tab while staying root stack routes (NavScreenTabBar).
 //
 // The bar is our own TabBar (src/design/components/TabBar.tsx): a floating
-// glass capsule with a lens that slides to the selected tab, on its solid twin
+// glass capsule (the system's regular Liquid Glass, rows scrolling beneath
+// it) with a lens that slides to the selected tab, on its solid twin
 // wherever glass is not drawn (DESIGN.md, Materials). Geometry is
 // src/lib/tab-bar-layout.ts (tested). It floats over the screens on iOS and
 // Android, so every tab screen leaves room with useTabBarInset(); web docks it.
@@ -49,6 +47,7 @@ export default function TabLayout() {
   // Q2.5 (T-11): the tab shell is the widest authed surface in the app, so
   // the guard sits on the layout rather than on every screen.
   const access = useRouteGuard();
+  const { items } = useTabBarItems();
   const isProducer =
     session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;
   const frame = floatingTabBarFrame({
@@ -71,17 +70,6 @@ export default function TabLayout() {
   }, [reportBottomBar, toastClearance]);
 
   if (access.kind !== 'allow') return null;
-
-  const item = (route: TabBarItem['route'], key: string): TabBarItem => ({
-    route,
-    label: t(key),
-    accessibilityLabel: t(key),
-  });
-  const role = isProducer ? 'producer' : 'talent';
-  const routes = isProducer ? PRODUCER_TAB_ROUTES : TALENT_TAB_ROUTES;
-  const items: readonly TabBarItem[] = routes.map((route, i) =>
-    item(route, TabBarLabelsByRole[role][i]),
-  );
 
   return (
     <Tabs

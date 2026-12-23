@@ -15,8 +15,8 @@ import { AUTH_FINISH_ERROR_KEY, isAuthFinishError, useAuthFinish } from './useAu
 // =============================================================================
 // Apple / Google, sign-up or sign-in (B1; 2026-12-17): the native sheet,
 // then POST /v1/auth/apple or /v1/auth/google, then useAuthFinish. A sign-up
-// carries the consent Create account's two ticks gave (Terms and Privacy,
-// "I am 18 or older"); no type, no referral code: B1 asks the type after
+// carries the consent Create account's one tick gave (18 or older, Terms
+// and Privacy); no type, no referral code: B1 asks the type after
 // sign-up and sends the code with it. What comes back that is not a session:
 //   * the sheet closed → nothing;
 //   * ACCOUNT_NOT_FOUND (sign-in) → Create account, saying there is no
@@ -82,7 +82,12 @@ export function useSocialSignIn(options: { intent: SocialAuthIntentValue }) {
       const pair = await appleSignIn({
         identityToken: credential.identityToken,
         rawNonce: credential.rawNonce,
-        ...(credential.fullName ? { fullName: credential.fullName } : {}),
+        // Optional: the server ignores it unless its Apple key is set.
+        ...(credential.authorizationCode
+          ? { authorizationCode: credential.authorizationCode }
+          : {}),
+        // Apple's parts; the joined name stays on the device for the name step.
+        ...(credential.nameParts ? { fullName: credential.nameParts } : {}),
         ...common,
       });
       return { pair, fullName: credential.fullName };

@@ -2,24 +2,35 @@ import { z } from 'zod';
 import { TRUST_LADDER_MAX } from '../constants/trust';
 import { CALENDAR_DAY_PATTERN, PLATFORM_TIMEZONE } from '../constants/schedule';
 import {
+  ActingGenreValues,
   AvailabilityStatusInputValues,
   BloodTypeValues,
   BodyBuildValues,
   BrandCategoryValues,
   ClothingSizeValues,
+  ContentTypeValues,
+  CreditBillingValues,
   DialectValues,
+  TalentCountFilterValues,
+  TalentSearchLanguageValues,
+  TalentSearchSortValues,
   EducationLevelValues,
+  ExperienceLevelValues,
   EyeColorValues,
   EyewearValues,
+  FacialHairValues,
   GenderIdentityValues,
   GenderValues,
   HairColorValues,
   HairLengthValues,
   HairTextureValues,
+  IndustryValues,
   LocationPrecisionValues,
   MaritalStatusValues,
+  ModelingPreferenceValues,
   ProfileTabValues,
   ProfileVisibilityInputValues,
+  RolePreferenceValues,
   SkinToneValues,
   StoredGenderValues,
   SocialPlatformValues,
@@ -27,12 +38,15 @@ import {
   TalentCategoryInputValues,
   TalentCategoryValues,
   TalentPromptValues,
+  TalentSpecializationValues,
   TravelReadinessInputValues,
+  WorkScheduleValues,
   type SocialPlatform,
 } from '../enums';
 
 import { EgyptGovernorates } from '../taxonomy/egypt';
 import { FEAR_CHIPS, LOOK_CHANGE_CHIPS } from '../taxonomy/attributes';
+import { isCountryCode } from '../taxonomy/countries';
 import { NOT_OPEN_TO_CHIPS } from '../taxonomy/profile';
 import { TalentCategoryField } from './category';
 import { GuardianConsentStatusValues } from './guardian';
@@ -313,6 +327,42 @@ export const TalentValueListFields = {
   topSize: z.enum(ClothingSizeValues).nullish(),
 } as const;
 
+// =============================================================================
+// Design profile fields (UX phase B9) — the talent profile fields the new
+// design shows that the API lacked. Optional on every write: absent leaves
+// the stored value, null erases it (a list stores []). A list replaces the
+// stored list and is deduplicated. On read, nationality goes to the owner
+// and casting viewers (producers, admins) and is null for everyone else;
+// every other field goes to every audience, like eyeColor.
+// =============================================================================
+
+/** A list of one value set: at most every value once. */
+const valueList = <T extends readonly [string, ...string[]]>(values: T) =>
+  z.array(z.enum(values)).max(values.length).transform(dedupe).nullish();
+
+export const TalentDesignFields = {
+  // ISO 3166-1 alpha-2 (shared COUNTRY_CODES), any case in, upper case out.
+  nationality: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine(isCountryCode, { message: 'must be an ISO 3166-1 alpha-2 code' })
+    .nullish(),
+  facialHair: z.enum(FacialHairValues).nullish(),
+  remoteWork: z.boolean().nullish(),
+  workSchedule: z.enum(WorkScheduleValues).nullish(),
+  actingExperience: z.enum(ExperienceLevelValues).nullish(),
+  commercialExperience: z.enum(ExperienceLevelValues).nullish(),
+  modelingExperience: z.enum(ExperienceLevelValues).nullish(),
+  specializations: valueList(TalentSpecializationValues),
+  actingGenres: valueList(ActingGenreValues),
+  rolePreferences: valueList(RolePreferenceValues),
+  modelingPreferences: valueList(ModelingPreferenceValues),
+  onCameraSpeaking: z.boolean().nullish(),
+  preferredIndustries: valueList(IndustryValues),
+  contentTypes: valueList(ContentTypeValues),
+} as const;
+
 const PLATFORM_DAY_FORMAT = new Intl.DateTimeFormat('en-US', {
   timeZone: PLATFORM_TIMEZONE,
   year: 'numeric',
@@ -560,6 +610,11 @@ export const ExternalCreditInput = z.object({
   year: z.number().int().min(1950).max(2100).optional(),
   client: z.string().trim().min(1).max(80).optional(),
   note: z.string().trim().min(1).max(200).optional(),
+  // Design profile fields (B9): the credit's format, a key of the live
+  // project type list (GET /v1/taxonomy/project-types; 400
+  // PROJECT_TYPE_INVALID for an unknown or archived one), and the billing.
+  projectTypeKey: z.string().trim().min(1).max(80).optional(),
+  billing: z.enum(CreditBillingValues).optional(),
 });
 export type ExternalCreditInput = z.infer<typeof ExternalCreditInput>;
 
@@ -570,6 +625,9 @@ export const ExternalCreditView = z.object({
   year: z.number().int().nullable(),
   client: z.string().nullable(),
   note: z.string().nullable(),
+  // Design profile fields (B9), optional on the wire: older servers send none.
+  projectTypeKey: z.string().nullable().optional(),
+  billing: z.enum(CreditBillingValues).nullable().optional(),
 });
 export type ExternalCreditView = z.infer<typeof ExternalCreditView>;
 
@@ -618,8 +676,9 @@ export const TalentProfileFields = z.object({
     .min(1)
     .max(12)
     .transform((values) => normalizeTalentCategories(values)),
-  heightCm: z.number().int().min(100).max(230).optional(),
-  weightKg: z.number().int().min(30).max(200).optional(),
+  // null erases the stored value; a missing key keeps it.
+  heightCm: z.number().int().min(100).max(230).nullish(),
+  weightKg: z.number().int().min(30).max(200).nullish(),
   languages: z.array(z.string()).default([]),
   dialects: z.array(z.enum(DialectValues)).default([]),
   skills: z.array(z.string()).max(30).default([]),
@@ -636,6 +695,8 @@ export const TalentProfileFields = z.object({
   ...TalentProfilePhaseFields,
   // UX phase B3a / B3b.
   ...TalentValueListFields,
+  // UX phase B9 (design profile fields).
+  ...TalentDesignFields,
 });
 export const CreateTalentProfileInput = TalentProfileFields.superRefine(
   checkTalentProfilePhaseFields,
@@ -704,6 +765,70 @@ export const BlockedProducerList = z.object({
 });
 export type BlockedProducerList = z.infer<typeof BlockedProducerList>;
 
+/** Most skills one search may require. */
+export const TALENT_SEARCH_SKILLS_MAX = 10;
+/** The height filter's bounds, whole cm. */
+export const TALENT_SEARCH_HEIGHT_MIN_CM = 100;
+export const TALENT_SEARCH_HEIGHT_MAX_CM = 230;
+/** The live count's ceiling: shown as "99+". */
+export const TALENT_COUNT_CAP = 100;
+/** Most "drop this filter" suggestions a zero count carries. */
+export const TALENT_COUNT_SUGGESTIONS_MAX = 3;
+/** Most values any other repeatable key may carry. */
+export const TALENT_SEARCH_LIST_MAX = 30;
+
+/** One value, or (a repeatable key, sent several times) a list: any of them. */
+const oneOrMany = <T extends z.ZodTypeAny>(item: T) =>
+  z.union([item, z.array(item).min(1).max(TALENT_SEARCH_LIST_MAX)]);
+
+/**
+ * Search plan seam (request, GET /v1/talents and GET /v1/talents/count):
+ * keys today's server does not take. Every one optional; the app sends them
+ * only once TalentSearchCaps (src/lib/search-seams.ts) says the server does.
+ * `governorate`, `category`, `build` and `hairColor` stay as today and also
+ * become repeatable (any of them); see TalentSearchQuery.
+ */
+export const TalentSearchSeamFields = {
+  /** Stored skill values; a talent must have all. */
+  skills: z.array(z.string().min(1)).max(TALENT_SEARCH_SKILLS_MAX).optional(),
+  /** The nine English language names; all. */
+  languages: z.array(z.enum(TalentSearchLanguageValues)).max(TalentSearchLanguageValues.length).optional(),
+  /** All. */
+  dialects: z.array(z.enum(DialectValues)).max(TALENT_SEARCH_LIST_MAX).optional(),
+  /** Whole cm, inclusive. */
+  heightMin: z.coerce.number().int().min(TALENT_SEARCH_HEIGHT_MIN_CM).max(TALENT_SEARCH_HEIGHT_MAX_CM).optional(),
+  heightMax: z.coerce.number().int().min(TALENT_SEARCH_HEIGHT_MIN_CM).max(TALENT_SEARCH_HEIGHT_MAX_CM).optional(),
+  /** "Free on my dates": the first shoot day, YYYY-MM-DD, today or later in Cairo (platform day). */
+  freeFrom: z.string().regex(CALENDAR_DAY_PATTERN).optional(),
+  /** `true` only. */
+  hasReel: z.literal(true).optional(),
+  sort: z.enum(TalentSearchSortValues).optional(),
+  /** `true` only: "Might also fit" rows after the exact matches, one cursor across both. */
+  includeMaybe: z.literal(true).optional(),
+} as const;
+
+/** One "drop this filter" suggestion of a zero count. */
+export const TalentCountSuggestion = z.object({
+  filter: z.enum(TalentCountFilterValues),
+  /** Set for skills, languages and dialects: the one value. Absent: the whole filter. */
+  value: z.string().optional(),
+  /** Exact matches without it. */
+  count: z.number().int().min(1).max(TALENT_COUNT_CAP),
+});
+export type TalentCountSuggestion = z.infer<typeof TalentCountSuggestion>;
+
+/**
+ * GET /v1/talents/count: each count capped at TALENT_COUNT_CAP (100, shown
+ * "99+"). `without` only with `suggest=true` and both counts 0, biggest
+ * first. An older server has no such route and answers 404.
+ */
+export const TalentCountResult = z.object({
+  exact: z.number().int().min(0).max(TALENT_COUNT_CAP),
+  maybe: z.number().int().min(0).max(TALENT_COUNT_CAP),
+  without: z.array(TalentCountSuggestion).max(TALENT_COUNT_SUGGESTIONS_MAX).optional(),
+});
+export type TalentCountResult = z.infer<typeof TalentCountResult>;
+
 // Producer-side talent search query + paginated result. Filters mirror the
 // backend; row shape is intentionally smaller than TalentPublicView (drops
 // bio / skills / the gallery) to keep list rendering cheap.
@@ -712,11 +837,12 @@ export const TALENT_SEARCH_QUERY_MAX = 60;
 
 export const TalentSearchQuery = z
   .object({
-    category: TalentCategoryField.optional(),
+    // Search plan seam: repeatable (any of them) once the server takes it.
+    category: oneOrMany(TalentCategoryField).optional(),
     // B3a: any stored value. OTHER finds everyone the gender key shows as
     // OTHER; a new value finds the talents whose genderIdentity reads it.
     gender: z.enum(StoredGenderValues).optional(),
-    governorate: z.enum(EgyptGovernorates).optional(),
+    governorate: oneOrMany(z.enum(EgyptGovernorates)).optional(),
     ageMin: z.coerce.number().int().min(13).max(99).optional(),
     ageMax: z.coerce.number().int().min(13).max(99).optional(),
     openToTravel: z.coerce.boolean().optional(),
@@ -730,6 +856,12 @@ export const TalentSearchQuery = z
     // B3a: look and level filters (exact look match; a level matches a pick
     // on that scale ranked the rung or higher).
     ...TalentSearchCriteriaFields,
+    // Search plan seam: fields the server does not take yet. The app sends
+    // them only once TALENT_SEARCH_CAPS (src/lib/talent-search-filters.ts)
+    // says the server filters by them; until then they are never sent.
+    ...TalentSearchSeamFields,
+    build: oneOrMany(z.enum(BodyBuildValues)).optional(),
+    hairColor: oneOrMany(z.enum(HairColorValues)).optional(),
     cursor: z.string().optional(),
     limit: z.coerce.number().int().min(1).max(50).default(20),
   })
@@ -766,6 +898,10 @@ export const TalentSearchRow = z.object({
   // B7: a guardian-managed child's profile (switch on). Never the guardian's
   // name on this side. Optional: absent everywhere else.
   guardianManaged: z.boolean().optional(),
+  // Search plan seam: present only on a "Might also fit" row (includeMaybe),
+  // saying which filters it misses. Read as strings: a value this build does
+  // not know is dropped, not a failed row.
+  missing: z.array(z.string()).optional(),
 });
 export type TalentSearchRow = z.infer<typeof TalentSearchRow>;
 
@@ -957,6 +1093,23 @@ export const TalentPublicView = z.object({
   topSize: z.enum(ClothingSizeValues).nullable().optional(),
   // B3b: the one voice sample (AUDIO), withheld with the profile.
   voiceSample: MediaAssetView.nullable().optional(),
+  // B9 (design profile fields), optional on the wire: a server before B9
+  // sends none. nationality: the owner and casting viewers only (null for
+  // everyone else); the rest go to every audience.
+  nationality: z.string().nullable().optional(),
+  facialHair: z.enum(FacialHairValues).nullable().optional(),
+  remoteWork: z.boolean().nullable().optional(),
+  workSchedule: z.enum(WorkScheduleValues).nullable().optional(),
+  actingExperience: z.enum(ExperienceLevelValues).nullable().optional(),
+  commercialExperience: z.enum(ExperienceLevelValues).nullable().optional(),
+  modelingExperience: z.enum(ExperienceLevelValues).nullable().optional(),
+  specializations: z.array(z.enum(TalentSpecializationValues)).optional(),
+  actingGenres: z.array(z.enum(ActingGenreValues)).optional(),
+  rolePreferences: z.array(z.enum(RolePreferenceValues)).optional(),
+  modelingPreferences: z.array(z.enum(ModelingPreferenceValues)).optional(),
+  onCameraSpeaking: z.boolean().nullable().optional(),
+  preferredIndustries: z.array(z.enum(IndustryValues)).optional(),
+  contentTypes: z.array(z.enum(ContentTypeValues)).optional(),
   // B4, owner view: the checklist of each of the talent's tabs, in tab
   // order, and when each "answer none" section was last saved.
   readiness: z.array(TabReadinessView).optional(),

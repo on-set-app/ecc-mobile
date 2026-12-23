@@ -16,6 +16,7 @@ import { ROLE_CRITERIA } from '../shared/dto/role-criteria';
 import type { TalentPrompt } from '../shared/enums';
 import { noteOwnTalentProfile } from '../store/talent-types';
 import { apiRequest } from './api';
+import { talentCategoryFilterValue } from './talent-types';
 
 export function createTalentProfile(input: CreateTalentProfileInput): Promise<TalentPublicView> {
   return apiRequest<TalentPublicView>('/talents/me', { method: 'POST', body: input });
@@ -85,23 +86,50 @@ export function deleteExternalCredit(id: string): Promise<void> {
  * `producer-not-approved-for-search` when canSearchTalent is false; the
  * Discover screen surfaces that as a locked state, not an error toast.
  */
-export function searchTalent(
-  query: Partial<TalentSearchQuery> = {},
-): Promise<TalentSearchResult> {
+/** One value or a repeatable key's list, as repeated keys. */
+function appendAll(search: URLSearchParams, key: string, value: string | readonly string[] | undefined): void {
+  if (value === undefined) return;
+  for (const item of typeof value === 'string' ? [value] : value) search.append(key, item);
+}
+
+/** The talent search's query string (GET /v1/talents and its count). */
+function talentSearchParams(query: Partial<TalentSearchQuery>): URLSearchParams {
   const search = new URLSearchParams();
-  if (query.category) search.set('category', query.category);
+  // The shown category (the design's 5): Model goes as MODEL, which the
+  // server matches against every modeling type (§1.2).
+  const category = query.category;
+  if (category !== undefined) {
+    const values = typeof category === 'string' ? [category] : category;
+    appendAll(search, 'category', values.map((c) => talentCategoryFilterValue(c)));
+  }
   if (query.gender) search.set('gender', query.gender);
-  if (query.governorate) search.set('governorate', query.governorate);
+  appendAll(search, 'governorate', query.governorate);
   if (query.ageMin !== undefined) search.set('ageMin', String(query.ageMin));
   if (query.ageMax !== undefined) search.set('ageMax', String(query.ageMax));
   if (query.openToTravel !== undefined)
     search.set('openToTravel', String(query.openToTravel));
   if (query.q) search.set('q', query.q);
-  // UX phase B3a: the look and level filters.
-  for (const criterion of ROLE_CRITERIA) {
-    const value = query[criterion];
-    if (value) search.set(criterion, value);
-  }
+  // UX phase B3a: the look and level filters (build and hair colour may be
+  // a list once the server takes several).
+  for (const criterion of ROLE_CRITERIA) appendAll(search, criterion, query[criterion]);
+  // Search plan seams (TalentSearchSeamFields): set only by
+  // toTalentSearchQuery, and only once the server takes them.
+  appendAll(search, 'skills', query.skills);
+  appendAll(search, 'languages', query.languages);
+  appendAll(search, 'dialects', query.dialects);
+  if (query.heightMin !== undefined) search.set('heightMin', String(query.heightMin));
+  if (query.heightMax !== undefined) search.set('heightMax', String(query.heightMax));
+  if (query.freeFrom) search.set('freeFrom', query.freeFrom);
+  if (query.hasReel) search.set('hasReel', 'true');
+  if (query.sort) search.set('sort', query.sort);
+  if (query.includeMaybe) search.set('includeMaybe', 'true');
+  return search;
+}
+
+export function searchTalent(
+  query: Partial<TalentSearchQuery> = {},
+): Promise<TalentSearchResult> {
+  const search = talentSearchParams(query);
   if (query.cursor) search.set('cursor', query.cursor);
   search.set('limit', String(query.limit ?? 20));
   // Backend route: GET /v1/talents (PRODUCER-gated, query-string only).
@@ -110,6 +138,21 @@ export function searchTalent(
     `/talents?${search.toString()}`,
     { method: 'GET' },
   );
+}
+
+/**
+ * Search plan seam: GET /v1/talents/count, a route today's server does not
+ * have (404). Same filters and `q`; `suggest` asks for `without` when
+ * nothing matches. The answer is returned unread; read it with
+ * readTalentSearchCount (src/lib/talent-search-filters.ts).
+ */
+export function countTalent(
+  query: Partial<TalentSearchQuery>,
+  options: { suggest?: boolean } = {},
+): Promise<unknown> {
+  const search = talentSearchParams(query);
+  if (options.suggest) search.set('suggest', 'true');
+  return apiRequest<unknown>(`/talents/count?${search.toString()}`, { method: 'GET' });
 }
 
 /**
