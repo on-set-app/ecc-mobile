@@ -29,3 +29,22 @@ export function retiredTrustChecksRouteLanding(route: string): string | null {
   const params = new URLSearchParams(route.slice(query + 1));
   return retiredTrustChecksLanding(params.get('id'));
 }
+
+// -----------------------------------------------------------------------------
+// Complete your profile (/profile-complete), folded into Edit profile
+// (2026-12-23): the bio and links are on About & links, the look and sizes
+// on Look & sizes, union membership and fears on Work & experience, the
+// passport on Availability & travel, and what is missing is the card at the
+// top of Edit profile. Old links (reminders, notices, an open stack from an
+// older build) open Edit profile; app/profile-complete.tsx redirects there.
+// -----------------------------------------------------------------------------
+
+export const RETIRED_PROFILE_COMPLETE_ROUTE = '/profile-complete';
+export const PROFILE_COMPLETE_LANDING = '/profile-edit';
+
+/** Edit profile for a full route under /profile-complete, or null for any other route. */
+export function retiredProfileCompleteRouteLanding(route: string): string | null {
+  const base = RETIRED_PROFILE_COMPLETE_ROUTE;
+  if (route !== base && !route.startsWith(`${base}/`) && !route.startsWith(`${base}?`)) return null;
+  return PROFILE_COMPLETE_LANDING;
+}

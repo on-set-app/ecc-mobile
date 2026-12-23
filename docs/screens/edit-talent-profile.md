@@ -1,41 +1,40 @@
 # Edit Talent Profile
 
-**Route:** `/profile-edit` (pushed page) · **File:** `app/profile-edit.tsx`
+**Route:** `/profile-edit` (pushed page) · **Files:** `app/profile-edit.tsx`, `src/screens/profile-edit/pages/*`
 **Who sees it:** Signed-in TALENT users with an existing profile
 
 ## Purpose
-Full editor for the talent profile: headshot, identity, bio, skills, dialects, social links and work from outside the app, saved as one PATCH (headshot and external work excepted: they write through their own endpoints right away). Photos, videos and the voice sample are on their own page, **Manage media** (`/profile-media`); skills are picked on their own page, **Skills** (`/profile-skills`), and saved with this form. Work types moved to their own screen, [profile-work-types](profile-work-types.md); the profile-phase fields (playing age, training, brands, not open to, chest/waist/hips, intro video) have their own pages, [profile-field-editors](profile-field-editors.md).
+One list for the whole talent profile: the photo, what is still missing, and seven rows, each opening its own page with its own Save. Nothing on the list itself is saved. Complete your profile (`/profile-complete`) was folded in: its route redirects here (`src/lib/retired-profile-routes.ts`).
 
 ## Entry points
-- "Edit profile" on the talent's Profile tab, the Languages manage row, and the "Edit" / "Add" of the sections it holds (`PROFILE_EDIT_TARGET_ROUTES`: credits, height).
-- `?section=gallery` (old links) redirects to Manage media, which `PROFILE_GALLERY_ROUTE` now names.
+- "Edit profile" beside "Producer preview" on My profile, and its "Manage profile →" card; Settings › Profile / account keeps a link.
+- The profile reminders (`MISSING_ITEM_ROUTES`) open the page itself; `?section=` on this route opens the list with that page pushed over it (`PROFILE_EDIT_SECTION_ROUTES`: the page keys, and the older `skills`, `identity`, `gallery`).
 
 ## UI structure
-- `SettingsPage`: round Back (asks before discarding edits) and the title "Edit profile". Save sits after the section list (the screen's one amber fill), with its one problem message under it.
-- Headshot `AvatarPicker` (tap to pick and upload) with its caption.
-- Collapsible `EditSection`s (title + one-line summary):
-  - **Manage media** row (photos and videos count) → `/profile-media`, below.
-  - **Identity**: display name, height, weight, gender (UX phase B3a: Female, Male, Non-binary, Prefer not to say; Non-binary only where the server stores `genderIdentity`; the body carries `gender` MALE/FEMALE/OTHER and, on such a server, `genderIdentity`; an old OTHER reads Prefer not to say), governorate, languages, "Open to travel for shoots".
-  - **Bio**: multiline with a counter.
-  - **Skills** row (the count, a chevron) → `/profile-skills`, below.
-  - **Dialects** (`DialectChecklist`). Summary "Chosen: n".
-  - **Social links** (`SocialLinksEditor`, per-platform handle or URL).
-  - **Work from outside the app** (`ExternalCreditsEditor`).
+- `SettingsPage`: round Back and the title "Edit profile".
+- The photo (`AvatarPicker`, saved as it uploads) with "Change photo".
+- The missing card (hidden when nothing is missing): "N things left", the percentage and bar, one row per missing item (`missingCardItems`, `src/lib/profile-edit-pages.ts`), each opening the page that adds it.
+- Seven rows (`PROFILE_EDIT_PAGES`), each with its icon and what is filled in:
+  1. **Photos & video** → Manage media (`/profile-media`, below).
+  2. **Basics** (`/profile-basics`): name, gender, governorate; Playing age opens its editor.
+  3. **About & links** (`/profile-about`): bio, social links (every platform).
+  4. **Skills & languages** (`/profile-skills-languages`): Skills (the Skills page, below), languages, dialects. `?open=skills` opens the Skills page over it.
+  5. **Look & sizes** (`/profile-look`): height, weight, build, clothing and shoe size, skin, hair, eyes, glasses, tattoo and place, braces, scars, look changes; Measurements and Nationality & look open their editors; a note opens Manage media to update the photos.
+  6. **Work & experience** (`/profile-work`): Work types, Experience & preferences, Training, Brands, Not open to open their editors; external work in place; union membership (actors) and fears.
+  7. **Availability & travel** (`/profile-availability`): status, available from, travel, valid passport; Work preferences opens its editor.
 
-## States
-- Loading: centered spinner. Load error: message + Back. 401 on load → sign out to Welcome.
-- Save stays tappable (disabled only while saving); problems show under their fields and the first one is scrolled to and announced.
-- Save success: toast "Profile saved.", or the redaction notice when the server hid contact details in the name or bio.
+## Every field's home
+`PROFILE_FIELD_HOMES` (`src/lib/profile-edit-pages.ts`) names one for every key of the profile update, tested. Blood type, marital status, education and allergies are no longer asked (producers never see them): no page sends them, so a stored answer stays. Not edited here, as before: date of birth, stage name, city, the `skills` mirror. `openToTravel` is derived by the server from "How far you travel".
 
-## Actions & navigation out
-- Mount → `GET /talents/me`.
-- Save → `UpdateTalentProfileInput` → `PATCH /talents/me` → toast → `safeBack(router, '/(tabs)')`. 401 → sign out.
-- Back → discard confirm when edited, then `safeBack`.
-- Back from Manage media: the headshot and the media count are read again.
+## The pages (`src/screens/profile-edit/useProfilePage.tsx`)
+- Save sends only the fields changed on that page (`profileEditPatch` with the page's fields, `src/lib/profile-edit-form.ts`); nothing changed just goes back. A cleared height, weight, shoe size, bio, tattoo place or scars is sent as null and erased.
+- Back, the edge swipe and Android's back ask "Discard your changes?" when the page has unsaved edits (`useDiscardGuard`); the older editors use it too (`ProfileFieldEditor`).
+- Back on a page the profile is read again; every field not touched there takes the fresh value.
+- Save success: toast "Profile saved.", or the redaction notice when the server hid contact details in the name or bio; then back to the list.
 
 ## Skills page (`/profile-skills`, `src/screens/profile-edit/SkillsPage.tsx`)
 - `SettingsPage` with Back and a round check (Done). In the page's one scroll: the shared `SearchField`, "Your skills" as removable chips with "n of 40" (hidden while a query is typed), then the groups (`src/screens/skills/SkillsAccordion.tsx`) or the matches.
-- The picks are Edit profile's skills draft (`src/lib/skills-draft.ts`): started when Edit profile loads, cleared when it closes. Nothing is written until Save on Edit profile, which keeps the 40 cap and the level checks; the 41st tick warns as before. Opened without Edit profile under it, it redirects there.
+- The picks are the skills draft of Skills & languages (`src/lib/skills-draft.ts`): started when that page loads, cleared when it closes. Nothing is written until its Save, which keeps the 40 cap and the level checks; the 41st tick warns as before. Opened without Skills & languages under it, it opens Skills & languages with the Skills page over it.
 
 ## Manage media (`/profile-media`, `src/screens/profile-edit/ManageMedia.tsx`)
 - `SettingsPage` with Back and a round plus (add a photo or video to the portfolio). Talks to `/media` itself; slot rules in `src/lib/gallery-shots.ts`, tested.
@@ -47,6 +46,5 @@ Full editor for the talent profile: headshot, identity, bio, skills, dialects, s
 - On a server without the profile phase the page keeps one digital, no Natural card, no shot type change and no intro row.
 
 ## Notes
-- `categories` is no longer sent from this screen; the work types screen owns it.
-- `socialLinks` is a full-array replace; invalid rows block the save.
-- Sections use solid surfaces, not glass.
+- `socialLinks` is a full-array replace of every platform; invalid rows block the save.
+- Cards are plain surfaces, not glass.

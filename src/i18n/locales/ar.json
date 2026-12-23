@@ -661,17 +661,10 @@
     "showDetails": "عرض التفاصيل",
     "hideDetails": "إخفاء التفاصيل",
     "editSections": {
-      "identity": "الهوية",
-      "bio": "النبذة",
-      "bioEmpty": "أضف نبذة قصيرة",
       "role": "الدور",
-      "profile": "الملف",
       "photoAdd": "اضغط لإضافة صورة للوجه",
       "photoChange": "اضغط للتغيير",
-      "social": "حسابات التواصل",
-      "socialEmpty": "اربط Instagram وTikTok وYouTube…",
-      "socialCount": "{{count}} مرتبط",
-      "dialectsSummary": "المختارة: {{n}}"
+      "social": "حسابات التواصل"
     },
     "about": "نبذة",
     "memberSince": "عضو منذ {{year}}",
@@ -714,7 +707,9 @@
       "label": "شريط الأعمال",
       "set": "تعيينه شريط الأعمال",
       "badge": "شريط الأعمال",
-      "setFailed": "تعذّر تعيينه شريط الأعمال."
+      "setFailed": "تعذّر تعيينه شريط الأعمال.",
+      "pill": "شريط الأعمال {{duration}}",
+      "playHint": "يشغّل شريط الأعمال"
     },
     "spec": {
       "height": "الطول",
@@ -803,27 +798,6 @@
       "profile": "الملف مكتمل بالقدر الكافي",
       "age": "بالغ، أو موافقة ولي الأمر",
       "id": "رُوجعت الهوية الرسمية"
-    },
-    "complete": {
-      "headline": "ملف الأعمال مكتمل بنسبة {{n}}%",
-      "items": {
-        "headshot": "تنقصك صورة للوجه، والملفات المكتملة تظهر أولًا",
-        "full_body": "تنقصك صورة للجسم كاملًا، والملفات المكتملة تظهر أولًا",
-        "profile_shot": "تنقصك صورة جانبية، والملفات المكتملة تظهر أولًا",
-        "three_quarter": "تنقصك صورة 3/4، والملفات المكتملة تظهر أولًا",
-        "digitals": "تنقصك الصور الرقمية، والملفات المكتملة تظهر أولًا",
-        "showreel": "ينقصك شريط الأعمال، والملفات المكتملة تظهر أولًا",
-        "bio": "تنقصك نبذة مختصرة، والملفات المكتملة تظهر أولًا",
-        "skills": "تنقصك المهارات، والملفات المكتملة تظهر أولًا",
-        "attributes": "تنقصك تفاصيل المظهر، والملفات المكتملة تظهر أولًا",
-        "primary_photo": "تنقصك صورة الغلاف، والملفات المكتملة تظهر أولًا",
-        "social_links": "تنقصك روابط مواقع التواصل، والملفات المكتملة تظهر أولًا",
-        "languages": "تنقصك اللغات، والملفات المكتملة تظهر أولًا",
-        "height": "ينقصك الطول، والملفات المكتملة تظهر أولًا",
-        "categories": "تنقصك التخصصات، والملفات المكتملة تظهر أولًا",
-        "display_name": "ينقصك الاسم الظاهر، والملفات المكتملة تظهر أولًا"
-      },
-      "generic": "أكمل ملفك، فالملفات المكتملة تظهر أولًا"
     },
     "redactedOnSave": "تم الحفظ. أخفينا أرقام الهواتف أو عناوين البريد أو الحسابات التي كتبتها؛ لا يرى المنتجون بيانات التواصل إلا بعد قبول الحجز.",
     "myProfile": "ملفي الشخصي",
@@ -1122,17 +1096,14 @@
       "reportHint": "أخبرنا بأي ملاحظة لديك"
     },
     "manageProfile": "إدارة الملف",
-    "manageProfileHint": "يفتح الإعدادات لتعديل ملفك.",
+    "manageProfileHint": "يفتح صفحة تعديل الملف.",
     "completePercent": "{{n}}%",
-    "editMore": {
-      "title": "تفاصيل أخرى للملف"
-    },
     "skills": {
       "title": "المهارات",
       "picked": "مهاراتك",
       "pickedCount": "{{picked}} من {{max}}",
       "none": "لم تُضف مهارات بعد. اخترها من المجموعات أدناه.",
-      "saveNote": "تُحفظ اختياراتك عند حفظ ملفك.",
+      "saveNote": "تُحفظ اختياراتك عند حفظ صفحة المهارات واللغات.",
       "removeA11y": "إزالة {{skill}}"
     },
     "media": {
@@ -2042,7 +2013,6 @@
     "rejectSuccess": "نُقل إلى «ليس هذه المرة».",
     "rejectedBanner": "اخترت «ليس هذه المرة» لهذا المتقدم.",
     "withdrawnBanner": "سحب المتقدم طلبه.",
-    "coverNoteLabel": "خطاب التغطية",
     "attachmentsLabel": "المرفقات",
     "attachmentsCount": "المرفقات: {{count}}",
     "minor": "قاصر",
@@ -2080,7 +2050,17 @@
       "ageAbove": "كتب المنتج هذا الدور لعمر حتى {{bound}}، وعمرك {{age}}.",
       "height": "كتب المنتج هذا الدور لطول {{range}}، وطولك في ملفك {{value}} سم.",
       "weight": "كتب المنتج هذا الدور لوزن {{range}}، ووزنك في ملفك {{value}} كجم.",
-      "applyAnyway": "التقديم على أي حال"
+      "applyAnyway": "التقديم على أي حال",
+      "fits_age": "العمر مناسب للدور",
+      "fits_height": "الطول مناسب للدور",
+      "fits_weight": "الوزن مناسب للدور",
+      "fits_ageHeight": "العمر والطول مناسبان للدور",
+      "fits_ageWeight": "العمر والوزن مناسبان للدور",
+      "fits_heightWeight": "الطول والوزن مناسبان للدور",
+      "fitsAll": "العمر والطول والوزن مناسبة للدور",
+      "outside_age": "خارج نطاق العمر المطلوب",
+      "outside_height": "خارج نطاق الطول المطلوب",
+      "outside_weight": "خارج نطاق الوزن المطلوب"
     },
     "applySuccessRedacted": "تم التقديم. أخفينا بيانات التواصل الواردة في ملاحظتك، وستُشارك عند قبول الحجز.",
     "rejectConfirmTitle": "«ليس هذه المرة» لـ{{name}}؟",
@@ -2088,13 +2068,7 @@
     "appliedFor": "متقدم لدور {{role}}",
     "roleAgeRange": "عمر الدور {{range}}",
     "attachmentsUnavailable": "ملفات لا يمكن عرضها هنا: {{count}}",
-    "attachmentPhotoA11y": "فتح الصورة المرفقة رقم {{index}}",
-    "attachmentVideoA11y": "تشغيل الفيديو المرفق رقم {{index}}",
-    "attachmentVideoBadge": "فيديو",
     "closedProjectHint": "أُغلق هذا المشروع، فلا يمكن إضافة أحد إلى قائمة المرشحين.",
-    "outsideAgeRange": "خارج العمر المطلوب",
-    "outsideHeightRange": "خارج الطول المطلوب",
-    "outsideWeightRange": "خارج الوزن المطلوب",
     "producer": {
       "switchRoleTitle": "عرض المتقدمين لـ",
       "switchRoleHint": "يغيّر الدور",
@@ -2122,7 +2096,6 @@
         "usageTooLong": "يجب ألا يزيد عدد الأحرف على {{max}}.",
         "usageInvalid": "راجع هذا النص وحاول مرة أخرى."
       },
-      "viewFullProfile": "عرض الملف كاملًا",
       "headshotA11y": "صورة الوجه لـ{{name}}",
       "select": {
         "cta": "تحديد",
@@ -2157,7 +2130,19 @@
         "bulkSkipped_few": "تعذّر تغيير حالة {{count}} أشخاص.",
         "bulkSkipped_many": "تعذّر تغيير حالة {{count}} شخصًا.",
         "bulkSkipped_other": "تعذّر تغيير حالة {{count}} شخص.",
-        "bulkUncertain": "تعذّر التأكد من التغيير. تُظهر القائمة وضع كل شخص الآن."
+        "bulkUncertain": "تعذّر التأكد من التغيير. تُظهر القائمة وضع كل شخص الآن.",
+        "shortlistDone_zero": "لم يُرشَّح أحد.",
+        "shortlistDone_one": "رُشِّح شخص واحد.",
+        "shortlistDone_two": "رُشِّح شخصان.",
+        "shortlistDone_few": "رُشِّح {{count}} أشخاص.",
+        "shortlistDone_many": "رُشِّح {{count}} شخصًا.",
+        "shortlistDone_other": "رُشِّح {{count}} شخص.",
+        "shortlistFailed_zero": "لا يوجد من تعذّر ترشيحه.",
+        "shortlistFailed_one": "تعذّر ترشيح شخص واحد.",
+        "shortlistFailed_two": "تعذّر ترشيح شخصين.",
+        "shortlistFailed_few": "تعذّر ترشيح {{count}} أشخاص.",
+        "shortlistFailed_many": "تعذّر ترشيح {{count}} شخصًا.",
+        "shortlistFailed_other": "تعذّر ترشيح {{count}} شخص."
       },
       "compare": {
         "title": "مقارنة المواهب",
@@ -2188,11 +2173,7 @@
       "profileSection": "الطلب",
       "offerTerms": "الشروط",
       "offerDates": "مواعيد التصوير",
-      "decisionSection": "قرار الطلب",
-      "factRole": "الدور المتقدَّم له",
-      "factRoleAge": "العمر التمثيلي للدور",
-      "factFit": "المطابقة",
-      "nameAge": "{{name}}، {{age}}"
+      "appliedFor": "التقديم لدور {{role}}"
     },
     "segment": {
       "all": "الكل",
@@ -2204,7 +2185,14 @@
     "segmentOlder": "لا يوجد شيء هنا بين طلباتك الأخيرة.",
     "loadOlder": "عرض الطلبات الأقدم",
     "archivedProjectHint": "هذا المشروع مؤرشف، لذا يتوقف الترشيح والعروض حتى يُعاد نشره.",
-    "rowOffer": "عرض"
+    "rowOffer": "عرض",
+    "decision": {
+      "movedShortlist": "نُقل {{name}} إلى قائمة المرشحين",
+      "movedNotThisTime": "نُقل {{name}} إلى «ليس هذه المرة»",
+      "notThisTimeFailed": "تعذّر نقل {{name}} إلى «ليس هذه المرة». أُعيد إلى القائمة.",
+      "tooLateToUndo": "فات أوان التراجع. أُبلغ {{name}} بالفعل.",
+      "undoFailed": "تعذّر التراجع. ما زال في قائمة المرشحين."
+    }
   },
   "applicantNotes": {
     "title": "ملاحظات · {{name}}",
@@ -3268,25 +3256,7 @@
     "updateCta": "تحديث الصور"
   },
   "hub": {
-    "title": "أكمل بيانات ملفك",
-    "save": "حفظ",
-    "note": "كل هذه البيانات اختيارية، وكلما أكملت المزيد ظهرت لفرص أكثر",
     "progressCount": "أكملت {{n}} من {{total}} حقلًا",
-    "progressOf": "{{filled}} من {{total}}",
-    "g1": "التواصل والنبذة",
-    "g2": "المواصفات والتفاصيل",
-    "event": {
-      "title": "هل تغيّر مظهرك؟",
-      "body": "إذا حدث أيٌّ مما يلي، فحدّث صورك الآن",
-      "chip": {
-        "cutHair": "قصصت شعري",
-        "beard": "أطلقت لحيتي أو حلقتها",
-        "weight": "تغيّر وزني",
-        "tattoo": "رسمت وشمًا",
-        "braces": "ركّبت تقويم أسنان أو أزلته",
-        "dyeHair": "صبغت شعري"
-      }
-    },
     "opt": {
       "skinTone": {
         "FAIR": "فاتح",
@@ -3345,10 +3315,6 @@
       }
     },
     "field": {
-      "bio": "نبذة مختصرة",
-      "instagram": "Instagram",
-      "tiktok": "TikTok",
-      "other": "حساب آخر",
       "skinTone": "لون البشرة",
       "clothingSize": "مقاس الملابس",
       "shoeSizeEu": "مقاس الحذاء (أوروبي)",
@@ -3358,14 +3324,10 @@
       "eyeColor": "لون العين",
       "tattooLocation": "موضعه في الجسم",
       "lookChanges": "هل يمكنني تغيير مظهري؟",
-      "allergies": "حساسية أو قيود صحية",
       "eyewear": "نظارة / عدسات",
       "fears": "مخاوف",
       "fearsHelper": "لمراعاة سلامتك عند ترشيحك للأدوار",
       "scars": "ندبات أو علامات مميزة",
-      "bloodType": "فصيلة الدم",
-      "maritalStatus": "الحالة الاجتماعية",
-      "educationLevel": "المؤهل الدراسي",
       "tattoo": "وشم",
       "braces": "تقويم أسنان",
       "union": "عضو نقابة الممثلين",
@@ -4467,6 +4429,68 @@
       "format": "نوع العمل",
       "billing": "دورك",
       "formatInvalid": "لم يعد هذا النوع متاحًا. اختر نوعًا آخر أو اتركه فارغًا."
+    }
+  },
+  "editProfile": {
+    "pages": {
+      "media": "الصور والفيديو",
+      "basics": "البيانات الأساسية",
+      "about": "نبذة وروابط",
+      "skills": "المهارات واللغات",
+      "look": "المظهر والمقاسات",
+      "work": "العمل والخبرة",
+      "availability": "الإتاحة والسفر"
+    },
+    "changePhoto": "تغيير الصورة",
+    "missing": {
+      "title_zero": "لم يتبقَّ شيء",
+      "title_one": "بقي أمر واحد",
+      "title_two": "بقي أمران",
+      "title_few": "بقيت {{count}} أمور",
+      "title_many": "بقي {{count}} أمرًا",
+      "title_other": "بقي {{count}} أمر"
+    },
+    "summary": {
+      "notYet": "لم تُضف بعد",
+      "bio": "نبذة",
+      "links_zero": "لا روابط",
+      "links_one": "رابط واحد",
+      "links_two": "رابطان",
+      "links_few": "{{count}} روابط",
+      "links_many": "{{count}} رابطًا",
+      "links_other": "{{count}} رابط",
+      "skills_zero": "لا مهارات",
+      "skills_one": "مهارة واحدة",
+      "skills_two": "مهارتان",
+      "skills_few": "{{count}} مهارات",
+      "skills_many": "{{count}} مهارة",
+      "skills_other": "{{count}} مهارة",
+      "languages_zero": "لا لغات",
+      "languages_one": "لغة واحدة",
+      "languages_two": "لغتان",
+      "languages_few": "{{count}} لغات",
+      "languages_many": "{{count}} لغة",
+      "languages_other": "{{count}} لغة",
+      "dialects_zero": "لا لهجات",
+      "dialects_one": "لهجة واحدة",
+      "dialects_two": "لهجتان",
+      "dialects_few": "{{count}} لهجات",
+      "dialects_many": "{{count}} لهجة",
+      "dialects_other": "{{count}} لهجة",
+      "weight": "{{value}} كجم"
+    },
+    "about": {
+      "bio": "نبذة عني"
+    },
+    "look": {
+      "photosNotice": "هل تغيّر مظهرك؟ حدّث صورك ليراك المنتجون كما أنت الآن.",
+      "updatePhotos": "تحديث الصور",
+      "body": "الجسم والمقاسات",
+      "faceHair": "الوجه والشعر",
+      "marks": "علامات مميزة"
+    },
+    "work": {
+      "more": "تفاصيل أخرى عن عملك"
     }
   }
 }

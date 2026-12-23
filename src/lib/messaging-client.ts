@@ -74,9 +74,12 @@ export function sendThreadMessage(
   threadId: string,
   input: SendMessageInput,
 ): Promise<SendMessageResult> {
-  const body: SendMessageInput = input.replyToMessageId
-    ? { body: input.body, replyToMessageId: input.replyToMessageId }
-    : { body: input.body };
+  const body: SendMessageInput = {
+    body: input.body,
+    ...(input.replyToMessageId ? { replyToMessageId: input.replyToMessageId } : null),
+    // Sent with every try of the same message (src/store/chat-sends.ts).
+    ...(input.clientMessageId ? { clientMessageId: input.clientMessageId } : null),
+  };
   return apiRequest<SendMessageResult>(
     `/threads/${encodeURIComponent(threadId)}/messages`,
     { method: 'POST', body },

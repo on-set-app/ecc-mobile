@@ -7,13 +7,16 @@ import type { MessageQuote, MessageView, SanitizationReport } from '../shared/dt
 // server's copy (sent), or stays with Try again / Remove (failed). The list
 // is NEWEST-FIRST, as the inverted chat list takes it.
 //
-// The send API takes no client id, so the server's copy is matched to its
-// bubble by the send's own answer. A poll (or a reload) can bring that copy
-// first: while one of the person's messages is still sending, their own
-// messages from a poll wait for the send's answer instead of showing twice;
-// a reload hides the copy that matches a sending bubble's text. A failed
-// bubble whose text then arrives from the server (the send got through but
-// its answer was lost) gives way to the server's copy.
+// Each bubble sends a clientMessageId, made when it appears and kept for
+// every try. The server's copy (in the send's answer, a poll or a reload)
+// carries it back, so a bubble is matched to its stored copy by that id:
+// a send whose answer was lost becomes the sent message by itself.
+//
+// An older server sends no id back. Then the copy is matched as before: by
+// the send's own answer; while one of the person's messages is sending,
+// their own messages from a poll wait for that answer; a reload hides the
+// copy matching a sending bubble's text; a failed bubble gives way to a copy
+// of its text.
 // =============================================================================
 
 export type OutgoingStatus = 'sending' | 'failed';
@@ -25,6 +28,13 @@ export interface Outgoing {
   readonly body: string;
   /** The message it replies to, sent again on Try again. */
   readonly quote: MessageQuote | null;
+  /**
+   * Made once, when the bubble appears, and sent with every try: the server
+   * stores the message once per id and hands it back on a repeat, and its
+   * stored copy carries the id, so the bubble finds it (a poll, a reload)
+   * even when a send's answer was lost.
+   */
+  readonly clientMessageId: string;
 }
 
 export interface ChatItem extends MessageView {
@@ -64,6 +74,8 @@ export function optimisticMessage(input: {
   quote: MessageQuote | null;
   fromId: string;
   fromSide: 'TALENT' | 'PRODUCER';
+  /** The id sent with every try (src/store/chat-sends.ts, newClientMessageId). */
+  clientMessageId: string;
   now?: Date;
 }): ChatItem {
   return {
@@ -80,7 +92,7 @@ export function optimisticMessage(input: {
     replyTo: input.quote,
     fromSide: input.fromSide,
     _clientKey: input.clientKey,
-    _outgoing: { status: 'sending', body: input.body, quote: input.quote },
+    _outgoing: { status: 'sending', body: input.body, quote: input.quote, clientMessageId: input.clientMessageId },
   };
 }
 
@@ -140,49 +152,82 @@ function ownMessage(m: MessageView, myUserId: string | null): boolean {
  */
 export const OUTGOING_MATCH_SKEW_MS = 5 * 60_000;
 
-function isCopyOf(m: MessageView, item: ChatItem, myUserId: string | null): boolean {
+function isTextCopyOf(m: MessageView, item: ChatItem, myUserId: string | null): boolean {
   if (!ownMessage(m, myUserId) || m.body.trim() !== item._outgoing?.body) return false;
   return Date.parse(m.createdAt) >= Date.parse(item.createdAt) - OUTGOING_MATCH_SKEW_MS;
 }
 
+/** The server copy carries the id the bubble was sent with. */
+function isIdCopyOf(m: MessageView, item: ChatItem, myUserId: string | null): boolean {
+  return ownMessage(m, myUserId) && !!m.clientMessageId && m.clientMessageId === item._outgoing?.clientMessageId;
+}
+
 /**
- * The messages of a poll's page (newest first) to show: those not shown yet,
- * less the person's own while one of theirs is still sending (`holdOwn`).
- * Held ones are neither shown nor marked known: the send's answer brings
- * that copy, or the next poll does.
+ * The bubble a server message is the stored copy of, or null. By id when
+ * the server sends one; else (an older server) a failed bubble with the
+ * same words (`textFor` lets a reload match a sending one too).
+ */
+export function bubbleFor(
+  m: MessageView,
+  outgoing: readonly ChatItem[],
+  myUserId: string | null,
+  textFor: 'failed' | 'any' = 'failed',
+): ChatItem | null {
+  if (!ownMessage(m, myUserId)) return null;
+  if (m.clientMessageId) return outgoing.find((o) => isIdCopyOf(m, o, myUserId)) ?? null;
+  return (
+    outgoing.find(
+      (o) => (textFor === 'any' || o._outgoing?.status === 'failed') && isTextCopyOf(m, o, myUserId),
+    ) ?? null
+  );
+}
+
+/** A server message found to be a bubble's stored copy. */
+export interface ClaimedCopy {
+  readonly clientKey: string;
+  readonly message: MessageView;
+}
+
+/**
+ * Sort a poll's page (newest first) against the thread's outbox:
+ * - `claimed`: the stored copies of bubbles (by id, or an older server's
+ *   failed one by its words): each bubble turns into its copy in place;
+ * - `admitted`: new messages to show at the end;
+ * - held: with no id to go by, the person's own while one of theirs is
+ *   sending (the send's answer brings that copy, or the next poll does).
+ * Held ones are neither shown nor marked known.
  */
 export function admitPolled(
   page: readonly MessageView[],
   known: ReadonlySet<string>,
   myUserId: string | null,
-  holdOwn: boolean,
-): MessageView[] {
+  outgoing: readonly ChatItem[],
+): { admitted: MessageView[]; claimed: ClaimedCopy[] } {
+  const sendingNow = outgoing.some((o) => o._outgoing?.status === 'sending');
   const seen = new Set<string>();
-  return page.filter((m) => {
-    if (known.has(m.id) || seen.has(m.id)) return false;
-    if (holdOwn && ownMessage(m, myUserId)) return false;
+  const taken = new Set<string>();
+  const admitted: MessageView[] = [];
+  const claimed: ClaimedCopy[] = [];
+  for (const m of page) {
+    if (known.has(m.id) || seen.has(m.id)) continue;
+    const bubble = bubbleFor(m, outgoing.filter((o) => !taken.has(chatItemKey(o))), myUserId);
+    if (bubble) {
+      seen.add(m.id);
+      taken.add(chatItemKey(bubble));
+      claimed.push({ clientKey: chatItemKey(bubble), message: m });
+      continue;
+    }
+    // An older server: nothing to match a sending bubble by yet.
+    if (sendingNow && ownMessage(m, myUserId) && !m.clientMessageId) continue;
     seen.add(m.id);
-    return true;
-  });
+    admitted.push(m);
+  }
+  return { admitted, claimed };
 }
 
-/**
- * Put admitted messages (newest first) at the end of the conversation. A
- * failed bubble whose text arrives among them got through after all (its
- * answer was lost), so it gives way to the server's copy.
- */
-export function mergePolled(
-  list: readonly ChatItem[],
-  admitted: readonly MessageView[],
-  myUserId: string | null,
-): ChatItem[] {
-  if (admitted.length === 0) return [...list];
-  let rest = [...list];
-  for (const m of admitted) {
-    const failed = rest.find((x) => x._outgoing?.status === 'failed' && isCopyOf(m, x, myUserId));
-    if (failed) rest = rest.filter((x) => x !== failed);
-  }
-  return [...admitted, ...rest];
+/** Put admitted messages (newest first) at the end of the conversation. */
+export function mergePolled(list: readonly ChatItem[], admitted: readonly MessageView[]): ChatItem[] {
+  return admitted.length === 0 ? [...list] : [...admitted, ...list];
 }
 
 /**
@@ -214,31 +259,44 @@ export function syncOutgoing(list: readonly ChatItem[], outgoing: readonly ChatI
 }
 
 /**
- * A reload of the conversation (newest first) keeps this thread's bubbles
- * that are still only on this device, at the end. A failed one whose text
- * the server now has goes; a sending one hides the server's matching copy
- * until its own answer lands (settleSent then swaps it in).
+ * A reload of the conversation (newest first) with the thread's outbox:
+ * bubbles still only on this device stay at the end. A bubble whose stored
+ * copy the server now lists (by id; an older server's failed one by its
+ * words) is `claimed`: the copy shows where the server has it and the
+ * bubble goes. With no id to go by, a sending bubble hides the copy of its
+ * words until its own answer lands (settleSent then swaps it in).
  */
 export function withOutgoing(
   server: readonly MessageView[],
-  /** The thread's outbox, or a list holding its bubbles. */
-  previous: readonly ChatItem[],
+  outbox: readonly ChatItem[],
   threadId: string,
   myUserId: string | null,
-): ChatItem[] {
-  const local = previous.filter((m) => m._outgoing && m.threadId === threadId);
-  if (local.length === 0) return [...server];
+): { list: ChatItem[]; claimed: ClaimedCopy[] } {
+  const local = outbox.filter((m) => m._outgoing && m.threadId === threadId);
+  if (local.length === 0) return { list: [...server], claimed: [] };
   const shown: ChatItem[] = [...server];
   const keep: ChatItem[] = [];
+  const claimed: ClaimedCopy[] = [];
+  const used = new Set<string>();
   for (const item of local) {
-    const matchIndex = shown.findIndex((m) => isCopyOf(m, item, myUserId));
-    if (item._outgoing?.status === 'failed') {
-      if (matchIndex === -1) keep.push(item);
-      else continue;
+    const free = shown.filter((m) => !used.has(m.id));
+    const byId = free.find((m) => !!m.clientMessageId && isIdCopyOf(m, item, myUserId));
+    if (byId) {
+      used.add(byId.id);
+      claimed.push({ clientKey: chatItemKey(item), message: byId });
+      continue;
+    }
+    const byText = free.find((m) => !m.clientMessageId && isTextCopyOf(m, item, myUserId));
+    if (!byText) {
+      keep.push(item);
+    } else if (item._outgoing?.status === 'failed') {
+      used.add(byText.id);
+      claimed.push({ clientKey: chatItemKey(item), message: byText });
     } else {
-      if (matchIndex !== -1) shown.splice(matchIndex, 1);
+      used.add(byText.id);
+      shown.splice(shown.indexOf(byText), 1);
       keep.push(item);
     }
   }
-  return [...keep, ...shown];
+  return { list: [...keep, ...shown], claimed };
 }

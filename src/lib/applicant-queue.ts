@@ -138,3 +138,20 @@ export function queueMatches(
     queue.projectId === projectId && queue.roleId === roleId && queue.folder === folder
   );
 }
+
+/**
+ * Put an id back where it was (Undo, or a decision the server refused), so
+ * the producer can walk to them again. A queue that is no longer the one
+ * they were taken from (the producer opened another list) is left alone.
+ */
+export function restoreToQueue(
+  applicationId: string,
+  index: number,
+  from: Pick<ApplicantQueue, 'projectId' | 'roleId' | 'folder'>,
+): void {
+  if (!current || !queueMatches(current, from.projectId, from.roleId, from.folder)) return;
+  if (current.ids.includes(applicationId)) return;
+  const ids = [...current.ids];
+  ids.splice(Math.max(0, Math.min(index, ids.length)), 0, applicationId);
+  current = { ...current, ids, total: current.total + 1 };
+}
