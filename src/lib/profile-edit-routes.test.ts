@@ -5,6 +5,7 @@ import {
   PROFILE_EDIT_ROUTE,
   PROFILE_EDIT_TARGET_ROUTES,
   PROFILE_GALLERY_ROUTE,
+  PROFILE_SKILLS_ROUTE,
   PROFILE_HUB_ROUTE,
   PROFILE_INTRO_VIDEO_ROUTE,
   PROFILE_LOOK_DETAILS_ROUTE,
@@ -36,10 +37,6 @@ const { existsSync, readFileSync } = require('fs');
 const { join } = require('path');
 
 const ROOT = join(__dirname, '..', '..');
-
-function pathnameOf(route: ProfileEditRoute): string {
-  return typeof route === 'string' ? route : route.pathname;
-}
 
 describe('the owner\'s edit targets', () => {
   test('every target has an entry', () => {
@@ -94,12 +91,12 @@ describe('the owner\'s edit targets', () => {
       PROFILE_SPECIALTIES_ROUTE,
     ]);
     for (const editor of PROFILE_DETAIL_EDITORS) {
-      expect(existsSync(join(ROOT, 'app', `${pathnameOf(editor.route).slice(1)}.tsx`))).toBe(true);
+      expect(existsSync(join(ROOT, 'app', `${editor.route.slice(1)}.tsx`))).toBe(true);
     }
   });
 
   test.each(Object.entries(PROFILE_EDIT_TARGET_ROUTES))('%s: its route has a screen file', (_target, route) => {
-    const name = pathnameOf(route).slice(1);
+    const name = route.slice(1);
     expect(existsSync(join(ROOT, 'app', `${name}.tsx`))).toBe(true);
   });
 
@@ -117,6 +114,8 @@ describe('the owner\'s edit targets', () => {
       PROFILE_LOOK_DETAILS_ROUTE,
       PROFILE_WORK_PREFERENCES_ROUTE,
       PROFILE_SPECIALTIES_ROUTE,
+      PROFILE_GALLERY_ROUTE,
+      PROFILE_SKILLS_ROUTE,
     ]) {
       expect(layout).toMatch(
         new RegExp(`<Stack\\.Screen name="${route.slice(1)}" options=\\{\\{ animation: forwardAnimation \\}\\}`),

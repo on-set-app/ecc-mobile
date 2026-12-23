@@ -1,4 +1,5 @@
-import { Pressable, type PressableProps } from 'react-native';
+import { Pressable, View, type PressableProps } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import Animated from 'react-native-reanimated';
 
 import { MaterialSurface } from '@/components/ui/chrome-material';
@@ -16,6 +17,8 @@ import { Text } from './Text';
 //   selected — the plain amber `chipAccent` tone, amber ink label (semibold)
 // Chips are content: opaque in every material, never glass.
 //   disabled — the chip fill, muted label (a shape, not a button)
+//   removable — a small cross after the label: the tap takes the value
+//               out (the picked skills on the Skills page)
 // Visual height 32 (28 for sm); the hit area always reaches 48.
 // =============================================================================
 
@@ -23,9 +26,22 @@ interface Props extends Omit<PressableProps, 'style' | 'children'> {
   label: string;
   selected?: boolean;
   size?: 'sm' | 'md';
+  /** Draw a cross after the label: tapping the chip removes its value. */
+  removable?: boolean;
 }
 
-export function Chip({ label, selected = false, size = 'md', disabled, onPressIn, onPressOut, ...rest }: Props) {
+const REMOVE_GLYPH_SIZE = 10;
+
+export function Chip({
+  label,
+  selected = false,
+  size = 'md',
+  removable = false,
+  disabled,
+  onPressIn,
+  onPressOut,
+  ...rest
+}: Props) {
   const theme = useTheme();
   const press = usePressFeedback(radius.pill);
   const height = size === 'sm' ? 28 : 32;
@@ -66,9 +82,16 @@ export function Chip({ label, selected = false, size = 'md', disabled, onPressIn
               justifyContent: 'center',
             }}
           >
-            <Text variant="caption" compact numberOfLines={1} style={{ color: ink }}>
-              {label}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] + 2 }}>
+              <Text variant="caption" compact numberOfLines={1} style={{ color: ink, flexShrink: 1 }}>
+                {label}
+              </Text>
+              {removable ? (
+                <Svg width={REMOVE_GLYPH_SIZE} height={REMOVE_GLYPH_SIZE} viewBox="0 0 24 24" fill="none">
+                  <Path d="M5 5 L19 19 M19 5 L5 19" stroke={ink} strokeWidth={3} strokeLinecap="round" />
+                </Svg>
+              ) : null}
+            </View>
           </MaterialSurface>
         </Animated.View>
       )}

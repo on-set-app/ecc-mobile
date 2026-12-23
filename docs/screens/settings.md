@@ -12,7 +12,7 @@ The design's grouped icon rows: each row has its icon box (41, amber ink on a wa
 |---|---|---|
 | Profile / account | Edit account information | `/profile-edit` (talent) or `/producer-profile-edit` (producer) |
 | Availability (talent) | Work status, dates and travel | `/profile-availability` |
-| Portfolio (talent) | Photos and video | `/profile-edit?section=gallery` |
+| Portfolio (talent) | Photos and video | `/profile-media` (Manage media) |
 | Notifications | On / Off: On when the account's push switch is on and this device may show them (`src/lib/settings-notifications.ts`); none while neither is known | `/notification-tiers` (below) |
 | Language | the current language | switches to the other language at once (layout direction included); the hint names the target. The app's only language switcher |
 | Dark mode (switch) | On / Off (shown only; the switch announces its state, so there is no hint) | one switch showing the scheme on screen. Until it is touched the app follows the phone (the stored preference stays System); once flipped, Light or Dark is stored and holds, and nothing in the UI returns to following the phone (the owner's choice). A device that already stored Light or Dark keeps it (`src/lib/dark-mode-switch.ts`) |

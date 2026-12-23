@@ -34,6 +34,7 @@ import { redactedFields } from '@/src/lib/redaction-notice';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
 import { offeredValues, valueLabelKey } from '@/src/lib/value-lists';
 import { signOutToWelcome } from '@/src/lib/sign-out';
+import { PROFILE_GALLERY_ROUTE } from '@/src/lib/profile-edit-routes';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import { UpdateTalentProfileInput } from '@/src/shared/dto/talent';
 import {
@@ -226,7 +227,7 @@ export function ProfileCompleteScreen() {
   const noLabel = t('hub.answer.no', { defaultValue: 'No' });
 
   const goGallery = useCallback(() => {
-    router.push({ pathname: '/profile-edit', params: { section: 'gallery' } } as never);
+    router.push(PROFILE_GALLERY_ROUTE as never);
   }, [router]);
 
   /** i18n enum-option label with the plan §4 EN copy as fallback. */

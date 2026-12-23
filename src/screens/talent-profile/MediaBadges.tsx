@@ -12,7 +12,7 @@ import { color, radius } from '@/src/design/tokens';
 
 /**
  * "Nmo" freshness overlay for photo tiles — dark pill at a logical corner
- * (flips in RTL). Defaults to bottom-start; the GalleryManager passes
+ * (flips in RTL). Defaults to bottom-start; Manage media passed
  * other corners where that spot hosts the reorder controls.
  */
 export function AgeBadge({

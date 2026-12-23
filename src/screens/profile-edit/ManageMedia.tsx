@@ -1,15 +1,28 @@
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, View, useWindowDimensions } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { ActivityIndicator, View } from 'react-native';
 
-import { Text, useConfirmSheet, useToast, type ConfirmSheetAction } from '@/src/design/components';
+import {
+  Button,
+  ListGroup,
+  ListRow,
+  RoundButton,
+  Section,
+  Stack,
+  useConfirmSheet,
+  useToast,
+  type ConfirmSheetAction,
+} from '@/src/design/components';
 import { PlusGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
-import { color, radius, space } from '@/src/design/tokens';
+import { radius, space } from '@/src/design/tokens';
+import { toLocaleChoice } from '@/src/i18n/direction';
+import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
+import { formatMonthYear } from '@/src/lib/date-format';
 import { FRESHNESS_BADGE_MIN_MONTHS, photoAgeMonths } from '@/src/lib/freshness';
 import {
   addsToSlot,
@@ -19,6 +32,7 @@ import {
   groupOfAsset,
   isPortfolioAsset,
   isReplaceSlot,
+  managedPhotos,
   photosOfGroup,
   relabelChoices,
   shotTypeRoom,
@@ -35,62 +49,74 @@ import {
   setPrimaryMedia,
   setShowreelMedia,
 } from '@/src/lib/media-client';
+import { PROFILE_INTRO_VIDEO_ROUTE } from '@/src/lib/profile-edit-routes';
+import { knowsProfilePhase } from '@/src/lib/profile-view-model';
+import { safeBack } from '@/src/lib/safe-back';
+import { signOutToWelcome } from '@/src/lib/sign-out';
+import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import { UploadError } from '@/src/lib/upload-asset';
 import { uploadImageOptimized } from '@/src/lib/upload-image';
 import { uploadVideoWithPoster } from '@/src/lib/upload-video';
+import { knowsProfileExtras } from '@/src/lib/value-lists';
+import { SettingsPage, SettingsPageState } from '@/src/screens/settings/SettingsPage';
 import type { MediaAssetView } from '@/src/shared/dto/media';
 import {
   MEDIA_MAX_GALLERY_ASSETS_PER_TALENT,
   MEDIA_MAX_VIDEO_DURATION_MS,
 } from '@/src/shared/dto/media';
 import type { ShotType } from '@/src/shared/enums';
-import { AgeBadge, formatDuration, PlayGlyph } from '@/src/screens/talent-profile/MediaBadges';
+import { formatDuration } from '@/src/screens/talent-profile/MediaBadges';
+import { ProfileHeroPager } from '@/src/screens/talent-profile/ProfileHeroPager';
 import { shotLabel } from '@/src/screens/talent-profile/profile-words';
+import { VoiceSampleCard } from '@/src/screens/talent-profile/VoiceSampleCard';
 import {
   MonthField,
   yearMonthToCapturedAt,
   type YearMonth,
 } from '@/src/screens/talent-wizard/MonthField';
 
-import { FieldLabel } from './EditSection';
-
 // =============================================================================
-// GalleryManager — the talent's gallery workbench inside profile-edit.
+// ManageMedia — the talent's photos and videos, a page pushed from Edit
+// profile ("Manage media"), the design's media page in the app's frame.
 // -----------------------------------------------------------------------------
-// Three zones:
-//   1. One-photo SLOT CELLS in industry order (headshot, full body, side
-//      profile, 3/4). An empty cell picks a photo; a filled one opens the
-//      photo's menu (replace, change shot type, cover, remove). Every slot
-//      upload asks the capture month first (MonthField, as the setup's portfolio step) and
-//      the server SUPERSEDES the previous same-slot photo, so we refetch.
-//   2. DIGITALS (up to 4) and NATURAL (up to 6) groups (talent profile
-//      phase, SHOT_TYPE_LIMITS): their photos plus a dashed "Add" tile while
-//      there is room. A full group answers 409 MEDIA_SLOT_FULL from
-//      upload-url before any bytes move; the gallery checks first and says
-//      the same line. Against a server before the phase, digitals is a
-//      one-photo slot and natural is not offered (src/lib/gallery-shots.ts).
-//   3. The free PORTFOLIO grid (OTHER/untyped images + videos).
-// Tapping any photo or video opens one action menu (HIG: a menu, not tiny
-// overlay buttons). "Change shot type" relabels a photo in place (PATCH
-// /media/:id): into a full type it is refused with the same line.
-// Reordering rearranges portfolio tiles only, but PATCH /media/order wants
-// the FULL active id set — moves swap positions inside the complete array.
+// Top to bottom, in the page's one scroll:
+//   header   Back, the title, a round plus: add a photo or video to the
+//            portfolio (the design's "Add media");
+//   photo    the large photo (282 high), paging through every photo in the
+//            page's order (managedPhotos); a tap opens that photo's menu;
+//   "Photos & digitals"
+//            the one-photo slots in industry order (headshot, full body,
+//            side profile, 3/4): a row each, the photo as its thumbnail. An
+//            empty row picks a photo; a filled one opens its menu. Then the
+//            digitals (up to 4) and the natural photos (up to 6, talent
+//            profile phase, SHOT_TYPE_LIMITS): a card each, a row per photo
+//            and an "Add a photo" row while there is room. Every labelled
+//            upload asks the capture month first (MonthField) and a slot
+//            upload SUPERSEDES the slot's photo server-side, so we refetch.
+//            Against a server before the phase, digitals is a one-photo
+//            slot and natural is not offered (src/lib/gallery-shots.ts).
+//   "Video and showreel"
+//            the introduction video (its own editor), the showreel (its menu,
+//            or add a video and make it the showreel) and the voice sample.
+//   "Portfolio"
+//            the free photos and videos (OTHER / untyped): a row each, with
+//            Move earlier / later in its menu, and "Add photo or video".
+//   then the slots used and the gold Done.
+// Every menu is the short action sheet (galleryAssetActions: at most five
+// lines). A full group answers 409 MEDIA_SLOT_FULL; the page checks first
+// and says the same line. Reordering moves portfolio items only, but PATCH
+// /media/order wants the FULL active id set — moves swap positions inside
+// the complete array.
 // =============================================================================
 
 const REORDER_DEBOUNCE_MS = 800;
 const PICKER_QUALITY = 0.8;
-const GRID_COLUMNS = 3;
-const TILE_ASPECT = 3 / 4;
-const ADD_GLYPH_SIZE = 22;
-const SLOT_ADD_GLYPH_SIZE = 20;
-const PRESSED_OPACITY = 0.85;
-const UPLOAD_PREVIEW_OPACITY = 0.4;
-const BADGE_INSET = 4;
-const PENCIL_BADGE_SIZE = 22;
-const PENCIL_GLYPH_SIZE = 11;
-const PLAY_GLYPH_SIZE = 26;
-const MEDIA_LABEL_PADDING_H = 6;
-const MEDIA_LABEL_PADDING_V = 1;
+/** The design's large photo. */
+const HERO_HEIGHT = 282;
+/** A row's thumbnail (as the intro video editor's posters). */
+const THUMB_WIDTH = 41;
+const THUMB_HEIGHT = 52;
+const PLUS_SIZE = 20;
 
 /** Result of a refetch — 'superseded' means a newer write won the race. */
 type ReloadOutcome = 'ok' | 'failed' | 'superseded';
@@ -102,19 +128,26 @@ interface PendingShotPick {
   height?: number;
 }
 
-interface Props {
+/** What the page reads from the own profile, next to the media list. */
+interface ProfileFacts {
   /** Whether the server knows the talent profile phase (knowsProfilePhase). */
   readonly phase: boolean;
-  /** Fired when the cover (primary photo) changes, with its URL. */
-  readonly onCoverChanged?: (url: string) => void;
+  readonly name: string;
+  /** Whether the server stores a voice sample at all (knowsProfileExtras). */
+  readonly voiceExtras: boolean;
+  readonly voiceSample: MediaAssetView | null;
 }
 
-export function GalleryManager({ phase, onCoverChanged }: Props) {
-  const { t } = useTranslation();
+export function ManageMedia() {
+  const { t, i18n } = useTranslation();
+  const lang = toLocaleChoice(i18n.language);
   const theme = useTheme();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
-  const { width } = useWindowDimensions();
+  const router = useRouter();
+  const [facts, setFacts] = useState<ProfileFacts | null>(null);
+  const [factsError, setFactsError] = useState<string | null>(null);
+  const phase = facts?.phase ?? false;
 
   const [assets, setAssets] = useState<MediaAssetView[] | null>(null);
   const [uploading, setUploading] = useState(0);
@@ -145,11 +178,28 @@ export function GalleryManager({ phase, onCoverChanged }: Props) {
     toastRef.current = toast;
   }, [t, toast]);
 
-  // Section chrome: screen margin (4) + group padding (4) per side.
-  const gap = space[1];
-  const innerWidth = width - space[4] * 2 - space[4] * 2;
-  const tileWidth = (innerWidth - gap * (GRID_COLUMNS - 1)) / GRID_COLUMNS;
-  const tileHeight = tileWidth / TILE_ASPECT;
+  // The own profile: the phase, the name for the photo's label and the
+  // voice sample. Read on mount and again when the page comes back into
+  // view (the intro video editor sits on top of it).
+  const loadFacts = useCallback(() => {
+    getOwnTalentProfile()
+      .then((profile) => {
+        setFacts({
+          phase: knowsProfilePhase(profile),
+          name: profile.displayName,
+          voiceExtras: knowsProfileExtras(profile),
+          voiceSample: profile.voiceSample ?? null,
+        });
+        setFactsError(null);
+      })
+      .catch(async (err: unknown) => {
+        if (err instanceof ApiError && err.status === 401) {
+          await signOutToWelcome(router);
+          return;
+        }
+        setFactsError(apiErrorCopy(err, tRef.current, { fallbackKey: 'profile.errors.load' }));
+      });
+  }, [router]);
 
   /**
    * Commit a local write. Bumping the token first invalidates any refetch
@@ -406,7 +456,6 @@ export function GalleryManager({ phase, onCoverChanged }: Props) {
       commitAssets((prev) =>
         prev ? prev.map((a) => ({ ...a, isPrimary: a.id === asset.id })) : prev,
       );
-      onCoverChanged?.(asset.url);
     } catch {
       toast.showError(
         t('profile.gallery.coverFailed', { defaultValue: 'Could not set the cover photo.' }),
@@ -545,7 +594,8 @@ export function GalleryManager({ phase, onCoverChanged }: Props) {
     });
   };
 
-  const addPortfolioMedia = async () => {
+  /** Add to the portfolio; `showreel`: a video only, made the showreel once up. */
+  const addPortfolioMedia = async (showreel = false) => {
     if (!assets) return;
     if (totalCount >= MEDIA_MAX_GALLERY_ASSETS_PER_TALENT) {
       warnGalleryFull();
@@ -554,7 +604,7 @@ export function GalleryManager({ phase, onCoverChanged }: Props) {
     if (!(await requireLibraryPermission())) return;
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images', 'videos'],
+      mediaTypes: showreel ? ['videos'] : ['images', 'videos'],
       quality: PICKER_QUALITY,
       videoMaxDuration: MEDIA_MAX_VIDEO_DURATION_MS / 1000,
     });
@@ -590,6 +640,7 @@ export function GalleryManager({ phase, onCoverChanged }: Props) {
       // commit, not setAssets: a slot upload's refetch may still be in flight
       // and its (older) response would otherwise overwrite this new tile away.
       commitAssets((prev) => (prev ? [...prev, view] : [view]));
+      if (showreel && isVideo) await setShowreel(view);
     } catch (err) {
       toast.showServerError(
         err instanceof UploadError
@@ -601,15 +652,39 @@ export function GalleryManager({ phase, onCoverChanged }: Props) {
     }
   };
 
+  // The profile facts on every focus; the media list again when the page
+  // comes back (the intro video editor changes which video is the intro).
+  const focusedOnce = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      loadFacts();
+      if (focusedOnce.current) void reload(true);
+      focusedOnce.current = true;
+    }, [loadFacts, reload]),
+  );
+
   // ---------------------------------------------------------------------------
   // Render
   // ---------------------------------------------------------------------------
 
-  if (assets === null) {
+  const onBack = () => safeBack(router, '/profile-edit');
+  const title = t('profile.media.title');
+
+  if (assets === null || facts === null) {
+    const failed = assets !== null && factsError !== null;
     return (
-      <View style={{ paddingVertical: space[4], alignItems: 'center' }}>
-        <ActivityIndicator color={theme.text.secondary} />
-      </View>
+      <SettingsPage
+        title={title}
+        onBack={onBack}
+        state={
+          <SettingsPageState
+            title={failed ? t('profile.errors.title') : undefined}
+            message={failed ? factsError : null}
+            retryLabel={t('common.retry')}
+            onRetry={failed ? loadFacts : undefined}
+          />
+        }
+      />
     );
   }
 
@@ -618,86 +693,231 @@ export function GalleryManager({ phase, onCoverChanged }: Props) {
   const photoGroups = groups.filter((group) => !isReplaceSlot(group, phase));
   const portfolio = assets.filter((a) => isPortfolioAsset(a, phase));
   const slotsLeft = MEDIA_MAX_GALLERY_ASSETS_PER_TALENT - totalCount;
-  const tile = { width: tileWidth, height: tileHeight };
+  const photos = managedPhotos(assets, phase);
+  const intro = assets.find((a) => a.kind === 'VIDEO' && a.isIntro === true) ?? null;
+  const showreel = assets.find((a) => a.kind === 'VIDEO' && a.isShowreel) ?? null;
+
+  /** "Cover photo · Nov 2026": what is special about it, then when it was taken. */
+  const photoSubtitle = (asset: MediaAssetView): string =>
+    [
+      asset.isPrimary ? t('profile.media.coverPhoto') : null,
+      t('profile.media.taken', { month: formatMonthYear(asset.capturedAt ?? asset.createdAt, lang) }),
+      // The freshness note the old tiles drew as a badge.
+      photoAgeMonths(asset.capturedAt, asset.createdAt) >= FRESHNESS_BADGE_MIN_MONTHS
+        ? t('profile.gallery.ageBadge', { count: photoAgeMonths(asset.capturedAt, asset.createdAt) })
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+  const videoSubtitle = (asset: MediaAssetView): string =>
+    [
+      asset.durationMs !== null ? formatDuration(asset.durationMs) : null,
+      asset.isIntro === true ? t('profile.intro.badge') : null,
+      asset.isShowreel ? t('profile.showreel.badge') : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+  const thumb = (uri: string | null, busy = false) => (
+    <View
+      style={{
+        width: THUMB_WIDTH,
+        height: THUMB_HEIGHT,
+        borderRadius: radius.icon,
+        overflow: 'hidden',
+        backgroundColor: theme.chip,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      {uri ? (
+        <Image
+          source={{ uri }}
+          style={{ position: 'absolute', width: '100%', height: '100%', opacity: busy ? 0.4 : 1 }}
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          accessible={false}
+        />
+      ) : null}
+      {busy ? <ActivityIndicator color={theme.text.secondary} size="small" /> : null}
+    </View>
+  );
+
+  const uploadingRow = (key: string, uri: string | null) => (
+    <ListRow key={key} title={t('profile.voiceSample.uploading')} leading={thumb(uri, true)} chevron={false} />
+  );
 
   return (
-    <View style={{ gap: space[3] }}>
-      <Text variant="footnote" tone="secondary">
-        {t('profile.gallery.note')}
-      </Text>
+    <SettingsPage
+      title={title}
+      onBack={onBack}
+      actions={
+        <RoundButton accessibilityLabel={t('profile.gallery.add')} onPress={() => void addPortfolioMedia()}>
+          {({ color }) => <PlusGlyph size={PLUS_SIZE} color={color} />}
+        </RoundButton>
+      }
+    >
+      {photos.length > 0 ? (
+        <ProfileHeroPager
+          photos={photos}
+          name={facts.name}
+          height={HERO_HEIGHT}
+          openHint={t('profile.gallery.photoMenuHint')}
+          onOpen={(photo) => {
+            const asset = assets.find((a) => a.id === photo.id);
+            if (asset) openActions(asset);
+          }}
+        />
+      ) : null}
 
-      {/* Zone 1 — the one-photo slot cells (fixed industry order). */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
-        {slotGroups.map((slot) => {
-          const asset = photosOfGroup(assets, slot)[0];
-          return (
-            <SlotCell
-              key={slot}
-              label={labelOf(slot)}
-              asset={asset}
-              {...tile}
-              uploadingUri={uploadingShot?.shotType === slot ? uploadingShot.uri : null}
-              onPress={() => (asset ? openActions(asset) : void pickForShot(slot))}
-            />
-          );
-        })}
-      </View>
-
-      {/* Zone 2 — digitals and natural photos, several each. */}
-      {photoGroups.map((group) => {
-        const photos = photosOfGroup(assets, group);
-        const max = galleryShotLimit(group, phase) ?? 0;
-        const uploadingHere = uploadingShot?.shotType === group ? uploadingShot.uri : null;
-        const held = photos.length + (uploadingHere !== null ? 1 : 0);
-        const label = labelOf(group);
-        return (
-          <View key={group} style={{ gap: space[2] }}>
-            <FieldLabel trailing={t('profile.gallery.groupCount', { n: held, max })}>{label}</FieldLabel>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
-              {photos.map((asset) => (
-                <ManagedTile key={asset.id} asset={asset} {...tile} onPress={() => openActions(asset)} />
-              ))}
-              {uploadingHere !== null ? <UploadingTile {...tile} previewUri={uploadingHere} /> : null}
-              {held < max ? (
-                <AddTile
-                  {...tile}
-                  label={t('profile.gallery.addShort')}
-                  accessibilityLabel={t('profile.gallery.addShot', { slot: label })}
-                  disabled={uploadingShot !== null}
-                  onPress={() => void pickForShot(group)}
+      <Section title={t('profile.media.photos')}>
+        <Stack gap={4}>
+          {/* The one-photo slots, in industry order. */}
+          <ListGroup footer={t('profile.gallery.note')}>
+            {slotGroups.map((slot) => {
+              const asset = photosOfGroup(assets, slot)[0];
+              const label = labelOf(slot);
+              if (uploadingShot?.shotType === slot) return uploadingRow(slot, uploadingShot.uri);
+              return asset ? (
+                <ListRow
+                  key={slot}
+                  title={label}
+                  subtitle={photoSubtitle(asset)}
+                  leading={thumb(asset.thumbUrl ?? asset.url)}
+                  accessibilityLabel={t('profile.gallery.slotFilledA11y', { slot: label })}
+                  accessibilityHint={t('profile.gallery.photoMenuHint')}
+                  onPress={() => openActions(asset)}
                 />
-              ) : null}
-            </View>
-          </View>
-        );
-      })}
+              ) : (
+                <ListRow
+                  key={slot}
+                  title={label}
+                  subtitle={t('profile.media.addPhoto')}
+                  icon="camera"
+                  accessibilityLabel={t('profile.gallery.addShot', { slot: label })}
+                  onPress={() => void pickForShot(slot)}
+                />
+              );
+            })}
+          </ListGroup>
 
-      {/* Zone 3 — free portfolio grid (OTHER/untyped images + videos). */}
-      <View style={{ gap: space[2] }}>
-        <FieldLabel>{t('profile.gallery.portfolio')}</FieldLabel>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
-          {portfolio.map((asset) => (
-            <ManagedTile key={asset.id} asset={asset} {...tile} onPress={() => openActions(asset)} />
-          ))}
-          {Array.from({ length: uploading }).map((_, i) => (
-            <UploadingTile key={`uploading-${i}`} {...tile} previewUri={null} />
-          ))}
+          {/* Digitals and natural photos: several each, up to their limit. */}
+          {photoGroups.map((group) => {
+            const groupPhotos = photosOfGroup(assets, group);
+            const max = galleryShotLimit(group, phase) ?? 0;
+            const uploadingHere = uploadingShot?.shotType === group ? uploadingShot.uri : null;
+            const held = groupPhotos.length + (uploadingHere !== null ? 1 : 0);
+            const label = labelOf(group);
+            return (
+              <ListGroup
+                key={group}
+                header={`${label} · ${t('profile.gallery.groupCount', { n: held, max })}`}
+              >
+                {groupPhotos.map((asset, i) => (
+                  <ListRow
+                    key={asset.id}
+                    title={t('profile.media.photoN', { n: i + 1 })}
+                    subtitle={photoSubtitle(asset)}
+                    leading={thumb(asset.thumbUrl ?? asset.url)}
+                    accessibilityLabel={`${label}, ${t('profile.media.photoN', { n: i + 1 })}`}
+                    accessibilityHint={t('profile.gallery.photoMenuHint')}
+                    onPress={() => openActions(asset)}
+                  />
+                ))}
+                {uploadingHere !== null ? uploadingRow('uploading', uploadingHere) : null}
+                {held < max ? (
+                  <ListRow
+                    key="add"
+                    title={t('profile.media.addPhoto')}
+                    icon="plus"
+                    tone="accent"
+                    chevron={false}
+                    accessibilityLabel={t('profile.gallery.addShot', { slot: label })}
+                    disabled={uploadingShot !== null}
+                    onPress={() => void pickForShot(group)}
+                  />
+                ) : null}
+              </ListGroup>
+            );
+          })}
+        </Stack>
+      </Section>
+
+      <Section title={t('profile.media.videos')}>
+        <Stack gap={4}>
+          <ListGroup>
+            {phase ? (
+              <ListRow
+                title={t('profile.intro.title')}
+                subtitle={
+                  intro
+                    ? [intro.durationMs !== null ? formatDuration(intro.durationMs) : null, t('profile.media.change')]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : t('profile.media.introNone')
+                }
+                icon="play"
+                onPress={() => router.push(PROFILE_INTRO_VIDEO_ROUTE as never)}
+              />
+            ) : null}
+            <ListRow
+              title={t('profile.showreel.label')}
+              subtitle={showreel ? videoSubtitle(showreel) : t('profile.media.showreelNone')}
+              icon="film"
+              accessibilityHint={showreel ? t('profile.gallery.photoMenuHint') : undefined}
+              onPress={() => (showreel ? openActions(showreel) : void addPortfolioMedia(true))}
+            />
+          </ListGroup>
+          {facts.voiceExtras ? (
+            <ListGroup>
+              <View style={{ padding: space[4] }}>
+                <VoiceSampleCard asset={facts.voiceSample} canManage onChanged={loadFacts} />
+              </View>
+            </ListGroup>
+          ) : null}
+        </Stack>
+      </Section>
+
+      {/* The free portfolio: photos and videos, in the profile's order. */}
+      <Section title={t('profile.gallery.portfolio')}>
+        <ListGroup footer={t('profile.gallery.slots', { used: totalCount, max: MEDIA_MAX_GALLERY_ASSETS_PER_TALENT })}>
+          {portfolio.map((asset) =>
+            asset.kind === 'VIDEO' ? (
+              <ListRow
+                key={asset.id}
+                title={t('profile.media.video')}
+                subtitle={videoSubtitle(asset) || undefined}
+                leading={thumb(asset.thumbUrl)}
+                accessibilityHint={t('profile.gallery.photoMenuHint')}
+                onPress={() => openActions(asset)}
+              />
+            ) : (
+              <ListRow
+                key={asset.id}
+                title={t('profile.media.photo')}
+                subtitle={photoSubtitle(asset)}
+                leading={thumb(asset.thumbUrl ?? asset.url)}
+                accessibilityHint={t('profile.gallery.photoMenuHint')}
+                onPress={() => openActions(asset)}
+              />
+            ),
+          )}
+          {Array.from({ length: uploading }).map((_, i) => uploadingRow(`uploading-${i}`, null))}
           {slotsLeft > 0 ? (
-            <AddTile
-              {...tile}
-              label={t('profile.gallery.addShort')}
-              accessibilityLabel={t('profile.gallery.add', { defaultValue: 'Add photo or video' })}
+            <ListRow
+              key="add"
+              title={t('profile.gallery.add')}
+              icon="plus"
+              tone="accent"
+              chevron={false}
               onPress={() => void addPortfolioMedia()}
             />
           ) : null}
-        </View>
-      </View>
-      <Text variant="footnote" tone="secondary">
-        {t('profile.gallery.slots', {
-          used: totalCount,
-          max: MEDIA_MAX_GALLERY_ASSETS_PER_TALENT,
-        })}
-      </Text>
+        </ListGroup>
+      </Section>
+
+      <Button label={t('common.done')} variant="primary" size="lg" fullWidth onPress={onBack} />
 
       {/* Month gate for labelled uploads — keyed by pick so each open is fresh. */}
       {pendingShot !== null ? (
@@ -710,299 +930,6 @@ export function GalleryManager({ phase, onCoverChanged }: Props) {
           onConfirm={(ym) => void uploadPendingShot(ym)}
         />
       ) : null}
-    </View>
-  );
-}
-
-// =============================================================================
-// SlotCell — one labeled one-photo slot: photo + a pencil when filled (a tap
-// opens its menu), dashed add-state when empty. The caption label sits
-// UNDER the tile so filled and empty cells keep identical tile heights.
-// =============================================================================
-
-function SlotCell({
-  label,
-  asset,
-  width,
-  height,
-  uploadingUri,
-  onPress,
-}: {
-  label: string;
-  asset: MediaAssetView | undefined;
-  width: number;
-  height: number;
-  /** Local preview while this slot uploads; null when idle. */
-  uploadingUri: string | null;
-  onPress: () => void;
-}) {
-  const { t } = useTranslation();
-  const theme = useTheme();
-  const filled = asset !== undefined;
-  const ageMonths = asset ? photoAgeMonths(asset.capturedAt, asset.createdAt) : 0;
-
-  return (
-    <View style={{ width, gap: 2 }}>
-      <Pressable
-        onPress={onPress}
-        disabled={uploadingUri !== null}
-        accessibilityRole="button"
-        accessibilityLabel={
-          filled ? t('profile.gallery.slotFilledA11y', { slot: label }) : t('profile.gallery.addShot', { slot: label })
-        }
-        accessibilityHint={filled ? t('profile.gallery.photoMenuHint') : undefined}
-        style={({ pressed }) => ({
-          width,
-          height,
-          borderRadius: radius.md,
-          overflow: 'hidden',
-          borderWidth: filled || uploadingUri !== null ? 0 : 1,
-          borderStyle: 'dashed',
-          borderColor: theme.borderControl,
-          backgroundColor: filled ? theme.chip : pressed ? theme.pressedFill : theme.surface,
-          alignItems: 'center',
-          justifyContent: 'center',
-          opacity: pressed && filled ? PRESSED_OPACITY : 1,
-        })}
-      >
-        {uploadingUri !== null ? (
-          <>
-            <Image
-              source={{ uri: uploadingUri }}
-              style={{ position: 'absolute', width: '100%', height: '100%', opacity: UPLOAD_PREVIEW_OPACITY }}
-              contentFit="cover"
-            />
-            <ActivityIndicator color={theme.text.secondary} size="small" />
-          </>
-        ) : filled ? (
-          <>
-            <Image
-              source={{ uri: asset.thumbUrl ?? asset.url }}
-              style={{ width: '100%', height: '100%' }}
-              contentFit="cover"
-              cachePolicy="memory-disk"
-            />
-            {/* The whole tile opens the menu; this pencil just signals it. */}
-            <View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                top: BADGE_INSET,
-                end: BADGE_INSET,
-                width: PENCIL_BADGE_SIZE,
-                height: PENCIL_BADGE_SIZE,
-                borderRadius: PENCIL_BADGE_SIZE / 2,
-                backgroundColor: color.scrim.overlay,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <PencilGlyph />
-            </View>
-            {ageMonths >= FRESHNESS_BADGE_MIN_MONTHS ? <AgeBadge months={ageMonths} /> : null}
-          </>
-        ) : (
-          <PlusGlyph size={SLOT_ADD_GLYPH_SIZE} color={theme.text.secondary} />
-        )}
-      </Pressable>
-      <Text variant="footnote" tone="secondary" align="center" numberOfLines={1} compact>
-        {label}
-      </Text>
-    </View>
-  );
-}
-
-// =============================================================================
-// ManagedTile — one photo or video; a tap opens its menu.
-// =============================================================================
-
-function ManagedTile({
-  asset,
-  width,
-  height,
-  onPress,
-}: {
-  asset: MediaAssetView;
-  width: number;
-  height: number;
-  onPress: () => void;
-}) {
-  const { t } = useTranslation();
-  const theme = useTheme();
-  const isVideo = asset.kind === 'VIDEO';
-  const posterUri = isVideo ? asset.thumbUrl : asset.url;
-  const ageMonths = isVideo ? 0 : photoAgeMonths(asset.capturedAt, asset.createdAt);
-  const badge = !isVideo && asset.isPrimary
-    ? t('profile.gallery.cover')
-    : isVideo && asset.isIntro === true
-      ? t('profile.intro.badge')
-      : isVideo && asset.isShowreel
-        ? t('profile.showreel.badge')
-        : null;
-
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={[
-        isVideo ? t('profile.gallery.videoTileA11y') : t('profile.gallery.photoTileA11y'),
-        badge,
-      ]
-        .filter(Boolean)
-        .join(', ')}
-      accessibilityHint={t('profile.gallery.photoMenuHint')}
-      style={({ pressed }) => ({
-        width,
-        height,
-        borderRadius: radius.md,
-        overflow: 'hidden',
-        backgroundColor: theme.chip,
-        opacity: pressed ? PRESSED_OPACITY : 1,
-      })}
-    >
-      {posterUri ? (
-        <Image
-          source={{ uri: posterUri }}
-          style={{ width: '100%', height: '100%' }}
-          contentFit="cover"
-          cachePolicy="memory-disk"
-        />
-      ) : null}
-      {isVideo ? (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            top: 0,
-            start: 0,
-            end: 0,
-            bottom: 0,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <PlayGlyph size={PLAY_GLYPH_SIZE} />
-        </View>
-      ) : null}
-      {isVideo && asset.durationMs !== null ? (
-        <MediaLabel position={{ top: BADGE_INSET, end: BADGE_INSET }} text={formatDuration(asset.durationMs)} />
-      ) : null}
-      {badge ? <MediaLabel position={{ bottom: BADGE_INSET, start: BADGE_INSET }} text={badge} /> : null}
-      {/* Photo age badge — top-end (free on photos). */}
-      {ageMonths >= FRESHNESS_BADGE_MIN_MONTHS ? (
-        <AgeBadge months={ageMonths} position={{ top: BADGE_INSET, end: BADGE_INSET }} />
-      ) : null}
-    </Pressable>
-  );
-}
-
-/** A tile while its photo or video uploads (with the local preview when known). */
-function UploadingTile({ width, height, previewUri }: { width: number; height: number; previewUri: string | null }) {
-  const theme = useTheme();
-  return (
-    <View
-      style={{
-        width,
-        height,
-        borderRadius: radius.md,
-        overflow: 'hidden',
-        backgroundColor: theme.chip,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      {previewUri !== null ? (
-        <Image
-          source={{ uri: previewUri }}
-          style={{ position: 'absolute', width: '100%', height: '100%', opacity: UPLOAD_PREVIEW_OPACITY }}
-          contentFit="cover"
-        />
-      ) : null}
-      <ActivityIndicator color={theme.text.secondary} size="small" />
-    </View>
-  );
-}
-
-/** The dashed "Add" tile at the end of a group or the portfolio. */
-function AddTile({
-  width,
-  height,
-  label,
-  accessibilityLabel,
-  disabled = false,
-  onPress,
-}: {
-  width: number;
-  height: number;
-  label: string;
-  accessibilityLabel: string;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled }}
-      style={({ pressed }) => ({
-        width,
-        height,
-        borderRadius: radius.md,
-        borderWidth: 1,
-        borderStyle: 'dashed',
-        borderColor: theme.borderControl,
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: space[1],
-        backgroundColor: pressed ? theme.pressedFill : 'transparent',
-      })}
-    >
-      <PlusGlyph size={ADD_GLYPH_SIZE} color={theme.text.secondary} />
-      <Text variant="footnote" tone="secondary" align="center" compact>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-/** A small label on the media scrim (duration, Cover, Showreel, Intro). */
-function MediaLabel({
-  text,
-  position,
-}: {
-  text: string;
-  position: { top?: number; bottom?: number; start?: number; end?: number };
-}) {
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        ...position,
-        paddingHorizontal: MEDIA_LABEL_PADDING_H,
-        paddingVertical: MEDIA_LABEL_PADDING_V,
-        borderRadius: radius.pill,
-        backgroundColor: color.scrim.overlay,
-      }}
-    >
-      <Text variant="caption" compact style={{ color: color.onMedia.primary }}>
-        {text}
-      </Text>
-    </View>
-  );
-}
-
-/** Pencil — "this slot photo has a menu" affordance. */
-function PencilGlyph() {
-  return (
-    <Svg width={PENCIL_GLYPH_SIZE} height={PENCIL_GLYPH_SIZE} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M4 20 L4.8 16.2 L15.9 5.1 A1.8 1.8 0 0 1 18.4 5.1 L18.9 5.6 A1.8 1.8 0 0 1 18.9 8.1 L7.8 19.2 Z"
-        fill={color.onMedia.primary}
-      />
-    </Svg>
+    </SettingsPage>
   );
 }

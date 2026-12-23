@@ -63,12 +63,18 @@ interface Props {
   readonly name: string;
   /** Opens the full-screen viewer at a photo (only for gallery photos). */
   readonly onOpen?: (photo: HeroPhoto) => void;
+  /** What a tap on the photo does, when it is not the full-screen viewer. */
+  readonly openHint?: string;
+  /** A fixed height instead of the profile's proportion (Manage media: 282). */
+  readonly height?: number;
 }
 
 export function ProfileHeroPager({
   photos,
   name,
   onOpen,
+  openHint,
+  height,
 }: Props) {
   const { t, i18n } = useTranslation();
   const lang = toLocaleChoice(i18n.language);
@@ -155,8 +161,8 @@ export function ProfileHeroPager({
       onLayout={onLayout}
       style={{
         width: "100%",
-        height: width > 0 ? width * HERO_ASPECT : undefined,
-        aspectRatio: width > 0 ? undefined : 1 / HERO_ASPECT,
+        height: height ?? (width > 0 ? width * HERO_ASPECT : undefined),
+        aspectRatio: height !== undefined || width > 0 ? undefined : 1 / HERO_ASPECT,
         borderRadius: radius.hero,
         overflow: "hidden",
         backgroundColor: theme.chip,
@@ -172,7 +178,7 @@ export function ProfileHeroPager({
             // which iOS and Android announce again on every page change.
             accessibilityLabel={t("profile.headshotA11y", { name })}
             accessibilityValue={a11yValue ? { text: a11yValue } : undefined}
-            accessibilityHint={canOpen ? t("profile.hero.openHint") : undefined}
+            accessibilityHint={canOpen ? (openHint ?? t("profile.hero.openHint")) : undefined}
             accessibilityActions={[
               { name: "increment" },
               { name: "decrement" },
