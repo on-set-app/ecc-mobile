@@ -679,7 +679,9 @@
       "label": "Showreel",
       "set": "Set as showreel",
       "badge": "Showreel",
-      "setFailed": "Could not set the showreel."
+      "setFailed": "Could not set the showreel.",
+      "pill": "Showreel {{duration}}",
+      "playHint": "Plays the showreel"
     },
     "spec": {
       "height": "Height",
@@ -1926,7 +1928,6 @@
     "rejectSuccess": "Moved to Not this time.",
     "rejectedBanner": "You chose Not this time for this applicant.",
     "withdrawnBanner": "Talent withdrew their application.",
-    "coverNoteLabel": "Cover note",
     "attachmentsLabel": "Attachments",
     "attachmentsCount": "{{count}} files attached",
     "minor": "Minor",
@@ -1964,7 +1965,17 @@
       "ageAbove": "The producer wrote this role for ages up to {{bound}}. You're {{age}}.",
       "height": "The producer wrote this role for a height of {{range}}. Your profile says {{value}} cm.",
       "weight": "The producer wrote this role for a weight of {{range}}. Your profile says {{value}} kg.",
-      "applyAnyway": "Apply anyway"
+      "applyAnyway": "Apply anyway",
+      "fits_age": "Age fits the role",
+      "fits_height": "Height fits the role",
+      "fits_weight": "Weight fits the role",
+      "fits_ageHeight": "Age and height fit the role",
+      "fits_ageWeight": "Age and weight fit the role",
+      "fits_heightWeight": "Height and weight fit the role",
+      "fitsAll": "Age, height and weight fit the role",
+      "outside_age": "Outside the age range",
+      "outside_height": "Outside the height range",
+      "outside_weight": "Outside the weight range"
     },
     "applySuccessRedacted": "Applied. We hid the contact details in your note — they're shared once a booking is accepted.",
     "rejectConfirmTitle": "Not this time for {{name}}?",
@@ -1972,13 +1983,7 @@
     "appliedFor": "Applied for {{role}}",
     "roleAgeRange": "role age {{range}}",
     "attachmentsUnavailable": "Files that can't be shown here: {{count}}",
-    "attachmentPhotoA11y": "Open attached photo {{index}}",
-    "attachmentVideoA11y": "Play attached video {{index}}",
-    "attachmentVideoBadge": "Video",
     "closedProjectHint": "This project is closed, so you can't shortlist.",
-    "outsideAgeRange": "outside the age range",
-    "outsideHeightRange": "outside the height range",
-    "outsideWeightRange": "outside the weight range",
     "producer": {
       "switchRoleTitle": "Show applicants for",
       "switchRoleHint": "Switches the role",
@@ -2006,7 +2011,6 @@
         "usageTooLong": "Keep it to {{max}} characters.",
         "usageInvalid": "Check this text and try again."
       },
-      "viewFullProfile": "View full profile",
       "headshotA11y": "Headshot of {{name}}",
       "select": {
         "cta": "Select",
@@ -2025,7 +2029,11 @@
         "bulkFailed": "Couldn't confirm {{count}}. The list shows where everyone stands now.",
         "bulkSkipped_one": "1 person couldn't be changed.",
         "bulkSkipped_other": "{{count}} people couldn't be changed.",
-        "bulkUncertain": "We couldn't confirm the change. The list shows where everyone stands now."
+        "bulkUncertain": "We couldn't confirm the change. The list shows where everyone stands now.",
+        "shortlistDone_one": "Shortlisted 1 person.",
+        "shortlistDone_other": "Shortlisted {{count}} people.",
+        "shortlistFailed_one": "Couldn't shortlist 1 person.",
+        "shortlistFailed_other": "Couldn't shortlist {{count}} people."
       },
       "compare": {
         "title": "Compare talent",
@@ -2056,11 +2064,7 @@
       "profileSection": "Application",
       "offerTerms": "Terms",
       "offerDates": "Shoot dates",
-      "decisionSection": "Application decision",
-      "factRole": "Applied for",
-      "factRoleAge": "Role playing age",
-      "factFit": "Fit",
-      "nameAge": "{{name}}, {{age}}"
+      "appliedFor": "Applied for {{role}}"
     },
     "segment": {
       "all": "All",
@@ -2072,7 +2076,14 @@
     "segmentOlder": "Nothing here among your recent applications.",
     "loadOlder": "Check older applications",
     "archivedProjectHint": "This project is archived, so shortlisting and offers wait until it is live again.",
-    "rowOffer": "Offer"
+    "rowOffer": "Offer",
+    "decision": {
+      "movedShortlist": "{{name}} moved to Shortlist",
+      "movedNotThisTime": "{{name}} moved to Not this time",
+      "notThisTimeFailed": "Couldn't move {{name}} to Not this time. They're back in the list.",
+      "tooLateToUndo": "Too late to undo. {{name}} has already been told.",
+      "undoFailed": "Couldn't undo. They're still on the shortlist."
+    }
   },
   "applicantNotes": {
     "title": "Notes · {{name}}",

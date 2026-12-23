@@ -65,7 +65,11 @@ import { SETTINGS_ROUTE } from './profile-routes';
 //               profile" with Back and "…" (Profile options); the route
 //               draws the floating dock; the book ends with Trust & safety;
 //   - preview   the owner's "Producer preview": the producer layout with no
-//               actions.
+//               actions;
+//   - applicant the producer layout on the applicant page (`applicant`):
+//               the page's header ("3 of 24"), the application's photos
+//               with the Showreel pill, its card in place of the stats and
+//               Team notes after the book.
 // Then the sticky tabs (Overview, Acting, Commercial, Modeling: those with
 // something to show) and the tab's book. The sections have no edit links:
 // the talent edits from Edit profile (the button above, or Settings ›
@@ -97,8 +101,25 @@ export interface TalentProfileViewProps {
   readonly bottomInset?: number;
   /** Keeps the scroll indicator clear of a bar that floats over the scroll. */
   readonly scrollIndicatorInsets?: { bottom: number };
-  readonly refreshing: boolean;
-  readonly onRefresh: () => void;
+  readonly refreshing?: boolean;
+  readonly onRefresh?: () => void;
+  /**
+   * The applicant page: its own header in place of "Talent profile", its
+   * photos (the application's picks first), the Showreel pill on the photo,
+   * its card under the identity in place of the stats, and Team notes after
+   * the book. Everything else is the profile's own.
+   */
+  readonly applicant?: ApplicantSlots;
+}
+
+export interface ApplicantSlots {
+  readonly header: ReactElement;
+  /** The photos to page through, indexes into `media`. */
+  readonly photos: readonly HeroPhoto[];
+  /** Profile media plus the application's own files, for the full-screen viewer. */
+  readonly media: TalentPublicView['media'];
+  readonly afterIdentity: ReactElement;
+  readonly afterBook?: ReactElement;
 }
 
 export function TalentProfileView({
@@ -113,8 +134,9 @@ export function TalentProfileView({
   onReport,
   bottomInset = 0,
   scrollIndicatorInsets,
-  refreshing,
+  refreshing = false,
   onRefresh,
+  applicant,
 }: TalentProfileViewProps) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -127,7 +149,8 @@ export function TalentProfileView({
   const owner = mode === ProfileModes.Owner;
 
   const input: ProfileBookInput = { ...profile, onSetCreditCount: credits?.total };
-  const photos = heroPhotos(profile);
+  const photos = applicant?.photos ?? heroPhotos(profile);
+  const viewerMedia = applicant?.media ?? profile.media;
   const tabs = visibleTabs(input);
   const tab = resolveProfileTab(selectedTab, tabs);
   const sections = tabSections(tab, input);
@@ -164,7 +187,7 @@ export function TalentProfileView({
   const blocks: { key: string; node: ReactElement; sticky?: boolean }[] = [];
   blocks.push({
     key: 'header',
-    node: owner ? (
+    node: applicant ? applicant.header : owner ? (
       <ScreenHeader
         title={t('profile.myProfile')}
         style={{ marginBottom: 0 }}
@@ -189,7 +212,18 @@ export function TalentProfileView({
       />
     ),
   });
-  blocks.push({ key: 'hero', node: <ProfileHeroPager photos={photos} name={profile.displayName} onOpen={openPhoto} /> });
+  blocks.push({
+    key: 'hero',
+    node: (
+      <ProfileHeroPager
+        photos={photos}
+        name={profile.displayName}
+        onOpen={openPhoto}
+        // The applicant page: the reel one tap from the photo.
+        showreel={applicant && showreel ? { durationMs: showreel.durationMs, onPlay: () => setShowreelOpen(true) } : undefined}
+      />
+    ),
+  });
   blocks.push({
     key: 'identity',
     node: (
@@ -202,7 +236,8 @@ export function TalentProfileView({
   });
   // B7: the guardian's own view says who manages it and the consent.
   if (owner && guardianMark) blocks.push({ key: 'guardian', node: <GuardianProfileCard profile={profile} /> });
-  blocks.push({ key: 'stats', node: <ProfileStatsCard cells={statCells(input)} /> });
+  if (applicant) blocks.push({ key: 'application', node: applicant.afterIdentity });
+  else blocks.push({ key: 'stats', node: <ProfileStatsCard cells={statCells(input)} /> });
   if (owner && (onPreview || onEditProfile)) {
     // Edit profile opens straight from here; Producer preview beside it.
     blocks.push({
@@ -264,6 +299,7 @@ export function TalentProfileView({
     });
   }
   blocks.push({ key: `book-${tab}`, node: <View style={{ marginTop: space[2] }}>{tabContent}</View> });
+  if (applicant?.afterBook) blocks.push({ key: 'after-book', node: applicant.afterBook });
   if (onReport) {
     blocks.push({
       key: 'safety',
@@ -290,7 +326,9 @@ export function TalentProfileView({
           scrollIndicatorInsets={scrollIndicatorInsets}
           stickyHeaderIndices={stickyIndex >= 0 ? [stickyIndex] : undefined}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
+            onRefresh ? (
+              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
+            ) : undefined
           }
           contentContainerStyle={{
             paddingHorizontal: space[4],
@@ -306,7 +344,7 @@ export function TalentProfileView({
       </SafeAreaView>
 
       <MediaViewerModal
-        media={profile.media}
+        media={viewerMedia}
         initialIndex={viewerIndex ?? 0}
         visible={viewerIndex !== null}
         onClose={() => setViewerIndex(null)}
