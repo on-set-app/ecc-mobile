@@ -2112,6 +2112,7 @@
       "movedShortlist": "{{name}} moved to Shortlist",
       "movedNotThisTime": "{{name}} moved to Not this time",
       "notThisTimeFailed": "Couldn't move {{name}} to Not this time. They're back in the list.",
+      "tooLateToUndo": "Too late to undo. {{name}} has already been told.",
       "undoFailed": "Couldn't undo. They're still on the shortlist."
     }
   },

@@ -31,7 +31,7 @@ import {
 } from '@/src/lib/application-client';
 import { isApplicationClosedError } from '@/src/lib/application-error-codes';
 import { canCompare, COMPARE_MIN, serializeCompareIds } from '@/src/lib/applicant-compare';
-import { DecisionEvents, isDecisionPending, onDecisionChange, scheduleDecision } from '@/src/lib/applicant-decision';
+import { DecisionEvents, isDecisionPending, onDecisionChange, scheduleDecision, undoAction } from '@/src/lib/applicant-decision';
 import { firstName } from '@/src/lib/applicant-notes';
 import { setApplicantQueue } from '@/src/lib/applicant-queue';
 import {
@@ -546,7 +546,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
         },
       });
       toast.showSuccess(t('applications.decision.movedNotThisTime', { name }), {
-        action: { label: t('common.undo'), onPress: () => void decision.undo() },
+        action: undoAction({ decision, name, label: t('common.undo'), t, toast }),
       });
     },
     [refreshProject, t, toast],

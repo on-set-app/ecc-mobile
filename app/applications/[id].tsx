@@ -64,6 +64,7 @@ import {
   onDecisionChange,
   positionLabel,
   scheduleDecision,
+  undoAction,
   stepTarget,
   StepDirections,
   type AfterDecision,
@@ -455,12 +456,16 @@ function ProducerApplicationDetailScreen() {
       },
     });
     toast.showSuccess(t('applications.decision.movedNotThisTime', { name }), {
-      action: {
+      // Back in the list before the page (or the board) reads it. Once
+      // sent (the app went to the background) it stands, and Undo says so.
+      action: undoAction({
+        decision,
+        name,
         label: t('common.undo'),
-        // Back in the list before the page (or the board) reads it. Once
-        // sent (the app went to the background) it stands.
-        onPress: () => void decision.undo(() => putBackInQueue(appId, taken)),
-      },
+        t,
+        toast,
+        beforeNotify: () => putBackInQueue(appId, taken),
+      }),
     });
     if (after.kind === 'stay') setHeld({ id: appId, status: 'REJECTED' });
     else moveOn(after);

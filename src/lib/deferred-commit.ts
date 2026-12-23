@@ -8,7 +8,7 @@
 //
 // A producer's decision on an applicant (applicant-decision.ts) uses the
 // same engine with the opposite failure mode: it must go through, so it is
-// also committed at once when the app leaves the foreground.
+// also committed at once when the app goes to the background.
 //
 // One app-wide scheduler (appDeferredCommits), not one per screen: Undo has to
 // keep working after the screen that started the delete is gone (switching

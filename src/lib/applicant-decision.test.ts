@@ -10,6 +10,7 @@ import {
   scheduleDecision,
   stepTarget,
   StepDirections,
+  undoAction,
   type AppStateLike,
   type DecisionEvent,
 } from './applicant-decision';
@@ -149,15 +150,51 @@ describe('the deferred Not this time', () => {
     expect(listening()).toBe(false);
   });
 
-  it('is sent when the app becomes inactive (the app switcher)', () => {
+  it('is not sent while the app is only inactive (Control Center, an alert, the app switcher)', () => {
     const scheduler = createDeferredCommitScheduler();
     const send = jest.fn(() => Promise.resolve());
     const { appState, change } = fakeAppState();
     const stop = commitDecisionsWhenBackgrounded(appState, scheduler);
-    scheduleDecision({ scheduler, applicationId: 'a', send, delayMs: 60_000, onFailed: jest.fn() });
+    const decision = scheduleDecision({ scheduler, applicationId: 'a', send, delayMs: 60_000, onFailed: jest.fn() });
     change('inactive');
+    change('active');
+    expect(send).not.toHaveBeenCalled();
+    // Back from Control Center, Undo still works.
+    expect(decision.undo()).toBe(true);
+    scheduleDecision({ scheduler, applicationId: 'b', send, delayMs: 60_000, onFailed: jest.fn() });
+    change('inactive');
+    change('background');
     expect(send).toHaveBeenCalledTimes(1);
     stop();
+  });
+
+  describe('Undo pressed too late', () => {
+    const t = (key: string, options?: Record<string, unknown>) => `${key}|${String(options?.name ?? '')}`;
+
+    it('says the talent has been told, by name, once the decision was sent', () => {
+      const scheduler = createDeferredCommitScheduler();
+      const send = jest.fn(() => Promise.resolve());
+      const toast = { showError: jest.fn() };
+      const beforeNotify = jest.fn();
+      const decision = scheduleDecision({ scheduler, applicationId: 'a', send, delayMs: 60_000, onFailed: jest.fn() });
+      const action = undoAction({ decision, name: 'Omar', label: 'Undo', t, toast, beforeNotify });
+      expect(action.label).toBe('Undo');
+      commitPendingDecisions(scheduler);
+      action.onPress();
+      expect(toast.showError).toHaveBeenCalledWith('applications.decision.tooLateToUndo|Omar');
+      // Not put back in the list: it stands.
+      expect(beforeNotify).not.toHaveBeenCalled();
+    });
+
+    it('says nothing when the Undo is in time', () => {
+      const scheduler = createDeferredCommitScheduler();
+      const toast = { showError: jest.fn() };
+      const beforeNotify = jest.fn();
+      const decision = scheduleDecision({ scheduler, applicationId: 'a', send: jest.fn(() => Promise.resolve()), delayMs: 60_000, onFailed: jest.fn() });
+      undoAction({ decision, name: 'Omar', label: 'Undo', t, toast, beforeNotify }).onPress();
+      expect(toast.showError).not.toHaveBeenCalled();
+      expect(beforeNotify).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('a failed save is reported, and the list hears of it', async () => {

@@ -13,9 +13,11 @@ import type { DeferredCommitScheduler } from './deferred-commit';
 // the app-wide deferred-commit scheduler for the Undo window, and Undo
 // cancels it before anything reaches the server (the talent hears nothing).
 // Unlike a delete, a decision must go through: leaving the page does not
-// stop it (the scheduler is app-wide), and the app leaving the foreground
-// commits it at once (commitDecisionsWhenBackgrounded), because a phone
-// that suspends the app would otherwise hold it, or lose it, for good.
+// stop it (the scheduler is app-wide), and the app going to the
+// background commits it at once (commitDecisionsWhenBackgrounded), because
+// a phone that suspends the app would otherwise hold it, or lose it, for
+// good. If the Undo is pressed too late anyway, the producer is told the
+// talent has heard (undoAction), never left to think it was undone.
 //
 // Shortlist is sent at once (the server opens a thread with the talent).
 // Its Undo asks the server to take them off the shortlist again (SHORTLISTED
@@ -138,17 +140,60 @@ export function commitPendingDecisions(scheduler: DeferredCommitScheduler): numb
   return sent;
 }
 
+/** The slice of the toast this needs. */
+export interface TooLateToast {
+  showError: (message: string) => unknown;
+}
+
+/**
+ * The Undo action of a held decision's toast. If the decision was already
+ * sent (the app went to the background, or the window closed while the
+ * toast was still up), it says so and names the talent: the producer must
+ * never think it was undone when the talent has been told.
+ */
+export function undoAction({
+  decision,
+  name,
+  label,
+  t,
+  toast,
+  beforeNotify,
+}: {
+  decision: DeferredDecision;
+  name: string;
+  label: string;
+  t: (key: string, options?: Record<string, unknown>) => string;
+  toast: TooLateToast;
+  beforeNotify?: () => void;
+}): { label: string; onPress: () => void } {
+  return {
+    label,
+    onPress: () => {
+      if (!decision.undo(beforeNotify)) toast.showError(t('applications.decision.tooLateToUndo', { name }));
+    },
+  };
+}
+
 /** The slice of React Native's AppState this needs. */
 export interface AppStateLike {
   addEventListener: (type: 'change', listener: (state: string) => void) => { remove: () => void };
 }
 
-/** App states in which the app may be suspended or killed. */
-const LEAVING_STATES: readonly string[] = ['background', 'inactive'];
+/**
+ * The app state in which the app may be suspended or killed. Only
+ * 'background': iOS reports it before it suspends the app, and Android
+ * reports nothing else. 'inactive' alone is iOS's Control Center,
+ * Notification Center, a system alert or the app switcher, after which the
+ * producer is usually back with the Undo toast still on screen; sending
+ * then would make that Undo too late for no reason. (Killed from the app
+ * switcher without reaching 'background', the decision is lost, so the
+ * talent is told nothing and the person stays in New: the safe side.)
+ */
+const LEAVING_STATES: readonly string[] = ['background'];
 
 /**
- * Commits held decisions as soon as the app leaves the foreground (the app
- * switcher, the home screen, a call). Returns the unsubscribe.
+ * Commits held decisions as soon as the app goes to the background (the
+ * home screen, another app, a call). Returns the unsubscribe.
  */
 export function commitDecisionsWhenBackgrounded(
   appState: AppStateLike,
