@@ -346,6 +346,7 @@
   "VIEW_APPLICATION": "roles.detail.viewApplication",
   "ERR_NOT_AVAILABLE": "common.errors.notFound",
   "ERR_ROLE_NOT_OPEN": "common.errors.codes.roleNotOpen",
+  "ROLE_CLOSED_CTA": "roles.detail.closedTitle",
   "APPS_ALL": "applications.segment.all",
   "APPS_SUBMITTED": "applications.segment.submitted",
   "APPS_OFFERS": "applications.segment.offers",

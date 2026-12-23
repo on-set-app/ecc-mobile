@@ -3,14 +3,14 @@
 #     application, not Apply;
 #   * "Closing TAG", open when the talent starts to apply: the producer closes it while the form is
 #     filled in (scripts/close-role.js), and sending it is refused with the app's line for a call
-#     that stopped taking applications;
+#     that stopped taking applications; its page then shows it as closed;
 #   * "Closed TAG", saved and then closed by the producer: not in the search; in Saved roles under
 #     Closed; opening it says it isn't available any more;
 #   * "Late TAG", whose project's applications closed yesterday: not in the search; its link says
 #     the same.
-# The role page's own closed and ended states can't be reached by opening a role: the server answers
-# a role that isn't open with "not found" (GET /discover/roles/:id), so the page shows the message
-# the flow checks.
+# Opening a role that isn't open shows "not found": the server serves only open roles
+# (GET /discover/roles/:id). The role page's closed state is checked where the app reaches it:
+# after the refused send, the page reads the role again and shows it as closed, with no Apply.
 appId: ${APP_ID}
 name: 29-roles-you-cant-apply-to
 ---
@@ -80,10 +80,16 @@ name: 29-roles-you-cant-apply-to
     notVisible: "${SUBMIT_APPLICATION}"
     timeout: 15000
 - assertNotVisible: "${APPLIED}"
-# Back on the role page (which still offers Apply until it is opened again: see the README).
+# Back on the role page, which reads the role again: it now shows as closed, with no Apply.
 - extendedWaitUntil:
     visible: "${ROLE_DETAILS}"
     timeout: 15000
+- scrollUntilVisible:
+    element: "${ROLE_CLOSED_CTA}"
+    direction: DOWN
+    timeout: 20000
+- assertNotVisible: "${APPLY_CTA}"
+- takeScreenshot: ${LANG}-29-closed-on-its-page
 - tapOn: "${BACK}"
 
 # Saved, then closed: under Closed in Saved roles; it opens as not available.
