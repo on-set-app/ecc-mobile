@@ -39,6 +39,7 @@ import type { TalentPublicView } from '@/src/shared/dto/talent';
 import {
   PROJECT_FROM_ROLE,
   ROLE_INTENT_APPLY,
+  roleAfterFailedRefresh,
   roleApplyState,
   shouldStartApplyIntent,
   takeApplyIntent,
@@ -167,7 +168,15 @@ function RoleDetailScreen() {
         .catch(() => setOwnProfile(null))
         .finally(() => setProfileSettled(true));
     } catch (err) {
-      if (!hasLoadedRef.current) {
+      if (hasLoadedRef.current) {
+        // A 404 on a re-read: the role closed while it was open here, so it
+        // shows as closed with no Apply. Other failures keep it as it was.
+        setLoad((prev) => {
+          if (prev.status !== 'ready') return prev;
+          const closed = roleAfterFailedRefresh(prev.role, err);
+          return closed ? { status: 'ready', role: closed } : prev;
+        });
+      } else {
         const message =
           apiErrorCopy(err, t, { fallbackKey: 'roles.errors.body' });
         setLoad({ status: 'error', message });
@@ -349,6 +358,7 @@ function RoleDetailScreen() {
           myApplicationStatus: load.role.myApplicationStatus,
           shootEnd: load.role.project.shootEnd,
           applyDeadline: load.role.project.applyDeadline,
+          closedAt: load.role.closedAt,
         }
       : null;
   const effectiveIntent = queuedIntent ? ROLE_INTENT_APPLY : intent;
@@ -419,6 +429,7 @@ function RoleDetailScreen() {
     myApplicationStatus: role.myApplicationStatus,
     shootEnd: project.shootEnd,
     applyDeadline: project.applyDeadline,
+    closedAt: role.closedAt,
   });
   const actions = roleDetailActions({
     applyState,
@@ -525,9 +536,15 @@ function RoleDetailScreen() {
             </Text>
           ) : null}
           {/* Ended or closed: the button names it; the reason reads here. */}
-          {actions.primary === 'ended' || actions.primary === 'closed' ? (
+          {actions.primary === 'ended' ||
+          actions.primary === 'closed' ||
+          actions.primary === 'unavailable' ? (
             <Text variant="callout" tone="secondary">
-              {actions.primary === 'ended' ? t('search.endedBody') : t('roles.detail.closedBody')}
+              {actions.primary === 'ended'
+                ? t('search.endedBody')
+                : actions.primary === 'unavailable'
+                  ? t('common.errors.codes.roleNotOpen')
+                  : t('roles.detail.closedBody')}
             </Text>
           ) : null}
         </Stack>

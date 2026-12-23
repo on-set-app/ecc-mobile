@@ -13,13 +13,13 @@ const NOW = new Date('2026-11-10T12:00:00Z');
 
 function role(
   id: string,
-  over: { closedAt?: string | null; shootEnd?: string | null } = {},
+  over: { closedAt?: string | null; shootEnd?: string | null; applyDeadline?: string | null } = {},
 ): DiscoverRoleView {
   return {
     id,
     title: `Role ${id}`,
     closedAt: over.closedAt ?? null,
-    project: { shootEnd: over.shootEnd ?? null },
+    project: { shootEnd: over.shootEnd ?? null, applyDeadline: over.applyDeadline ?? null },
   } as unknown as DiscoverRoleView;
 }
 
@@ -37,6 +37,22 @@ describe('isInactiveSavedRole', () => {
     expect(isInactiveSavedRole(role('a', { shootEnd: '2026-11-01T00:00:00Z' }), NOW)).toBe(true);
   });
 
+  // NOW is 14:00 on 10 November in Cairo. A deadline is stored at midnight
+  // UTC of its day, and the server keeps it open to the end of that Cairo day.
+  it('treats a role whose apply-by day has passed as inactive', () => {
+    expect(isInactiveSavedRole(role('a', { applyDeadline: '2026-11-09T00:00:00Z' }), NOW)).toBe(true);
+  });
+
+  it('keeps a role open through its apply-by day, by Cairo days', () => {
+    expect(isInactiveSavedRole(role('a', { applyDeadline: '2026-11-10T00:00:00Z' }), NOW)).toBe(false);
+    expect(isInactiveSavedRole(role('a', { applyDeadline: '2026-11-20T00:00:00Z' }), NOW)).toBe(false);
+    // 23:30 on the 10th in Cairo is still the deadline day; 00:30 on the 11th is not.
+    const lateOnTheDay = new Date('2026-11-10T21:30:00Z');
+    const nextDay = new Date('2026-11-10T22:30:00Z');
+    expect(isInactiveSavedRole(role('a', { applyDeadline: '2026-11-10T00:00:00Z' }), lateOnTheDay)).toBe(false);
+    expect(isInactiveSavedRole(role('a', { applyDeadline: '2026-11-10T00:00:00Z' }), nextDay)).toBe(true);
+  });
+
   it('keeps an open role with a future shoot active', () => {
     expect(isInactiveSavedRole(role('a', { shootEnd: '2026-12-01T00:00:00Z' }), NOW)).toBe(false);
   });
@@ -51,6 +67,12 @@ describe('buildSavedEntries', () => {
   it('lists active roles first, then a closed header and the closed roles', () => {
     const entries = buildSavedEntries([closed1, open1, closed2, open2], [], undefined, NOW);
     expect(kinds(entries)).toEqual(['o1', 'o2', 'closed', 'c1', 'c2']);
+  });
+
+  it('groups a role whose apply-by date passed with the closed ones', () => {
+    const lapsed = role('d1', { applyDeadline: '2026-11-01T00:00:00Z' });
+    const entries = buildSavedEntries([lapsed, open1], [], undefined, NOW);
+    expect(kinds(entries)).toEqual(['o1', 'closed', 'd1']);
   });
 
   it('labels closed roles instead of hiding them, and offers to remove them all', () => {
