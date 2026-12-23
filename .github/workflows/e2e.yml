@@ -348,9 +348,11 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # src/shared/constants: the set-up script reads the consent versions a sign-up sends.
           sparse-checkout: |
             e2e
             src/i18n/locales
+            src/shared/constants
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
