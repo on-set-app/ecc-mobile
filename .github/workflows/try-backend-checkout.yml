@@ -1,0 +1,62 @@
+# Throwaway check (not for merging): the ecc-backend checkouts of e2e.yml, without the key.
+name: Try backend checkout
+on:
+  push:
+    branches: [try/backend-checkout]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Plan job's read, by branch name
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: on-set-app/ecc-backend
+          ref: main
+          ssh-key: ${{ secrets.ECC_BACKEND_DEPLOY_KEY }}
+          path: by-name
+          sparse-checkout: package.json
+          sparse-checkout-cone-mode: false
+          fetch-depth: 1
+          filter: blob:none
+          persist-credentials: false
+      - run: echo "main = $(git -C by-name rev-parse HEAD)"; ls -A by-name
+      - name: Plan job's read, by commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: on-set-app/ecc-backend
+          ref: e1972af257257908610c32369942b415138ca517
+          ssh-key: ${{ secrets.ECC_BACKEND_DEPLOY_KEY }}
+          path: by-commit
+          sparse-checkout: package.json
+          sparse-checkout-cone-mode: false
+          fetch-depth: 1
+          filter: blob:none
+          persist-credentials: false
+      - run: echo "commit = $(git -C by-commit rev-parse HEAD)"
+      - name: Plan job's read, a ref that does not exist (must fail)
+        id: missing
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: on-set-app/ecc-backend
+          ref: no-such-branch-e2e-check
+          ssh-key: ${{ secrets.ECC_BACKEND_DEPLOY_KEY }}
+          path: missing
+          sparse-checkout: package.json
+          sparse-checkout-cone-mode: false
+          fetch-depth: 1
+          filter: blob:none
+          persist-credentials: false
+      - run: echo "missing ref outcome = ${{ steps.missing.outcome }}"
+      - name: Tester's checkout, by commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: on-set-app/ecc-backend
+          ref: e1972af257257908610c32369942b415138ca517
+          ssh-key: ${{ secrets.ECC_BACKEND_DEPLOY_KEY }}
+          path: e2e-backend
+          persist-credentials: false
+      - run: echo "tester = $(git -C e2e-backend rev-parse HEAD)"; ls e2e-backend | head -5
