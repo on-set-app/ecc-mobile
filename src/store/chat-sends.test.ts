@@ -5,12 +5,15 @@ import type { TokenPair } from '../shared/dto/auth';
 import type { MessageView, SendMessageResult } from '../shared/dto/messaging';
 import {
   clearChatSends,
+  isClientIdReused,
   isSendingIn,
+  newClientMessageId,
   outgoingFor,
   refusalPlan,
   removeChatMessage,
   retryChatMessage,
   sendChatMessage,
+  settleChatMessage,
   subscribeChatSends,
   type SendsChange,
 } from './chat-sends';
@@ -42,6 +45,8 @@ jest.mock('../lib/api', () => ({
   apiRequest: jest.fn(async () => ({})),
 }));
 jest.mock('../lib/messaging-client', () => ({ sendThreadMessage: jest.fn() }));
+let mockUuids = 0;
+jest.mock('expo', () => ({ uuid: { v4: () => `00000000-0000-4000-8000-${String(++mockUuids).padStart(12, '0')}` } }));
 jest.mock('../lib/legacy-takes-device', () => ({ clearLegacyTakes: jest.fn(() => false) }));
 
 const send = jest.mocked(sendThreadMessage);
@@ -55,7 +60,9 @@ const settle = async () => { for (let i = 0; i < 3; i += 1) await new Promise((r
 let n = 0;
 function bubble(threadId: string, body: string): ChatItem {
   n += 1;
-  return optimisticMessage({ clientKey: `local-${n}`, threadId, body, quote: null, fromId: ME, fromSide: 'TALENT' });
+  return optimisticMessage({
+    clientKey: `local-${n}`, threadId, body, quote: null, fromId: ME, fromSide: 'TALENT', clientMessageId: newClientMessageId(),
+  });
 }
 const serverCopy = (threadId: string, id: string, body: string): MessageView => ({
   id, threadId, kind: 'USER', body, fromId: ME, fromDisplayName: null, flagged: false,
@@ -88,14 +95,14 @@ test('a send that fails after the chat was left is there, failed, on return', as
   const outbox = outgoingFor(ME, 'thread-a');
   expect(outbox.map((m) => m._outgoing?.status)).toEqual(['failed']);
   // Coming back: the reload shows it with the server's messages, ready for Try again or Remove.
-  const shown = withOutgoing([serverCopy('thread-a', 'm1', 'Hello')], outbox, 'thread-a', ME);
+  const shown = withOutgoing([serverCopy('thread-a', 'm1', 'Hello')], outbox, 'thread-a', ME).list;
   expect(shown.map((m) => m.body)).toEqual(['See you at 8', 'Hello']);
   send.mockResolvedValueOnce({ message: serverCopy('thread-a', 'm2', 'See you at 8'), sanitization: null });
   retryChatMessage(ME, 'thread-a', item._clientKey ?? '');
   expect(isSendingIn(ME, 'thread-a')).toBe(true);
   await settle();
   expect(outgoingFor(ME, 'thread-a')).toEqual([]);
-  expect(send).toHaveBeenLastCalledWith('thread-a', { body: 'See you at 8' });
+  expect(send).toHaveBeenLastCalledWith('thread-a', { body: 'See you at 8', clientMessageId: item._outgoing?.clientMessageId });
 });
 
 test('a send that succeeds after the chat was left just leaves the outbox', async () => {
@@ -200,4 +207,103 @@ test('a poll holds back the account\'s own messages only in the thread that is s
   expect(isSendingIn(ME, 'thread-a')).toBe(true);
   expect(isSendingIn(ME, 'thread-b')).toBe(false);
   clearChatSends();
+});
+
+describe('clientMessageId', () => {
+  test('is made once, when the bubble appears, and sent with every try', async () => {
+    send.mockRejectedValueOnce(new Error('offline'));
+    send.mockRejectedValueOnce(new Error('offline'));
+    send.mockResolvedValueOnce({ message: serverCopy('thread-a', 'm2', 'Hi'), sanitization: null });
+    const item = bubble('thread-a', 'Hi');
+    const id = item._outgoing?.clientMessageId ?? '';
+    expect(id).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+    sendChatMessage(ME, item);
+    await settle();
+    retryChatMessage(ME, 'thread-a', item._clientKey ?? '');
+    await settle();
+    retryChatMessage(ME, 'thread-a', item._clientKey ?? '');
+    await settle();
+    expect(send.mock.calls.map((c) => c[1].clientMessageId)).toEqual([id, id, id]);
+    expect(outgoingFor(ME, 'thread-a')).toEqual([]);
+  });
+
+  test('ids are never the same twice, and fit the server\'s rule without the native maker', () => {
+    const a = newClientMessageId();
+    const b = newClientMessageId();
+    expect(a).not.toBe(b);
+    const v4 = jest.requireMock<{ uuid: { v4: () => string } }>('expo').uuid;
+    const real = v4.v4;
+    v4.v4 = () => { throw new Error('no native'); };
+    try {
+      expect(newClientMessageId()).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+    } finally {
+      v4.v4 = real;
+    }
+  });
+
+  test('a lost answer: the stored copy found by a poll sends the bubble, and the late failure changes nothing', async () => {
+    const changes: SendsChange[] = [];
+    const stop = subscribeChatSends((change) => changes.push(change));
+    const call = held();
+    const item = bubble('thread-a', 'Hi');
+    sendChatMessage(ME, item);
+    await settle();
+    const copy = { ...serverCopy('thread-a', 'm7', 'Hi'), clientMessageId: item._outgoing?.clientMessageId };
+    settleChatMessage(ME, 'thread-a', item._clientKey ?? '', copy);
+    expect(outgoingFor(ME, 'thread-a')).toEqual([]);
+    expect(changes.at(-1)?.outcome).toEqual({ type: 'sent', clientKey: item._clientKey, message: copy });
+    // The request itself then times out: no failed bubble comes back, no toast.
+    const before = changes.length;
+    call.refuse(new Error('timeout'));
+    await settle();
+    stop();
+    expect(changes.length).toBe(before);
+    expect(outgoingFor(ME, 'thread-a')).toEqual([]);
+  });
+
+  test('a lost answer found by a reload is sent too, once', () => {
+    const item = bubble('thread-a', 'Hi');
+    send.mockImplementationOnce(() => new Promise(() => undefined));
+    sendChatMessage(ME, item);
+    const copy = { ...serverCopy('thread-a', 'm7', 'Hi'), clientMessageId: item._outgoing?.clientMessageId };
+    const reloaded = withOutgoing([copy], outgoingFor(ME, 'thread-a'), 'thread-a', ME);
+    expect(reloaded.list.map((m) => m.id)).toEqual(['m7']);
+    for (const c of reloaded.claimed) settleChatMessage(ME, 'thread-a', c.clientKey, c.message);
+    expect(outgoingFor(ME, 'thread-a')).toEqual([]);
+    clearChatSends();
+  });
+
+  const reused = () => new ApiError(409, 'CONFLICT', 'reused', undefined, { reason: 'CLIENT_MESSAGE_ID_REUSED' });
+
+  test('409 CLIENT_MESSAGE_ID_REUSED: sent once more under a fresh id, kept for later tries', async () => {
+    expect(isClientIdReused(reused())).toBe(true);
+    expect(isClientIdReused(new ApiError(409, 'CONFLICT', 'other'))).toBe(false);
+    send.mockRejectedValueOnce(reused());
+    send.mockResolvedValueOnce({ message: serverCopy('thread-a', 'm2', 'Hi'), sanitization: null });
+    const item = bubble('thread-a', 'Hi');
+    sendChatMessage(ME, item);
+    await settle();
+    const [first, second] = send.mock.calls.map((c) => c[1].clientMessageId);
+    expect(first).toBe(item._outgoing?.clientMessageId);
+    expect(second).not.toBe(first);
+    expect(second).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+    expect(outgoingFor(ME, 'thread-a')).toEqual([]);
+  });
+
+  test('409 CLIENT_MESSAGE_ID_REUSED twice: failed, and Try again uses the fresh id', async () => {
+    send.mockRejectedValueOnce(reused());
+    send.mockRejectedValueOnce(reused());
+    const item = bubble('thread-a', 'Hi');
+    sendChatMessage(ME, item);
+    await settle();
+    const held1 = outgoingFor(ME, 'thread-a')[0];
+    expect(held1._outgoing?.status).toBe('failed');
+    expect(send).toHaveBeenCalledTimes(2);
+    const fresh = send.mock.calls[1][1].clientMessageId;
+    expect(held1._outgoing?.clientMessageId).toBe(fresh);
+    send.mockResolvedValueOnce({ message: serverCopy('thread-a', 'm2', 'Hi'), sanitization: null });
+    retryChatMessage(ME, 'thread-a', item._clientKey ?? '');
+    await settle();
+    expect(send.mock.calls[2][1].clientMessageId).toBe(fresh);
+  });
 });

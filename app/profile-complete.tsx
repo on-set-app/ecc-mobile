@@ -1,9 +1,6 @@
-import { ProfileCompleteScreen } from '@/src/screens/profile-complete/ProfileCompleteScreen';
-import { withTalentRoute } from '@/src/lib/route-guard';
+import { RetiredProfileCompleteRedirect } from '@/src/screens/retired/RetiredProfileCompleteRedirect';
 
-// =============================================================================
-// /profile-complete — expo-router entry for the ON-SET Phase 4 hub.
-// Screen implementation lives in src/screens/profile-complete/.
-// =============================================================================
-
-export default withTalentRoute(ProfileCompleteScreen);
+// Retired route: /profile-complete (Complete your profile was folded into
+// Edit profile). Old links open Edit profile
+// (src/lib/retired-profile-routes.ts).
+export default RetiredProfileCompleteRedirect;

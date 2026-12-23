@@ -1,3 +1,5 @@
+import { uuid } from 'expo';
+
 import { ApiError } from '../lib/api';
 import { markFailed, removeOutgoing, retryOutgoing, type ChatItem } from '../lib/chat-outbox';
 import { replyInput, replyTargetRefusal } from '../lib/message-reply';
@@ -116,17 +118,70 @@ export function refusalOf(err: unknown): SendRefusal | null {
   return null;
 }
 
+/** 409 CONFLICT reason: the id was used for a message in another thread. */
+const CLIENT_MESSAGE_ID_REUSED = 'CLIENT_MESSAGE_ID_REUSED';
+
+/** The server refused the id itself (used in another thread), not the message. */
+export function isClientIdReused(err: unknown): boolean {
+  if (!(err instanceof ApiError) || err.status !== 409) return false;
+  const params = (err as { params?: unknown }).params;
+  return typeof params === 'object' && params !== null &&
+    (params as { reason?: unknown }).reason === CLIENT_MESSAGE_ID_REUSED;
+}
+
+/**
+ * A message's id: a random UUID, made once when its bubble appears (8–64 of
+ * [A-Za-z0-9_-] on the server). Without the native maker, a long random
+ * string of the same alphabet.
+ */
+export function newClientMessageId(): string {
+  try {
+    const made = uuid.v4();
+    if (/^[A-Za-z0-9_-]{8,64}$/.test(made)) return made;
+  } catch {
+    /* fall through */
+  }
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let out = `m${Date.now().toString(36)}-`;
+  for (let i = 0; i < 24; i += 1) out += alphabet[Math.floor(Math.random() * alphabet.length)];
+  return out;
+}
+
+function stillHeld(userId: string, threadId: string, clientKey: string): ChatItem | undefined {
+  return outgoingFor(userId, threadId).find((m) => m._clientKey === clientKey);
+}
+
 function schedule(userId: string, threadId: string, clientKey: string) {
   const entry = threadOf(userId, threadId);
   const gen = generation;
   const run = async () => {
     if (gen !== generation) return;
-    const item = outgoingFor(userId, threadId).find((m) => m._clientKey === clientKey);
+    const item = stillHeld(userId, threadId, clientKey);
     if (!item?._outgoing || item._outgoing.status !== 'sending') return;
     const { body, quote } = item._outgoing;
+    const attempt = (clientMessageId: string) =>
+      sendThreadMessage(threadId, { ...replyInput(body, quote), clientMessageId });
     try {
-      const result = await sendThreadMessage(threadId, replyInput(body, quote));
-      if (gen !== generation) return;
+      let result;
+      try {
+        result = await attempt(item._outgoing.clientMessageId);
+      } catch (error) {
+        // The id clashes with a message in another thread (a fluke: ids are
+        // random). This message was never stored under it, so it goes once
+        // more under a fresh id, kept for any later Try again.
+        if (!isClientIdReused(error) || gen !== generation) throw error;
+        const fresh = newClientMessageId();
+        setItems(
+          userId,
+          threadId,
+          outgoingFor(userId, threadId).map((m) =>
+            m._clientKey === clientKey && m._outgoing ? { ...m, _outgoing: { ...m._outgoing, clientMessageId: fresh } } : m,
+          ),
+        );
+        result = await attempt(fresh);
+      }
+      // Cleared, or a poll or reload already found the stored copy: done.
+      if (gen !== generation || !stillHeld(userId, threadId, clientKey)) return;
       const message: ChatItem = { ...result.message, _localSanitization: result.sanitization ?? undefined };
       setItems(userId, threadId, removeOutgoing(outgoingFor(userId, threadId), clientKey), {
         type: 'sent',
@@ -134,7 +189,7 @@ function schedule(userId: string, threadId: string, clientKey: string) {
         message,
       });
     } catch (error) {
-      if (gen !== generation) return;
+      if (gen !== generation || !stillHeld(userId, threadId, clientKey)) return;
       // Failed, whatever the reason: the bubble stays in its thread. The
       // screen showing that thread may take a refused one back to its composer.
       setItems(userId, threadId, markFailed(outgoingFor(userId, threadId), clientKey), {
@@ -147,6 +202,20 @@ function schedule(userId: string, threadId: string, clientKey: string) {
   };
   const turn = entry.queue.then(run, run);
   entry.queue = turn.catch(() => undefined);
+}
+
+/**
+ * A poll or a reload found a bubble's stored copy (chat-outbox.ts, by its
+ * id): the bubble is sent. Its own send, if still on its way, then changes
+ * nothing.
+ */
+export function settleChatMessage(userId: string, threadId: string, clientKey: string, message: ChatItem): void {
+  if (!stillHeld(userId, threadId, clientKey)) return;
+  setItems(userId, threadId, removeOutgoing(outgoingFor(userId, threadId), clientKey), {
+    type: 'sent',
+    clientKey,
+    message,
+  });
 }
 
 /** Send a new message (already built as its bubble, chat-outbox optimisticMessage). */

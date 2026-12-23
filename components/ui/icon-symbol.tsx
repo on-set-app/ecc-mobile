@@ -21,6 +21,10 @@ const MAPPING = {
   'paperplane.fill': 'send',
   'chevron.left.forwardslash.chevron.right': 'code',
   'chevron.right': 'chevron-right',
+  // The applicant page's "…": previous and next applicant, Remove from shortlist.
+  'chevron.up': 'keyboard-arrow-up',
+  'chevron.down': 'keyboard-arrow-down',
+  'arrow.uturn.backward': 'undo',
   'person.fill': 'person',
   'pencil': 'edit',
   'film.fill': 'movie',

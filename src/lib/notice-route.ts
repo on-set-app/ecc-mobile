@@ -6,7 +6,7 @@ import {
   RETIRED_TAPES_ROUTE,
   TALENT_APPLICATIONS_ROUTE,
 } from './retired-tape-routes';
-import { retiredTrustChecksRouteLanding } from './retired-profile-routes';
+import { retiredProfileCompleteRouteLanding, retiredTrustChecksRouteLanding } from './retired-profile-routes';
 import { retiredProjectRouteLanding } from './retired-project-routes';
 import { homeHrefForRole } from './route-access';
 import { VERIFICATION_STATUS_ROUTES } from './verification-routes';
@@ -44,7 +44,8 @@ import { VERIFICATION_STATUS_ROUTES } from './verification-routes';
 //
 // The trust checks page was retired with the profile redesign: /trust-checks
 // opens My profile, and /trust-checks?id=<talent> that talent's profile
-// (retired-profile-routes.ts).
+// (retired-profile-routes.ts). Complete your profile (/profile-complete)
+// was folded into Edit profile: its links open Edit profile.
 // =============================================================================
 
 /**
@@ -148,6 +149,7 @@ export function noticeRoute(actionRoute: unknown, type?: unknown): string | null
     statusRouteFor(actionRoute) ??
     retiredRouteLanding(actionRoute) ??
     retiredTrustChecksRouteLanding(actionRoute) ??
+    retiredProfileCompleteRouteLanding(actionRoute) ??
     retiredProjectRouteLanding(actionRoute) ??
     actionRoute
   );
