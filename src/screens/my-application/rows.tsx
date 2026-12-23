@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -7,6 +8,7 @@ import { useTheme } from '@/src/design/theme';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolate } from '@/src/lib/bidi';
 import { declineInvitation } from '@/src/lib/invitation-client';
+import { invitationNoteLine, rememberInvitations } from '@/src/lib/invitation-note';
 import { hasOffer } from '@/src/lib/my-applications';
 import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
 import type { ApplicationView } from '@/src/shared/dto/application';
@@ -18,7 +20,8 @@ import type { InvitationView } from '@/src/shared/dto/invitation';
 //   ApplicationRows — one card of rows: the folder icon box, "Role ·
 //                     Project", the status as the subtitle, a chevron.
 //   InvitationRows  — invites to apply, one card of rows: the send icon box,
-//                     "Role · Project", "Invited to apply", "…" to decline.
+//                     "Role · Project", "Invited to apply", the producer's
+//                     note (two lines at most), "…" to decline.
 // =============================================================================
 
 export function ApplicationRows({
@@ -95,10 +98,31 @@ export function useDeclineInvitation(onDeclined: (invite: InvitationView) => voi
 }
 
 /**
+ * Opens the role an invite is for, with the invite's id, so the role page
+ * can say who invited the talent and show the producer's note. The row is
+ * remembered first, so that page paints it without waiting on the list.
+ */
+export function useOpenInvitedRole() {
+  const router = useRouter();
+  return useCallback(
+    (invite: InvitationView) => {
+      if (!invite.role) return;
+      rememberInvitations([invite]);
+      router.push({
+        pathname: '/roles/[id]',
+        params: { id: invite.role.id, invitationId: invite.id },
+      } as never);
+    },
+    [router],
+  );
+}
+
+/**
  * Invites to apply as the design's rows, in one card: the send icon box,
- * "Role · Project", "Invited to apply" (with who sent it). A tap opens the
- * role, where applying answers the invite; the row's "…" declines, after a
- * confirm.
+ * "Role · Project", "Invited to apply" (with who sent it), then the
+ * producer's note, clamped to two lines (the role page shows it whole). A
+ * tap opens the role, where applying answers the invite; the row's "…"
+ * declines, after a confirm.
  */
 export function InvitationRows({
   invites,
@@ -106,7 +130,7 @@ export function InvitationRows({
   onDecline,
 }: {
   invites: readonly InvitationView[];
-  onViewRole: (roleId: string) => void;
+  onViewRole: (invite: InvitationView) => void;
   onDecline: (invite: InvitationView) => void;
 }) {
   const { t } = useTranslation();
@@ -123,15 +147,18 @@ export function InvitationRows({
         const subtitle = from
           ? t('invitations.rowFrom', { producer: isolate(from) })
           : t('invitations.rowInvited');
+        const noteLine = invitationNoteLine(invite.note);
+        const note = noteLine ? t('invitations.noteQuote', { note: isolate(noteLine) }) : undefined;
         return (
           <ListRow
             key={invite.id}
             icon="paperplane.fill"
             title={title}
             subtitle={subtitle}
-            accessibilityLabel={`${title}, ${subtitle}`}
+            detail={note}
+            accessibilityLabel={[title, subtitle, note].filter(Boolean).join(', ')}
             accessibilityHint={t('invitations.viewRoleA11y')}
-            onPress={() => onViewRole(role.id)}
+            onPress={() => onViewRole(invite)}
             trailingAction={
               <BarGlyphButton
                 accessibilityLabel={`${t('invitations.declineCta')}: ${role.title}`}
