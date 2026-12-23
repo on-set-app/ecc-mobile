@@ -1,12 +1,12 @@
 import type { DiscoverRoleView } from '../shared/dto/discovery';
-import { hasShootEnded } from './discover-chips';
+import { deadlineStateOf, hasShootEnded } from './discover-chips';
 
 // =============================================================================
 // Saved roles (pilot T-04): pure list logic for app/saved.tsx.
 // -----------------------------------------------------------------------------
 // The screen shows the talent's saved roles in two groups: the ones still
-// worth acting on, then the closed ones (closed by the producer, or the shoot
-// already ran). Closed roles are labelled and grouped, never hidden: a saved
+// worth acting on, then the closed ones (closed by the producer, the apply-by
+// date passed, or the shoot already ran). Closed roles are labelled and grouped, never hidden: a saved
 // item that silently disappears reads as data loss.
 //
 // Removing is undoable. The DELETE is held back for an undo window instead of
@@ -35,9 +35,16 @@ export type SavedEntry =
   /** Stands in for a pending removal. `title` is set when it is one role. */
   | { readonly kind: 'undo'; readonly removal: PendingRemoval; readonly title: string | null };
 
-/** Closed by the producer, or its shoot has already happened. */
+/**
+ * Closed by the producer, its apply-by date has passed (by Cairo days, the
+ * server's rule: deadlineStateOf), or its shoot has already happened.
+ */
 export function isInactiveSavedRole(role: DiscoverRoleView, now: Date = new Date()): boolean {
-  return role.closedAt !== null || hasShootEnded(role.project.shootEnd, now);
+  return (
+    role.closedAt !== null ||
+    deadlineStateOf(role.project.applyDeadline, now)?.expired === true ||
+    hasShootEnded(role.project.shootEnd, now)
+  );
 }
 
 const NO_IDS: ReadonlySet<string> = new Set();

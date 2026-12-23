@@ -7,19 +7,23 @@ import { deadlineStateOf, hasShootEnded } from './discover-chips';
 // The role page's Apply button and its auto-start share one gate so they can
 // never disagree: a role the talent applied to, a shoot that has happened,
 // or an apply-by date that has passed (it closes when the next Cairo day
-// begins, deadlineStateOf) all mean no apply.
+// begins, deadlineStateOf) all mean no apply. So does a role the server no
+// longer serves as open: it was closed, or its call was withdrawn.
 // =============================================================================
 
-export type RoleApplyState = 'applied' | 'ended' | 'deadlinePassed' | 'open';
+export type RoleApplyState = 'applied' | 'closed' | 'ended' | 'deadlinePassed' | 'open';
 
 export interface RoleApplyFacts {
   myApplicationStatus: string | null;
   shootEnd: string | null;
   applyDeadline: string | null;
+  /** Set when the role was closed, or the server stopped serving it as open. */
+  closedAt?: string | null;
 }
 
 export function roleApplyState(role: RoleApplyFacts, now: Date = new Date()): RoleApplyState {
   if (role.myApplicationStatus !== null) return 'applied';
+  if (role.closedAt) return 'closed';
   if (hasShootEnded(role.shootEnd, now)) return 'ended';
   if (deadlineStateOf(role.applyDeadline, now)?.expired) return 'deadlinePassed';
   return 'open';
@@ -72,4 +76,25 @@ export function queueApplyIntent(roleId: string): void {
 /** True once per queued intent for this role; clears it. */
 export function takeApplyIntent(roleId: string): boolean {
   return pendingApplyIntents.delete(roleId);
+}
+
+// -----------------------------------------------------------------------------
+// A re-read that fails after the role is on screen. The discovery read only
+// serves open roles, so a 404 means the role closed (or its call was
+// withdrawn) while the talent had it open: the page marks it closed and the
+// Apply button goes. The apply page relies on this when the server refuses
+// with ROLE_NOT_OPEN and it goes back here. Any other failure (no network, a
+// 500) keeps the loaded role as it was.
+// -----------------------------------------------------------------------------
+
+/** The role as the page should show it after a failed re-read, or null to keep it. */
+export function roleAfterFailedRefresh<R extends { closedAt: string | null }>(
+  role: R,
+  err: unknown,
+  now: Date = new Date(),
+): R | null {
+  const status =
+    typeof err === 'object' && err !== null ? (err as { status?: unknown }).status : undefined;
+  if (status !== 404 || role.closedAt) return null;
+  return { ...role, closedAt: now.toISOString() };
 }
