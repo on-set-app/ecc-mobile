@@ -49,5 +49,8 @@
   "NAME_TITLE": "auth.name.title",
   "PROJECT_APPLICANTS": "projects.detail.applicants",
   "PROJECT_MENU": "projects.menu.a11y",
-  "BOARD_MENU": "projects.board.moreA11y"
+  "BOARD_MENU": "projects.board.moreA11y",
+  "BOARD_SHORTLIST": "projects.board.segments.shortlist",
+  "MOVED_TO_SHORTLIST": "applications.decision.movedShortlist",
+  "BACK": "common.back"
 }
