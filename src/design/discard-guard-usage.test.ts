@@ -27,8 +27,7 @@ const read = (file: string) => readFileSync(join(ROOT, file), 'utf8');
 
 /** Screen file → the name its guard's release is bound to. */
 const GUARDED_FORMS: Readonly<Record<string, string>> = {
-  'app/profile-edit.tsx': 'allowLeave',
-  'src/screens/profile-complete/ProfileCompleteScreen.tsx': 'allowLeave',
+  'src/screens/profile-edit/useProfilePage.tsx': 'allowLeave',
   'app/projects/[id]/role-builder.tsx': 'allowLeave',
   'src/screens/projects/ProjectForm.tsx': 'allowEditLeave',
   'app/producer-profile-edit.tsx': 'allowLeave',
@@ -66,19 +65,65 @@ describe('edit forms ask before unsaved changes are thrown away', () => {
   });
 });
 
-describe('Edit profile saves what changed, and only that', () => {
-  const source = read('app/profile-edit.tsx');
+describe('every Edit profile page asks before its edits are thrown away', () => {
+  // The seven pages and the editors they open: each runs on one of the two
+  // page hooks, and both hold Back and the swipe with useDiscardGuard.
+  const PAGES: Readonly<Record<string, 'useProfilePage' | 'useProfileFieldEditor'>> = {
+    'src/screens/profile-edit/pages/BasicsPage.tsx': 'useProfilePage',
+    'src/screens/profile-edit/pages/AboutPage.tsx': 'useProfilePage',
+    'src/screens/profile-edit/pages/SkillsLanguagesPage.tsx': 'useProfilePage',
+    'src/screens/profile-edit/pages/LookPage.tsx': 'useProfilePage',
+    'src/screens/profile-edit/pages/WorkPage.tsx': 'useProfilePage',
+    'src/screens/profile-edit/AvailabilityEditor.tsx': 'useProfileFieldEditor',
+    'src/screens/profile-edit/PlayingAgeEditor.tsx': 'useProfileFieldEditor',
+    'src/screens/profile-edit/MeasurementsEditor.tsx': 'useProfileFieldEditor',
+    'src/screens/profile-edit/WorkTypesEditor.tsx': 'useProfileFieldEditor',
+    'src/screens/profile-edit/TrainingEditor.tsx': 'useProfileFieldEditor',
+    'src/screens/profile-edit/RecentBrandsEditor.tsx': 'useProfileFieldEditor',
+    'src/screens/profile-edit/NotOpenToEditor.tsx': 'useProfileFieldEditor',
+    'src/screens/profile-edit/IntroVideoEditor.tsx': 'useProfileFieldEditor',
+    'src/screens/profile-edit/DesignFieldsEditor.tsx': 'useProfileFieldEditor',
+  };
 
-  test('the body is built from the changed fields', () => {
-    expect(source).toMatch(/\bprofileEditPatch\(baseline, form,/);
+  test.each(Object.entries(PAGES))('%s runs on %s', (file, hook) => {
+    expect(read(file)).toMatch(new RegExp(`\\b${hook}(<[^>]*>)?\\(`));
+  });
+
+  test('the editors\' hook holds Back and the swipe with useDiscardGuard, busy while saving', () => {
+    const source = read('src/screens/profile-edit/ProfileFieldEditor.tsx');
+    expect(source).toMatch(/from '@\/src\/design\/use-discard-guard'/);
+    expect(source).toMatch(/useDiscardGuard\(\{[^}]*busy: saving/);
+    expect(source).not.toMatch(/usePreventRemove/);
+    // A save lifts the guard before it goes back.
+    expect(source).toMatch(/onSaved\(result\);[\s\S]{0,200}allowLeave\(\);\s*safeBack\(/);
+  });
+
+  test('the list itself has nothing to save, so it never asks', () => {
+    const source = read('app/profile-edit.tsx');
+    expect(source).not.toMatch(/useDiscardGuard|updateTalentProfile/);
+  });
+});
+
+describe('Edit profile pages save what changed, and only that', () => {
+  const source = read('src/screens/profile-edit/useProfilePage.tsx') + read('src/screens/profile-edit/pages/LookPage.tsx');
+
+  test('the body is built from the changed fields of the page', () => {
+    expect(source).toMatch(/\bprofileEditPatch\(baseline, form, \{[^}]*\}, page\.fields\)/);
+  });
+
+  test('untouched fields refresh when the page is shown again', () => {
+    expect(source).toMatch(/useFocusEffect\(/);
+    expect(source).toMatch(/refreshUntouched\(base, current, freshForm\)/);
   });
 
   test('no cleared field is sent as undefined (the server reads that as "keep")', () => {
     expect(source).not.toMatch(/=== '' \? undefined/);
   });
 
-  test('a height or weight the server cannot clear yet is said under the field', () => {
-    expect(source).toMatch(/blocked\.includes\('heightCm'\)/);
-    expect(source).toMatch(/blocked\.includes\('weightKg'\)/);
+  test('a cleared height or weight is saved, not held back', () => {
+    // The server erases them with null (profileEditPatch); nothing on this
+    // screen blocks Save for an emptied height or weight any more.
+    expect(source).not.toMatch(/CannotClear/);
+    expect(source).not.toMatch(/blockedClears/);
   });
 });

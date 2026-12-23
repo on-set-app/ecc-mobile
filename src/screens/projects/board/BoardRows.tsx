@@ -376,7 +376,8 @@ function SwipeRow({
 }
 
 // -----------------------------------------------------------------------------
-// Select mode toolbar (HIG edit-mode toolbar): plain text actions, no amber.
+// Select mode toolbar (HIG edit-mode toolbar): plain text actions, no amber:
+// Compare, Shortlist and Not this time.
 // Compare leads; the destructive Not this time sits at the trailing end,
 // only for those who may decide (no onReject: Compare alone).
 // -----------------------------------------------------------------------------
@@ -385,15 +386,21 @@ export function SelectToolbar({
   bottomInset,
   busy,
   compareEnabled,
+  shortlistEnabled,
   rejectEnabled,
   onCompare,
+  onShortlist,
   onReject,
 }: {
   bottomInset: number;
   busy: boolean;
   compareEnabled: boolean;
+  shortlistEnabled: boolean;
   rejectEnabled: boolean;
   onCompare: () => void;
+  /** Absent for whoever may not shortlist, and on a closed call. */
+  onShortlist?: () => void;
+  /** Absent for whoever may not decide. */
   onReject?: () => void;
 }) {
   const { t } = useTranslation();
@@ -423,14 +430,26 @@ export function SelectToolbar({
       />
       {busy ? (
         <ActivityIndicator color={theme.text.secondary} />
-      ) : onReject ? (
-        <HeaderTextButton
-          label={t('applications.rejectCta')}
-          onPress={onReject}
-          disabled={!rejectEnabled}
-          tone="danger"
-        />
-      ) : null}
+      ) : (
+        <>
+          {onShortlist ? (
+            <HeaderTextButton
+              label={t('applications.shortlistCta')}
+              onPress={onShortlist}
+              disabled={!shortlistEnabled}
+              emphasized
+            />
+          ) : null}
+          {onReject ? (
+            <HeaderTextButton
+              label={t('applications.rejectCta')}
+              onPress={onReject}
+              disabled={!rejectEnabled}
+              tone="danger"
+            />
+          ) : null}
+        </>
+      )}
     </View>
   );
 }

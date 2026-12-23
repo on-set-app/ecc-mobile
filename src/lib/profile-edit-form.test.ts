@@ -1,12 +1,10 @@
 import { UpdateTalentProfileInput, type TalentPublicView } from '../shared/dto/talent';
 
 import {
-  blockedClears,
   changedFields,
   profileEditFormOf,
   profileEditPatch,
   refreshUntouched,
-  SERVER_CLEARS_BODY_STATS,
   type ProfileEditForm,
   type ProfileEditPatchContext,
 } from './profile-edit-form';
@@ -21,7 +19,6 @@ const STORED = {
   bio: 'Actor based in Cairo.',
   heightCm: 168,
   weightKg: 60,
-  openToTravel: false,
   skillsDetailed: [{ skill: 'سباحة' }],
   dialects: ['EGYPTIAN_CAIRENE'],
   governorate: 'CAIRO',
@@ -90,12 +87,12 @@ describe('only the fields changed here are sent', () => {
   test('the body passes the shared schema', () => {
     const patch = profileEditPatch(
       opened(),
-      edited({ heightCm: '172', languages: ['Arabic'], openToTravel: true }),
+      edited({ heightCm: '172', languages: ['Arabic'], hasTattoo: true, tattooLocation: 'Left arm' }),
       CONTEXT,
     );
     const parsed = UpdateTalentProfileInput.safeParse(patch);
     expect(parsed.success).toBe(true);
-    expect(parsed.data).toEqual({ heightCm: 172, languages: ['Arabic'], openToTravel: true });
+    expect(parsed.data).toEqual({ heightCm: 172, languages: ['Arabic'], hasTattoo: true, tattooLocation: 'Left arm' });
   });
 });
 
@@ -106,25 +103,17 @@ describe('a cleared field', () => {
     expect(UpdateTalentProfileInput.safeParse(patch).success).toBe(true);
   });
 
-  test('the server cannot clear height or weight yet: the field says so, nothing is sent for it', () => {
-    expect(SERVER_CLEARS_BODY_STATS).toBe(false);
-    const form = edited({ heightCm: '', weightKg: '' });
-    expect(blockedClears(opened(), form)).toEqual(['heightCm', 'weightKg']);
-    expect(profileEditPatch(opened(), form, CONTEXT)).toEqual({});
+  test('a cleared height or weight goes as null, which erases it', () => {
+    const patch = profileEditPatch(opened(), edited({ heightCm: '', weightKg: ' ' }), CONTEXT);
+    expect(patch).toEqual({ heightCm: null, weightKg: null });
+    const parsed = UpdateTalentProfileInput.safeParse(patch);
+    expect(parsed.success).toBe(true);
+    expect(parsed.data).toEqual({ heightCm: null, weightKg: null });
   });
 
-  test('once the server takes null, a cleared height or weight goes as null', () => {
-    const form = edited({ heightCm: '', weightKg: '' });
-    expect(blockedClears(opened(), form, true)).toEqual([]);
-    expect(profileEditPatch(opened(), form, { ...CONTEXT, clearsBodyStats: true })).toEqual({
-      heightCm: null,
-      weightKg: null,
-    });
-  });
-
-  test('a height that was never set and stays empty is not blocked', () => {
+  test('a height that was never set and stays empty is not sent', () => {
     const base = opened({ heightCm: null } as Partial<TalentPublicView>);
-    expect(blockedClears(base, base)).toEqual([]);
+    expect(profileEditPatch(base, base, CONTEXT)).toEqual({});
   });
 });
 
@@ -153,5 +142,62 @@ describe('coming back to the screen', () => {
     const fresh = opened({ heightCm: 170 } as Partial<TalentPublicView>);
     const next = refreshUntouched(base, form, fresh);
     expect(changedFields(next.baseline, next.form)).toEqual([]);
+  });
+});
+
+describe('the Look & sizes and Work & experience answers', () => {
+  test('a cleared shoe size or scars goes as null; a picked answer goes as picked', () => {
+    const base = opened({ shoeSizeEu: 41, scars: 'Small scar', skinTone: 'TAN' } as Partial<TalentPublicView>);
+    const patch = profileEditPatch(
+      base,
+      { ...base, shoeSizeEu: '', scars: ' ', skinTone: 'FAIR', hasBraces: false, fears: ['ماء'] },
+      CONTEXT,
+    );
+    expect(patch).toEqual({ shoeSizeEu: null, scars: null, skinTone: 'FAIR', hasBraces: false, fears: ['ماء'] });
+    expect(UpdateTalentProfileInput.safeParse(patch).success).toBe(true);
+  });
+
+  test('the tattoo place goes only with a tattoo, and answering No is no place change', () => {
+    const base = opened({ hasTattoo: true, tattooLocation: 'Arm' } as Partial<TalentPublicView>);
+    expect(profileEditPatch(base, { ...base, hasTattoo: false }, CONTEXT)).toEqual({ hasTattoo: false });
+    expect(profileEditPatch(base, { ...base, tattooLocation: 'Back' }, CONTEXT)).toEqual({ tattooLocation: 'Back' });
+  });
+
+  test('only the fields of the page asked for are sent', () => {
+    const form = edited({ displayName: 'Mona A.', heightCm: '170', bio: 'New' });
+    expect(profileEditPatch(opened(), form, CONTEXT, ['heightCm', 'weightKg'])).toEqual({ heightCm: 170 });
+    expect(changedFields(opened(), form, ['displayName', 'gender'])).toEqual(['displayName']);
+  });
+});
+
+describe('blood type, marital status, education and allergies are no longer asked', () => {
+  test('a stored answer is never sent back, cleared or overwritten', () => {
+    const stored = opened({
+      bloodType: 'O_POS',
+      maritalStatus: 'MARRIED',
+      educationLevel: 'BACHELORS',
+      allergies: 'Peanuts',
+    } as Partial<TalentPublicView>);
+    expect(Object.keys(stored)).not.toEqual(expect.arrayContaining(['bloodType']));
+    const everything = {
+      ...stored,
+      displayName: 'Other',
+      bio: '',
+      heightCm: '',
+      weightKg: '',
+      shoeSizeEu: '',
+      scars: '',
+      skinTone: 'FAIR' as const,
+      hasTattoo: true,
+      tattooLocation: 'Arm',
+      isUnionMember: true,
+      fears: ['ماء' as const],
+      lookChanges: ['قص الشعر' as const],
+      languages: ['French'],
+    };
+    const patch = profileEditPatch(stored, everything, CONTEXT);
+    for (const key of ['bloodType', 'maritalStatus', 'educationLevel', 'allergies']) {
+      expect(patch).not.toHaveProperty(key);
+    }
   });
 });

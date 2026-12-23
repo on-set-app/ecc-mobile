@@ -1,6 +1,6 @@
 # The seeded verified producer sets a password by reset code, opens the "[E2E] Cairo 2040" film,
-# shortlists a new applicant (scripts/setup.mjs applies TALENT_NAME to its extras role) and
-# sends an offer.
+# shortlists a new applicant (scripts/setup.mjs applies TALENT_NAME to its extras role; the page
+# moves on by itself), opens them again from the board's Shortlist and sends an offer.
 appId: ${APP_ID}
 name: 06-producer-reviews-and-offers
 ---
@@ -47,6 +47,30 @@ name: 06-producer-reviews-and-offers
     timeout: 20000
 - takeScreenshot: ${LANG}-06-applicant
 - tapOn: "${SHORTLIST}"
+# After a decision the applicant page moves on by itself: to the next new applicant, or back to
+# the board after the last, with a "moved to Shortlist" toast. Make an offer is on the
+# shortlisted talent, so go to the board's Shortlist and open them again.
+- extendedWaitUntil:
+    visible: "${MOVED_TO_SHORTLIST}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-06-shortlisted
+- runFlow:
+    when:
+      notVisible: "${BOARD_MENU}"
+    commands:
+      - tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${BOARD_SHORTLIST}"
+    timeout: 20000
+- tapOn: "${BOARD_SHORTLIST}"
+# The toast names the talent too: let it go before tapping the row.
+- extendedWaitUntil:
+    notVisible: "${MOVED_TO_SHORTLIST}"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: ".*${TALENT_NAME}.*"
+    timeout: 20000
+- tapOn: ".*${TALENT_NAME}.*"
 - extendedWaitUntil:
     visible: "${MAKE_OFFER}"
     timeout: 20000

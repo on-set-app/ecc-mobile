@@ -8,7 +8,7 @@ import type { TalentPublicView } from '@/src/shared/dto/talent';
 // =============================================================================
 // ProfileCompletionCard — the owner's one "Complete your profile" card, under
 // the tabs: the completeness percentage in gold, its bar, and "Manage
-// profile →", which opens Settings, where the profile is edited. A profile
+// profile →", which opens Edit profile (its card lists what is missing). A profile
 // at 100% has nothing left to complete: no card.
 // =============================================================================
 
@@ -25,7 +25,7 @@ export function ProfileCompletionCard({
   onManage,
 }: {
   readonly profile: TalentPublicView;
-  /** Opens Settings. */
+  /** Opens Edit profile. */
   readonly onManage: () => void;
 }) {
   const { t } = useTranslation();

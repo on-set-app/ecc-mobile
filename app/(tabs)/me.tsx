@@ -54,6 +54,7 @@ import { ProducerVerificationRow } from '@/src/screens/verification/ProducerVeri
 import {
   PREVIEW_ON,
   PREVIEW_PARAM,
+  PROFILE_EDIT_ROUTE,
   profileEditHandler,
   TALENT_PROFILE_ROUTE,
 } from '@/src/screens/talent-profile/profile-routes';
@@ -73,7 +74,7 @@ import { useSession } from '@/src/store/session';
 // -----------------------------------------------------------------------------
 // The talent's tab is the shared TalentProfileView in owner mode ("My
 // profile" with the round Settings button); while loading or failed it keeps
-// the same title row. Editing lives in Settings (Profile / account). The producer's Account tab (UI/UX step 4b) draws its header
+// the same title row. Edit profile opens from the button beside Producer preview (and from Settings). The producer's Account tab (UI/UX step 4b) draws its header
 // in the page: "Account" and a round Settings button. The company leads,
 // then verification, then Your account (Company profile, View as talent,
 // Saved talent, Settings), what talent see, the private facts, the work so
@@ -245,6 +246,7 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
       bottomInset={tabBar.overlap}
       scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
       onEdit={onEdit}
+      onEditProfile={() => router.push(PROFILE_EDIT_ROUTE as never)}
       // "Producer preview": the producer layout of this same profile, with no actions.
       onPreview={() =>
         router.push({

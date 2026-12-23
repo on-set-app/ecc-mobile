@@ -19,5 +19,5 @@ What needs the talent today, in that order, and a few roles worth a look.
 
 ## Actions & navigation out
 - Reads on focus and when booking data changes: the hub (`getHub`), the talent's bookings (offers and the next shoot), open roles, and their own profile.
-- View offer → `/bookings/[id]`; the shoot row → its booking; invitations → `/invitations`; the saved role → `/roles/[id]`; the profile row → `/profile-complete`; My applications → `/my-applications`.
+- View offer → `/bookings/[id]`; the shoot row → its booking; invitations → `/invitations`; the saved role → `/roles/[id]`; the profile row → the page that adds the first missing item (`missingItemRoute`); My applications → `/my-applications`.
 - Role tile → `/roles/[id]`; See all / Browse roles → the Roles tab.
