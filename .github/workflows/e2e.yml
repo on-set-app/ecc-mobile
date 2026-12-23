@@ -73,7 +73,7 @@ permissions:
 env:
   # The quick set: the flows that touch the most screens. The plan also names 17, 21 and 35,
   # which are not written yet; they join here when they are.
-  QUICK_FLOWS: 02-sign-up 05-talent-signs-in-and-applies 06-producer-reviews-and-offers 07-talent-accepts-offer 12-messages
+  QUICK_FLOWS: 01-welcome 02-sign-up 03-sign-up-existing-email 04-reset-password 05-talent-signs-in-and-applies 06-producer-reviews-and-offers
 
 jobs:
   plan:
@@ -182,7 +182,7 @@ jobs:
     name: Build the app (simulator)
     needs: plan
     if: needs.plan.outputs.run == 'true'
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 60
     env:
       IOS_PROJECT: ONSET
@@ -197,6 +197,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Trial on macos-15: its newest Xcode is 26.3 (iOS 26.2 SDK and simulators).
+      - name: Xcode 26.3
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app
+          xcodebuild -version
+          xcrun simctl list runtimes | grep iOS
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
           version: 12.15.0
@@ -287,7 +293,7 @@ jobs:
     name: Flows (${{ matrix.shard.name }})
     needs: [plan, build]
     if: needs.plan.outputs.run == 'true'
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -331,6 +337,12 @@ jobs:
             e2e
             src/i18n/locales
           persist-credentials: false
+      # Trial on macos-15: its newest Xcode is 26.3 (iOS 26.2 simulators).
+      - name: Xcode 26.3
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app
+          xcodebuild -version
+          xcrun simctl list runtimes | grep iOS
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: on-set-app/ecc-backend
