@@ -74,6 +74,13 @@ describe('roleTileText', () => {
     expect(text.meta).toBe(tEn('applications.status.SHORTLISTED'));
   });
 
+  it('says closed once the apply-by day has passed', () => {
+    expect(roleTileText(role({ applyDeadline: '2027-01-01T00:00:00.000Z' }), 'en', tEn, null, NOW).meta).toBe('Closed');
+    expect(roleTileText(role({ applyDeadline: '2027-01-01T00:00:00.000Z' }), 'ar', tAr, null, NOW).meta).toBe(
+      tAr('search.closed'),
+    );
+  });
+
   it('says closed or ended first', () => {
     expect(
       roleTileText(

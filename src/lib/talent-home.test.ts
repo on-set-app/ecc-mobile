@@ -342,15 +342,17 @@ describe('upNextRows', () => {
 });
 
 describe('roles for you', () => {
-  function role(over: Partial<DiscoverRoleView> & { shootEnd?: string | null }): DiscoverRoleView {
-    const { shootEnd = null, ...rest } = over;
+  function role(
+    over: Partial<DiscoverRoleView> & { shootEnd?: string | null; applyDeadline?: string | null },
+  ): DiscoverRoleView {
+    const { shootEnd = null, applyDeadline = null, ...rest } = over;
     return {
       id: 'r',
       title: 'Mother',
       myApplicationStatus: null,
       closedAt: null,
       matchPct: 90,
-      project: { title: 'Ramadan series', city: 'Cairo', shootEnd } as DiscoverRoleView['project'],
+      project: { title: 'Ramadan series', city: 'Cairo', shootEnd, applyDeadline } as DiscoverRoleView['project'],
       ...rest,
     } as DiscoverRoleView;
   }
@@ -361,6 +363,7 @@ describe('roles for you', () => {
       role({ id: 'applied', myApplicationStatus: 'SUBMITTED' }),
       role({ id: 'closed', closedAt: '2026-12-01T00:00:00.000Z' }),
       role({ id: 'ended', shootEnd: '2020-01-01T00:00:00.000Z' }),
+      role({ id: 'lapsed', applyDeadline: '2020-01-01T00:00:00.000Z' }),
       role({ id: '2' }),
       role({ id: '3' }),
       role({ id: '4' }),
