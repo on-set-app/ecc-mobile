@@ -158,14 +158,15 @@ jobs:
               fi ;;
           esac
           order=$(sed -n '/flowsOrder:/,$p' e2e/flows/config.yaml | sed -n 's/^ *- *//p' | tr '\n' ' ')
-          pick() { tr ' ' '\n' <<<"$order" | grep -E "$1" | tr '\n' ' ' | sed 's/ *$//'; }
+          pick() { tr ' ' '\n' <<<"$order" | { grep -E "$1" || true; } | tr '\n' ' ' | sed 's/ *$//'; }
           en1=$(pick '^0[1-6]-')
           en2=$(pick '^(0[7-9]|[1-9][0-9])-')
           # Arabic: 01 to 07 and 12.
           ar=$(pick '^(0[1-7]|12)-')
           case "$set_" in
             all) shards=$(jq -cn --arg a "$en1" --arg b "$en2" --arg c "$ar" \
-                   '[{name:"en-1",lang:"en",flows:$a},{name:"en-2",lang:"en",flows:$b},{name:"ar",lang:"ar",flows:$c}]') ;;
+                   '[{name:"en-1",lang:"en",flows:$a},{name:"en-2",lang:"en",flows:$b},{name:"ar",lang:"ar",flows:$c}]
+                    | map(select(.flows != ""))') ;;
             quick) shards=$(jq -cn --arg a "$QUICK_FLOWS" '[{name:"quick",lang:"en",flows:$a}]') ;;
             # Nothing runs, but a matrix may not be empty even on a skipped job.
             *) shards='[{"name":"none","lang":"en","flows":""}]' ;;

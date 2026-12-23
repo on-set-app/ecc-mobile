@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run Maestro flows on the booted simulator ($UDID) with the app ($APP), once per language in
-# $E2E_LANGUAGES. $E2E_FLOWS names the flows (default: all of flows/config.yaml, in its order).
+# $E2E_LANGUAGES. $E2E_FLOWS names the flows (when unset: all of flows/config.yaml, in its order).
 #
 # Each flow starts by itself: scripts/setup.mjs first prepares what it needs on the local backend
 # (accounts, an offer, a booking, a message) and names them for the flow. Each flow is its own
@@ -18,7 +18,8 @@ summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
 shard="${E2E_SHARD:-$E2E_LANGUAGES}"
 
 all_flows=$(sed -n '/flowsOrder:/,$p' "$flows/config.yaml" | sed -n 's/^ *- *//p' | tr '\n' ' ')
-wanted="${E2E_FLOWS:-$all_flows}"
+# Unset: every flow. Set but empty: none.
+wanted="${E2E_FLOWS-$all_flows}"
 
 # Start Maestro's XCTest driver once before the flows: the first start after a boot is the slow
 # one (dyld caches, the runner's first launch). A few tries, each with the long startup timeout.
