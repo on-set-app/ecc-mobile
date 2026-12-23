@@ -11,7 +11,8 @@ name: E2E regression
 #                   one Mac, English.
 # Each flow starts by itself: e2e/scripts/setup.mjs prepares its accounts, offers and bookings
 # through the local API first. A failed flow gets one clean second try, and the run's summary
-# names every flow that needed it. Screenshots and videos are kept only when a job fails (14 days).
+# names every flow that needed it. Screenshots and videos are kept only when a job fails (14 days,
+# or 3 once the repository is private).
 #
 # When it runs (a private repository pays for its Mac minutes, so some of this follows whether
 # this repository is private, read at the start of every run; nobody has to change a setting):
@@ -516,7 +517,9 @@ jobs:
         with:
           name: e2e-${{ matrix.shard.name }}-${{ github.run_number }}-${{ github.run_attempt }}
           path: e2e-output
-          retention-days: 14
+          # A private repository's artifacts count against the plan's storage (500 MB on Free):
+          # 3 days there, 14 while public.
+          retention-days: ${{ needs.plan.outputs.private == 'true' && 3 || 14 }}
           if-no-files-found: warn
 
   # Every shard passed all flows: remember these commits, so TestFlight and the night run skip them.

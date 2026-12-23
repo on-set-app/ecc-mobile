@@ -25,7 +25,9 @@ touches production.
      It also clears the local sign-in counters and keeps the demo shoot dates ahead.
    - A failed flow gets one clean second try (a new set-up, a fresh launch, and its own `RUN`, so
      02 signs up with a new email). The run's summary names every flow that needed it.
-   - Screenshots, a video and Maestro's output are kept for 14 days, only when a job fails.
+   - Screenshots, a video and Maestro's output are kept only when a job fails: 14 days, or 3 once
+     this repository is private (its artifacts then count against the plan's storage, 500 MB on
+     the Free plan; one failed tester's are often 300–400 MB).
    - **The repository is public, so others can see those artifacts.** Keep everything in the
      flows to demo data.
 
