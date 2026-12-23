@@ -641,17 +641,10 @@
     "showDetails": "Show details",
     "hideDetails": "Hide details",
     "editSections": {
-      "identity": "Identity",
-      "bio": "Bio",
-      "bioEmpty": "Add a short bio",
       "role": "Role",
-      "profile": "Profile",
       "photoAdd": "Tap to add a headshot",
       "photoChange": "Tap to change",
-      "social": "Social links",
-      "socialEmpty": "Link Instagram, TikTok, YouTube…",
-      "socialCount": "{{count}} linked",
-      "dialectsSummary": "Chosen: {{n}}"
+      "social": "Social links"
     },
     "about": "About",
     "memberSince": "Member since {{year}}",
@@ -767,27 +760,6 @@
       "profile": "Profile complete enough",
       "age": "Adult, or guardian consent",
       "id": "Government ID checked"
-    },
-    "complete": {
-      "headline": "Portfolio is {{n}}% complete",
-      "items": {
-        "headshot": "You're missing a headshot — complete profiles appear first",
-        "full_body": "You're missing a full-body shot — complete profiles appear first",
-        "profile_shot": "You're missing a profile shot — complete profiles appear first",
-        "three_quarter": "You're missing a 3/4 shot — complete profiles appear first",
-        "digitals": "You're missing digitals — complete profiles appear first",
-        "showreel": "You're missing a showreel — complete profiles appear first",
-        "bio": "You're missing a short bio — complete profiles appear first",
-        "skills": "You're missing your skills — complete profiles appear first",
-        "attributes": "You're missing your appearance details — complete profiles appear first",
-        "primary_photo": "You're missing a cover photo — complete profiles appear first",
-        "social_links": "You're missing your social links — complete profiles appear first",
-        "languages": "You're missing your languages — complete profiles appear first",
-        "height": "You're missing your height — complete profiles appear first",
-        "categories": "You're missing your categories — complete profiles appear first",
-        "display_name": "You're missing your display name — complete profiles appear first"
-      },
-      "generic": "Complete your profile — complete profiles appear first"
     },
     "redactedOnSave": "Saved. We hid the phone numbers, emails or handles you wrote — producers see contact details only once a booking is accepted.",
     "myProfile": "My profile",
@@ -1086,17 +1058,14 @@
       "reportHint": "Let us know about a concern"
     },
     "manageProfile": "Manage profile →",
-    "manageProfileHint": "Opens Settings, where you edit your profile.",
+    "manageProfileHint": "Opens Edit profile.",
     "completePercent": "{{n}}%",
-    "editMore": {
-      "title": "More profile details"
-    },
     "skills": {
       "title": "Skills",
       "picked": "Your skills",
       "pickedCount": "{{picked}} of {{max}}",
       "none": "No skills yet. Pick them from the groups below.",
-      "saveNote": "Your picks are saved when you save your profile.",
+      "saveNote": "Your picks are saved when you save Skills & languages.",
       "removeA11y": "Remove {{skill}}"
     },
     "media": {
@@ -2694,6 +2663,12 @@
       "projectDetails": "Project details",
       "report": "Report conversation",
       "reportLabel": "Report your conversation with {{name}}"
+    },
+    "outgoing": {
+      "sending": "Sending",
+      "failed": "Not sent",
+      "retry": "Try again",
+      "remove": "Remove"
     }
   },
   "discover": {
@@ -3089,25 +3064,7 @@
     "updateCta": "Update photos"
   },
   "hub": {
-    "title": "Complete your profile",
-    "save": "Save",
-    "note": "All optional — the more you complete, the more opportunities you appear in",
     "progressCount": "{{n}} of {{total}} fields completed",
-    "progressOf": "{{filled}} of {{total}}",
-    "g1": "Contact & bio",
-    "g2": "Appearance & details",
-    "event": {
-      "title": "Has your look changed?",
-      "body": "If any of these happened, update your photos now",
-      "chip": {
-        "cutHair": "Cut my hair",
-        "beard": "Grew/shaved beard",
-        "weight": "Weight changed",
-        "tattoo": "New tattoo",
-        "braces": "Braces on/off",
-        "dyeHair": "Dyed my hair"
-      }
-    },
     "opt": {
       "skinTone": {
         "FAIR": "Fair",
@@ -3166,10 +3123,6 @@
       }
     },
     "field": {
-      "bio": "Short bio",
-      "instagram": "Instagram",
-      "tiktok": "TikTok",
-      "other": "Other profile",
       "skinTone": "Skin tone",
       "clothingSize": "Clothing size",
       "shoeSizeEu": "Shoe size (EU)",
@@ -3179,14 +3132,10 @@
       "eyeColor": "Eye colour",
       "tattooLocation": "Location on body",
       "lookChanges": "Open to changing my look?",
-      "allergies": "Allergies or health limits",
       "eyewear": "Glasses or lenses",
       "fears": "Fears",
       "fearsHelper": "Helps us match you safely",
       "scars": "Scars or distinctive marks",
-      "bloodType": "Blood type",
-      "maritalStatus": "Marital status",
-      "educationLevel": "Education",
       "tattoo": "Tattoo",
       "braces": "Dental braces",
       "union": "Actors' union member",
@@ -4200,6 +4149,48 @@
       "format": "Format",
       "billing": "Your role",
       "formatInvalid": "That format is no longer offered. Pick another, or none."
+    }
+  },
+  "editProfile": {
+    "pages": {
+      "media": "Photos & video",
+      "basics": "Basics",
+      "about": "About & links",
+      "skills": "Skills & languages",
+      "look": "Look & sizes",
+      "work": "Work & experience",
+      "availability": "Availability & travel"
+    },
+    "changePhoto": "Change photo",
+    "missing": {
+      "title_one": "One thing left",
+      "title_other": "{{count}} things left"
+    },
+    "summary": {
+      "notYet": "Not filled in yet",
+      "bio": "Bio",
+      "links_one": "{{count}} link",
+      "links_other": "{{count}} links",
+      "skills_one": "{{count}} skill",
+      "skills_other": "{{count}} skills",
+      "languages_one": "{{count}} language",
+      "languages_other": "{{count}} languages",
+      "dialects_one": "{{count}} dialect",
+      "dialects_other": "{{count}} dialects",
+      "weight": "{{value}} kg"
+    },
+    "about": {
+      "bio": "About me"
+    },
+    "look": {
+      "photosNotice": "Has your look changed? Update your photos so producers see you as you are now.",
+      "updatePhotos": "Update photos",
+      "body": "Body & sizes",
+      "faceHair": "Face & hair",
+      "marks": "Distinctive features"
+    },
+    "work": {
+      "more": "More about your work"
     }
   }
 }

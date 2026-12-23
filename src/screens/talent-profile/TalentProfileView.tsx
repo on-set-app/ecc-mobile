@@ -14,7 +14,7 @@ import {
   Segment,
 } from '@/src/design/components';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
-import { EyeGlyph, SettingsGlyph } from '@/src/design/icons/glyphs';
+import { EyeGlyph, PencilGlyph, SettingsGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { showsGuardianMark } from '@/src/lib/guardian-minors';
@@ -58,8 +58,9 @@ import { SETTINGS_ROUTE } from './profile-routes';
 // =============================================================================
 // TalentProfileView — the ONE talent profile layout, shared by:
 //   - owner     the talent's own Profile tab: "My profile" with the round
-//               Settings button, then one secondary "Producer preview";
-//               the "Complete your profile" card sits under the tabs;
+//               Settings button, then "Edit profile" and "Producer preview"
+//               side by side; the "Complete your profile" card sits under
+//               the tabs and opens Edit profile;
 //   - producer  a producer's pushed screen: the compact header "Talent
 //               profile" with Back and "…" (Profile options); the route
 //               draws the floating dock; the book ends with Trust & safety;
@@ -70,9 +71,9 @@ import { SETTINGS_ROUTE } from './profile-routes';
 //               with the Showreel pill, its card in place of the stats and
 //               Team notes after the book.
 // Then the sticky tabs (Overview, Acting, Commercial, Modeling: those with
-// something to show) and the tab's book. The profile has no edit links: the
-// talent edits from Settings (Profile / account), and the status pill opens
-// the availability editor. Which sections show is decided, the same for
+// something to show) and the tab's book. The sections have no edit links:
+// the talent edits from Edit profile (the button above, or Settings ›
+// Profile / account), and the status pill opens the availability editor. Which sections show is decided, the same for
 // every mode, in src/lib/profile-view-model.ts.
 // =============================================================================
 
@@ -88,6 +89,8 @@ export interface TalentProfileViewProps {
   readonly onPreview?: () => void;
   /** Owner: the editors the profile opens (the availability pill). */
   readonly onEdit?: ProfileEditHandler;
+  /** Owner only: opens Edit profile (the button beside Producer preview, and the completion card). */
+  readonly onEditProfile?: () => void;
   /** Producer layout: the round back button. */
   readonly onBack?: () => void;
   /** Producer: the round "…" button (Profile options). Absent in the preview. */
@@ -125,6 +128,7 @@ export function TalentProfileView({
   credits,
   onPreview,
   onEdit = NO_PROFILE_EDITOR,
+  onEditProfile,
   onBack,
   onMore,
   onReport,
@@ -234,19 +238,39 @@ export function TalentProfileView({
   if (owner && guardianMark) blocks.push({ key: 'guardian', node: <GuardianProfileCard profile={profile} /> });
   if (applicant) blocks.push({ key: 'application', node: applicant.afterIdentity });
   else blocks.push({ key: 'stats', node: <ProfileStatsCard cells={statCells(input)} /> });
-  if (owner && onPreview) {
+  if (owner && (onPreview || onEditProfile)) {
+    // Edit profile opens straight from here; Producer preview beside it.
     blocks.push({
       key: 'preview',
       node: (
-        <Button
-          label={t('profile.previewProfile')}
-          variant="secondary"
-          size="lg"
-          fullWidth
-          leadingIcon={<EyeGlyph size={BUTTON_GLYPH_SIZE} color={theme.text.primary} />}
-          accessibilityHint={t('profile.previewHint')}
-          onPress={onPreview}
-        />
+        <View style={{ flexDirection: 'row', gap: space[3] }}>
+          {onEditProfile ? (
+            <View style={{ flex: 1 }}>
+              <Button
+                label={t('profile.editTitle')}
+                variant="secondary"
+                size="lg"
+                fullWidth
+                leadingIcon={<PencilGlyph size={BUTTON_GLYPH_SIZE} color={theme.text.primary} />}
+                onPress={onEditProfile}
+                testID="profile-edit-open"
+              />
+            </View>
+          ) : null}
+          {onPreview ? (
+            <View style={{ flex: 1 }}>
+              <Button
+                label={t('profile.previewProfile')}
+                variant="secondary"
+                size="lg"
+                fullWidth
+                leadingIcon={<EyeGlyph size={BUTTON_GLYPH_SIZE} color={theme.text.primary} />}
+                accessibilityHint={t('profile.previewHint')}
+                onPress={onPreview}
+              />
+            </View>
+          ) : null}
+        </View>
       ),
     });
   }
@@ -269,7 +293,10 @@ export function TalentProfileView({
     });
   }
   if (owner) {
-    blocks.push({ key: 'completion', node: <ProfileCompletionCard profile={profile} onManage={openSettings} /> });
+    blocks.push({
+      key: 'completion',
+      node: <ProfileCompletionCard profile={profile} onManage={onEditProfile ?? openSettings} />,
+    });
   }
   blocks.push({ key: `book-${tab}`, node: <View style={{ marginTop: space[2] }}>{tabContent}</View> });
   if (applicant?.afterBook) blocks.push({ key: 'after-book', node: applicant.afterBook });
