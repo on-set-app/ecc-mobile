@@ -13,7 +13,8 @@ touches production.
      demo data (`prisma/seed/fixtures.dev.ts`).
    - It runs with `NODE_ENV=development`, so every emailed code (sign-up, reset) is the fixed code
      `000000`. The backend refuses that setting in production.
-   - Its secrets are random for each run, and no repository secret is used.
+   - Its secrets are random for each run. The one repository secret is `ECC_BACKEND_DEPLOY_KEY`,
+     only to read `ecc-backend` once it is private (below).
 3. **The app is built for the simulator.** It is a Release build with
    `EXPO_PUBLIC_API_URL=http://localhost:3000/v1`, and the run stops if the JS bundle doesn't carry
    that URL. (A Release build without it would talk to production.)
@@ -27,6 +28,27 @@ touches production.
    - Screenshots, a video and Maestro's output are kept for 14 days, only when a job fails.
    - **The repository is public, so others can see those artifacts.** Keep everything in the
      flows to demo data.
+
+## When ecc-backend is private
+
+The run checks out `ecc-backend`. While it is public, the run reads it without signing in. Once it
+is private, the run needs a read-only deploy key for it, saved in this repository. Do this **before**
+`ecc-backend` is made private, or every run (and so every TestFlight upload) stops at checkout:
+
+1. On your computer, make a key pair with no passphrase:
+   `ssh-keygen -t ed25519 -N "" -C "ecc-mobile e2e" -f ecc-backend-e2e`
+2. In `ecc-backend`: Settings → Deploy keys → Add deploy key. Paste `ecc-backend-e2e.pub`.
+   Leave **Allow write access** off.
+3. In `ecc-mobile`: Settings → Secrets and variables → Actions → New repository secret, named
+   `ECC_BACKEND_DEPLOY_KEY`. Paste the whole of `ecc-backend-e2e` (the private key, with its
+   `BEGIN` and `END` lines). Then delete both files from your computer.
+4. Run E2E regression by hand once (the quick set is enough). Its plan job reads the backend
+   commit with the key; a key problem fails there, in seconds, before any Mac starts.
+
+With the secret set, the run uses the key whether `ecc-backend` is public or private.
+`testflight.yml` passes this one secret, and no other, to the check it runs before an upload.
+Anyone who can push a branch here can run workflows that use the key, so it can read
+`ecc-backend` and nothing else.
 
 ## When it runs
 

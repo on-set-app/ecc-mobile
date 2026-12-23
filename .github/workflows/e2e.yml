@@ -23,9 +23,11 @@ name: E2E regression
 # A run that GitHub failed because no Mac ever picked a job up is started again by
 # e2e-restart.yml, up to three times; a real test failure is never restarted that way.
 #
-# The repository is public, so the run's artifacts can be seen by others: demo data only.
-# Nothing here uses a repository secret; the backend's secrets are random per run, and the dev
-# login code works only in that local backend (it refuses it in production).
+# While the repository is public, the run's artifacts can be seen by others: demo data only.
+# The one repository secret is ECC_BACKEND_DEPLOY_KEY, a read-only deploy key for ecc-backend:
+# the run needs it once ecc-backend is private, and reads ecc-backend without it while it is
+# public. The backend's own secrets are random per run, and the dev login code works only in that
+# local backend (it refuses it in production).
 
 on:
   workflow_dispatch:
@@ -52,6 +54,11 @@ on:
       called:
         default: true
         type: boolean
+    secrets:
+      # Read-only access to ecc-backend (see the top of this file). Optional: unset, ecc-backend
+      # is read without signing in, which works only while it is public.
+      ECC_BACKEND_DEPLOY_KEY:
+        required: false
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   schedule:
@@ -94,14 +101,26 @@ jobs:
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
           filter: blob:none
           persist-credentials: false
+      # The backend branch, tag or commit to test, read only to name its commit. With
+      # ECC_BACKEND_DEPLOY_KEY over SSH; without it (empty), over HTTPS with the run's own token,
+      # which can read ecc-backend only while it is public.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: on-set-app/ecc-backend
+          ref: ${{ inputs.backend_ref || 'main' }}
+          ssh-key: ${{ secrets.ECC_BACKEND_DEPLOY_KEY }}
+          path: backend-ref
+          sparse-checkout: package.json
+          sparse-checkout-cone-mode: false
+          fetch-depth: 1
+          filter: blob:none
+          persist-credentials: false
       - name: Which backend commit
         id: backend
         env:
           REF: ${{ inputs.backend_ref || 'main' }}
         run: |
-          sha=$(git ls-remote https://github.com/on-set-app/ecc-backend "refs/heads/$REF" "refs/tags/$REF" | head -1 | cut -f1)
-          # A commit id is used as given.
-          [ -n "$sha" ] || sha="$REF"
+          sha=$(git -C backend-ref rev-parse HEAD)
           echo "Backend $REF = $sha"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "pass_key=e2e-pass-$GITHUB_SHA-$sha" >> "$GITHUB_OUTPUT"
@@ -331,10 +350,12 @@ jobs:
             e2e
             src/i18n/locales
           persist-credentials: false
+      # With ECC_BACKEND_DEPLOY_KEY when it is set (see the plan job).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: on-set-app/ecc-backend
           ref: ${{ env.BACKEND_SHA }}
+          ssh-key: ${{ secrets.ECC_BACKEND_DEPLOY_KEY }}
           path: e2e-backend
           persist-credentials: false
 
