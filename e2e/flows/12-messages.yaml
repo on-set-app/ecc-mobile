@@ -42,7 +42,8 @@ name: 12-messages
     timeout: 15000
 - assertNotVisible: "${CANCEL_REPLY}"
 - takeScreenshot: ${LANG}-12-thread
-- hideKeyboard
+# Back sits above the keyboard and closes it with the thread (Maestro's hideKeyboard can't close
+# the multiline composer's keyboard).
 - tapOn: "${BACK}"
 # Read now: no unread mark on it. Then pin it by holding the row.
 - extendedWaitUntil:

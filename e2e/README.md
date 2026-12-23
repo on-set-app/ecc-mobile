@@ -92,10 +92,13 @@ iOS reads some elements as one combined label, so the flows match those with `.*
 - multiline text fields, whose label and placeholder read as one ("Reason, optional Optional
   reason").
 
+Maestro's `hideKeyboard` can't close a multiline field's keyboard, so after typing in one a flow
+taps a heading or Back instead.
+
 What the flows meet after a sign-in or a saved reset (`flows/common/after-sign-in.yaml`):
 
 - **Your name:** an account with no name is asked for one first (`app/auth/name.tsx`). The seeded demo accounts have none, so the first sign-in of each in a run fills it.
-- **The notification primer:** a full screen on the first arrival at home while the OS permission is undetermined (`app/notification-primer.tsx`). The flows choose "Not now".
+- **The notification primer:** a full screen on the first arrival at home while the OS permission is undetermined (`app/notification-primer.tsx`). The flows find it by its footnote and choose "Not now" (a talent's Today can show its own "Not now", on the modeling type card).
 
 The simulator keeps an English keyboard in both languages: Maestro types through the keyboard, and an Arabic keyboard drops Latin letters. For the same reason the flows type only Latin text (the role search uses the seeded projects' "[E2E]" tag).
 

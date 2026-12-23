@@ -110,7 +110,11 @@ name: 11-after-the-shoot
     index: 4
 - tapOn: ".*${REVIEW_PH}.*"
 - inputText: E2E clear call sheet and on time
-- hideKeyboard
+# A tap on the "Rating" heading closes the keyboard (the form lets taps that nothing handles close
+# it; Maestro's hideKeyboard can't close a multiline field's keyboard).
+- tapOn: "${REVIEW_RATING}"
+- waitForAnimationToEnd:
+    timeout: 5000
 - takeScreenshot: ${LANG}-11-review
 - scrollUntilVisible:
     element: "${SUBMIT_REVIEW}"
