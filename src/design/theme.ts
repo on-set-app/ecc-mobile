@@ -16,7 +16,7 @@ import {
   THEME_PREFERENCES,
   type ThemePreference,
 } from '../lib/theme-preference';
-import { color, fontFamilyFor, type GlassTone } from './tokens';
+import { color, fontFamilyFor, type MaterialTone } from './tokens';
 
 export type Scheme = 'light' | 'dark';
 export type RoleMode = 'talent' | 'producer';
@@ -42,14 +42,14 @@ export interface ProjectTypeTheme {
   musicLive: ProjectTypeSwatch;
 }
 
-/** One glass tone, resolved for the scheme (tokens `color.glass`). */
-export interface GlassToneTheme {
-  /** Fill of the solid twin. */
+/** One material tone, resolved for the scheme (tokens `color.material`). */
+export interface MaterialToneTheme {
+  /** The opaque fill: a plain tone's only fill, a glass tone's solid twin. */
   solid: string;
   /** Rim of the surface. */
   edge: string;
-  /** The veil over Liquid Glass, start to end. */
-  veil: readonly [string, string];
+  /** A glass tone's veil over Liquid Glass, start to end. Absent on plain tones. */
+  veil?: readonly [string, string];
 }
 
 export interface LensTheme {
@@ -87,8 +87,8 @@ export interface Theme {
   iconBox: string;
   /** Dim behind a sheet or dialog. */
   scrimSheet: string;
-  /** Glass tones: solid twin, rim and veil per kind of surface. */
-  glass: Record<GlassTone, GlassToneTheme>;
+  /** Material tones: fill, rim and (glass tones) veil per kind of surface. */
+  material: Record<MaterialTone, MaterialToneTheme>;
   /** The tab bar's sliding highlight. */
   lens: LensTheme;
   /** The press ripple. */
@@ -213,16 +213,16 @@ type SchemedSwatch = {
   icon: { light: string; dark: string };
 };
 
-function glassTone(tone: GlassTone, scheme: Scheme): GlassToneTheme {
-  const source = color.glass[tone];
+function materialTone(tone: MaterialTone, scheme: Scheme): MaterialToneTheme {
+  const source = color.material[tone];
   return {
     solid: source.solid[scheme],
     edge: source.edge[scheme],
-    veil: [source.veil[0][scheme], source.veil[1][scheme]],
+    ...('veil' in source ? { veil: [source.veil[0][scheme], source.veil[1][scheme]] as const } : null),
   };
 }
 
-const GLASS_TONES = Object.keys(color.glass) as GlassTone[];
+const MATERIAL_TONES = Object.keys(color.material) as MaterialTone[];
 
 function swatch(source: SchemedSwatch, scheme: Scheme): ProjectTypeSwatch {
   return { tint: source.tint[scheme], icon: source.icon[scheme] };
@@ -252,9 +252,9 @@ export function useTheme(localeFontKey: 'ar' | 'en' = 'ar'): Theme {
       focusRing: color.focusRing[scheme],
       iconBox: color.iconBox[scheme],
       scrimSheet: color.scrimSheet[scheme],
-      glass: Object.fromEntries(
-        GLASS_TONES.map((tone) => [tone, glassTone(tone, scheme)]),
-      ) as Record<GlassTone, GlassToneTheme>,
+      material: Object.fromEntries(
+        MATERIAL_TONES.map((tone) => [tone, materialTone(tone, scheme)]),
+      ) as Record<MaterialTone, MaterialToneTheme>,
       ripple: color.ripple[scheme],
       lens: {
         start: color.lens.start[scheme],

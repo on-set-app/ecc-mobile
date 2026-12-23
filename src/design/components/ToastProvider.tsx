@@ -47,7 +47,7 @@ import { Toast, type ToastAction, type ToastSeverity } from './Toast';
 // / useEffect dependency arrays; if the context value flipped on every queue
 // mutation, showing a toast would invalidate those callbacks and re-run their
 // effects — which is how a failing fetch + its error toast became an infinite
-// refetch loop in GalleryManager. Nothing below may depend on `queue` state:
+// refetch loop in the media manager (ManageMedia). Nothing below may depend on `queue` state:
 // reads go through `queueRef`, writes go through `commitQueue`.
 // =============================================================================
 

@@ -11,8 +11,8 @@ import { usePressFeedback } from './Ripple';
 import { Text } from './Text';
 
 // =============================================================================
-// Tile — a card in a two-column grid (DESIGN.md, Shared parts): the `card`
-// glass tone at radius 20, a photo (radius 14, 105 high) and up to three
+// Tile — a card in a two-column grid (DESIGN.md, Shared parts): the plain
+// `card` tone (opaque, never glass) at radius 20, a photo (radius 14, 105 high) and up to three
 // short lines under it. Tapped as a whole: one button, one spoken label.
 // Pressed: the pressed fill, a ripple and a slight scale (motion allowed).
 //
@@ -39,8 +39,6 @@ export interface TileProps {
   /** Spoken instead of the joined lines. */
   accessibilityLabel?: string;
   accessibilityHint?: string;
-  /** A single tile standing alone may own glass. Never in a grid or list. */
-  glass?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -54,7 +52,6 @@ export function Tile({
   onPress,
   accessibilityLabel,
   accessibilityHint,
-  glass = false,
   style,
 }: TileProps) {
   const theme = useTheme();
@@ -74,7 +71,6 @@ export function Tile({
             tone="card"
             shadow="card"
             pressed={pressed}
-            ownGlass={glass}
             cornerRadius={radius.tile}
             style={{ padding: space[2], gap: space[1] }}
           >

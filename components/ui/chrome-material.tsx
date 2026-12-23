@@ -1,4 +1,9 @@
-import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
+import {
+  GlassContainer,
+  GlassView,
+  isGlassEffectAPIAvailable,
+  isLiquidGlassAvailable,
+} from 'expo-glass-effect';
 import { LinearGradient } from 'expo-linear-gradient';
 import { createContext, use, useCallback, useState, type ReactNode } from 'react';
 import {
@@ -16,10 +21,11 @@ import { useIsRtl } from '@/src/i18n/layout-direction-context';
 import { useTheme, type Theme } from '@/src/design/theme';
 import {
   color,
+  isGlassTone,
   isMediaGlassTone,
   shadows,
   size,
-  type GlassTone,
+  type MaterialTone,
   type ShadowName,
 } from '@/src/design/tokens';
 import {
@@ -27,36 +33,50 @@ import {
   materialKind,
   MaterialKinds,
   putsChildrenOnGlass,
+  systemPressResponse,
   type MaterialKind,
   type MaterialSettings,
-  veilMidpoint,
 } from '@/src/lib/material';
 
 // =============================================================================
 // Material — the one place the app draws glass (DESIGN.md, Materials).
-//   iOS 26+, transparency allowed   Liquid Glass (expo-glass-effect) under the
-//                                   tone's veil
-//   inside another glass surface    the veil alone (never glass on glass)
-//   everything else                 the solid twin: the tone's opaque fill,
-//                                   its rim and its shadow
+//
+// Glass is for chrome over the content: the tab bar, the floating dock,
+// round buttons, sheets and the controls laid over a photo, each a glass
+// tone (`color.material`, src/design/tokens.ts). The content layer (cards,
+// tiles, list groups, chips, tags, fields, in-page buttons) is a plain tone:
+// its opaque fill, always.
+//
+//   glass tone, iOS 26+, transparency allowed
+//                         the system's regular Liquid Glass (expo-glass-
+//                         effect) under the tone's thin veil
+//   glass tone inside another glass surface
+//                         the veil alone (never glass on glass)
+//   everything else       opaque: the plain tone's fill, or the glass tone's
+//                         solid twin, with its rim and its shadow
+//
 // The decision is src/lib/material.ts (tested); this reads the live settings
-// and draws it. Every glass surface in the app is a MaterialSurface with a
-// tone from the tokens (`color.glass`); src/design/glass-usage.test.ts holds
-// that rule. Parts repeated per row pass `ownGlass={false}` and never mount a
-// glass view. The accessibility settings come from the root provider
+// and draws it. src/design/glass-usage.test.ts holds the rules. The
+// accessibility settings come from the root provider
 // (hooks/use-accessibility-settings.tsx), read once for the whole app.
 //
-// Text never leans on the glass: the veil under it is opaque enough to keep
-// AA over a black or a white backdrop with glass set to clear (iOS 27;
-// scripts/check-contrast.ts). Pressed swaps the veil for the opaque
+// Text on glass: the regular variant adapts to what is behind it, and the
+// veil under our inks keeps them at a minimum contrast over a pure black or
+// a pure white backdrop even with the glass set to clear in iOS 26/27
+// (scripts/check-contrast.ts). The glass follows the app's theme, not only
+// the system's, so it never turns light under the dark theme's light ink.
+//
+// Pressing: a touch target on its own glass (`interactive`) gets the
+// system's touch response (the glass lifts and glows under the finger), and
+// draws no pressed fill. Everywhere else, pressed swaps in the opaque
 // `pressedFill`, a cue that needs no motion.
 //
-// The media tones (a panel or a button on a photo, Welcome) do not follow the
-// theme: their glass is drawn dark, their pressed fill is their own solid
-// twin and their Increase Contrast rim is light, in both themes.
+// The media tones (a panel or a button on a photo, Welcome) do not follow
+// the theme: their glass is drawn dark, their pressed fill is their own
+// solid twin and their Increase Contrast rim is light, in both themes.
 //
-// AccentSurface is the amber primary's gradient fill. It is not glass, but it
-// has a twin too: under Increase Contrast it is the flat `accent` with a
+// AccentSurface is the amber primary's gradient fill. It is not glass, but
+// it has a twin too: under Increase Contrast it is the flat `accent` with a
 // control outline.
 // =============================================================================
 
@@ -77,6 +97,12 @@ function canRenderGlass(): boolean {
   }
   return glassAvailable;
 }
+
+/**
+ * Where a surface may be a glass view at all: iOS. Fixed for the life of the
+ * app, so the view a surface is built from never changes with a setting.
+ */
+const GLASS_PLATFORM_VIEWS = Platform.OS === 'ios';
 
 /** Whether the surface being drawn sits inside a surface drawn on glass. */
 const InsideGlassContext = createContext(false);
@@ -101,9 +127,23 @@ export function useGlassAllowed(): boolean {
   return glassAllowed(useMaterialSettings());
 }
 
-/** Glass, veil or solid for a surface drawn here, live. */
-export function useMaterialKind(ownsGlass = true): MaterialKind {
-  return materialKind(useMaterialSettings(), use(InsideGlassContext), ownsGlass);
+/** Glass, veil or solid for a surface of this tone drawn here, live. */
+export function useMaterialKind(tone: MaterialTone, ownsGlass = true): MaterialKind {
+  return materialKind(useMaterialSettings(), {
+    glassTone: isGlassTone(tone),
+    insideGlass: use(InsideGlassContext),
+    ownsGlass,
+  });
+}
+
+/**
+ * Whether a touch target of this tone, drawn here, gets the system's touch
+ * response on its own glass. A control that adds its own ripple and press
+ * scale leaves them out then: the glass already answers the finger.
+ */
+export function useSystemPressResponse(tone: MaterialTone | undefined, ownsGlass = true): boolean {
+  const kind = useMaterialKind(tone ?? 'card', ownsGlass);
+  return tone !== undefined && systemPressResponse(kind, true);
 }
 
 /** React Native shadow props for a named shadow, in the theme's colour. */
@@ -138,14 +178,31 @@ function gradientEnds(rtl: boolean) {
     : { start: { x: 0, y: 0 }, end: { x: 1, y: 1 } };
 }
 
+/**
+ * Round glass buttons set side by side (a header's actions, the detail top
+ * bar's trailing buttons). On iOS it is the system's glass container, so the
+ * buttons' glass is drawn as one group and blends only where they touch;
+ * elsewhere, and for buttons drawn solid, it is a plain row.
+ */
+export function GlassGroup(props: ViewProps) {
+  // Spacing 0: the circles stay apart; they merge only if they touch.
+  return GLASS_PLATFORM_VIEWS ? <GlassContainer spacing={0} {...props} /> : <View {...props} />;
+}
+
 export interface MaterialSurfaceProps extends Omit<ViewProps, 'style' | 'children'> {
-  tone: GlassTone;
+  tone: MaterialTone;
   cornerRadius: number;
-  /** Pressed: the opaque pressed fill, in every material. */
+  /** Pressed: the opaque pressed fill, unless the system answers the touch (`interactive`). */
   pressed?: boolean;
-  /** Selected fill for the solid twin and the veil (a segment thumb). Overrides the tone. */
+  /**
+   * A touch target. On its own glass it gets the system's touch response and
+   * no pressed fill. Leave it off for a surface that only holds controls (the
+   * dock, a sheet).
+   */
+  interactive?: boolean;
+  /** Selected fill (a segment thumb). Overrides the tone. */
   fill?: string;
-  /** The solid twin's lift. Glass casts its own. */
+  /** The lift of an opaque surface. Glass casts its own. */
   shadow?: ShadowName;
   /** Draw no rim (a surface laid flush inside another). */
   rimless?: boolean;
@@ -161,15 +218,9 @@ export interface MaterialSurfaceProps extends Omit<ViewProps, 'style' | 'childre
    */
   openEdges?: { top?: boolean; bottom?: boolean };
   /**
-   * Draw the veil as one flat colour (its midpoint) instead of the diagonal
-   * gradient: for a card drawn one row at a time, where a gradient per row
-   * would stripe the card at every separator.
-   */
-  flatVeil?: boolean;
-  /**
-   * Whether this surface may mount its own glass view. Parts repeated per
-   * row (cards, tiles, list groups, chips, tags) pass false and draw the
-   * veil alone where glass is allowed (src/lib/material.ts).
+   * A glass-tone part that always sits inside another glass surface (the
+   * dock's round secondaries) passes false: it never mounts a glass view of
+   * its own, and draws its veil on the glass it sits in.
    */
   ownGlass?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -186,44 +237,49 @@ export function useRimWidth(): number {
 }
 
 /**
- * The rim of a surface lifted off the canvas (not on glass). A card keeps
- * its own edge, white in light, as the design draws it: the white fill and
- * the faint lift set it off the canvas, and a grey hairline round every card
- * reads as a grey frame. The control, bar and sheet tones, whose light edge
- * would vanish where they meet the canvas, take the `border` hairline.
+ * The rim of an opaque surface. A card keeps its own edge, white in light,
+ * as the design draws it: the white fill and the faint lift set it off the
+ * canvas, and a grey hairline round every card reads as a grey frame. The
+ * control, bar and sheet tones, whose light edge would vanish where they
+ * meet the canvas, take the `border` hairline.
  */
-function restingEdge(theme: Theme, tone: GlassTone): string {
-  return tone === 'control' || tone === 'bar' || tone === 'sheet' ? theme.border : theme.glass[tone].edge;
+function restingEdge(theme: Theme, tone: MaterialTone): string {
+  return tone === 'control' || tone === 'bar' || tone === 'sheet' ? theme.border : theme.material[tone].edge;
 }
 
 /**
- * A glass surface in its material. Children sit on top and know they are on
- * glass, so a surface inside it draws only its veil.
+ * A surface in its material. Children sit on top and know whether they are
+ * on glass, so a glass-tone part inside it draws only its veil.
  */
 export function MaterialSurface({
   tone,
   cornerRadius,
   pressed = false,
+  interactive = false,
   fill,
   shadow,
   rimless = false,
   corners = 'all',
   openEdges,
-  flatVeil = false,
   ownGlass = true,
   style,
   children,
   ...rest
 }: MaterialSurfaceProps) {
   const theme = useTheme();
-  const kind = useMaterialKind(ownGlass);
-  const onGlass = use(InsideGlassContext);
+  const kind = useMaterialKind(tone, ownGlass);
   const { increaseContrast } = useAccessibilitySettings();
   const rimWidth = useRimWidth();
   const rtl = useIsRtl();
-  const spec = theme.glass[tone];
+  const spec = theme.material[tone];
   const onMedia = isMediaGlassTone(tone);
   const solid = kind === MaterialKinds.Solid;
+  const onOwnGlass = kind === MaterialKinds.Glass;
+  // The view this surface is built from never changes with a setting: a
+  // glass-tone surface that may own glass is a glass view on iOS (its effect
+  // set to none while it is drawn solid), a plain view elsewhere. Its
+  // children sit inside it, so the system's touch response reaches them.
+  const Frame = GLASS_PLATFORM_VIEWS && isGlassTone(tone) && ownGlass ? GlassView : View;
   const shape: ViewStyle =
     corners === 'top'
       ? { borderTopStartRadius: cornerRadius, borderTopEndRadius: cornerRadius, borderCurve: 'continuous' }
@@ -232,12 +288,8 @@ export function MaterialSurface({
         : corners === 'none'
           ? {}
           : { borderRadius: cornerRadius, borderCurve: 'continuous' };
-  // Lifted off the canvas: anything not drawn on glass (the solid twin, or a
-  // veil with no glass under it) carries the tone's shadow and a resting rim,
-  // so a veiled card is as defined as its solid twin. Glass casts its own.
-  const lifted = kind !== MaterialKinds.Glass && !onGlass;
-  // Under Increase Contrast every rim is the control outline, a full point.
-  // On glass the rim is the tone's light edge; lifted, it is the resting edge.
+  // An opaque surface carries its tone's shadow and a resting rim. Glass
+  // casts its own shadow; on glass the rim is the tone's light edge.
   const rim: ViewStyle = rimless
     ? {}
     : {
@@ -246,48 +298,47 @@ export function MaterialSurface({
           ? onMedia
             ? color.onMedia.secondary
             : theme.borderControl
-          : lifted
+          : solid
             ? restingEdge(theme, tone)
             : spec.edge,
         ...(openEdges?.top ? { borderTopWidth: 0 } : null),
         ...(openEdges?.bottom ? { borderBottomWidth: 0 } : null),
       };
-  // An opaque fill for the solid twin, a pressed surface or a selected one.
+  // An opaque fill for a solid surface, a pressed one or a selected one. On
+  // its own glass a touch target is answered by the glass, not by a fill.
   const pressedFill = onMedia ? spec.solid : theme.pressedFill;
-  const flatFill = pressed ? pressedFill : (fill ?? (solid ? spec.solid : undefined));
+  const showsPressed = pressed && !systemPressResponse(kind, interactive);
+  const flatFill = showsPressed ? pressedFill : (fill ?? (solid ? spec.solid : undefined));
   const ends = gradientEnds(rtl);
+  const glassProps =
+    Frame === GlassView
+      ? {
+          // Regular, never clear: the variant that keeps text legible.
+          glassEffectStyle: onOwnGlass ? ('regular' as const) : ('none' as const),
+          isInteractive: interactive,
+          // The app's theme, not only the system's (dark for a media tone).
+          colorScheme: onMedia ? ('dark' as const) : theme.scheme,
+        }
+      : null;
 
   // ONE tree in every material, with a null where a layer is not drawn: a
-  // settings change (Reduce Transparency on, an open sheet) swaps layers
-  // without remounting the children, so a focused field keeps its text.
+  // settings change (Reduce Transparency on) swaps layers without
+  // remounting the children, so a focused field keeps its text.
   return (
-    <View
+    <Frame
       {...rest}
+      {...glassProps}
       style={[
         shape,
         rim,
         solid ? { backgroundColor: flatFill } : null,
-        lifted && shadow ? shadowStyle(theme, shadow) : null,
+        solid && shadow ? shadowStyle(theme, shadow) : null,
         style,
       ]}
     >
-      {kind === MaterialKinds.Glass ? (
-        // Glass is never clipped: it draws its edge highlight from its own
-        // corner radius. Its scheme follows the app's theme, not only the OS
-        // (dark for a media tone, on a photo).
-        <GlassView
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, shape]}
-          glassEffectStyle="regular"
-          colorScheme={onMedia ? 'dark' : theme.scheme}
-        />
-      ) : null}
-      {solid ? null : flatFill || flatVeil ? (
-        <View
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, shape, { backgroundColor: flatFill ?? veilMidpoint(spec.veil) }]}
-        />
-      ) : (
+      {solid ? null : flatFill ? (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, shape, { backgroundColor: flatFill }]} />
+      ) : spec.veil ? (
         <LinearGradient
           pointerEvents="none"
           colors={spec.veil}
@@ -295,9 +346,9 @@ export function MaterialSurface({
           end={ends.end}
           style={[StyleSheet.absoluteFill, shape]}
         />
-      )}
+      ) : null}
       <InsideGlassContext value={putsChildrenOnGlass(kind)}>{children}</InsideGlassContext>
-    </View>
+    </Frame>
   );
 }
 

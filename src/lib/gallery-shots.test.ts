@@ -6,6 +6,7 @@ import {
   galleryShotLimit,
   isPortfolioAsset,
   isReplaceSlot,
+  managedPhotos,
   photosOfGroup,
   relabelChoices,
   shotTypeRoom,
@@ -201,5 +202,27 @@ describe('slotFullError', () => {
     expect(slotFullError({ code: 'VALIDATION_FAILED' })).toBeNull();
     expect(slotFullError(Object.assign(new Error('x'), { cause: { code: 'OTHER' } }))).toBeNull();
     expect(slotFullError(null)).toBeNull();
+  });
+});
+
+describe('managedPhotos', () => {
+  test('slots first, then digitals and natural photos, then portfolio photos; no videos', () => {
+    const assets = [
+      asset('p1', { shotType: 'OTHER' }),
+      asset('n1', { shotType: 'NATURAL' }),
+      asset('v1', { kind: 'VIDEO', shotType: null }),
+      asset('d1', { shotType: 'DIGITALS' }),
+      asset('h1', { shotType: 'HEADSHOT' }),
+      asset('f1', { shotType: 'FULL_BODY' }),
+      asset('p2', { shotType: null }),
+    ];
+    const photos = managedPhotos(assets, true);
+    expect(photos.map((p) => p.id)).toEqual(['h1', 'f1', 'd1', 'n1', 'p1', 'p2']);
+    expect(photos[0].mediaIndex).toBe(4);
+  });
+
+  test('before the phase, natural photos are portfolio photos', () => {
+    const assets = [asset('n1', { shotType: 'NATURAL' }), asset('h1', { shotType: 'HEADSHOT' })];
+    expect(managedPhotos(assets, false).map((p) => p.id)).toEqual(['h1', 'n1']);
   });
 });

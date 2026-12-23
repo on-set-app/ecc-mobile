@@ -20,7 +20,7 @@ interface Props {
   readonly title: string;
   readonly summary: string;
   readonly children: ReactNode;
-  /** Mount expanded (deep-links like `?section=gallery`). */
+  /** Mount expanded (a deep link to one section). */
   readonly initiallyOpen?: boolean;
   /** A field inside has an error on screen (round 4, F). */
   readonly errorInside?: boolean;

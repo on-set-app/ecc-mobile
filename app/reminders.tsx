@@ -27,6 +27,7 @@ import {
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
+import { PROFILE_GALLERY_ROUTE } from '@/src/lib/profile-edit-routes';
 import type { MediaAssetView } from '@/src/shared/dto/media';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 
@@ -41,8 +42,7 @@ import type { TalentPublicView } from '@/src/shared/dto/talent';
 //   Coming up soon      — 9–12mo
 //   Up to date          — <9mo · a closed disclosure card
 // Every row, and the one gold "Update photos" in the page, routes to the
-// profile-edit gallery (deep-expanded via
-// ?section=gallery — M-C wires the accordion side). Adult cadence only;
+// Manage media page (PROFILE_GALLERY_ROUTE). Adult cadence only;
 // the kid cadence is gated to Phase 10.
 // =============================================================================
 
@@ -120,7 +120,7 @@ function RemindersScreen() {
     }, [load_]),
   );
 
-  const openGallery = () => router.push('/profile-edit?section=gallery' as never);
+  const openGallery = () => router.push(PROFILE_GALLERY_ROUTE as never);
 
   return (
     <ScreenShell>

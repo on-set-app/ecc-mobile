@@ -49,6 +49,7 @@ const MAPPING = {
   // compiles while each option has a mapping here.
   'theatermasks': 'theater-comedy',
   'mic': 'mic',
+  'play': 'play-arrow',
   'figure.dance': 'directions-run',
   'soccerball': 'sports-soccer',
   'music.note': 'music-note',

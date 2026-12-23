@@ -1,7 +1,7 @@
 import { emptyStateLayout, EmptyStateVariants, EMPTY_CARD_PADDING, EMPTY_INLINE_PADDING } from './empty-state';
 
 describe('emptyStateLayout', () => {
-  it('draws the card as its own glass card: start-aligned ink, padding 15, one text button allowed', () => {
+  it('draws the card as its own card: start-aligned ink, padding 15, one text button allowed', () => {
     expect(emptyStateLayout(EmptyStateVariants.Card)).toEqual({
       ownCard: true,
       paddingVertical: EMPTY_CARD_PADDING,

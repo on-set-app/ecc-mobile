@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { BackHandler, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { FLOATING_CHROME_LAYER, RoundButton, StatusBarBackdrop } from '@/src/design/components';
+import { FLOATING_CHROME_LAYER, GlassGroup, RoundButton, StatusBarBackdrop } from '@/src/design/components';
 import { BackChevronGlyph } from '@/src/design/icons/glyphs';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { size, space } from '@/src/design/tokens';
@@ -101,9 +101,9 @@ export function DetailTopBar({ onBack, trailing }: DetailTopBarProps) {
           {({ color }) => <BackChevronGlyph size={size.iconLg} color={color} />}
         </RoundButton>
         {trailing ? (
-          <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+          <GlassGroup pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
             {trailing}
-          </View>
+          </GlassGroup>
         ) : null}
       </View>
     </>

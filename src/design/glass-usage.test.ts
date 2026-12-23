@@ -22,25 +22,31 @@ const { existsSync, readFileSync, readdirSync } = require('fs');
 const { join, dirname, relative, sep } = require('path');
 
 // =============================================================================
-// Glass goes through the material component (DESIGN.md, Materials).
+// Glass only on chrome, through the material component (DESIGN.md, Materials).
 // -----------------------------------------------------------------------------
-// The design draws frosted glass on cards, tiles, chips, segments, search,
-// sheets, buttons, the tab bar and the floating dock. Every one of them is a
-// MaterialSurface (components/ui/chrome-material.tsx) with a tone from the
-// tokens, and every one has a solid twin: under Reduce Transparency and
-// Increase Contrast, on iOS before 26 and on Android it is the tone's opaque
-// fill. Glass never sits on glass: a surface inside a glass surface draws its
-// veil alone. The decision is src/lib/material.ts, tested there.
+// Glass is for the chrome that floats over the content: round buttons, the
+// tab bar, the floating dock, sheets and the controls over a photo. It is
+// the system's regular Liquid Glass, interactive where it is a touch target,
+// under a thin veil that keeps our inks at a minimum contrast. The content
+// layer (cards, tiles, list groups, chips, tags, fields, in-page buttons) is
+// never glass: plain tones, opaque everywhere. Every glass surface turns
+// solid under Reduce Transparency and Increase Contrast, on iOS before 26,
+// on Android and on web. The decision is src/lib/material.ts, tested there.
 //
 // This test is the guard:
 //   1. Only the material file imports a glass module or draws a glass view.
 //   2. Only the shared design components import the material file, so a
-//      screen gets glass by using Card, Chip, Segment… never by hand.
-//   3. The material file reads the live settings (once, at the root, through
-//      the accessibility settings provider), decides through materialKind,
-//      and draws the solid twin and the veil from the tokens in ONE tree.
-//   4. Only the decision and the material name the Glass kind.
-//   5. Parts repeated per row never mount their own glass view.
+//      screen gets glass by using RoundButton, TabBar, SheetPanel… never by
+//      hand.
+//   3. The material reads the live settings (once, at the root, through the
+//      accessibility settings provider), decides through materialKind, and
+//      draws the regular variant (never clear), the system touch response
+//      for touch targets, the veil from the tokens and the solid fallback,
+//      in ONE tree whose view never changes with a setting.
+//   4. The content parts draw only plain tones; the chrome parts draw glass
+//      tones.
+//   5. Only the decision and the material name the Glass kind, and only the
+//      material reads the tones.
 // =============================================================================
 
 const ROOT = join(__dirname, '..', '..');
@@ -63,17 +69,31 @@ const GLASS_COMPONENT =
 const MATERIAL = 'components/ui/chrome-material.tsx';
 const MATERIAL_DECISION = 'src/lib/material.ts';
 const SETTINGS_PROVIDER = 'hooks/use-accessibility-settings.tsx';
-/** Parts repeated per row: they must not own glass (or only on request). */
-const PER_ROW_PARTS = [
-  'src/design/components/Button.tsx',
+/** Where the shared parts live: the only importers of the material. */
+const DESIGN_COMPONENTS = 'src/design/components/';
+
+/** The content layer: drawn in plain tones only, never glass. */
+const CONTENT_PARTS = [
   'src/design/components/Chip.tsx',
+  'src/design/components/ConfirmSheetProvider.tsx',
+  'src/design/components/FormCard.tsx',
   'src/design/components/ListGroup.tsx',
+  'src/design/components/SearchField.tsx',
+  'src/design/components/Segment.tsx',
   'src/design/components/Surface.tsx',
   'src/design/components/Tag.tsx',
   'src/design/components/Tile.tsx',
 ];
-/** Where the shared parts live: the only importers of the material. */
-const DESIGN_COMPONENTS = 'src/design/components/';
+/** The chrome, each with the glass tone it draws and whether it holds a touch target of its own. */
+const CHROME_PARTS: [path: string, tone: string, interactive: boolean][] = [
+  ['src/design/components/RoundButton.tsx', 'roundButton', true],
+  ['src/design/components/TabBar.tsx', 'bar', true],
+  ['src/design/components/FloatingActionBar.tsx', 'bar', false],
+  ['src/design/components/SheetPanel.tsx', 'sheet', false],
+  ['src/design/components/OverlayChip.tsx', 'overlay', true],
+];
+/** The glass tones, by name (src/design/tokens.ts GLASS_TONES). */
+const GLASS_TONE_NAMES = ['roundButton', 'bar', 'sheet', 'overlay', 'mediaPanel', 'mediaButton', 'mediaPill'];
 
 function sourceFiles(dir: string): string[] {
   if (!existsSync(dir)) return [];
@@ -137,7 +157,7 @@ function codeOf(path: string): string {
 
 const materialUsers = files.filter((f) => f.path !== MATERIAL && importsFile(f, MATERIAL));
 
-describe('glass goes through the material component', () => {
+describe('glass only on chrome, through the material component', () => {
   test('the scan sees the app (guards against an empty walk)', () => {
     expect(files.length).toBeGreaterThan(100);
     expect(files.map((f) => f.path)).toEqual(expect.arrayContaining([MATERIAL, MATERIAL_DECISION]));
@@ -180,20 +200,34 @@ describe('glass goes through the material component', () => {
     expect(code).toMatch(/\bplatform: Platform\.OS/);
     expect(code).toMatch(/\bisLiquidGlassAvailable\(\)/);
     expect(code).toMatch(/\bmaterialKind\(/);
+    expect(code).toMatch(/\bglassTone: isGlassTone\(tone\)/);
   });
 
-  test('every glass surface has its solid twin and its veil from the tokens', () => {
+  test('the glass is the regular variant, never clear', () => {
     const code = codeOf(MATERIAL);
-    // The solid twin: the tone's opaque fill when the kind is Solid.
+    expect(code).toMatch(/glassEffectStyle: onOwnGlass \? \('regular' as const\) : \('none' as const\)/);
+    expect(code).not.toMatch(/['"]clear['"]/);
+  });
+
+  test('a touch target on its own glass gets the system touch response, not the pressed fill', () => {
+    const code = codeOf(MATERIAL);
+    expect(code).toMatch(/\bisInteractive: interactive\b/);
+    expect(code).toMatch(/pressed && !systemPressResponse\(kind, interactive\)/);
+  });
+
+  test('every glass surface has its solid fallback and its veil from the tokens', () => {
+    const code = codeOf(MATERIAL);
+    // The solid fallback: the tone's opaque fill when the kind is Solid.
     expect(code).toMatch(/kind === MaterialKinds\.Solid[\s\S]*?\bspec\.solid\b/);
-    // iOS 27 clear glass: text sits on the veil, never on the glass alone.
+    // Text on glass sits on the veil, which holds the minimum contrast.
     expect(code).toMatch(/colors=\{spec\.veil\}/);
     // Glass on glass is never drawn: children learn they sit on glass.
     expect(code).toMatch(/<InsideGlassContext value=\{putsChildrenOnGlass\(kind\)\}>/);
   });
 
-  // Changing material (Reduce Transparency on, a sheet open) must not
-  // remount what the surface holds: one return, layers swapped for nulls.
+  // Changing material (Reduce Transparency on) must not remount what the
+  // surface holds: one return, layers swapped for nulls, and a frame view
+  // chosen from fixed facts only (platform, tone, ownGlass), never the kind.
   test('the material surface keeps one tree in every material', () => {
     const code = codeOf(MATERIAL);
     const start = code.indexOf('export function MaterialSurface(');
@@ -201,13 +235,33 @@ describe('glass goes through the material component', () => {
     expect(start).toBeGreaterThan(-1);
     const body = code.slice(start, end);
     expect(body.match(/\breturn\b/g)).toHaveLength(1);
+    const frame = /const Frame = ([^;]+);/.exec(body)?.[1] ?? '';
+    expect(frame).toMatch(/GlassView : View/);
+    expect(frame).not.toMatch(/\bkind\b|\bsettings\b|\bsolid\b/);
   });
 
-  test.each(PER_ROW_PARTS)('%s never owns glass unless asked', (path) => {
+  test.each(CONTENT_PARTS)('%s draws only plain tones', (path) => {
     const code = codeOf(path);
-    const surfaces = code.match(/<MaterialSurface\b[^>]*>/g) ?? [];
-    expect(surfaces.length).toBeGreaterThan(0);
-    for (const surface of surfaces) expect(surface).toMatch(/\bownGlass=\{(false|glass)\}/);
+    expect(code).toMatch(/<(MaterialSurface|Surface)\b/);
+    for (const tone of GLASS_TONE_NAMES) expect(code).not.toMatch(new RegExp(`['"]${tone}['"]`));
+  });
+
+  test("Button's in-page variants are plain; only the media variants are glass", () => {
+    const code = codeOf('src/design/components/Button.tsx');
+    expect(code).toMatch(/secondary: 'button'/);
+    expect(code).toMatch(/outline: 'button'/);
+    expect(code).toMatch(/tinted: 'chipAccent'/);
+    expect(code).toMatch(/media: 'mediaButton'/);
+    expect(code).toMatch(/mediaPill: 'mediaPill'/);
+  });
+
+  test.each(CHROME_PARTS)('%s draws the %s glass tone', (path, tone, interactive) => {
+    const surfaces = codeOf(path).match(/<MaterialSurface\b[^>]*>/g) ?? [];
+    const own = surfaces.filter((surface) => surface.includes(`tone="${tone}"`));
+    expect(own.length).toBeGreaterThan(0);
+    // A touch target says so (OverlayChip's read-only label beside its pill
+    // does not); a surface that only holds controls never does.
+    expect(own.some((surface) => /\binteractive\b/.test(surface))).toBe(interactive);
   });
 
   test('only the decision and the material name the Glass kind', () => {
@@ -219,17 +273,17 @@ describe('glass goes through the material component', () => {
     expect(offenders).toEqual([]);
   });
 
-  test('the glass tones are read only by the material', () => {
+  test('the tones are read only by the material', () => {
     const offenders = files
       .filter((f) => f.path !== MATERIAL && f.path !== 'src/design/theme.ts')
-      .filter((f) => /\btheme\.glass\b|\bcolor\.glass\b/.test(f.code))
+      .filter((f) => /\btheme\.material\b|\bcolor\.material\b/.test(f.code))
       .map((f) => f.path);
     expect(offenders).toEqual([]);
   });
 
   test('a card takes its corner radius as a prop, never as borderRadius in its style', () => {
-    // The material draws the fill, the veil and the glass from cornerRadius;
-    // a different borderRadius in style leaves the canvas in the corners.
+    // The material draws the fill and the rim from cornerRadius; a different
+    // borderRadius in style leaves the canvas in the corners.
     const offenders = files
       .filter((f) => /<(Surface|MaterialSurface)\b[^>]*\bstyle=\{[^>]*\bborderRadius\b/.test(f.code))
       .map((f) => f.path);

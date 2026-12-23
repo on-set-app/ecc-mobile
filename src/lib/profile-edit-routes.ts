@@ -6,8 +6,10 @@ import type { ProfileEditHandler, ProfileEditTarget } from './profile-view-model
 // =============================================================================
 
 export const PROFILE_EDIT_ROUTE = '/profile-edit';
-/** The editor with its Gallery section open (photos, showreel, digitals, natural photos). */
-export const PROFILE_GALLERY_ROUTE = { pathname: '/profile-edit', params: { section: 'gallery' } } as const;
+/** Manage media: photos, digitals, natural photos, the showreel and the voice sample. */
+export const PROFILE_GALLERY_ROUTE = '/profile-media';
+/** The talent's skills, picked on their own page pushed from Edit profile. */
+export const PROFILE_SKILLS_ROUTE = '/profile-skills';
 export const PROFILE_HUB_ROUTE = '/profile-complete';
 /** The talent profile phase's editors (M3), modal sheets over the profile. */
 export const PROFILE_WORK_TYPES_ROUTE = '/profile-work-types';
@@ -26,12 +28,12 @@ export const PROFILE_WORK_PREFERENCES_ROUTE = '/profile-work-preferences';
 /** Experience levels, specializations and preferences, per profile tab (B9). */
 export const PROFILE_SPECIALTIES_ROUTE = '/profile-specialties';
 
-export type ProfileEditRoute = string | typeof PROFILE_GALLERY_ROUTE;
+export type ProfileEditRoute = string;
 
 /**
  * Where each owner "Edit" / "Add" of the profile goes: the editor that
  * really changes that field.
- *   - gallery: the showreel (set as showreel), digitals and natural photos;
+ *   - Manage media: the showreel (set as showreel), digitals and natural photos;
  *   - profile editor: credits (external work) and height;
  *   - hub: look changes, clothing and shoe size;
  *   - their own sheets: work types (with the model kinds), intro video,

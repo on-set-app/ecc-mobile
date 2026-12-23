@@ -1,5 +1,6 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -46,16 +47,17 @@ import { skillPicksForSave } from '@/src/lib/skill-picks';
 import { normalizeSocialInput, socialUrlToHandle } from '@/src/lib/social-links';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
-import { knowsProfileExtras, knowsValueLists, offeredValues, valueLabelKey } from '@/src/lib/value-lists';
-import { offeredDetailEditors } from '@/src/lib/profile-edit-routes';
+import { knowsValueLists, offeredValues, valueLabelKey } from '@/src/lib/value-lists';
+import {
+  offeredDetailEditors,
+  PROFILE_GALLERY_ROUTE,
+  PROFILE_SKILLS_ROUTE,
+} from '@/src/lib/profile-edit-routes';
 import { knowsDesignFields } from '@/src/lib/design-fields';
-import { VoiceSampleCard } from '@/src/screens/talent-profile/VoiceSampleCard';
-import type { MediaAssetView } from '@/src/shared/dto/media';
-import { SkillsAccordion } from '@/src/screens/funnel/SkillsAccordion';
 import { SettingsPage, SettingsPageState } from '@/src/screens/settings/SettingsPage';
 import { EditSection, FieldLabel } from '@/src/screens/profile-edit/EditSection';
 import { ExternalCreditsEditor } from '@/src/screens/profile-edit/ExternalCreditsEditor';
-import { GalleryManager } from '@/src/screens/profile-edit/GalleryManager';
+import { skillsDraft, useSkillsDraft } from '@/src/store/skills-draft';
 import {
   SocialLinksEditor,
   emptySocialRaw,
@@ -93,9 +95,6 @@ import { signOutToWelcome } from '@/src/lib/sign-out';
 
 const HEIGHT_MIN = 100;
 const HEIGHT_MAX = 230;
-// Bounded viewport for the SkillsAccordion (it hosts its own ScrollView +
-// sticky count bar, so it needs a fixed height inside this screen's scroll).
-const SKILLS_ACCORDION_HEIGHT = 440;
 
 interface FormState {
   displayName: string;
@@ -104,7 +103,8 @@ interface FormState {
   openToTravel: boolean;
   /** Structured picks [{skill, level?}] — replaces the legacy free-text
    * skills chips (Phase 4). The server mirrors bare values into `skills`,
-   * so the PATCH sends skillsDetailed ONLY. */
+   * so the PATCH sends skillsDetailed ONLY. Picked on the Skills page,
+   * through the skills draft (src/lib/skills-draft.ts). */
   skillsDetailed: SkillPick[];
   dialects: Dialect[];
   // QA 2026-11-02: set in onboarding and then never editable again.
@@ -182,20 +182,30 @@ function heightOutOfRange(value: string): boolean {
   return !Number.isFinite(cm) || cm < HEIGHT_MIN || cm > HEIGHT_MAX;
 }
 
+/** The photos and videos on the profile (not the voice sample). */
+function mediaCountOf(profile: TalentPublicView): number {
+  return profile.media.filter((m) => m.kind !== 'AUDIO').length;
+}
+
 function ProfileEditScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const router = useRouter();
-  // `?section=gallery` (freshness banner / reminders deep-link) auto-expands
-  // the Gallery card on mount.
-  const { section } = useLocalSearchParams<{ section?: string }>();
   // Skill levels are checked against the live taxonomy before saving.
   const { index: skillIndex, levels: skillLevels } = useSkillTaxonomy();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [form, setForm] = useState<FormState | null>(null);
+  // The form as typed; its skills come from the skills draft while this
+  // screen is open (the Skills page edits the draft).
+  const [baseForm, setForm] = useState<FormState | null>(null);
+  const draftSkills = useSkillsDraft();
+  const form = useMemo(
+    () =>
+      baseForm && draftSkills ? { ...baseForm, skillsDetailed: [...draftSkills] } : baseForm,
+    [baseForm, draftSkills],
+  );
   // Q2.11 (T-09): what the form looked like when it loaded, so Cancel can
   // tell "nothing to lose" from "about to throw away five minutes of
   // typing". A deep compare of the serialised form is cheap on a screen
@@ -213,12 +223,8 @@ function ProfileEditScreen() {
   // Whether the server knows the design profile fields (B9): only then are
   // their editors listed.
   const [designFields, setDesignFields] = useState(false);
-  // The voice sample (B3b), managed here since the profile has no edit
-  // controls; `extras` is whether the server stores one at all.
-  const [voice, setVoice] = useState<{ extras: boolean; sample: MediaAssetView | null }>({
-    extras: false,
-    sample: null,
-  });
+  // How many photos and videos the profile has (the Manage media row).
+  const [mediaCount, setMediaCount] = useState(0);
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -232,11 +238,12 @@ function ProfileEditScreen() {
         const initial = fromProfile(profile);
         setForm(initial);
         setPristine(JSON.stringify(initial));
+        skillsDraft.start(initial.skillsDetailed);
+        setMediaCount(mediaCountOf(profile));
         setExternalCredits(profile.externalCredits);
         setProfilePhase(knowsProfilePhase(profile));
         setNewValueLists(knowsValueLists(profile));
         setDesignFields(knowsDesignFields(profile));
-        setVoice({ extras: knowsProfileExtras(profile), sample: profile.voiceSample ?? null });
         setLoadError(null);
       })
       .catch(async (err: unknown) => {
@@ -255,12 +262,33 @@ function ProfileEditScreen() {
     };
   }, [router, t]);
 
-  // After a voice sample upload or removal: read the sample again.
-  const reloadVoice = () => {
-    getOwnTalentProfile()
-      .then((profile) => setVoice({ extras: knowsProfileExtras(profile), sample: profile.voiceSample ?? null }))
-      .catch(() => undefined);
-  };
+  // The skills draft lives as long as this screen: saved or thrown away
+  // with it.
+  useEffect(() => () => skillsDraft.clear(), []);
+
+  // Back from Manage media: the cover and the count may have changed there.
+  // The cover is not part of the PATCH, so the pristine copy follows it too.
+  const focusedOnce = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!focusedOnce.current) {
+        focusedOnce.current = true;
+        return;
+      }
+      getOwnTalentProfile()
+        .then((profile) => {
+          setMediaCount(mediaCountOf(profile));
+          const photoUrl = profile.primaryPhotoUrl;
+          setForm((p) => (p ? { ...p, photoUrl } : p));
+          setPristine((prev) => {
+            if (prev === null) return prev;
+            const parsed = JSON.parse(prev) as FormState;
+            return JSON.stringify({ ...parsed, photoUrl });
+          });
+        })
+        .catch(() => undefined);
+    }, []),
+  );
 
   const isDirty = form !== null && pristine !== null && JSON.stringify(form) !== pristine;
 
@@ -447,23 +475,13 @@ function ProfileEditScreen() {
 
         {/* One inset grouped list: each section is a row that opens in place. */}
         <ListGroup>
-          {/* GALLERY — ordered photos + videos with cover/reorder/delete.
-              Self-contained: loads and mutates /media directly, so it
-              sits outside the PATCH form payload. */}
-          <EditSection
-            title={t('profile.editSections.gallery', { defaultValue: 'Gallery' })}
-            summary={t('profile.editSections.gallerySummary', {
-              defaultValue: 'Photos and videos on your public profile',
-            })}
-            initiallyOpen={section === 'gallery'}
-          >
-            <GalleryManager
-              phase={profilePhase}
-              onCoverChanged={(url) =>
-                setForm((p) => (p ? { ...p, photoUrl: url } : p))
-              }
-            />
-          </EditSection>
+          {/* MEDIA — photos, digitals, videos and the voice sample on their
+              own page (Manage media), saved through /media as they change. */}
+          <ListRow
+            title={t('profile.media.title')}
+            subtitle={t('profile.media.rowSummary', { n: mediaCount })}
+            onPress={() => router.push(PROFILE_GALLERY_ROUTE as never)}
+          />
 
           {/* IDENTITY — name, height, travel */}
           <EditSection
@@ -595,45 +613,32 @@ function ProfileEditScreen() {
             </Stack>
           </EditSection>
 
-          {/* CRAFT — structured skills and dialects. Work types have
-              their own screen (/profile-work-types). */}
+          {/* SKILLS — their own page (search, picks, groups); the picks
+              come back through the skills draft and save with this form. */}
+          <ListRow
+            title={t('wizard.craft.skillsLabel')}
+            value={String(form.skillsDetailed.length)}
+            accessibilityLabel={`${t('wizard.craft.skillsLabel')}, ${t('funnel.skills.count', {
+              count: form.skillsDetailed.length,
+            })}`}
+            onPress={() => router.push(PROFILE_SKILLS_ROUTE as never)}
+          />
+
+          {/* DIALECTS — round 2 (decision 12): a grouped list, Egyptian,
+              Arabic, then Other. No cap on a talent's own list. Work types
+              have their own screen (/profile-work-types). */}
           <EditSection
-            title={t('profile.editSections.craft')}
-            summary={t('profile.editSections.craftSummary', {
-              skills: form.skillsDetailed.length,
-            })}
+            title={t('wizard.craft.dialectsLabel')}
+            summary={t('profile.editSections.dialectsSummary', { n: form.dialects.length })}
           >
-            <Stack gap={5}>
-              <Stack gap={2}>
-                <FieldLabel>{t('wizard.craft.skillsLabel')}</FieldLabel>
-                {/* Phase 4: structured skills (SkillsAccordion, adult
-                    mode) writing skillsDetailed. The accordion hosts its
-                    own ScrollView + sticky count bar, so it gets a
-                    bounded viewport inside this screen's scroll. */}
-                <View style={{ height: SKILLS_ACCORDION_HEIGHT }}>
-                  <SkillsAccordion
-                    mode="adult"
-                    value={form.skillsDetailed}
-                    onChange={(next) =>
-                      setForm((p) => (p ? { ...p, skillsDetailed: next } : p))
-                    }
-                  />
-                </View>
-              </Stack>
-              <Stack gap={2}>
-                <FieldLabel>{t('wizard.craft.dialectsLabel')}</FieldLabel>
-                {/* Round 2 (decision 12): a grouped list — Egyptian,
-                    Arabic, then Other. No cap on a talent's own list. */}
-                <DialectChecklist
-                  labelFamily={DIALECT_LABEL_FAMILIES.TALENT}
-                  appearance="plain"
-                  selected={dialectSet}
-                  onToggle={(d) =>
-                    setForm((p) => (p ? { ...p, dialects: [...toggleDialect(p.dialects, d)] } : p))
-                  }
-                />
-              </Stack>
-            </Stack>
+            <DialectChecklist
+              labelFamily={DIALECT_LABEL_FAMILIES.TALENT}
+              appearance="plain"
+              selected={dialectSet}
+              onToggle={(d) =>
+                setForm((p) => (p ? { ...p, dialects: [...toggleDialect(p.dialects, d)] } : p))
+              }
+            />
           </EditSection>
 
           {/* SOCIAL LINKS — @handles / URLs, saved with the profile PATCH. */}
@@ -681,15 +686,6 @@ function ProfileEditScreen() {
             />
           </EditSection>
 
-          {/* VOICE SAMPLE — uploaded and removed through /media, like the gallery. */}
-          {voice.extras ? (
-            <EditSection
-              title={t('profile.sections.voiceSample')}
-              summary={voice.sample ? t('profile.voiceSample.summarySet') : t('profile.voiceSample.summaryNone')}
-            >
-              <VoiceSampleCard asset={voice.sample} canManage onChanged={reloadVoice} />
-            </EditSection>
-          ) : null}
         </ListGroup>
       </Stack>
 
@@ -753,5 +749,17 @@ const styles = StyleSheet.create({
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
 });
 
+const ProfileEditPage = withScreenConfirmSheet(ProfileEditScreen);
+
+/**
+ * `?section=gallery` (the old freshness banner and reminder links) opened
+ * the gallery inside this form; it now has its own page, Manage media.
+ */
+function ProfileEditRoute() {
+  const { section } = useLocalSearchParams<{ section?: string }>();
+  if (section === 'gallery') return <Redirect href={PROFILE_GALLERY_ROUTE as never} />;
+  return <ProfileEditPage />;
+}
+
 // It hosts its own confirm sheet (withScreenConfirmSheet), as when it was a modal.
-export default withTalentRoute(withScreenConfirmSheet(ProfileEditScreen));
+export default withTalentRoute(ProfileEditRoute);

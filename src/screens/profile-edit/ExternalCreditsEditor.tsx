@@ -24,7 +24,7 @@ import { CreditFormatFields, type CreditFormatValue } from './CreditFormatFields
 // history. List + delete-with-confirm + inline add form validated with the
 // shared ExternalCreditInput schema. Cap EXTERNAL_CREDITS_MAX (10) — the
 // add CTA past the cap toasts instead of opening the form. Mutations call
-// the talent client directly (like GalleryManager does for /media) and
+// the talent client directly (like ManageMedia does for /media) and
 // report the fresh list upward via onChanged.
 // =============================================================================
 

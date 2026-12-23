@@ -149,7 +149,6 @@ export function PortfolioStep({ onDone }: { onDone: () => void }) {
         variant="secondary"
         size="lg"
         fullWidth
-        glass
         leadingIcon={<IconSymbol name="square.and.arrow.up" size={20} color={theme.text.primary} />}
         onPress={() => router.push(PROFILE_INTRO_VIDEO_ROUTE as never)}
       />

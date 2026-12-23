@@ -43,8 +43,13 @@ import { Text } from './Text';
 // move between items. TabBarCapsule is the bar alone, which the pushed
 // screens that keep the bar draw too (NavScreenTabBar).
 // -----------------------------------------------------------------------------
-// The capsule is a MaterialSurface (`bar` tone: glass on iOS 26+, its solid
-// twin elsewhere). The selected tab sits on the lens, a warm highlight one
+// The capsule is a MaterialSurface (`bar` tone): the system's regular Liquid
+// Glass on iOS 26+, interactive, so the glass answers the finger, and its
+// solid twin elsewhere. Rows scroll beneath it (ScreenShell `underTabBar`
+// and the tab screens' own scroll views pad for it), so the glass has the
+// content to show. On glass the labels are `text.primary`, which the bar's
+// thin veil keeps legible over any content; on the solid twin they keep
+// the design's muted `text.secondary`. The selected tab sits on the lens, a warm highlight one
 // item wide that glides from tab to tab with the glass spring; with motion
 // not allowed (Reduce Motion on) it jumps. Ink selects
 // too: the selected item's outline glyph draws a heavier stroke and its label
@@ -148,6 +153,8 @@ export function TabBarCapsule({
   const motionAllowed = useMotionAllowed();
   const [contentWidth, setContentWidth] = useState(0);
   const floats = tabBarFloats(Platform.OS);
+  // Unselected labels: full ink on glass, the muted ink on the solid twin.
+  const restingInk = useMaterialKind('bar') === MaterialKinds.Solid ? theme.text.secondary : theme.text.primary;
   const { width: windowWidth } = useWindowDimensions();
 
   const frame = floatingTabBarFrame({
@@ -205,6 +212,7 @@ export function TabBarCapsule({
         shadow="bar"
         cornerRadius={frame.cornerRadius}
         role="tablist"
+        interactive
         style={styles.capsule}
       >
         <View onLayout={onRowLayout} style={styles.row}>
@@ -213,7 +221,7 @@ export function TabBarCapsule({
           ) : null}
           {entries.map((entry) => {
             const focused = entry.selected;
-            const ink = focused ? theme.lens.ink : theme.text.secondary;
+            const ink = focused ? theme.lens.ink : restingInk;
             return (
               <Pressable
                 key={entry.key}
@@ -272,7 +280,7 @@ function TabIcon({ route, selected, color }: { route: TabIconRoute; selected: bo
 function Lens({ width, style }: { width: number; style: ReturnType<typeof useAnimatedStyle> }) {
   const theme = useTheme();
   const rtl = useIsRtl();
-  const solid = useMaterialKind() === MaterialKinds.Solid;
+  const solid = useMaterialKind('bar') === MaterialKinds.Solid;
   return (
     <Animated.View
       pointerEvents="none"

@@ -35,8 +35,8 @@ describe('EmptyState', () => {
     expect(source).toMatch(/layout\.allowsAction/);
   });
 
-  it('draws the card through Surface glass, which turns solid under Reduce Transparency and Increase Contrast', () => {
-    expect(source).toMatch(/<Surface glass\b/);
+  it('draws the card through Surface, the plain opaque card (content is never glass)', () => {
+    expect(source).toMatch(/<Surface\b/);
     expect(source).not.toMatch(/backgroundColor:\s*theme\.(surface|bg)\b/);
   });
 
