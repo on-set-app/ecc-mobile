@@ -118,7 +118,8 @@ export function AvatarPicker({
 
           {/* Edit pip at the bottom-end edge — tells the user the avatar is
               editable. Ink on the surface: amber is kept for the screen's one
-              primary action. */}
+              primary action. A caption under the photo says it instead. */}
+          {caption ? null : (
           <View
             style={[
               styles.cameraPip,
@@ -134,6 +135,7 @@ export function AvatarPicker({
               <PlusGlyph color={theme.text.primary} />
             )}
           </View>
+          )}
 
           {/* Loading scrim while uploading. Sits over the whole avatar so
               the user gets clear feedback the progress ring won't lie about. */}
