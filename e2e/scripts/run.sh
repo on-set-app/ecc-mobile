@@ -25,7 +25,9 @@ case "$wait_scale" in
 esac
 if [ "$wait_scale" -gt 1 ]; then
   scaled="$(mktemp -d)"
-  cp -R "$flows" "$here/../media" "$scaled/"
+  cp -R "$flows" "$scaled/"
+  # Flows that pick a photo or video find it at ../media, next to the flows.
+  if [ -d "$here/../media" ]; then cp -R "$here/../media" "$scaled/"; fi
   find "$scaled/flows" -name '*.yaml' -exec env WS="$wait_scale" \
     perl -pi -e 's/^(\s*timeout:\s*)(\d+)(\s*)$/$1 . ($2 * $ENV{WS}) . $3/e' {} +
   flows="$scaled/flows"
