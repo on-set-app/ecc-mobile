@@ -11,6 +11,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { inputTextAlign } from '../../i18n/direction';
+import { fieldLocked, fieldLockProps } from '../input-lock';
 import { FIELD_MIN_HEIGHT, INPUT_MAX_FONT_SCALE, ROW_VALUE_MIN_HEIGHT, inputTextLayout } from '../input-text';
 import { useLayoutDirection } from '../../i18n/layout-direction-context';
 import { fontFamilyFor, radius, space, typography } from '../tokens';
@@ -35,6 +36,11 @@ interface Props extends TextInputProps {
    *    their input (e.g. "+20" on the phone screen).
    */
   prefixVariant?: 'label' | 'inline-content';
+  /**
+   * No typing. `editable={false}` and `readOnly` do the same (a form saving
+   * passes `editable={!saving}`): any of the three locks the field, drawn
+   * on the chip fill with secondary text (src/design/input-lock.ts).
+   */
   disabled?: boolean;
   /**
    * A control at the end of the box, inside the outline (the password
@@ -60,6 +66,8 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
     prefix,
     prefixVariant = 'label',
     disabled,
+    editable,
+    readOnly,
     trailing,
     appearance = 'box',
     errorRef,
@@ -85,19 +93,24 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
   // line height, text from the top (src/design/input-text.ts).
   const textLayout = inputTextLayout(multiline, locale);
   const row = appearance === 'row';
+  // Saving (editable={false}), readOnly or disabled: one lock, so a caller's
+  // prop is never overwritten and the field never takes typing mid-save.
+  const locked = fieldLocked({ disabled, editable, readOnly });
+  // A field locked while focused shows no focus ring.
+  const showFocus = focused && !locked;
 
   // ON-SET 2: the outline identifies the control (borderControl, 1.5 pt,
   // 3:1 on every ground). Focus and error thicken it to 2 pt.
-  const borderColor = error ? theme.danger : focused ? theme.focusRing : theme.borderControl;
-  const borderWidth = focused || error ? 2 : 1.5;
+  const borderColor = error ? theme.danger : showFocus ? theme.focusRing : theme.borderControl;
+  const borderWidth = showFocus || error ? 2 : 1.5;
 
   return (
     <View style={{ gap: row ? 2 : 6 }}>
       {label && row ? (
         <Text
           variant="footnote"
-          weight={focused || error ? '600' : undefined}
-          tone={error ? 'danger' : focused ? 'primary' : 'secondary'}
+          weight={showFocus || error ? '600' : undefined}
+          tone={error ? 'danger' : showFocus ? 'primary' : 'secondary'}
           // The text box carries the label; read once.
           aria-hidden
         >
@@ -124,7 +137,9 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
                 paddingVertical: multiline ? space[3] : 0,
                 minHeight: FIELD_MIN_HEIGHT,
                 backgroundColor: theme.surface,
-                ...(disabled ? { backgroundColor: theme.chip, borderColor: theme.border } : null),
+                // Locked: the chip fill (text.primary and text.secondary
+                // both pass AA on it, scripts/check-contrast.ts).
+                ...(locked ? { backgroundColor: theme.chip, borderColor: theme.border } : null),
               }
         }
       >
@@ -167,7 +182,10 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
           // label shown above it, else the placeholder. Without it a field whose label is a
           // separate text was announced as an unnamed "text field" once it held a value.
           accessibilityLabel={rest.accessibilityLabel ?? label ?? rest.placeholder}
-          editable={!disabled}
+          // After the caller's props, from the one lock: neither editable
+          // nor readOnly can reopen a locked field.
+          {...fieldLockProps(locked)}
+          accessibilityState={{ ...rest.accessibilityState, disabled: locked }}
           onFocus={(e) => {
             setFocused(true);
             onFocus?.(e);
@@ -184,7 +202,9 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
               ...textLayout,
               fontFamily: fontFamilyFor(locale),
               fontSize: typography.scale.callout.size,
-              color: theme.text.primary,
+              // Locked text stays readable: secondary passes AA on the chip
+              // fill and on the row's card.
+              color: locked ? theme.text.secondary : theme.text.primary,
               // A TextInput aligns physically, and unset it follows the
               // device language on iOS — pin it to the app's start side.
               // Callers can still override (e.g. an email field).

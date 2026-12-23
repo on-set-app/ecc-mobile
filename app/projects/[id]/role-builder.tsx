@@ -21,6 +21,7 @@ import {
   useToast,
 } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
+import { useDiscardGuard } from '@/src/design/use-discard-guard';
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { ApiError } from '@/src/lib/api';
 import { numericInput } from '@/src/lib/numeric-input';
@@ -53,6 +54,7 @@ import {
   ROLE_ADD_REFUSED_COPY,
 } from '@/src/lib/role-add-window';
 import { safeBack } from '@/src/lib/safe-back';
+import { isFormDirty } from '@/src/lib/unsaved-changes';
 import { verificationGateRoute } from '@/src/lib/verification-gate';
 import { VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
 import {
@@ -87,9 +89,9 @@ import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 //   /projects/[id]/role-builder                      → create
 //   /projects/[id]/role-builder?roleId=<id>          → edit
 //
-// One form in the design's order: role name, talent type (and how many),
-// playing age, "Appearance & availability" (a disclosure: gender, height,
-// weight), skills and dialects, description, indicative compensation, age
+// One form in the design's order: role name, talent type, gender (required,
+// so never behind the disclosure), how many, playing age, "Appearance &
+// availability" (a disclosure: height, weight), skills and dialects, description, indicative compensation, age
 // eligibility and its Notice. The trait and taxonomy groups wait for the
 // backend. payAmountEgp only mounts when payStatus === 'PAID' (the explicit-
 // null patch on submit guarantees the merged invariant is never violated).
@@ -139,6 +141,9 @@ function RoleBuilderScreen() {
   const { index: skillIndex } = useSkillTaxonomy();
 
   const [form, setForm] = useState<FormState>(makeInitialRoleForm);
+  // The form as it opened (blank, or the role being edited): what
+  // "unsaved" is measured against.
+  const [loadedForm, setLoadedForm] = useState<FormState>(makeInitialRoleForm);
   // P-44: the role builder opened a blank "NEW ROLE" form for a project
   // sitting in moderation, where the server refuses every write. The check
   // needs the project, so the screen loads it in both modes now, not only
@@ -189,6 +194,14 @@ function RoleBuilderScreen() {
   // own profile says which server this is.
   const [heldCategory, setHeldCategory] = useState<TalentCategory | null>(null);
   const isLive = projectStatus === 'PUBLISHED';
+  // Leaving with unsaved changes asks "Discard your changes?" (Back, the
+  // edge swipe, Android's back); held while a save is in flight. Not while
+  // the form is loading, failed to load, or closed to new roles.
+  const { allowLeave } = useDiscardGuard({
+    dirty: isFormDirty(loadedForm, form),
+    busy: submitting,
+    enabled: loaded && !addClosed,
+  });
 
   // Load existing role on edit mode (find within the project's roles array).
   const seedFromServer = useCallback(async () => {
@@ -221,7 +234,9 @@ function RoleBuilderScreen() {
           setLoading(false);
           return;
         }
-        setForm(roleViewToForm(role));
+        const seeded = roleViewToForm(role);
+        setForm(seeded);
+        setLoadedForm(seeded);
         setHeldCategory(role.category);
         setReviewedRole({
           title: role.title,
@@ -360,6 +375,8 @@ function RoleBuilderScreen() {
     try {
       if (isEdit && roleId) await updateRole(roleId, body as UpdateRoleInput);
       else await addRole(id, body as AddRoleInput);
+      // Saved: leaving is not a discard.
+      allowLeave();
       if (isLive) {
         // A live call's roles are edited from the project screen, not the
         // wizard: land back there and say what happened.
@@ -417,8 +434,8 @@ function RoleBuilderScreen() {
   // project page; an edit, or a role added to a live call, saves.
   const onCancel = () => safeBack(router, id ? `/projects/${id}` : '/(tabs)/projects');
   const appearanceOpen =
-    Boolean(form.gender || form.heightMin || form.heightMax || form.weightMin || form.weightMax) ||
-    (['gender', 'heightMin', 'heightMax', 'weightMin', 'weightMax'] as const).some((field) =>
+    Boolean(form.heightMin || form.heightMax || form.weightMin || form.weightMax) ||
+    (['heightMin', 'heightMax', 'weightMin', 'weightMax'] as const).some((field) =>
       Boolean(formErrors.errorFor(field)),
     );
   // Once something in it is set or wrong, the disclosure opens (remounted
@@ -524,7 +541,7 @@ function RoleBuilderScreen() {
           </Text>
         ) : null}
 
-        {/* 1. Role name, 2. Talent type, then how many. */}
+        {/* 1. Role name, 2. Talent type, gender, then how many. */}
         <Input
           label={t('projects.role.titleLabel')}
           placeholder={t('projects.role.titlePlaceholder')}
@@ -551,6 +568,25 @@ function RoleBuilderScreen() {
               />
             ))}
           </View>
+        </FieldBlock>
+        {/* Gender is required, so it sits in the open beside Talent type
+            (never inside the closed disclosure) and its error shows here.
+            Men or women: two views of one answer, so a segmented control
+            (pilot R-07). Unset until the producer picks. */}
+        <FieldBlock
+          label={t('projects.role.genderLabel')}
+          error={formErrors.errorFor('gender')}
+          fieldRef={formErrors.fieldRef('gender')}
+          errorRef={formErrors.errorRef('gender')}
+        >
+          <Segment<RoleGender>
+            value={form.gender}
+            onChange={(g) => setField('gender', g)}
+            options={RoleGenderValues.map((g) => ({
+              value: g,
+              label: t(`projects.role.genderOptions.${g}`),
+            }))}
+          />
         </FieldBlock>
         <Input
           label={t('projects.role.headcountLabel')}
@@ -594,23 +630,6 @@ function RoleBuilderScreen() {
           initiallyOpen={appearanceForced}
         >
           <Stack gap={4} style={{ paddingHorizontal: space[3] + 2, paddingBottom: space[4] }}>
-            {/* Men or women: two views of one answer, so a segmented
-                control (pilot R-07). Unset until the producer picks. */}
-            <FieldBlock
-              label={t('projects.role.genderLabel')}
-              error={formErrors.errorFor('gender')}
-              fieldRef={formErrors.fieldRef('gender')}
-              errorRef={formErrors.errorRef('gender')}
-            >
-              <Segment<RoleGender>
-                value={form.gender}
-                onChange={(g) => setField('gender', g)}
-                options={RoleGenderValues.map((g) => ({
-                  value: g,
-                  label: t(`projects.role.genderOptions.${g}`),
-                }))}
-              />
-            </FieldBlock>
             {/* Decision 14: the look, optional — same two boxes as age. */}
             <RangeField
               label={t('projects.role.heightLabel')}

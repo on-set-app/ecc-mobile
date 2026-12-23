@@ -202,7 +202,8 @@ function HubScreen() {
           openRole(row.roleId);
           return;
         case 'profile':
-          router.push('/profile-complete' as never);
+          // The editor that adds what the row names (talent-home's route).
+          router.push(row.route as never);
           return;
       }
     },

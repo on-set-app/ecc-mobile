@@ -19,7 +19,7 @@ import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { isolate, ltrIsolate } from '@/src/lib/bidi';
 import { bookingClosedNoteKey } from '@/src/lib/booking-closed';
-import { bookingDates, bookingFee, bookingPlace, bookingReference } from '@/src/lib/booking-facts';
+import { bookingDates, bookingPlace, bookingReference, talentTerms } from '@/src/lib/booking-facts';
 import { shouldShowScheduleCheck } from '@/src/lib/conflict';
 import { calendarDayToLocalDate } from '@/src/lib/apply-deadline';
 import { formatDayYear } from '@/src/lib/date-format';
@@ -45,11 +45,11 @@ import { BookingStatuses, Roles, type BookingStatus } from '@/src/shared/enums';
 //
 // A booking (ACCEPTED, COMPLETED): one card (the status chip, the project,
 // Date, Location (the street address once revealed, else the city and who
-// shares it), Role, Contact and the producer's phone, a call row, only
-// while the server sends it), led by the call time once the producer shares
-// it (in Cairo time); the shoot plan's notes as "Preparation", and the
-// offer's note under its own title; then
-// Confirm attendance, Message producer and Mark shoot complete; the
+// shares it), Role, the agreed Pay and Usage rights, Contact and the
+// producer's phone, a call row, only while the server sends it), led by
+// the call time once the producer shares it (in Cairo time); the shoot
+// plan's notes as "Preparation", and the offer's note under its own title;
+// then Confirm attendance, Message producer and Mark shoot complete; the
 // paid-on-time question, the ratings, and "Review your experience" once the
 // shoot is complete and the talent has not reviewed it yet. Marking it done
 // does not unlock rating: that still waits for the producer's complete (or
@@ -131,6 +131,7 @@ export function TalentBookingBody({
   const role = booking.role;
   const producerName = booking.producer?.companyName ?? '';
   const dates = bookingDates(booking, lang, t);
+  const terms = talentTerms(booking, lang, t);
   const place = bookingPlace(booking, lang);
   // Booked without the street address yet: the city, and who will share it.
   const placeLine =
@@ -195,14 +196,9 @@ export function TalentBookingBody({
         ) : null}
         {placeLine ? <ListRow key="place" kind="fact" title={t('roles.detail.location')} value={placeLine} /> : null}
         {booked && role ? <ListRow key="role" kind="fact" title={t('bookings.roleLabel')} value={role.title} /> : null}
-        {!booked ? (
-          <ListRow
-            key="fee"
-            kind="fact"
-            title={offer ? t('bookings.rateLabel') : t('bookings.payLabel')}
-            value={bookingFee(booking, lang, t)}
-          />
-        ) : null}
+        {/* The fee and usage rights stay in every status: proposed on the
+            offer, agreed once booked (talentTerms). */}
+        <ListRow key="fee" kind="fact" title={t(terms.feeLabelKey)} value={terms.fee} />
         {replyBy ? (
           <ReplyByRow
             key="replyBy"
@@ -210,14 +206,12 @@ export function TalentBookingBody({
             passedNote={booking.replyByPassed ? t('bookings.replyByPassedTalent') : null}
           />
         ) : null}
-        {!booked ? (
-          booking.usageTerms ? (
-            // The producer's own words can be long: they read under the label.
-            <ListRow key="usage" kind="fact" title={t('bookings.usageTermsLabel')} subtitle={isolate(booking.usageTerms)} />
-          ) : (
-            <ListRow key="usage" kind="fact" title={t('bookings.usageTermsLabel')} value={t('bookings.usageDiscuss')} />
-          )
-        ) : null}
+        {terms.usageTerms ? (
+          // The producer's own words can be long: they read under the label.
+          <ListRow key="usage" kind="fact" title={t('bookings.usageTermsLabel')} subtitle={isolate(terms.usageTerms)} />
+        ) : (
+          <ListRow key="usage" kind="fact" title={t('bookings.usageTermsLabel')} value={t('bookings.usageDiscuss')} />
+        )}
         {booked && producerName ? (
           <ListRow key="contact" kind="fact" title={t('bookings.contactLabel')} value={producerName} />
         ) : null}

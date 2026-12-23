@@ -19,6 +19,7 @@ import {
 import { MultiDateField } from '@/src/design/components/MultiDateField';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
+import { useDiscardGuard } from '@/src/design/use-discard-guard';
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { ApiError } from '@/src/lib/api';
 import { calendarDayToLocalDate, SCHEDULE_FIELDS, scheduleFieldError } from '@/src/lib/apply-deadline';
@@ -52,6 +53,7 @@ import { PROJECT_TYPE_ERROR_COPY, projectSaveFormErrors, refusedProjectTypeKey }
 import { choiceAfterRefusal, choiceOfProject, type ProjectTypeChoice } from '@/src/lib/project-types';
 import { hasUnsavedIdentityInput } from '@/src/lib/project-wizard-leave';
 import { safeBack } from '@/src/lib/safe-back';
+import { isFormDirty } from '@/src/lib/unsaved-changes';
 import { earliestShootIso, switchShootMode, type ShootScheduleForm } from '@/src/lib/shoot-days';
 import { LOCATION_FIELD_APPEARANCES, LocationField } from '@/src/screens/location/LocationField';
 import { LocationPickerModal, type PickedLocation } from '@/src/screens/location/LocationPickerModal';
@@ -110,6 +112,8 @@ export function ProjectForm({ projectId }: ProjectFormProps) {
 
   const [load, setLoad] = useState<Load>(isNew ? { status: 'ready', project: null } : { status: 'loading' });
   const [form, setForm] = useState<ProjectEditValues>(EMPTY_PROJECT_EDIT_VALUES);
+  // Edit: the form as the project loaded, what "unsaved" is measured against.
+  const [loadedForm, setLoadedForm] = useState<ProjectEditValues | null>(null);
   // Which button's request is in flight: that one spins, the other waits.
   const [submitting, setSubmitting] = useState<AfterSave | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -146,6 +150,13 @@ export function ProjectForm({ projectId }: ProjectFormProps) {
       form.location.place !== null ||
       form.location.pin !== null,
   });
+  // Edit project: leaving with unsaved changes asks "Discard your changes?"
+  // (Back, the edge swipe, Android's back); held while a save is in flight.
+  const { allowLeave: allowEditLeave } = useDiscardGuard({
+    dirty: isFormDirty(loadedForm, form),
+    busy: submitting !== null,
+    enabled: !isNew && load.status === 'ready',
+  });
 
   const backHref = projectId ? `/projects/${projectId}` : '/(tabs)/projects';
   const onBack = () => safeBack(router, backHref);
@@ -167,7 +178,9 @@ export function ProjectForm({ projectId }: ProjectFormProps) {
         const types = getProjectTypes();
         const type = choiceOfProject(loaded, types.index, types.support);
         setInitialType(type);
-        setForm(projectEditValuesFromProject(loaded, type));
+        const values = projectEditValuesFromProject(loaded, type);
+        setForm(values);
+        setLoadedForm(values);
         setLoad({ status: 'ready', project: loaded });
       } catch (err) {
         if (cancelled) return;
@@ -234,6 +247,8 @@ export function ProjectForm({ projectId }: ProjectFormProps) {
         } else {
           toast.showSuccess(t('projects.logistics.savedChanges'));
         }
+        // Saved: leaving is not a discard.
+        allowEditLeave();
         safeBack(router, `/projects/${projectId}`);
         return;
       }

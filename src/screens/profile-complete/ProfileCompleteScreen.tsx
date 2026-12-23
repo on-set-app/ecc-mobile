@@ -19,6 +19,7 @@ import {
   useToast,
 } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
+import { useDiscardGuard } from '@/src/design/use-discard-guard';
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -255,6 +256,19 @@ export function ProfileCompleteScreen() {
     [t, lang],
   );
 
+  // Something typed that is not saved: the same changes Save would send.
+  const dirty = useMemo(
+    () => (form && profile ? buildHubPatch(profile, form).hasChanges : false),
+    [form, profile],
+  );
+  // Back, the edge swipe and Android's back all ask "Discard your changes?"
+  // when something is unsaved; held while a save is in flight.
+  const { allowLeave } = useDiscardGuard({
+    dirty,
+    busy: saving,
+    enabled: !loading && !loadError && form !== null && profile !== null,
+  });
+
   const onSave = async () => {
     if (saving || !form || !profile) return;
     if (!formErrors.validate()) return;
@@ -268,6 +282,7 @@ export function ProfileCompleteScreen() {
       const { payload, hasChanges } = buildHubPatch(profile, form, fresh.socialLinks);
       // Nothing to send — leave without claiming a save happened.
       if (!hasChanges) {
+        allowLeave();
         safeBack(router, '/');
         return;
       }
@@ -287,9 +302,12 @@ export function ProfileCompleteScreen() {
       } else {
         toast.showSuccess(t('profile.saveSuccess', { defaultValue: 'Profile saved.' }));
       }
+      // Saved: leaving is not a discard.
+      allowLeave();
       safeBack(router, '/');
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
+        allowLeave();
         await signOutToWelcome(router);
         return;
       }

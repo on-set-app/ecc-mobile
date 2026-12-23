@@ -9,6 +9,7 @@ import { RoundButton } from './RoundButton';
 
 import { ApiError } from '@/src/lib/api';
 import { fetchUnreadCountAndSyncBadge } from '@/src/lib/app-badge';
+import { useNotificationsChanged } from '@/src/lib/use-notifications-changed';
 
 // =============================================================================
 // NotificationBell — the round glass bell of a tab root's header, linking to
@@ -17,7 +18,8 @@ import { fetchUnreadCountAndSyncBadge } from '@/src/lib/app-badge';
 // Polls the unread count on focus + every minute while focused. Renders a
 // gold unread dot (`unread`) when count > 0 (no number — keeps the chip glanceable; precise
 // count lives on the notifications screen header). Tapping opens the
-// notifications list.
+// notifications list. While focused it also reads again on a return to the
+// app and when a read mark lands elsewhere (a tapped push, a chat read).
 // =============================================================================
 
 const POLL_MS = 60_000;
@@ -51,6 +53,7 @@ export function NotificationBell() {
       return () => clearInterval(id);
     }, [refresh]),
   );
+  useNotificationsChanged(() => void refresh());
 
   return (
     <View>

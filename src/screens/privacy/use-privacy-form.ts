@@ -11,7 +11,9 @@ import {
   isLegacyHidden,
   privacyFormPatch,
   privacyPrefsOf,
+  tapPrivacyPref,
   type PrivacyForm,
+  type PrivacyForms,
   type PrivacyPrefs,
 } from '@/src/lib/profile-visibility';
 import { getOwnTalentProfile, updateTalentPrivacy } from '@/src/lib/talent-client';
@@ -22,17 +24,21 @@ import { coerceProfileVisibility } from '@/src/shared/enums/value-mapping';
 
 // =============================================================================
 // The talent's Privacy & security form (P-10, UX phase B3a): who can see the
-// profile, and the two "What producers see" switches, all saved by one
-// "Save preferences" (PATCH /v1/talents/me/privacy, only what changed).
-// Read on every focus, unless the form holds unsaved changes or a save is
-// under way. A refused save keeps the choices on screen and says why in a
-// toast (an admin-hidden profile: only support can change it).
+// profile, saved by "Save preferences", and the two "What producers see"
+// switches, each saved on its tap like the other switches in Settings
+// (PATCH /v1/talents/me/privacy, only what changed; tapPrivacyPref). Read on
+// every focus, unless the visibility holds an unsaved pick or a save is
+// under way. A refused visibility save keeps the pick on screen; a refused
+// switch goes back. Either says why in a toast (an admin-hidden profile:
+// only support can change it).
 // =============================================================================
 
 export type PrivacyFormLoad =
   | { status: 'loading' }
   | { status: 'error'; message: string }
   | { status: 'ready'; profile: TalentPublicView };
+
+const EMPTY_FORM: PrivacyForm = { visibility: null, prefs: null };
 
 function formOf(profile: TalentPublicView): PrivacyForm {
   return { visibility: coerceProfileVisibility(profile.visibility), prefs: privacyPrefsOf(profile) };
@@ -42,9 +48,11 @@ export function usePrivacyForm(enabled: boolean) {
   const { t } = useTranslation();
   const toast = useToast();
   const [load, setLoad] = useState<PrivacyFormLoad>({ status: 'loading' });
-  const [saved, setSaved] = useState<PrivacyForm>({ visibility: null, prefs: null });
-  const [draft, setDraft] = useState<PrivacyForm>({ visibility: null, prefs: null });
+  const [forms, setForms] = useState<PrivacyForms>({ saved: EMPTY_FORM, draft: EMPTY_FORM });
+  const { saved, draft } = forms;
+  // The visibility's Save, and a switch's own save: one at a time.
   const [saving, setSaving] = useState(false);
+  const [prefSaving, setPrefSaving] = useState(false);
   const busyRef = useRef(false);
   const dirtyRef = useRef(false);
   const hasLoadedRef = useRef(false);
@@ -53,8 +61,7 @@ export function usePrivacyForm(enabled: boolean) {
     try {
       const profile = await getOwnTalentProfile();
       if (!busyRef.current && !dirtyRef.current) {
-        setSaved(formOf(profile));
-        setDraft(formOf(profile));
+        setForms({ saved: formOf(profile), draft: formOf(profile) });
         setLoad({ status: 'ready', profile });
       }
       hasLoadedRef.current = true;
@@ -76,14 +83,34 @@ export function usePrivacyForm(enabled: boolean) {
   const legacyHidden = profile ? isLegacyHidden(profile, knowsNewLists) : false;
   const patch = privacyFormPatch(saved, draft, { knowsNewLists, legacyHidden });
 
-  const update = (next: PrivacyForm) => {
-    setDraft(next);
+  const setVisibility = (visibility: ProfileVisibility) => {
+    const next = { ...draft, visibility };
+    setForms((prev) => ({ ...prev, draft: { ...prev.draft, visibility } }));
     dirtyRef.current = privacyFormPatch(saved, next, { knowsNewLists, legacyHidden }) !== null;
   };
 
-  const setVisibility = (visibility: ProfileVisibility) => update({ ...draft, visibility });
-  const setPref = (change: Partial<PrivacyPrefs>) =>
-    update({ ...draft, prefs: draft.prefs ? { ...draft.prefs, ...change } : draft.prefs });
+  function showSaveError(err: unknown) {
+    toast.showError(
+      err instanceof ApiError && err.code === CONTENT_HIDDEN_BY_MODERATION_CODE
+        ? t('visibility.errors.moderation')
+        : apiErrorCopy(err, t, { fallbackKey: 'visibility.errors.savePrivacy' }),
+    );
+  }
+
+  /** A switch tap: saved at once; a refusal puts the switch back and says why. */
+  const setPref = async (change: Partial<PrivacyPrefs>) => {
+    if (busyRef.current || !draft.prefs) return;
+    busyRef.current = true;
+    setPrefSaving(true);
+    const result = await tapPrivacyPref(change, { update: setForms, write: updateTalentPrivacy });
+    busyRef.current = false;
+    setPrefSaving(false);
+    if (result.ok) {
+      setLoad({ status: 'ready', profile: result.profile });
+    } else {
+      showSaveError(result.error);
+    }
+  };
 
   const save = async () => {
     if (busyRef.current || !patch) return;
@@ -92,16 +119,11 @@ export function usePrivacyForm(enabled: boolean) {
     try {
       const updated = await updateTalentPrivacy(patch);
       dirtyRef.current = false;
-      setSaved(formOf(updated));
-      setDraft(formOf(updated));
+      setForms({ saved: formOf(updated), draft: formOf(updated) });
       setLoad({ status: 'ready', profile: updated });
       toast.showSuccess(t('privacyPage.saved'));
     } catch (err) {
-      toast.showError(
-        err instanceof ApiError && err.code === CONTENT_HIDDEN_BY_MODERATION_CODE
-          ? t('visibility.errors.moderation')
-          : apiErrorCopy(err, t, { fallbackKey: 'visibility.errors.savePrivacy' }),
-      );
+      showSaveError(err);
     } finally {
       busyRef.current = false;
       setSaving(false);
@@ -119,8 +141,10 @@ export function usePrivacyForm(enabled: boolean) {
     knowsNewLists,
     legacyHidden,
     ageLocked: profile ? isAgeLocked(profile) : false,
-    canSave: patch !== null,
+    canSave: patch !== null && !prefSaving,
     saving,
+    /** A switch's change is on its way: both switches wait for it. */
+    prefSaving,
     setVisibility,
     setPref,
     save,

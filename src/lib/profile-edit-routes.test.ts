@@ -16,10 +16,15 @@ import {
   PROFILE_TRAINING_ROUTE,
   PROFILE_WORK_PREFERENCES_ROUTE,
   PROFILE_WORK_TYPES_ROUTE,
+  MISSING_ITEM_ROUTES,
+  missingItemRoute,
   offeredDetailEditors,
+  profileEditSectionOf,
   profileEditHandler,
   type ProfileEditRoute,
 } from './profile-edit-routes';
+import { MISSING_ITEM_KEYS } from '../shared/constants/completeness';
+
 import { ProfileEditTargets } from './profile-view-model';
 
 // The app's tsconfig has no Node types; Jest runs this under Node.
@@ -136,5 +141,50 @@ describe('the owner\'s edit targets', () => {
     // The phase rule is unchanged.
     expect(routes(false, true)).not.toContain(PROFILE_MEASUREMENTS_ROUTE);
     expect(routes(true, false)).toContain(PROFILE_MEASUREMENTS_ROUTE);
+  });
+});
+
+describe('the profile reminders (missing items)', () => {
+  test('every missing item has an editor', () => {
+    expect(Object.keys(MISSING_ITEM_ROUTES).sort()).toEqual([...MISSING_ITEM_KEYS].sort());
+  });
+
+  test('photos and the showreel open Manage media; skills, height and languages open their editor', () => {
+    for (const key of ['headshot', 'full_body', 'profile_shot', 'three_quarter', 'digitals', 'primary_photo', 'showreel']) {
+      expect(missingItemRoute(key)).toBe(PROFILE_GALLERY_ROUTE);
+    }
+    expect(missingItemRoute('skills')).toBe(`${PROFILE_EDIT_ROUTE}?section=skills`);
+    expect(missingItemRoute('height')).toBe(`${PROFILE_EDIT_ROUTE}?section=identity`);
+    expect(missingItemRoute('languages')).toBe(`${PROFILE_EDIT_ROUTE}?section=identity`);
+    expect(missingItemRoute('categories')).toBe(PROFILE_WORK_TYPES_ROUTE);
+  });
+
+  test('only what the complete-profile hub can change goes there', () => {
+    const toHub = Object.entries(MISSING_ITEM_ROUTES)
+      .filter(([, route]) => route === PROFILE_HUB_ROUTE)
+      .map(([key]) => key)
+      .sort();
+    expect(toHub).toEqual(['attributes', 'bio', 'social_links']);
+    // A key this build does not know yet, or none.
+    expect(missingItemRoute('new_item')).toBe(PROFILE_HUB_ROUTE);
+    expect(missingItemRoute(undefined)).toBe(PROFILE_HUB_ROUTE);
+    expect(missingItemRoute('toString')).toBe(PROFILE_HUB_ROUTE);
+  });
+
+  test.each(Object.entries(MISSING_ITEM_ROUTES))('%s: its route has a screen file', (_key, route) => {
+    const name = route.split('?')[0].slice(1);
+    expect(existsSync(join(ROOT, 'app', `${name}.tsx`))).toBe(true);
+  });
+
+  test('Edit profile reads the sections the reminders use', () => {
+    expect(profileEditSectionOf('skills')).toBe('skills');
+    expect(profileEditSectionOf('identity')).toBe('identity');
+    expect(profileEditSectionOf('gallery')).toBeNull();
+    expect(profileEditSectionOf(undefined)).toBeNull();
+    expect(profileEditSectionOf(['skills'])).toBeNull();
+    const screen = readFileSync(join(ROOT, 'app', 'profile-edit.tsx'), 'utf8');
+    expect(screen).toContain('profileEditSectionOf(section)');
+    expect(screen).toContain('router.push(PROFILE_SKILLS_ROUTE as never)');
+    expect(screen).toContain('initiallyOpen={section === PROFILE_EDIT_SECTIONS.identity}');
   });
 });

@@ -534,6 +534,8 @@
       "save": "Couldn't save your changes.",
       "validation": "Please review the highlighted fields.",
       "retry": "Try again",
+      "heightCannotClear": "Height can't be removed yet. Enter your height to save.",
+      "weightCannotClear": "Weight can't be removed yet. Enter your weight to save.",
       "socialInvalid": "{{platform}}: enter a handle or a valid link.",
       "heightRange": "Height must be between {{min}} and {{max}} cm",
       "companyNameRequired": "Add your company / freelance name",
@@ -2896,6 +2898,7 @@
     "title": "Invitations",
     "rowInvited": "Invited to apply",
     "rowFrom": "Invited to apply · {{producer}}",
+    "invitedBy": "Invited by {{producer}}",
     "otherTitle": "Other invitations",
     "otherEmpty": "Project invitations will appear here."
   },

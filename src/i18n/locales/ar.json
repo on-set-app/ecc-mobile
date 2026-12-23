@@ -546,6 +546,8 @@
       "save": "تعذّر حفظ التغييرات.",
       "validation": "راجع الحقول المميزة.",
       "retry": "إعادة المحاولة",
+      "heightCannotClear": "لا يمكن حذف الطول حاليًا. أدخل طولك للحفظ.",
+      "weightCannotClear": "لا يمكن حذف الوزن حاليًا. أدخل وزنك للحفظ.",
       "socialInvalid": "{{platform}}: أدخل اسم مستخدم أو رابطًا صحيحًا.",
       "heightRange": "يجب أن يكون الطول بين {{min}} و{{max}} سم",
       "companyNameRequired": "أدخل اسم شركتك أو اسمك التجاري",
@@ -3057,6 +3059,7 @@
     "title": "الدعوات",
     "rowInvited": "دعوة للتقديم",
     "rowFrom": "دعوة للتقديم · {{producer}}",
+    "invitedBy": "دعوة من {{producer}}",
     "otherTitle": "دعوات أخرى",
     "otherEmpty": "ستظهر دعوات المشاريع هنا."
   },
