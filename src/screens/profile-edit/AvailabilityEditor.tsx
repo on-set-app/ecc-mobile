@@ -15,12 +15,15 @@ import {
 } from '@/src/lib/availability-form';
 import { CALENDAR_DAY_LENGTH } from '@/src/shared/constants/schedule';
 import { governorateLabel } from '@/src/lib/location-labels';
+import { knowsDesignFields } from '@/src/lib/design-fields';
 import { knowsProfilePhase } from '@/src/lib/profile-view-model';
 import { knowsValueLists, offeredValues, valueLabelKey } from '@/src/lib/value-lists';
 import { availableFromWindow } from '@/src/shared/dto/talent';
 import { EgyptGovernorates } from '@/src/shared/taxonomy/egypt';
 
+import { ToggleRow } from './ChoiceFields';
 import { announceFirstError, ProfileFieldEditorFrame, useProfileFieldEditor } from './ProfileFieldEditor';
+import { SubEditorRows } from './pages/SubEditorRows';
 
 // =============================================================================
 // Availability (UX phase B3a): the work status (Open to work, Limited
@@ -28,11 +31,17 @@ import { announceFirstError, ProfileFieldEditorFrame, useProfileFieldEditor } fr
 // and Not available only; empty is "until I change it"), and how far they
 // travel, with the governorates for "Selected governorates". A modal form
 // sheet over the profile, like the other field editors; the rules are in
-// src/lib/availability-form.ts. The status pill and the Overview manage row
-// open it. A server before B3a is offered only the answers it stores.
+// src/lib/availability-form.ts. The status pill, the Overview manage row
+// and Edit profile's "Availability & travel" row open it. A server before
+// B3a is offered only the answers it stores. A valid passport is asked here
+// too (sent only when changed), and Work preferences (remote work,
+// schedule) opens from the top of the page.
 // =============================================================================
 
 const CHECK_SIZE = 18;
+
+/** The availability draft, and the passport answer asked with it. */
+type AvailabilityPageDraft = AvailabilityDraft & { readonly hasPassport: boolean | null };
 
 /** A calendar day as the local-midnight Date the calendar compares with. */
 function dayToDate(day: string): Date {
@@ -44,7 +53,10 @@ export function AvailabilityEditor() {
   const { t, i18n } = useTranslation();
   const lang = toLocaleChoice(i18n.language);
   const theme = useTheme(lang);
-  const editor = useProfileFieldEditor((profile) => availabilityDraft(profile));
+  const editor = useProfileFieldEditor<AvailabilityPageDraft>((profile) => ({
+    ...availabilityDraft(profile),
+    hasPassport: profile.hasPassport ?? null,
+  }));
   const [errors, setErrors] = useState<AvailabilityErrors>({});
   const profile = editor.load.status === 'ready' ? editor.load.profile : null;
   // The draft the editor opened with (the frame keeps it, serialised), as
@@ -52,7 +64,7 @@ export function AvailabilityEditor() {
   // still compares with the day it opened on.
   const openedWith = editor.load.status === 'ready' ? editor.load.initial : null;
   const initial = useMemo(
-    () => (openedWith !== null ? (JSON.parse(openedWith) as AvailabilityDraft) : null),
+    () => (openedWith !== null ? (JSON.parse(openedWith) as AvailabilityPageDraft) : null),
     [openedWith],
   );
   const knowsNewLists = profile !== null && knowsValueLists(profile);
@@ -76,7 +88,12 @@ export function AvailabilityEditor() {
       if (Object.keys(checked.errors).length === 0) void editor.save(null);
       return;
     }
-    void editor.save(checked.patch);
+    // The passport answer goes only when it changed (a picked answer).
+    const passport =
+      editor.draft.hasPassport !== null && editor.draft.hasPassport !== initial.hasPassport
+        ? { hasPassport: editor.draft.hasPassport }
+        : {};
+    void editor.save({ ...checked.patch, ...passport });
   };
 
   const check = (selected: boolean) =>
@@ -91,6 +108,13 @@ export function AvailabilityEditor() {
     >
       {(draft) => (
         <Stack gap={6}>
+          {profile ? (
+            <SubEditorRows
+              page="availability"
+              profile={profile}
+              server={{ phase: knowsStatus, designFields: knowsDesignFields(profile) }}
+            />
+          ) : null}
           {knowsStatus ? (
             <Stack gap={4}>
               <ListGroup header={t('profile.editors.availability.statusHeader')}>
@@ -181,6 +205,14 @@ export function AvailabilityEditor() {
               ) : null}
             </Stack>
           ) : null}
+
+          <ToggleRow
+            label={t('hub.field.passport')}
+            value={draft.hasPassport}
+            onChange={(hasPassport) => editor.setDraft((prev) => ({ ...prev, hasPassport }))}
+            yesLabel={t('hub.answer.yes')}
+            noLabel={t('hub.answer.no')}
+          />
         </Stack>
       )}
     </ProfileFieldEditorFrame>

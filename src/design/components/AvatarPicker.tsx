@@ -12,8 +12,9 @@ import type { MediaAssetView } from '../../shared/dto/media';
 import { uploadImageOptimized } from '../../lib/upload-image';
 import { PencilGlyph, PlusGlyph } from '../icons/glyphs';
 import { useTheme } from '../theme';
-import { color } from '../tokens';
+import { color, space } from '../tokens';
 import { Avatar, CompletenessAvatar } from './Avatar';
+import { Text } from './Text';
 
 // =============================================================================
 // AvatarPicker — tap to choose a photo from camera roll, upload it, and
@@ -35,6 +36,8 @@ export interface AvatarPickerProps {
   readonly onUploaded: (asset: MediaAssetView) => void;
   /** Optional surface for surfaced upload errors above the bubble. */
   readonly onError?: (message: string) => void;
+  /** A text action under the photo ("Change photo"), part of the same button. */
+  readonly caption?: string;
 }
 
 type Status = 'idle' | 'picking' | 'uploading';
@@ -46,6 +49,7 @@ export function AvatarPicker({
   size = 128,
   onUploaded,
   onError,
+  caption,
 }: AvatarPickerProps) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -97,7 +101,8 @@ export function AvatarPicker({
         onPress={onPress}
         disabled={status !== 'idle'}
         accessibilityRole="button"
-        accessibilityLabel={t(photoUrl ? 'profile.editSections.photoChange' : 'profile.editSections.photoAdd')}
+        accessibilityLabel={caption ?? t(photoUrl ? 'profile.editSections.photoChange' : 'profile.editSections.photoAdd')}
+        style={{ alignItems: 'center', gap: space[3] }}
       >
         <View>
           {completeness !== undefined ? (
@@ -138,6 +143,11 @@ export function AvatarPicker({
             </View>
           ) : null}
         </View>
+        {caption ? (
+          <Text variant="headline" tone="accent">
+            {caption}
+          </Text>
+        ) : null}
       </Pressable>
     </View>
   );
