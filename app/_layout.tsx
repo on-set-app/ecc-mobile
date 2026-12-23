@@ -40,6 +40,8 @@ import { usePushTapHandler } from '@/src/lib/push-tap-handler';
 import { useWatchPushPermission } from '@/src/lib/use-push-permission';
 import { getSyncedLocale, setSyncedLocale, shouldSyncLocale } from '@/src/lib/locale-preference';
 import { setUserLocale } from '@/src/lib/users-client';
+import { commitDecisionsWhenBackgrounded } from '@/src/lib/applicant-decision';
+import { appDeferredCommits } from '@/src/lib/deferred-commit';
 import { SIGNED_IN_GATE_HREF } from '@/src/lib/route-access';
 import { hydrateEmailVerifyOffer } from '@/src/store/email-verify-offer';
 import { getSessionStatus, hydrateSession, markAccountTypeRequired, useSession } from '@/src/store/session';
@@ -151,6 +153,11 @@ function RootLayoutInner() {
     });
     return () => subscription.remove();
   }, []);
+
+  // A producer's held "Not this time" (applicant page) must go through: when
+  // the app leaves the foreground it is sent at once rather than left to a
+  // timer the system may never let fire.
+  useEffect(() => commitDecisionsWhenBackgrounded(AppState, appDeferredCommits), []);
 
   // Old builds left recorded self-tape takes on the device. Delete them once
   // per launch, after the first frame so startup never waits on the disk.

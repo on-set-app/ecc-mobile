@@ -6,6 +6,10 @@
 // app dies inside the window nothing was sent, so the item is still there:
 // the failure mode is "not deleted", never "deleted with no way back".
 //
+// A producer's decision on an applicant (applicant-decision.ts) uses the
+// same engine with the opposite failure mode: it must go through, so it is
+// also committed at once when the app leaves the foreground.
+//
 // One app-wide scheduler (appDeferredCommits), not one per screen: Undo has to
 // keep working after the screen that started the delete is gone (switching
 // the Saved segment, closing the notes sheet), and a screen that mounts again
@@ -25,6 +29,8 @@ export interface DeferredCommitScheduler {
   schedule: (key: string, commit: () => void, delayMs: number) => void;
   /** Cancels the pending commit for `key`. Returns false when nothing was pending. */
   cancel: (key: string) => boolean;
+  /** Runs the pending commit for `key` now. Returns false when nothing was pending. */
+  commitNow: (key: string) => boolean;
   /** Runs every pending commit now (sign-out). */
   flush: () => void;
   isPending: (key: string) => boolean;
@@ -53,6 +59,11 @@ export function createDeferredCommitScheduler(): DeferredCommitScheduler {
       if (!entry) return false;
       clearTimeout(entry.timer);
       pending.delete(key);
+      return true;
+    },
+    commitNow(key) {
+      if (!pending.has(key)) return false;
+      run(key);
       return true;
     },
     flush() {
