@@ -2840,6 +2840,12 @@
       "projectDetails": "تفاصيل المشروع",
       "report": "إبلاغ عن المحادثة",
       "reportLabel": "الإبلاغ عن محادثتك مع {{name}}"
+    },
+    "outgoing": {
+      "sending": "جارٍ الإرسال",
+      "failed": "لم تُرسَل",
+      "retry": "إعادة المحاولة",
+      "remove": "إزالة"
     }
   },
   "discover": {

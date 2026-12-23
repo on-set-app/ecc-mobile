@@ -42,6 +42,7 @@ import { getSyncedLocale, setSyncedLocale, shouldSyncLocale } from '@/src/lib/lo
 import { setUserLocale } from '@/src/lib/users-client';
 import { SIGNED_IN_GATE_HREF } from '@/src/lib/route-access';
 import { hydrateEmailVerifyOffer } from '@/src/store/email-verify-offer';
+import { useLaunchRecheck } from '@/src/lib/launch-recheck';
 import { getSessionStatus, hydrateSession, markAccountTypeRequired, useSession } from '@/src/store/session';
 import {
   hydrateProducerAccountTypes,
@@ -198,6 +199,11 @@ function RootLayoutInner() {
   // account (src/lib/account-type-required.ts). A refusal made with an
   // older token (the type was chosen since), or one that finds the session
   // typeless already, changes nothing and moves nobody.
+  // The launch opened from the remembered profile answer: when the server's
+  // answer overturns it (no profile now, another account), the gate runs
+  // again (src/lib/launch-recheck.ts).
+  useLaunchRecheck(session, router);
+
   useEffect(() => {
     setAccountTypeRequiredHandler(async (refusedAccessToken) => {
       if (!(await markAccountTypeRequired(refusedAccessToken))) return;
