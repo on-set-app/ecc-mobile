@@ -67,6 +67,9 @@ run_flow() {
     return 1
   fi
   while IFS= read -r -d '' arg; do [ -n "$arg" ] && prep+=("$arg"); done < <(cat "$prepared"; printf '\0')
+  # Where the backend log stands now: a failure prints what the server said from here on.
+  local log_from
+  log_from=$(wc -c < "${OUT:-.}/backend.log" 2>/dev/null | tr -d ' ') || log_from=0
   (cd "$dir/screens" && maestro --device "$UDID" test "$flows/$flow.yaml" \
     -e APP_ID="$APP_ID" -e LANG="$lang" -e CODE="$E2E_CODE" -e RUN="$run_id" \
     -e PRODUCER_EMAIL=studio@demo.on-set.app -e PASSWORD_VALUE="$E2E_PASSWORD" \
@@ -78,6 +81,7 @@ run_flow() {
     echo "The screen $flow stopped on (try $try):"
     maestro --device "$UDID" hierarchy 2>/dev/null </dev/null | python3 "$here/visible-text.py" || true
     python3 "$here/failed-steps.py" "$dir/maestro/$tag" "$dir/debug/$tag" || true
+    python3 "$here/backend-errors.py" "${OUT:-.}/backend.log" "${log_from:-0}" || true
   fi
   return $result
 }
