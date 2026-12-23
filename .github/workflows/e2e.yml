@@ -182,7 +182,7 @@ jobs:
     name: Build the app (simulator)
     needs: plan
     if: needs.plan.outputs.run == 'true'
-    runs-on: macos-15
+    runs-on: macos-26-intel
     timeout-minutes: 60
     env:
       IOS_PROJECT: ONSET
@@ -197,10 +197,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Trial on macos-15: its newest Xcode is 26.3 (iOS 26.2 SDK and simulators).
-      - name: Xcode 26.3
+      # Trial on macos-26-intel (x64): the same Xcode 26.6 as macos-26, from a separate pool.
+      - name: Which Mac
         run: |
-          sudo xcode-select -s /Applications/Xcode_26.3.app
+          uname -m; sysctl -n machdep.cpu.brand_string hw.ncpu
           xcodebuild -version
           xcrun simctl list runtimes | grep iOS
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
@@ -222,7 +222,8 @@ jobs:
         run: |
           fp=$(pnpm exec fingerprint fingerprint:generate --platform ios | jq -r .hash)
           xc=$(xcodebuild -version | tr '\n' ' ' | shasum | cut -c1-12)
-          echo "key=e2e-native-$xc-$fp" >> "$GITHUB_OUTPUT"
+          # The chip too: a simulator app built on Apple silicon does not run on an Intel simulator.
+          echo "key=e2e-native-$(uname -m)-$xc-$fp" >> "$GITHUB_OUTPUT"
           echo "Native fingerprint $fp, Xcode $(xcodebuild -version | head -1)"
       - name: Cached native app
         id: cached
@@ -293,7 +294,7 @@ jobs:
     name: Flows (${{ matrix.shard.name }})
     needs: [plan, build]
     if: needs.plan.outputs.run == 'true'
-    runs-on: macos-15
+    runs-on: macos-26-intel
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -337,11 +338,9 @@ jobs:
             e2e
             src/i18n/locales
           persist-credentials: false
-      # Trial on macos-15: its newest Xcode is 26.3 (iOS 26.2 simulators).
-      - name: Xcode 26.3
+      - name: Which Mac
         run: |
-          sudo xcode-select -s /Applications/Xcode_26.3.app
-          xcodebuild -version
+          uname -m; sysctl -n hw.ncpu
           xcrun simctl list runtimes | grep iOS
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
