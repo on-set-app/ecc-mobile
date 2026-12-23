@@ -19,6 +19,7 @@ import {
   useToast,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
+import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolate } from '@/src/lib/bidi';
@@ -69,6 +70,8 @@ function SavedScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
+  // The tab bar floats over this list: rows scroll beneath its glass.
+  const tabBar = useTabBarInset();
   const router = useRouter();
   const toast = useToast();
 
@@ -287,12 +290,13 @@ function SavedScreen() {
   }
 
   return (
-    <ScreenShell>
+    <ScreenShell underTabBar>
       <FlatList
         data={rows}
         keyExtractor={rowKey}
         renderItem={renderRow}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: space[16] + tabBar.overlap }]}
+        scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
         ItemSeparatorComponent={RowGap}
         ListHeaderComponent={<View style={styles.listHeader}>{header}</View>}
         refreshControl={

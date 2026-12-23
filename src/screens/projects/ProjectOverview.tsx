@@ -312,7 +312,7 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
         {/* Needs changes — the moderator's reason and the way back in. The
             only box on the page, because the producer acts on it. */}
         {project.status === ProjectStatuses.REJECTED ? (
-          <Surface glass>
+          <Surface>
             <Stack gap={3}>
               <Text variant="headline">{t('projects.detail.rejectedLabel')}</Text>
               {project.rejectionReason ? <Text variant="callout">{project.rejectionReason}</Text> : null}

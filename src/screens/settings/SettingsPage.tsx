@@ -16,6 +16,7 @@ import {
   Text,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
+import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { space } from '@/src/design/tokens';
 
 // =============================================================================
@@ -61,8 +62,15 @@ export function SettingsPage({
   children,
 }: SettingsPageProps) {
   const theme = useTheme();
+  // Where the tab bar floats over the page (Notifications), the scrolling
+  // body runs beneath its glass; a state that does not scroll stays above
+  // it. Elsewhere the bar covers nothing and this changes nothing.
+  const tabBar = useTabBarInset();
   const page = (
-    <ScreenShell style={backdrop ? { backgroundColor: 'transparent' } : undefined}>
+    <ScreenShell
+      underTabBar={!state}
+      style={backdrop ? { backgroundColor: 'transparent' } : undefined}
+    >
       <ScreenHeader
         title={title}
         onBack={onBack}
@@ -73,11 +81,12 @@ export function SettingsPage({
         <KeyboardAvoider>
           <KeyboardScrollView
             ref={scrollRef}
+            scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
             {...scrollProps}
             contentContainerStyle={{
               paddingHorizontal: space[4],
               paddingTop: space[3],
-              paddingBottom: space[16],
+              paddingBottom: space[16] + tabBar.overlap,
               gap: space[6],
             }}
           >

@@ -12,8 +12,9 @@ import { Text } from './Text';
 // Chip — a selectable pill for filters and pickers (DESIGN.md, Shared parts).
 // Chips exist only where they are tappable; static labels are Tags.
 // -----------------------------------------------------------------------------
-//   resting  — the `chip` glass tone, ink label
-//   selected — the amber `chipAccent` tone, amber ink label (semibold)
+//   resting  — the plain `chip` tone, ink label
+//   selected — the plain amber `chipAccent` tone, amber ink label (semibold)
+// Chips are content: opaque in every material, never glass.
 //   disabled — the chip fill, muted label (a shape, not a button)
 // Visual height 32 (28 for sm); the hit area always reaches 48.
 // =============================================================================
@@ -55,7 +56,6 @@ export function Chip({ label, selected = false, size = 'md', disabled, onPressIn
         <Animated.View style={press.style}>
           <MaterialSurface
             tone={selected ? 'chipAccent' : 'chip'}
-            ownGlass={false}
             pressed={pressed}
             fill={disabled ? theme.chip : undefined}
             cornerRadius={height / 2}

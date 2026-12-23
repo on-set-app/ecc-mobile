@@ -3,15 +3,15 @@ import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { MaterialSurface } from '@/components/ui/chrome-material';
 
 import { useTheme } from '../theme';
-import { radius, space, type GlassTone } from '../tokens';
+import { radius, space, type MaterialTone } from '../tokens';
 import { Text } from './Text';
 
 // =============================================================================
 // Tag — static status label (never pressable).
 // -----------------------------------------------------------------------------
 // A pill, 24 high (28 md), caption 12 semibold. Neutral, accent and success
-// are glass chips (the `chip`, `chipAccent` and `chipSuccess` tones, with
-// their solid twins); danger and warning are solid soft fills.
+// are drawn in the plain `chip`, `chipAccent` and `chipSuccess` tones (with
+// their rims); danger and warning are soft fills. Never glass.
 // Status uses three tones only (DESIGN.md noise budget): neutral (Sent, Seen,
 // Not this time, Closed), accent (Shortlisted, Offer) and
 // success (Booked, Verified). Warning and danger exist for the rare
@@ -39,24 +39,24 @@ export interface TagProps {
 interface TonePalette {
   bg: string;
   ink: string;
-  /** The glass tone, where the tag is glass. */
-  glass?: GlassTone;
+  /** The material tone, where the tag is drawn by the material. */
+  material?: MaterialTone;
 }
 
 function usePalette(tone: TagTone): TonePalette {
   const theme = useTheme();
   switch (tone) {
     case 'accent':
-      return { bg: theme.accentSoft, ink: theme.accentText, glass: 'chipAccent' };
+      return { bg: theme.accentSoft, ink: theme.accentText, material: 'chipAccent' };
     case 'success':
-      return { bg: theme.successSoft, ink: theme.successInk, glass: 'chipSuccess' };
+      return { bg: theme.successSoft, ink: theme.successInk, material: 'chipSuccess' };
     case 'danger':
       return { bg: theme.dangerSoft, ink: theme.danger };
     case 'warning':
       return { bg: theme.warningSoft, ink: theme.warningInk };
     case 'neutral':
     default:
-      return { bg: theme.chip, ink: theme.text.secondary, glass: 'chip' };
+      return { bg: theme.chip, ink: theme.text.secondary, material: 'chip' };
   }
 }
 
@@ -103,9 +103,9 @@ export function Tag({ label, tone = 'neutral', size = 'sm', alignSelf, variant =
       </View>
     );
   }
-  if (palette.glass) {
+  if (palette.material) {
     return (
-      <MaterialSurface tone={palette.glass} ownGlass={false} cornerRadius={height / 2} style={box}>
+      <MaterialSurface tone={palette.material} cornerRadius={height / 2} style={box}>
         {text}
       </MaterialSurface>
     );

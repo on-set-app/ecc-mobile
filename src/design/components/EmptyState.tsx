@@ -16,8 +16,7 @@ import { Text } from './Text';
 //               action={{ label: t('common.retry'), onPress: retry }} />
 //   <EmptyState variant="inline" message={t('messaging.empty')} />
 //
-// The card is one glass card in the page flow (its solid twin under Reduce
-// Transparency and Increase Contrast, through Surface): one sentence in ink,
+// The card is one plain card in the page flow (Surface): one sentence in ink,
 // start-aligned, and at most one gold text button under it. Inline is one
 // muted, centred phrase inside a list's own card. Neither has an icon, a
 // title or art. Announced politely when it appears.
@@ -68,7 +67,7 @@ export function EmptyState({ variant = EmptyStateVariants.Card, message, action,
   }
 
   return (
-    <Surface glass padding={0} accessibilityLiveRegion="polite" style={[{ padding: EMPTY_CARD_PADDING }, style]}>
+    <Surface padding={0} accessibilityLiveRegion="polite" style={[{ padding: EMPTY_CARD_PADDING }, style]}>
       {sentence}
       {action && layout.allowsAction ? <TextAction {...action} /> : null}
     </Surface>
