@@ -25,6 +25,7 @@ import {
   ApplicationRows,
   InvitationRows,
   useDeclineInvitation,
+  useOpenInvitedRole,
 } from '@/src/screens/my-application/rows';
 import type { ApplicationView } from '@/src/shared/dto/application';
 import type { InvitationView } from '@/src/shared/dto/invitation';
@@ -148,7 +149,7 @@ function readApplications(): Promise<ApplicationView[]> {
 
 function InvitedList({ query, lang, onInvitationCount, ...scroll }: ListProps) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const openInvitedRole = useOpenInvitedRole();
   const reportCount = useCallback(
     (items: InvitationView[]) => onInvitationCount?.(items.length),
     [onInvitationCount],
@@ -184,7 +185,7 @@ function InvitedList({ query, lang, onInvitationCount, ...scroll }: ListProps) {
       ) : (
         <InvitationRows
           invites={items}
-          onViewRole={(roleId) => router.push({ pathname: '/roles/[id]', params: { id: roleId } } as never)}
+          onViewRole={openInvitedRole}
           onDecline={onDecline}
         />
       )}

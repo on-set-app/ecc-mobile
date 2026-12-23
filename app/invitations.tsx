@@ -14,6 +14,7 @@ import { safeBack } from '@/src/lib/safe-back';
 import {
   InvitationRows,
   useDeclineInvitation,
+  useOpenInvitedRole,
 } from '@/src/screens/my-application/rows';
 import type { InvitationView } from '@/src/shared/dto/invitation';
 import { InvitationStatuses } from '@/src/shared/enums';
@@ -21,8 +22,10 @@ import { InvitationStatuses } from '@/src/shared/enums';
 // =============================================================================
 // Invitations — the producers' invitations to apply, one step in from Roles
 // (and from Today's invitations row). Back, the title, then one card of
-// rows, one per pending invitation: a tap opens the role, where applying
-// answers it; the row's "…" declines, after a confirm. "Other invitations"
+// rows, one per pending invitation, the producer's note under each (two
+// lines at most): a tap opens the role, which says who invited the talent
+// and shows the note whole, and where applying answers it; the row's "…"
+// declines, after a confirm. "Other invitations"
 // follows, as the design draws it. Stored links to My applications on its
 // old Invitations segment (?segment=invitations) land here.
 // =============================================================================
@@ -65,6 +68,7 @@ function InvitationsScreen() {
   // A block elsewhere closes what that producer sent: re-read now.
   useBookingDataChanged(() => void refresh());
 
+  const openInvitedRole = useOpenInvitedRole();
   const onDecline = useDeclineInvitation(
     useCallback((invite: InvitationView) => {
       setLoad((prev) =>
@@ -118,7 +122,7 @@ function InvitationsScreen() {
         ) : (
           <InvitationRows
             invites={load.items}
-            onViewRole={(roleId) => router.push({ pathname: '/roles/[id]', params: { id: roleId } } as never)}
+            onViewRole={openInvitedRole}
             onDecline={onDecline}
           />
         )}

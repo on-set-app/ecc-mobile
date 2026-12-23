@@ -33,6 +33,29 @@ export function bookingFee(booking: BookingView, lang: 'en' | 'ar', t: TFunction
       });
 }
 
+/** The talent's terms rows: the fee and the usage rights, worded for the status. */
+export interface TalentTerms {
+  /** "Proposed rate" on an open offer; "Pay" once answered (the agreed fee). */
+  feeLabelKey: 'bookings.rateLabel' | 'bookings.payLabel';
+  fee: string;
+  /** The producer's own words, or null when they left it to discuss directly. */
+  usageTerms: string | null;
+}
+
+/**
+ * The fee and usage rights the talent agreed to. Shown in every status: on
+ * the offer they are what is proposed; once booked or completed they are
+ * what was agreed, and the talent still needs them on the shoot day.
+ */
+export function talentTerms(booking: BookingView, lang: 'en' | 'ar', t: TFunction): TalentTerms {
+  const usage = booking.usageTerms?.trim();
+  return {
+    feeLabelKey: booking.status === 'ISSUED' ? 'bookings.rateLabel' : 'bookings.payLabel',
+    fee: bookingFee(booking, lang, t),
+    usageTerms: usage ? usage : null,
+  };
+}
+
 /** A "YYYY-MM-DD" shoot day as a local-noon Date, so no time zone moves it a day. */
 function dayToDate(day: string): Date {
   const [y, m, d] = day.slice(0, 10).split('-').map(Number);

@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import type { useRouter } from 'expo-router';
 
 import { pushTapRoute } from './notice-route';
+import { pushTapReader } from './notification-sync';
 
 type Router = ReturnType<typeof useRouter>;
 
@@ -21,6 +22,11 @@ type Router = ReturnType<typeof useRouter>;
 //
 // Cold-start: when the app is killed and the user taps a push,
 // expo-notifications buffers it; we route after the first frame.
+//
+// Read mark: when the push's data names its bell row (`notificationId`),
+// the row is marked read behind the route, once per tap, waiting for the
+// session on a cold start (src/lib/notification-sync.ts). A push without
+// it only routes, as before.
 //
 // Expo Go SDK 53+ removed remote-push support; importing
 // `expo-notifications` at module load throws inside Expo Go. The require
@@ -74,8 +80,9 @@ export function usePushTapHandler(router: Router): void {
   }, [router]);
 }
 
-function handleTap(
-  router: Router,
+/** One tap: route at once, then mark the bell row read behind it. Exported for tests. */
+export function handleTap(
+  router: Pick<Router, 'push'>,
   response: import('expo-notifications').NotificationResponse,
 ): void {
   // Where a notice goes is decided in notice-route.ts (shared with bell rows).
@@ -89,4 +96,6 @@ function handleTap(
       // — push is best-effort UX, the user still has the bell row.
     }
   }
+  // After the route, never before it: the page does not wait on the mark.
+  pushTapReader.handle(response);
 }

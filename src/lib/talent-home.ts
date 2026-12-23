@@ -12,6 +12,7 @@ import { daysBetween, toCalendarDay } from './calendar-days';
 import { formatWeekdayDay, joinList, type DateLang } from './date-format';
 import { hasShootEnded } from './discover-chips';
 import { cityLabel } from './location-labels';
+import { missingItemRoute, PROFILE_GALLERY_ROUTE } from './profile-edit-routes';
 import { shootWindowDays } from './shoot-window';
 
 // =============================================================================
@@ -142,7 +143,7 @@ export type UpNextRow =
   | (RowText & { readonly kind: 'shoot'; readonly bookingId: string })
   | (RowText & { readonly kind: 'invitations' })
   | (RowText & { readonly kind: 'deadline'; readonly roleId: string })
-  | (RowText & { readonly kind: 'profile' });
+  | (RowText & { readonly kind: 'profile'; readonly route: string });
 
 /** The own-profile fields the nudge reads: the server's completeness logic. */
 export interface ProfileCompleteness {
@@ -230,18 +231,21 @@ function deadlineRow(
  * (the profile's progress row reads the same fields): "Add 2 photos to your
  * profile" when two or more photos are missing, else the first missing item
  * in the server's order ("Add a short bio"). Null when the profile is done.
+ * `route`: the editor that adds that item (missingItemRoute).
  */
 function profileRow(profile: ProfileCompleteness, t: TFunction): UpNextRow | null {
   if (profile.completeness >= COMPLETE) return null;
   const photos = profile.missingItems.filter((key) => PHOTO_ITEMS.has(key));
   const first = profile.missingItems[0];
-  const title =
-    photos.length >= PHOTO_COUNT_FROM
-      ? t('home.upNext.photos', { count: photos.length })
-      : first !== undefined
-        ? t([`profile.next.${first}`, 'profile.next.generic'])
-        : t('profile.next.generic');
-  return { kind: 'profile', title, subtitle: t('profile.next.why') };
+  const countsPhotos = photos.length >= PHOTO_COUNT_FROM;
+  const title = countsPhotos
+    ? t('home.upNext.photos', { count: photos.length })
+    : first !== undefined
+      ? t([`profile.next.${first}`, 'profile.next.generic'])
+      : t('profile.next.generic');
+  // The row opens the editor that adds what it names (Manage media for photos).
+  const route = countsPhotos ? PROFILE_GALLERY_ROUTE : missingItemRoute(first);
+  return { kind: 'profile', title, subtitle: t('profile.next.why'), route };
 }
 
 /**

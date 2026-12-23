@@ -1,3 +1,5 @@
+import type { MissingItemKey } from '../shared/constants/completeness';
+
 import type { ProfileEditHandler, ProfileEditTarget } from './profile-view-model';
 
 // =============================================================================
@@ -57,6 +59,61 @@ export const PROFILE_EDIT_TARGET_ROUTES: Readonly<Record<ProfileEditTarget, Prof
   measurements: PROFILE_MEASUREMENTS_ROUTE,
   availability: PROFILE_AVAILABILITY_ROUTE,
 };
+
+/**
+ * `?section=` on Edit profile: a link that lands on one part of it. Skills
+ * opens the Skills page over Edit profile (its picks save with Edit
+ * profile's Save); identity opens the section with name, height and
+ * languages. (`gallery`, the old one, goes to Manage media.)
+ */
+export const PROFILE_EDIT_SECTIONS = {
+  skills: 'skills',
+  identity: 'identity',
+} as const;
+export type ProfileEditSection = (typeof PROFILE_EDIT_SECTIONS)[keyof typeof PROFILE_EDIT_SECTIONS];
+
+/** The `?section=` value, when it names one of PROFILE_EDIT_SECTIONS. */
+export function profileEditSectionOf(raw: unknown): ProfileEditSection | null {
+  return raw === PROFILE_EDIT_SECTIONS.skills || raw === PROFILE_EDIT_SECTIONS.identity ? raw : null;
+}
+
+const editSection = (section: ProfileEditSection) => `${PROFILE_EDIT_ROUTE}?section=${section}`;
+
+/**
+ * Where a "complete your profile" reminder for each missing item (the
+ * server's completeness keys) goes: the editor that adds it, never a page
+ * that cannot.
+ *   - Manage media: the photo slots, digitals, the cover and the showreel;
+ *   - Edit profile, Skills page: skills;
+ *   - Edit profile, identity open: name, height, languages;
+ *   - Work types: categories;
+ *   - the complete-profile hub: bio, social links and appearance details.
+ */
+export const MISSING_ITEM_ROUTES: Readonly<Record<MissingItemKey, string>> = {
+  headshot: PROFILE_GALLERY_ROUTE,
+  full_body: PROFILE_GALLERY_ROUTE,
+  profile_shot: PROFILE_GALLERY_ROUTE,
+  three_quarter: PROFILE_GALLERY_ROUTE,
+  digitals: PROFILE_GALLERY_ROUTE,
+  primary_photo: PROFILE_GALLERY_ROUTE,
+  showreel: PROFILE_GALLERY_ROUTE,
+  skills: editSection(PROFILE_EDIT_SECTIONS.skills),
+  display_name: editSection(PROFILE_EDIT_SECTIONS.identity),
+  height: editSection(PROFILE_EDIT_SECTIONS.identity),
+  languages: editSection(PROFILE_EDIT_SECTIONS.identity),
+  categories: PROFILE_WORK_TYPES_ROUTE,
+  bio: PROFILE_HUB_ROUTE,
+  social_links: PROFILE_HUB_ROUTE,
+  attributes: PROFILE_HUB_ROUTE,
+};
+
+/** The editor for a missing item; a key this build does not know: the hub. */
+export function missingItemRoute(key: string | undefined): string {
+  if (key !== undefined && Object.hasOwn(MISSING_ITEM_ROUTES, key)) {
+    return MISSING_ITEM_ROUTES[key as MissingItemKey];
+  }
+  return PROFILE_HUB_ROUTE;
+}
 
 /** The owner's edit handler: opens a target's editor. */
 export function profileEditHandler(open: (route: ProfileEditRoute) => void): ProfileEditHandler {
