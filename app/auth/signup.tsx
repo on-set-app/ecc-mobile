@@ -18,7 +18,7 @@ import {
   signUpErrorPlacement,
   signUpFormIssues,
 } from '@/src/lib/password-auth';
-import { AUTH_NOTICE_COPY, authNoticeFromParam, socialFailureLine } from '@/src/lib/post-auth';
+import { AUTH_NOTICE_COPY, authNoticeFromParam } from '@/src/lib/post-auth';
 import { safeBack } from '@/src/lib/safe-back';
 import { AGE_CONFIRMATION_VERSION, LEGAL_DOC_VERSIONS } from '@/src/shared/constants/legal';
 import { FULL_NAME_MAX_LENGTH, LOGIN_EMAIL_MAX_LENGTH } from '@/src/shared/dto/auth';
@@ -106,7 +106,7 @@ export default function CreateAccountScreen() {
     // Apple and Google make the account too: the tick comes first.
     if (!form.validate(CONSENT_ONLY)) return;
     const failure = await social.run(provider);
-    if (failure) form.setMessage(socialFailureLine(t(failure.key), failure.reference));
+    if (failure) form.setMessage(t(failure.key));
   };
 
   async function send(): Promise<void> {

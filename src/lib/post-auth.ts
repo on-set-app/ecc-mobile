@@ -154,23 +154,19 @@ export type SocialAuthOutcome =
   | { kind: 'noAccount' }
   /** The provider has not verified the email: Sign in (email + password), saying so. */
   | { kind: 'emailUnverified' }
-  /**
-   * Anything else: the form message. `reference` is a short, non-personal
-   * tag for an unexpected failure (HTTP status and error code, or the native
-   * SDK's error code) shown after the message, so a tester's screenshot says
-   * which step failed. Never a token, an email or a server message.
-   */
-  | { kind: 'message'; key: string; reference?: string };
+  /** Anything else: the form message. */
+  | { kind: 'message'; key: string };
 
 /** AUTH_PROVIDER_NOT_CONFIGURED: the server cannot check Apple / Google tokens yet. */
 export const PROVIDER_NOT_CONFIGURED_KEY = 'auth.social.notConfigured';
 
 /**
  * EMAIL_IN_USE on an Apple / Google sign-up: an ON-SET account already has the
- * provider's email. Said on the screen the person is on; no button, no other
- * screen, and no promise of a way in (admin accounts cannot sign in to the app).
+ * provider's email. Said on the screen the person is on, in the email sign-up
+ * form's own words; no button, no other screen, and no promise of a way in
+ * (admin accounts cannot sign in to the app).
  */
-export const SOCIAL_EMAIL_IN_USE_KEY = 'auth.social.emailInUse';
+export const SOCIAL_EMAIL_IN_USE_KEY = 'auth.form.errors.emailInUse';
 
 /** SOCIAL_TOKEN_INVALID: the server could not confirm the Apple / Google token. */
 export const SOCIAL_TOKEN_INVALID_KEY = 'auth.social.tokenInvalid';
@@ -181,44 +177,12 @@ export function socialAuthOutcome(error: unknown): SocialAuthOutcome {
   if (isAuthError(error, AUTH_ERROR_CODES.SocialEmailUnverified)) return { kind: 'emailUnverified' };
   if (isAuthError(error, AUTH_ERROR_CODES.EmailInUse)) return { kind: 'message', key: SOCIAL_EMAIL_IN_USE_KEY };
   if (isAuthError(error, AUTH_ERROR_CODES.SocialTokenInvalid)) {
-    const reference = failureReference(error);
-    return reference
-      ? { kind: 'message', key: SOCIAL_TOKEN_INVALID_KEY, reference }
-      : { kind: 'message', key: SOCIAL_TOKEN_INVALID_KEY };
+    return { kind: 'message', key: SOCIAL_TOKEN_INVALID_KEY };
   }
   if (isAuthError(error, AUTH_ERROR_CODES.AuthProviderNotConfigured)) {
     return { kind: 'message', key: PROVIDER_NOT_CONFIGURED_KEY };
   }
-  const key = authErrorCopyKey(error);
-  const reference = key === GENERIC_AUTH_ERROR_KEY ? failureReference(error) : null;
-  return reference ? { kind: 'message', key, reference } : { kind: 'message', key };
-}
-
-const GENERIC_AUTH_ERROR_KEY = 'auth.errors.generic';
-
-/** A plain identifier; anything else (a sentence, an address) is dropped rather than shown. */
-const SAFE_CODE = /^[A-Za-z0-9_.-]{1,48}$/;
-
-/**
- * "401 · INVALID_ID_TOKEN" for a refused request, "SDK · ERR_REQUEST_UNKNOWN"
- * for a native sign-in sheet that failed, or null when there is nothing safe
- * to show.
- */
-export function failureReference(error: unknown): string | null {
-  if (typeof error !== 'object' || error === null) return null;
-  const e = error as { status?: unknown; code?: unknown };
-  let code: string | null = null;
-  if (typeof e.code === 'string' && SAFE_CODE.test(e.code)) code = e.code;
-  else if (typeof e.code === 'number' && Number.isInteger(e.code)) code = String(e.code);
-  if (typeof e.status === 'number' && Number.isInteger(e.status) && e.status > 0) {
-    return code ? `${e.status} · ${code}` : String(e.status);
-  }
-  return code ? `SDK · ${code}` : null;
-}
-
-/** The form line for a failure: the copy, then its reference in brackets when there is one. */
-export function socialFailureLine(message: string, reference: string | undefined): string {
-  return reference ? `${message} (${reference})` : message;
+  return { kind: 'message', key: authErrorCopyKey(error) };
 }
 
 /** HTTP statuses that mean "the server has no such endpoint (yet)". */

@@ -18,11 +18,9 @@ import {
   nameSaveOutcome,
   postAuthDestination,
   signedInStep,
-  failureReference,
   socialAuthOutcome,
   SOCIAL_EMAIL_IN_USE_KEY,
   SOCIAL_TOKEN_INVALID_KEY,
-  socialFailureLine,
 } from './post-auth';
 
 const err = (status: number, code?: string, params?: Record<string, unknown>) => ({ status, code, params });
@@ -209,7 +207,7 @@ describe('Apple / Google refusals', () => {
   });
 
   it('says anything else as a message', () => {
-    expect(socialAuthOutcome(err(500))).toEqual({ kind: 'message', key: 'auth.errors.generic', reference: '500' });
+    expect(socialAuthOutcome(err(500))).toEqual({ kind: 'message', key: 'auth.errors.generic' });
     expect(socialAuthOutcome(new TypeError('Network request failed'))).toEqual({
       kind: 'message',
       key: 'auth.errors.network',
@@ -265,38 +263,19 @@ describe('retired routes', () => {
   });
 });
 
-describe('social sign-in failure reference', () => {
-  it('tags an unexpected refusal with its status and code', () => {
-    expect(socialAuthOutcome(err(401, 'INVALID_ID_TOKEN'))).toEqual({
-      kind: 'message',
-      key: 'auth.errors.generic',
-      reference: '401 · INVALID_ID_TOKEN',
-    });
-  });
-
-  it('leaves the known messages untagged', () => {
-    expect(socialAuthOutcome(err(503, 'AUTH_PROVIDER_NOT_CONFIGURED'))).not.toHaveProperty('reference');
-    expect(socialAuthOutcome(err(429))).not.toHaveProperty('reference');
-    expect(socialAuthOutcome(err(0))).not.toHaveProperty('reference');
-  });
-
-  it('tags a native sheet failure with the SDK code', () => {
-    expect(failureReference({ code: 'ERR_REQUEST_UNKNOWN' })).toBe('SDK · ERR_REQUEST_UNKNOWN');
-    expect(failureReference({ code: 10 })).toBe('SDK · 10');
-  });
-
-  it('never shows anything that is not a plain code', () => {
-    expect(failureReference({ status: 400, code: 'someone@example.com is bad' })).toBe('400');
-    expect(failureReference({ code: 'a'.repeat(60) })).toBeNull();
-    expect(failureReference(new Error('token abc'))).toBeNull();
-    expect(failureReference(null)).toBeNull();
-  });
-
-  it('puts the reference after the message', () => {
-    expect(socialFailureLine('Something went wrong. Try again.', '401 · X')).toBe(
-      'Something went wrong. Try again. (401 · X)',
-    );
-    expect(socialFailureLine('Message', undefined)).toBe('Message');
+describe('social sign-in failures show only the message', () => {
+  it('adds no status or code to any refusal', () => {
+    for (const refusal of [
+      err(401, 'INVALID_ID_TOKEN'),
+      err(401, 'SOCIAL_TOKEN_INVALID'),
+      err(409, 'EMAIL_IN_USE'),
+      err(503, 'AUTH_PROVIDER_NOT_CONFIGURED'),
+      err(500),
+      err(429),
+      err(0),
+    ]) {
+      expect(Object.keys(socialAuthOutcome(refusal)).sort()).toEqual(['key', 'kind']);
+    }
   });
 });
 
@@ -308,11 +287,15 @@ describe('Apple / Google: email in use and a refused token', () => {
     expect(String(lookUp(en, SOCIAL_EMAIL_IN_USE_KEY)).toLowerCase()).not.toContain('password');
   });
 
-  it('gives a refused provider token its own message, with its reference', () => {
+  it("uses the email sign-up form's words for an email that already has an account", () => {
+    expect(SOCIAL_EMAIL_IN_USE_KEY).toBe('auth.form.errors.emailInUse');
+    expect(lookUp(en, SOCIAL_EMAIL_IN_USE_KEY)).toBe('An account with this email already exists.');
+  });
+
+  it('gives a refused provider token its own message', () => {
     expect(socialAuthOutcome(err(401, 'SOCIAL_TOKEN_INVALID'))).toEqual({
       kind: 'message',
       key: SOCIAL_TOKEN_INVALID_KEY,
-      reference: '401 · SOCIAL_TOKEN_INVALID',
     });
     expect(typeof lookUp(en, SOCIAL_TOKEN_INVALID_KEY)).toBe('string');
     expect(typeof lookUp(ar, SOCIAL_TOKEN_INVALID_KEY)).toBe('string');

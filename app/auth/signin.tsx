@@ -14,7 +14,7 @@ import {
   signInFormIssues,
   type EmailPasswordField,
 } from '@/src/lib/password-auth';
-import { AUTH_NOTICE_COPY, authNoticeFromParam, socialFailureLine } from '@/src/lib/post-auth';
+import { AUTH_NOTICE_COPY, authNoticeFromParam } from '@/src/lib/post-auth';
 import { safeBack } from '@/src/lib/safe-back';
 import { LOGIN_EMAIL_MAX_LENGTH } from '@/src/shared/dto/auth';
 import { AuthAlternatives } from '@/src/screens/auth/AuthAlternatives';
@@ -73,7 +73,7 @@ export default function SignInScreen() {
     setNotice(null);
     form.setMessage(null);
     const failure = await social.run(provider);
-    if (failure) form.setMessage(socialFailureLine(t(failure.key), failure.reference));
+    if (failure) form.setMessage(t(failure.key));
   };
 
   async function onSubmit() {

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { appleSignIn, googleSignIn } from '@/src/lib/auth-client';
 import { AUTH_NOTICES, AUTH_ROUTES } from '@/src/lib/auth-routes';
 import { signInWithAppleSheet, signInWithGoogleSheet } from '@/src/lib/native-sign-in';
-import { failureReference, socialAuthOutcome, type SocialAuthOutcome } from '@/src/lib/post-auth';
+import { socialAuthOutcome, type SocialAuthOutcome } from '@/src/lib/post-auth';
 import { AGE_CONFIRMATION_VERSION, LEGAL_DOC_VERSIONS } from '@/src/shared/constants/legal';
 import type { SocialAuthIntentValue, TokenPair } from '@/src/shared/dto/auth';
 
@@ -27,16 +27,13 @@ import { AUTH_FINISH_ERROR_KEY, isAuthFinishError, useAuthFinish } from './useAu
 //   * EMAIL_IN_USE (sign-up: another account has that email) → one message
 //     on this screen, no button and no other screen;
 //   * SOCIAL_TOKEN_INVALID → its own message;
-//   * anything else → the caller's form message, with a short reference.
+//   * anything else → the caller's form message.
 // =============================================================================
 
 export type SocialFailure = Exclude<SocialAuthOutcome, { kind: 'noAccount' } | { kind: 'emailUnverified' }>;
 
 /** The native sheet itself failed (not the user closing it): no request was sent. */
 const SHEET_FAILED_KEY = 'auth.social.failed';
-
-/** The server signed the user in, but keeping the session on the phone failed. */
-const SESSION_STORE_REFERENCE = 'APP · SESSION_STORE';
 
 class SheetError extends Error {
   constructor(cause: unknown) {
@@ -114,12 +111,7 @@ export function useSocialSignIn(options: { intent: SocialAuthIntentValue }) {
       try {
         answer = await request(provider);
       } catch (error) {
-        if (error instanceof SheetError) {
-          const reference = failureReference(error.cause);
-          return reference
-            ? { kind: 'message', key: SHEET_FAILED_KEY, reference }
-            : { kind: 'message', key: SHEET_FAILED_KEY };
-        }
+        if (error instanceof SheetError) return { kind: 'message', key: SHEET_FAILED_KEY };
         const outcome = socialAuthOutcome(error);
         if (outcome.kind === 'noAccount') {
           router.replace({ pathname: AUTH_ROUTES.SignUp, params: { notice: AUTH_NOTICES.NoAccount } } as never);
@@ -138,9 +130,7 @@ export function useSocialSignIn(options: { intent: SocialAuthIntentValue }) {
       await finish(answer.pair, { fullName: answer.fullName });
       return null;
     } catch (error) {
-      if (isAuthFinishError(error)) {
-        return { kind: 'message', key: AUTH_FINISH_ERROR_KEY, reference: SESSION_STORE_REFERENCE };
-      }
+      if (isAuthFinishError(error)) return { kind: 'message', key: AUTH_FINISH_ERROR_KEY };
       throw error;
     } finally {
       inFlight.current = false;
