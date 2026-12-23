@@ -25,7 +25,6 @@ import {
   OptionRow,
   Stack,
   Text,
-  useConfirmSheet,
   withScreenConfirmSheet,
   useToast,
 } from '@/src/design/components';
@@ -43,8 +42,6 @@ import { numericInput } from '@/src/lib/numeric-input';
 import { knowsProfilePhase } from '@/src/lib/profile-view-model';
 import { withTalentRoute } from '@/src/lib/route-guard';
 import { safeBack } from '@/src/lib/safe-back';
-import { skillPicksForSave } from '@/src/lib/skill-picks';
-import { normalizeSocialInput, socialUrlToHandle } from '@/src/lib/social-links';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
 import { getOwnTalentProfile, updateTalentProfile } from '@/src/lib/talent-client';
 import { knowsValueLists, offeredValues, valueLabelKey } from '@/src/lib/value-lists';
@@ -63,108 +60,41 @@ import { ExternalCreditsEditor } from '@/src/screens/profile-edit/ExternalCredit
 import { skillsDraft, useSkillsDraft } from '@/src/store/skills-draft';
 import {
   SocialLinksEditor,
-  emptySocialRaw,
   invalidSocialPlatforms,
-  type SocialRawMap,
 } from '@/src/screens/profile-edit/SocialLinksEditor';
-import type {
-  ExternalCreditView,
-  SkillPick,
-  SocialLink,
-  TalentPublicView,
-} from '@/src/shared/dto/talent';
+import type { ExternalCreditView, TalentPublicView } from '@/src/shared/dto/talent';
 import { UpdateTalentProfileInput } from '@/src/shared/dto/talent';
 import { TALENT_BIO_MAX } from '@/src/shared/constants/talent';
-import { SocialPlatformValues } from '@/src/shared/enums';
 import { type Dialect } from '@/src/shared/enums';
 import { toggleDialect } from '@/src/lib/dialect-sections';
 import {
   DIALECT_LABEL_FAMILIES,
   DialectChecklist,
 } from '@/src/screens/dialects/DialectChecklist';
-import type { GenderIdentity } from '@/src/shared/enums';
-import { genderOf, viewGenderIdentity } from '@/src/shared/enums/value-mapping';
 import {
-  canonicalLanguage,
   languageLabel,
   TALENT_LANGUAGES,
 } from '@/src/shared/taxonomy/languages';
-import { isEgyptGovernorate } from '@/src/lib/location-labels';
 import { LOCATION_PICK_MODES, toLocationValue } from '@/src/lib/location-search';
 import { LocationField } from '@/src/screens/location/LocationField';
 import { redactedFields } from '@/src/lib/redaction-notice';
 import { signOutToWelcome } from '@/src/lib/sign-out';
+import {
+  blockedClears,
+  changedFields,
+  profileEditFormOf,
+  profileEditPatch,
+  refreshUntouched,
+  sameField,
+  type ProfileEditForm,
+} from '@/src/lib/profile-edit-form';
+import { useDiscardGuard } from '@/src/design/use-discard-guard';
 
 
 const HEIGHT_MIN = 100;
 const HEIGHT_MAX = 230;
 
-interface FormState {
-  displayName: string;
-  bio: string;
-  heightCm: string;
-  openToTravel: boolean;
-  /** Structured picks [{skill, level?}] — replaces the legacy free-text
-   * skills chips (Phase 4). The server mirrors bare values into `skills`,
-   * so the PATCH sends skillsDetailed ONLY. Picked on the Skills page,
-   * through the skills draft (src/lib/skills-draft.ts). */
-  skillsDetailed: SkillPick[];
-  dialects: Dialect[];
-  // QA 2026-11-02: set in onboarding and then never editable again.
-  governorate: string;
-  weightKg: string;
-  languages: string[];
-  /**
-   * Null until known — the own-profile read may not carry it yet. The B3a
-   * identity (Female, Male, Non-binary, Prefer not to say); an old OTHER
-   * reads as Prefer not to say (value-mapping.ts).
-   */
-  gender: GenderIdentity | null;
-  /** Tracked locally so AvatarPicker reflects newly uploaded photos
-   * before the next /talents/me fetch lands. */
-  photoUrl: string | null;
-  /** Free-form text per platform (@handle / handle / URL) — normalized
-   * to canonical URLs at save time. */
-  socialRaw: SocialRawMap;
-}
-
-function fromProfile(p: TalentPublicView): FormState {
-  const socialRaw = emptySocialRaw();
-  for (const link of p.socialLinks) {
-    socialRaw[link.platform] = socialUrlToHandle(link);
-  }
-  return {
-    displayName: p.displayName,
-    bio: p.bio ?? '',
-    heightCm: p.heightCm !== null ? String(p.heightCm) : '',
-    openToTravel: p.openToTravel,
-    skillsDetailed: [...p.skillsDetailed],
-    dialects: [...p.dialects],
-    governorate: p.governorate,
-    weightKg: p.weightKg !== null ? String(p.weightKg) : '',
-    // Older rows carry codes ('ar') or odd casing; edit the canonical names.
-    languages: [
-      ...new Set(p.languages.map((l) => canonicalLanguage(l) ?? l)),
-    ],
-    gender: viewGenderIdentity(p),
-    photoUrl: p.primaryPhotoUrl,
-    socialRaw,
-  };
-}
-
-/** Normalize the raw per-platform inputs into the wire socialLinks array
- * (canonical order, invalid/empty rows dropped — invalid rows block the
- * save separately via invalidSocialPlatforms). */
-function toSocialLinks(raw: SocialRawMap): SocialLink[] {
-  const links: SocialLink[] = [];
-  for (const platform of SocialPlatformValues) {
-    const value = raw[platform].trim();
-    if (value.length === 0) continue;
-    const url = normalizeSocialInput(platform, value);
-    if (url !== null) links.push({ platform, url });
-  }
-  return links;
-}
+type FormState = ProfileEditForm;
 
 /** The fields this form can flag, in screen order (round 4, F). */
 const PROFILE_EDIT_FIELDS = [
@@ -209,11 +139,9 @@ function ProfileEditScreen({ section }: { readonly section: ProfileEditSection |
       baseForm && draftSkills ? { ...baseForm, skillsDetailed: [...draftSkills] } : baseForm,
     [baseForm, draftSkills],
   );
-  // Q2.11 (T-09): what the form looked like when it loaded, so Cancel can
-  // tell "nothing to lose" from "about to throw away five minutes of
-  // typing". A deep compare of the serialised form is cheap on a screen
-  // this size and needs no per-field bookkeeping.
-  const [pristine, setPristine] = useState<string | null>(null);
+  // The profile as last read: Save sends only what differs from it, and
+  // leaving with a difference asks first (src/lib/profile-edit-form.ts).
+  const [baseline, setBaseline] = useState<FormState | null>(null);
   // External credits live outside the PATCH payload — the editor mutates
   // them through its own endpoints (like the gallery does with /media).
   const [externalCredits, setExternalCredits] = useState<ExternalCreditView[]>([]);
@@ -229,7 +157,6 @@ function ProfileEditScreen({ section }: { readonly section: ProfileEditSection |
   // How many photos and videos the profile has (the Manage media row).
   const [mediaCount, setMediaCount] = useState(0);
   const toast = useToast();
-  const confirmSheet = useConfirmSheet();
   const scrollRef = useRef<ScrollViewInstance>(null);
 
   // Loaded once on mount; state is set only in the request's callbacks.
@@ -238,9 +165,9 @@ function ProfileEditScreen({ section }: { readonly section: ProfileEditSection |
     getOwnTalentProfile()
       .then((profile) => {
         if (cancelled) return;
-        const initial = fromProfile(profile);
+        const initial = profileEditFormOf(profile);
         setForm(initial);
-        setPristine(JSON.stringify(initial));
+        setBaseline(initial);
         skillsDraft.start(initial.skillsDetailed);
         setMediaCount(mediaCountOf(profile));
         setExternalCredits(profile.externalCredits);
@@ -280,8 +207,15 @@ function ProfileEditScreen({ section }: { readonly section: ProfileEditSection |
     router.push(PROFILE_SKILLS_ROUTE as never);
   }, [loaded, section, router]);
 
-  // Back from Manage media: the cover and the count may have changed there.
-  // The cover is not part of the PATCH, so the pristine copy follows it too.
+  // Back on this screen (Manage media, the Skills page, another editor):
+  // the profile is read again. The cover and the media count follow it, and
+  // so does every field not touched here, so Save never writes an old value
+  // over one saved elsewhere meanwhile. Read through a ref: the reply lands
+  // after the focus, against the form as it is then.
+  const latest = useRef({ baseline, form });
+  useEffect(() => {
+    latest.current = { baseline, form };
+  });
   const focusedOnce = useRef(false);
   useFocusEffect(
     useCallback(() => {
@@ -292,69 +226,39 @@ function ProfileEditScreen({ section }: { readonly section: ProfileEditSection |
       getOwnTalentProfile()
         .then((profile) => {
           setMediaCount(mediaCountOf(profile));
-          const photoUrl = profile.primaryPhotoUrl;
-          setForm((p) => (p ? { ...p, photoUrl } : p));
-          setPristine((prev) => {
-            if (prev === null) return prev;
-            const parsed = JSON.parse(prev) as FormState;
-            return JSON.stringify({ ...parsed, photoUrl });
-          });
+          const { baseline: base, form: current } = latest.current;
+          if (!base || !current) return;
+          const fresh = profileEditFormOf(profile);
+          const next = refreshUntouched(base, current, fresh);
+          if (sameField('skillsDetailed', base, current)) skillsDraft.set(fresh.skillsDetailed);
+          setBaseline(next.baseline);
+          setForm(next.form);
         })
         .catch(() => undefined);
     }, []),
   );
 
-  const isDirty = form !== null && pristine !== null && JSON.stringify(form) !== pristine;
+  const isDirty = form !== null && baseline !== null && changedFields(baseline, form).length > 0;
 
-  const onCancel = () => {
-    if (!isDirty) {
-      safeBack(router, '/(tabs)');
-      return;
-    }
-    confirmSheet.show({
-      title: t('profile.discard.title'),
-      message: t('profile.discard.body'),
-      actions: [
-        {
-          label: t('profile.discard.confirm'),
-          variant: 'destructive',
-          onPress: () => safeBack(router, '/(tabs)'),
-        },
-      ],
-      cancelLabel: t('profile.discard.keepEditing'),
-    });
-  };
+  // Back, the edge swipe and Android's back all ask the same question when
+  // something is unsaved (useDiscardGuard); held while a save is in flight.
+  const { allowLeave } = useDiscardGuard({
+    dirty: isDirty,
+    busy: saving,
+    enabled: !loading && !loadError && form !== null,
+  });
+  const onCancel = () => safeBack(router, '/(tabs)');
 
+  // Emptied height or weight the server cannot clear yet (BACKEND
+  // DEPENDENCY, SERVER_CLEARS_BODY_STATS): said under the field.
+  const blocked = form && baseline ? blockedClears(baseline, form) : [];
+
+  // Only the fields changed here; a cleared bio goes as null.
   const patch = useMemo(() => {
-    if (!form) return null;
-    const height = form.heightCm.trim() === '' ? undefined : Number.parseInt(form.heightCm, 10);
-    const weight = form.weightKg.trim() === '' ? undefined : Number.parseInt(form.weightKg, 10);
-    const raw = {
-      displayName: form.displayName.trim(),
-      bio: form.bio.trim() === '' ? undefined : form.bio.trim(),
-      heightCm: Number.isFinite(height) ? height : undefined,
-      openToTravel: form.openToTravel,
-      // Legacy `skills` intentionally omitted — the server mirrors it from
-      // skillsDetailed on every write. Levels are made valid for each
-      // skill's current scale (an admin may have changed it) so the server
-      // never rejects a level the talent cannot see. No level on a
-      // BACKGROUND/LICENCE pick goes as null (round 4 set 3, §2.2).
-      skillsDetailed: skillPicksForSave(form.skillsDetailed, skillIndex, skillLevels),
-      dialects: form.dialects,
-      ...(isEgyptGovernorate(form.governorate) ? { governorate: form.governorate } : {}),
-      weightKg: Number.isFinite(weight) ? weight : undefined,
-      languages: form.languages,
-      // Only sent once chosen: an unknown gender must not be written blank.
-      // The gender key carries MALE, FEMALE or OTHER; the identity goes too
-      // where the server stores it.
-      ...(form.gender
-        ? { gender: genderOf(form.gender), ...(newValueLists ? { genderIdentity: form.gender } : {}) }
-        : {}),
-      // Full-array replace — clearing every row clears the icon row.
-      socialLinks: toSocialLinks(form.socialRaw),
-    };
+    if (!form || !baseline) return null;
+    const raw = profileEditPatch(baseline, form, { skillIndex, skillLevels, newValueLists });
     return UpdateTalentProfileInput.safeParse(raw);
-  }, [form, newValueLists, skillIndex, skillLevels]);
+  }, [baseline, form, newValueLists, skillIndex, skillLevels]);
 
   // Round 4 (F): what is wrong right now, under the field it is about —
   // checked when a field is left, all at once on Save (which stays
@@ -372,6 +276,8 @@ function ProfileEditScreen({ section }: { readonly section: ProfileEditSection |
       out.displayName = t('validation.displayName.tooShort', { min: DISPLAY_NAME_MIN });
     }
     if (heightOutOfRange(form.heightCm)) out.heightCm = t('wizard.errors.height');
+    if (blocked.includes('heightCm')) out.heightCm = t('profile.errors.heightCannotClear');
+    if (blocked.includes('weightKg')) out.weightKg = t('profile.errors.weightCannotClear');
     const badSocial = invalidSocialPlatforms(form.socialRaw);
     if (badSocial.length > 0) {
       out.socialLinks = t('profile.errors.socialInvalid', {
@@ -408,6 +314,12 @@ function ProfileEditScreen({ section }: { readonly section: ProfileEditSection |
       return;
     }
     if (!patch || !patch.success) return; // tsc narrowing
+    // Nothing changed here: leave without claiming a save.
+    if (Object.keys(patch.data).length === 0) {
+      allowLeave();
+      safeBack(router, '/(tabs)');
+      return;
+    }
     setSaving(true);
     try {
       const saved = await updateTalentProfile(patch.data);
@@ -422,9 +334,12 @@ function ProfileEditScreen({ section }: { readonly section: ProfileEditSection |
       } else {
         toast.showSuccess(t('profile.saveSuccess', { defaultValue: 'Profile saved.' }));
       }
+      // Saved: leaving is not a discard.
+      allowLeave();
       safeBack(router, '/(tabs)');
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
+        allowLeave();
         await signOutToWelcome(router);
         return;
       }

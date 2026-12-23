@@ -10,6 +10,7 @@ import {
   Stack,
   useToast,
 } from '@/src/design/components';
+import { useDiscardGuard } from '@/src/design/use-discard-guard';
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -50,6 +51,7 @@ import {
 } from '@/src/lib/producer-profile-update';
 import { sentProducerEntityType } from '@/src/lib/producer-verification';
 import { safeBack } from '@/src/lib/safe-back';
+import { isFormDirty } from '@/src/lib/unsaved-changes';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import { withProducerRoute } from '@/src/lib/route-guard';
 import {
@@ -313,6 +315,15 @@ function ProducerProfileEditScreen() {
     scrollRef,
   });
 
+  // Leaving with unsaved changes asks "Discard your changes?" (Back, the
+  // edge swipe, Android's back); held while a save is in flight. The logo
+  // saves on its own, so it never counts.
+  const { allowLeave } = useDiscardGuard({
+    dirty: isFormDirty(original, form),
+    busy: saving,
+    enabled: !loading && !loadError && form !== null,
+  });
+
   const update = (next: Partial<FormState>) => setForm((p) => (p ? { ...p, ...next } : p));
 
   /** A group change drops a type that isn't in the new group; the original group gets its type back. */
@@ -340,9 +351,12 @@ function ProducerProfileEditScreen() {
       toast.showSuccess(
         t('profile.saveSuccess', { defaultValue: 'Profile saved.' }),
       );
+      // Saved: leaving is not a discard.
+      allowLeave();
       safeBack(router, '/(tabs)');
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
+        allowLeave();
         await signOutToWelcome(router);
         return;
       }
