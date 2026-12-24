@@ -55,6 +55,11 @@ on:
         description: Only these flows, by number (for example "13 15"), in English and, where a flow has one, Arabic. Empty runs the set above. Never counts as a pass of all flows.
         default: ""
         type: string
+      mac:
+        description: Which Macs (default = the E2E_MAC repository variable, else macos-26)
+        default: default
+        type: choice
+        options: [default, macos-26, macos-26-intel]
   workflow_call:
     inputs:
       backend_ref:
@@ -103,6 +108,7 @@ jobs:
       shards: ${{ steps.plan.outputs.shards }}
       backend_sha: ${{ steps.backend.outputs.sha }}
       pass_key: ${{ steps.backend.outputs.pass_key }}
+      mac: ${{ steps.mac.outputs.mac }}
       main_pass_key: ${{ steps.backend.outputs.main_pass_key }}
       private: ${{ steps.repo.outputs.private }}
     steps:
@@ -113,6 +119,24 @@ jobs:
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
           filter: blob:none
           persist-credentials: false
+      # GitHub's Apple-silicon Macs (macos-26) unless the E2E_MAC repository variable, or a hand
+      # run's input, says macos-26-intel: GitHub's Intel Macs, a separate pool that is about half
+      # as fast but has had Macs free when the Apple-silicon pool had none for hours. The build and
+      # every tester use the same one: a simulator app runs only on the chip it was built for.
+      - name: Which Macs
+        id: mac
+        env:
+          MAC_INPUT: ${{ inputs.mac }}
+          MAC_VAR: ${{ vars.E2E_MAC }}
+        run: |
+          mac="${MAC_INPUT:-default}"
+          [ "$mac" != default ] || mac="${MAC_VAR:-macos-26}"
+          case "$mac" in
+            macos-26|macos-26-intel) ;;
+            *) echo "::error::E2E_MAC must be macos-26 or macos-26-intel, not $mac"; exit 1 ;;
+          esac
+          echo "Macs: $mac"
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
       # The backend branch, tag or commit to test, read only to name its commit. With
       # ECC_BACKEND_DEPLOY_KEY over SSH; without it (empty), over HTTPS with the run's own token,
       # which can read ecc-backend only while it is public.
@@ -281,8 +305,9 @@ jobs:
     name: Build the app (simulator)
     needs: plan
     if: needs.plan.outputs.run == 'true'
-    runs-on: macos-26
-    timeout-minutes: 60
+    runs-on: ${{ needs.plan.outputs.mac }}
+    # A native build from scratch takes about an hour on Intel (a JavaScript-only one, minutes).
+    timeout-minutes: ${{ needs.plan.outputs.mac == 'macos-26-intel' && 120 || 60 }}
     env:
       IOS_PROJECT: ONSET
       # The app talks to the local backend only. Release builds fall back to production when this
@@ -315,7 +340,8 @@ jobs:
         run: |
           fp=$(pnpm exec fingerprint fingerprint:generate --platform ios | jq -r .hash)
           xc=$(xcodebuild -version | tr '\n' ' ' | shasum | cut -c1-12)
-          echo "key=e2e-native-$xc-$fp" >> "$GITHUB_OUTPUT"
+          # The chip too: a simulator app built on Apple silicon does not run on an Intel simulator.
+          echo "key=e2e-native-$(uname -m)-$xc-$fp" >> "$GITHUB_OUTPUT"
           echo "Native fingerprint $fp, Xcode $(xcodebuild -version | head -1)"
       - name: Cached native app
         id: cached
@@ -386,8 +412,9 @@ jobs:
     name: Flows (${{ matrix.shard.name }})
     needs: [plan, build]
     if: needs.plan.outputs.run == 'true'
-    runs-on: macos-26
-    timeout-minutes: 90
+    runs-on: ${{ needs.plan.outputs.mac }}
+    # Intel runs each flow in about twice the time.
+    timeout-minutes: ${{ needs.plan.outputs.mac == 'macos-26-intel' && 180 || 90 }}
     strategy:
       fail-fast: false
       matrix:
@@ -398,6 +425,8 @@ jobs:
       E2E_LANGUAGES: ${{ matrix.shard.lang }}
       E2E_FLOWS: ${{ matrix.shard.flows }}
       E2E_SHARD: ${{ matrix.shard.name }}
+      # Intel Macs run the flows about half as fast, with slower spells: three times the waits.
+      E2E_WAIT_SCALE: ${{ needs.plan.outputs.mac == 'macos-26-intel' && '3' || '1' }}
       MAESTRO_VERSION: 2.13.0
       MAESTRO_CLI_NO_ANALYTICS: "1"
       MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: "true"
@@ -443,10 +472,38 @@ jobs:
 
       - name: Start Postgres 16 and Redis
         run: |
-          brew install postgresql@16 redis >/dev/null
-          brew services start postgresql@16
-          brew services start redis
-          PG="$(brew --prefix postgresql@16)/bin"
+          if [ "$(uname -m)" = x86_64 ]; then
+            # Homebrew has no Intel bottles for macOS 26: it would compile Postgres, OpenSSL and
+            # Kerberos for most of an hour. Instead: Postgres.app's universal PostgreSQL 16 (its
+            # libraries are linked to /Applications/Postgres.app) and Redis built without TLS.
+            cd "$RUNNER_TEMP"
+            # Retries: a runner's connection to github.com sometimes fails for a minute or two.
+            get() { curl -fsSL --connect-timeout 30 --retry 5 --retry-all-errors --retry-delay 10 -o "$1" "$2" || { echo "::error::Could not download $2"; exit 1; }; }
+            get pg.dmg https://github.com/PostgresApp/PostgresApp/releases/download/v2.9.7/Postgres-2.9.7-16.dmg
+            [ "$(stat -f %z pg.dmg)" = 113072082 ] || { echo "::error::Postgres.app download has the wrong size"; exit 1; }
+            shasum -a 256 pg.dmg
+            hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/pgdmg" pg.dmg >/dev/null
+            sudo ditto "$RUNNER_TEMP/pgdmg/Postgres.app" /Applications/Postgres.app
+            hdiutil detach "$RUNNER_TEMP/pgdmg" >/dev/null
+            PG=/Applications/Postgres.app/Contents/Versions/16/bin
+            "$PG/initdb" -D "$RUNNER_TEMP/pgdata" -U "$(whoami)" --auth=trust -E UTF8 --locale=C >/dev/null
+            "$PG/pg_ctl" -D "$RUNNER_TEMP/pgdata" -l "$RUNNER_TEMP/postgres.log" -o "-p 5432 -c listen_addresses=localhost" -w start
+            get redis.tar.gz https://github.com/redis/redis/archive/refs/tags/7.2.17.tar.gz
+            tar xzf redis.tar.gz
+            make -C redis-7.2.17 -j"$(sysctl -n hw.ncpu)" BUILD_TLS=no >redis-build.log 2>&1 ||
+              { tail -n 40 redis-build.log; echo "::error::Redis did not build"; exit 1; }
+            mkdir -p "$RUNNER_TEMP/bin"
+            cp redis-7.2.17/src/redis-server redis-7.2.17/src/redis-cli "$RUNNER_TEMP/bin/"
+            export PATH="$RUNNER_TEMP/bin:$PATH"
+            echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+            redis-server --daemonize yes --port 6379 --save "" --appendonly no
+            cd "$GITHUB_WORKSPACE"
+          else
+            brew install postgresql@16 redis >/dev/null
+            brew services start postgresql@16
+            brew services start redis
+            PG="$(brew --prefix postgresql@16)/bin"
+          fi
           echo "$PG" >> "$GITHUB_PATH"
           for _ in $(seq 1 60); do "$PG/pg_isready" -h localhost -q && break; sleep 1; done
           "$PG/createdb" -h localhost ecc_e2e
