@@ -67,14 +67,37 @@ Anyone who can push a branch here can run workflows that use the key, so it can 
 - **On other app pull requests:** the quick set (02, 05, 06, 07, 12) on one Mac, once, when the
   pull request is opened as ready or marked ready.
 - **By hand:** Actions → E2E regression → Run workflow. You can pick the backend ref, all flows,
-  the main six or the quick set, and a fresh native build. A private repository can still run all
-  flows this way.
+  the main six or the quick set, a fresh native build, and which Macs. A private repository can
+  still run all flows this way.
 - **Public or private is read at the start of every run.** Public repositories run GitHub's
   standard Macs for free; a private one pays for its Mac minutes from the plan's monthly amount
   (and is stopped when that runs out, unless a payment method is set). So nobody has to change a
   setting when the repository's visibility changes.
 - A run that failed because GitHub never found a Mac for a job is started again by
   `e2e-restart.yml`, up to three times. A real test failure is never restarted that way.
+
+### Which Macs
+
+By default every run uses GitHub's Apple-silicon Macs (`macos-26`). When those are short (GitHub's
+note on a queued job: "Due to capacity constraints, jobs targeting macOS arm64 runners may
+experience longer queue times"), set the repository variable `E2E_MAC` to `macos-26-intel`
+(Settings → Secrets and variables → Actions → Variables). Every run after that uses GitHub's
+Intel Macs, including pull requests and TestFlight's check, until the variable is removed. A run
+by hand can also pick either one for itself.
+
+- **Same Xcode (26.6) and the same flows.** The build and its testers always use the same kind
+  of Mac, because a simulator app runs only on the chip it was built for. The cached native app
+  is kept per chip.
+- **About half as fast:** each flow takes about twice as long. The first native build on Intel
+  takes about an hour; after that, builds reuse it and take minutes. The time limits are longer
+  on Intel to match.
+- **Three times the waits.** On Intel, a screen sometimes takes longer than a flow's wait for it
+  (a first launch over a minute; a sign-up step over 20 seconds), so `run.sh` runs a copy of the
+  flows with every `timeout:` multiplied by `E2E_WAIT_SCALE` (3 on Intel, 1 otherwise). A wait
+  ends as soon as its screen shows, so a passing flow takes no longer.
+- **Postgres and Redis come from elsewhere.** Homebrew has no ready-made packages for Intel on
+  macOS 26 and would compile them, so on Intel the run takes PostgreSQL 16 from Postgres.app
+  (v2.9.7, its size checked) and builds Redis 7.2.17 without TLS.
 
 ## The flows
 
