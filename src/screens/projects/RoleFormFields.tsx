@@ -4,6 +4,7 @@ import { View, type HostInstance, type TextInputInstance } from 'react-native';
 
 import { FieldFootnote, Input, OptionRow, Stack, Text } from '@/src/design/components';
 import type { RoleAgeGroup } from '@/src/shared/enums';
+import { NUMBER_KEYBOARD } from '@/src/design/number-keyboard';
 
 // =============================================================================
 // Role builder form pieces — the label anatomy for a non-text field, and the
@@ -58,7 +59,7 @@ export function RangeField({
             onChangeText={onChangeMin}
             ref={minRef}
             onBlur={onBlurMin}
-            keyboardType="number-pad"
+            keyboardType={NUMBER_KEYBOARD}
             error={minError}
           />
         </View>
@@ -70,7 +71,7 @@ export function RangeField({
             onChangeText={onChangeMax}
             ref={maxRef}
             onBlur={onBlurMax}
-            keyboardType="number-pad"
+            keyboardType={NUMBER_KEYBOARD}
             error={maxError}
           />
         </View>

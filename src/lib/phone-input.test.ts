@@ -1,54 +1,52 @@
 import {
-  PHONE_DISPLAY_PREFIX,
+  PHONE_COUNTRY_CODE,
+  phoneDigitsFromInput,
   phoneInputToE164,
   spokenPhone,
-  stripPhonePrefix,
   telLink,
 } from './phone-input';
 
-describe('stripPhonePrefix', () => {
-  it('keeps only the digits typed after the "+20 " prefix', () => {
-    expect(stripPhonePrefix(`${PHONE_DISPLAY_PREFIX}1012345678`)).toBe('1012345678');
+describe('phoneDigitsFromInput', () => {
+  it('keeps the digits typed; "+20" is the box, not the text', () => {
+    expect(PHONE_COUNTRY_CODE).toBe('+20');
+    expect(phoneDigitsFromInput('1012345678')).toBe('1012345678');
+    expect(phoneDigitsFromInput('01012345678')).toBe('01012345678');
   });
 
-  it('tolerates the user deleting into the prefix', () => {
-    expect(stripPhonePrefix('+201012345678')).toBe('1012345678');
-    expect(stripPhonePrefix('+2 1012')).toBe('21012');
-  });
-
-  it('accepts Arabic-Indic digits', () => {
-    expect(stripPhonePrefix(`${PHONE_DISPLAY_PREFIX}١٠١٢٣٤٥٦٧٨`)).toBe('1012345678');
-  });
-
-  // Arabic, right to left: a tap in the field put the caret before "+20", so
-  // typing 1 gave "1+20 " — read as 120, and 1000000001 ended as 00000000120.
-  it('removes "+20" wherever it is, keeping a digit typed before it', () => {
-    expect(stripPhonePrefix('1+20 ')).toBe('1');
-    expect(stripPhonePrefix(`1${PHONE_DISPLAY_PREFIX}000000001`)).toBe('1000000001');
-    expect(stripPhonePrefix(`10${PHONE_DISPLAY_PREFIX}00000001`)).toBe('1000000001');
-    expect(stripPhonePrefix('+20 10000+20 00001')).toBe('1000000001');
-  });
-
-  it('types 1000000001 into the field as 1000000001, whatever the caret did', () => {
-    // Each keystroke: the field shows "+20 " + digits, and one digit lands
-    // either before the prefix (the old Arabic case) or at the end.
-    const typed = '1000000001';
+  // The Arabic bug: "+20 " was in the text and a digit could land inside it
+  // ("+120 "), so 1000000713 came out as 00000071120. The field now holds the
+  // digits only, so each keystroke just adds a digit.
+  it('types 1000000713 as 1000000713, keystroke by keystroke', () => {
     let digits = '';
-    typed.split('').forEach((d, i) => {
-      const shown = PHONE_DISPLAY_PREFIX + digits;
-      digits = stripPhonePrefix(i === 0 ? d + shown : shown + d);
-    });
-    expect(digits).toBe('1000000001');
-    expect(phoneInputToE164(digits)).toBe('+201000000001');
+    for (const d of '1000000713') digits = phoneDigitsFromInput(digits + d);
+    expect(digits).toBe('1000000713');
+    expect(phoneInputToE164(digits)).toBe('+201000000713');
   });
 
-  it('ignores direction marks a right-to-left field adds', () => {
-    expect(stripPhonePrefix('\u200f+20 \u200e1012345678')).toBe('1012345678');
-    expect(stripPhonePrefix('\u2067+20 1012345678\u2069')).toBe('1012345678');
+  it.each([
+    ['+201012345678', '1012345678'],
+    ['+20 10 1234 5678', '1012345678'],
+    ['+ 20 1012345678', '1012345678'],
+    ['00201012345678', '1012345678'],
+    ['0020 10 1234 5678', '1012345678'],
+    ['201012345678', '1012345678'],
+    ['010-1234-5678', '01012345678'],
+  ])('takes a pasted or autofilled %j as %j', (pasted, digits) => {
+    expect(phoneDigitsFromInput(pasted)).toBe(digits);
+    expect(phoneInputToE164(phoneDigitsFromInput(pasted))).toBe('+201012345678');
+  });
+
+  it('keeps a number that only starts with 20 as typed', () => {
+    expect(phoneDigitsFromInput('2012')).toBe('2012');
+  });
+
+  it('accepts Arabic-Indic digits and ignores direction marks', () => {
+    expect(phoneDigitsFromInput('١٠١٢٣٤٥٦٧٨')).toBe('1012345678');
+    expect(phoneDigitsFromInput('\u200f+20\u200e 1012345678')).toBe('1012345678');
   });
 
   it('caps at eleven digits', () => {
-    expect(stripPhonePrefix('0101234567899')).toBe('01012345678');
+    expect(phoneDigitsFromInput('0101234567899')).toBe('01012345678');
   });
 });
 

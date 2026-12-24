@@ -57,6 +57,7 @@ import {
 import { EgyptGovernorates, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
 import { pickableGroups } from '@/src/shared/taxonomy/skill-taxonomy';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
+import { NUMBER_KEYBOARD } from '@/src/design/number-keyboard';
 
 // =============================================================================
 // TalentSearchFilterSheet: "Filter talent", the producer's filter sheet (the
@@ -654,7 +655,7 @@ function RangeInputs({
           label={fromLabel}
           value={minText}
           onChangeText={(v) => onMin(numericInput(v))}
-          keyboardType="number-pad"
+          keyboardType={NUMBER_KEYBOARD}
           placeholder={minPlaceholder}
           error={minError}
         />
@@ -664,7 +665,7 @@ function RangeInputs({
           label={toLabel}
           value={maxText}
           onChangeText={(v) => onMax(numericInput(v))}
-          keyboardType="number-pad"
+          keyboardType={NUMBER_KEYBOARD}
           placeholder={maxPlaceholder}
           error={maxError}
         />

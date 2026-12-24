@@ -1703,7 +1703,7 @@
         "DEFERRED": "مؤجل",
         "BARTER": "مقايضة"
       },
-      "payAmountLabel": "المبلغ (ج.م)",
+      "payAmountLabel": "المبلغ",
       "payAmountHelper": "اختياري. هذا إجمالي الأجر للشخص الواحد. وإذا تركته فارغًا، فسيظهر الدور «مدفوع» فقط.",
       "descriptionLabel": "وصف الدور",
       "descriptionPlaceholder": "عمّ تبحث؟ اكتب المظهر والخبرة وأي تفاصيل تؤثر في اختيارك.",
