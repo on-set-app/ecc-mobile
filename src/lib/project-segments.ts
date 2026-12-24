@@ -82,3 +82,36 @@ export function partitionProjects(projects: readonly ProjectView[]): ProjectsByS
   out.finished.sort((a, b) => (finishedSortKey(a) < finishedSortKey(b) ? 1 : -1));
   return out;
 }
+
+// -----------------------------------------------------------------------------
+// The shelf a project page's action lands on (Finish → Finished, Archive and
+// Delete draft → Drafts). The page goes back to the Projects tab, which is
+// already mounted under it; the shelf used to ride along only as a route
+// param on that pop, and the tab kept Live (flow 19). The request waits here
+// instead and the tab takes it, once, when it regains focus, so it does not
+// depend on how the pop hands params to a tab already on screen. Opening
+// Projects any other way finds nothing waiting and keeps the producer's pick.
+// -----------------------------------------------------------------------------
+
+/** A project page action that leaves for the Projects tab. */
+export type ShelfAction = 'finish' | 'archive' | 'deleteDraft';
+
+export const SHELF_AFTER: Readonly<Record<ShelfAction, ProjectSegment>> = {
+  finish: 'finished',
+  archive: 'drafts',
+  deleteDraft: 'drafts',
+};
+
+let pendingShelf: ProjectSegment | null = null;
+
+/** Called right before the page goes back to Projects. */
+export function requestProjectShelf(segment: ProjectSegment): void {
+  pendingShelf = segment;
+}
+
+/** The shelf to open, once: the Projects tab takes it on focus. */
+export function takeProjectShelf(): ProjectSegment | null {
+  const segment = pendingShelf;
+  pendingShelf = null;
+  return segment;
+}
