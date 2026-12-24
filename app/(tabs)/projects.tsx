@@ -40,6 +40,7 @@ import {
   parseProjectSegment,
   partitionProjects,
   PROJECT_SEGMENTS,
+  takeProjectShelf,
   type ProjectSegment,
 } from '@/src/lib/project-segments';
 import { ProjectRow } from '@/src/screens/projects/ProjectRow';
@@ -225,6 +226,9 @@ function ProjectsList() {
 
   useFocusEffect(
     useCallback(() => {
+      // A project page's Finish, Archive or Delete draft asked for a shelf.
+      const shelf = takeProjectShelf();
+      if (shelf) setSegment(shelf);
       void refresh();
     }, [refresh]),
   );

@@ -3,6 +3,9 @@ import {
   parseProjectSegment,
   partitionProjects,
   segmentOf,
+  requestProjectShelf,
+  SHELF_AFTER,
+  takeProjectShelf,
 } from './project-segments';
 import type { ProjectView } from '../shared/dto/project';
 import { ProjectStatusValues, type ProjectStatus } from '../shared/enums';
@@ -140,5 +143,37 @@ describe('parseProjectSegment', () => {
 describe('DEFAULT_PROJECT_SEGMENT', () => {
   it('opens on Live — the shelf a producer checks between shoots', () => {
     expect(DEFAULT_PROJECT_SEGMENT).toBe('live');
+  });
+});
+
+describe('the shelf a project page action lands on', () => {
+  afterEach(() => {
+    takeProjectShelf();
+  });
+
+  it.each([
+    ['finish', 'finished'],
+    ['archive', 'drafts'],
+    ['deleteDraft', 'drafts'],
+  ] as const)('%s opens %s', (action, shelf) => {
+    expect(SHELF_AFTER[action]).toBe(shelf);
+    requestProjectShelf(SHELF_AFTER[action]);
+    expect(takeProjectShelf()).toBe(shelf);
+  });
+
+  it('is taken once, so the next visit keeps the producer\u2019s pick', () => {
+    requestProjectShelf('finished');
+    expect(takeProjectShelf()).toBe('finished');
+    expect(takeProjectShelf()).toBeNull();
+  });
+
+  it('is nothing when Projects is opened any other way', () => {
+    expect(takeProjectShelf()).toBeNull();
+  });
+
+  it('keeps the latest request', () => {
+    requestProjectShelf('drafts');
+    requestProjectShelf('finished');
+    expect(takeProjectShelf()).toBe('finished');
   });
 });
