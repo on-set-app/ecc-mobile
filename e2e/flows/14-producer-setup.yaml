@@ -54,17 +54,18 @@ name: 14-producer-setup
 # Return closes the keyboard.
 - pressKey: Enter
 
-# Mobile number: first the seeded studio's. The field always reads "+20 " and the digits after it.
+# Mobile number: first the seeded studio's. "+20" is a fixed box beside the field, not part of its
+# text, so the field holds the digits alone. Its spoken name ends with the box ("Mobile number, +20").
 - scrollUntilVisible:
     element: "${ERR_PHONE}"
     direction: DOWN
-- tapOn: "\\+20 .*"
+- tapOn: "${PHONE_LABEL}, \\+20"
 - inputText: ${TAKEN_PHONE}
 - extendedWaitUntil:
-    visible: "\\+20 ${TAKEN_PHONE}"
+    visible: "${TAKEN_PHONE}"
     timeout: 5000
-# The number pad has no Return key: a tap on the field's label (plain text on the page; the field
-# reads the same label, after it) closes it.
+- takeScreenshot: ${LANG}-14-phone
+# The number pad has no Return key: a tap on the field's label (plain text above it) closes it.
 - tapOn:
     text: "${PHONE_LABEL}"
     index: 0
@@ -102,11 +103,11 @@ name: 14-producer-setup
 - assertNotVisible: "${ERR_PHONE}"
 - takeScreenshot: ${LANG}-14-phone-in-use
 # The refused number takes focus. Its 10 digits out, a free number in: the message goes.
-- tapOn: "\\+20 .*"
+- tapOn: "${PHONE_LABEL}, \\+20"
 - eraseText: 10
 - inputText: ${PHONE}
 - extendedWaitUntil:
-    visible: "\\+20 ${PHONE}"
+    visible: "${PHONE}"
     timeout: 5000
 - assertNotVisible: "${ERR_PHONE_IN_USE}"
 - tapOn:
