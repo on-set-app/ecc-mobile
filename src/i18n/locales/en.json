@@ -177,7 +177,8 @@
       "google": "Continue with Google",
       "googleBusy": "Continuing with Google…",
       "failed": "We couldn't finish that sign-in. Try again, or use your email.",
-      "notConfigured": "This sign-in isn't available yet. Use your email for now."
+      "notConfigured": "This sign-in isn't available yet. Use your email for now.",
+      "tokenInvalid": "We couldn't confirm that Apple or Google sign-in. Try again, or use your email."
     },
     "form": {
       "password": "Password",
