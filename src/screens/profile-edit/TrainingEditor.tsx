@@ -29,6 +29,7 @@ import {
 
 import { EntryFormButtons, EntryList } from './EntryList';
 import { announceFirstError, ProfileFieldEditorFrame, useProfileFieldEditor } from './ProfileFieldEditor';
+import { NUMBER_KEYBOARD } from '@/src/design/number-keyboard';
 
 // =============================================================================
 // Training (Acting tab): up to 10 entries {title, place?, year?}. Entries are
@@ -198,7 +199,7 @@ export function TrainingEditor() {
                 helper={t('common.optional')}
                 value={form.draft.year}
                 onChangeText={(value) => setField('year', numericInput(value, YEAR_DIGITS))}
-                keyboardType="number-pad"
+                keyboardType={NUMBER_KEYBOARD}
                 maxLength={YEAR_DIGITS}
                 error={errorText(form.errors.year)}
               />
