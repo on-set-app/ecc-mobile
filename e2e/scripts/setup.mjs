@@ -840,21 +840,11 @@ const FLOWS = {
     };
   },
 
-  // A new talent of this try: an account made as the app makes one, with a profile (public, as
-  // every new profile is). Its name is new too, and the producer types TALENT_SEARCH, the name's
-  // own part (a letter and digits, so it can be typed and matches no one else). The producer must
-  // find exactly that profile before the flow starts.
+  // A new talent of this try, public as every new profile is, that the producer finds by typing
+  // TALENT_SEARCH (findableTalent: "E2E Privacy p" and six digits).
   '36-privacy': async (lang) => {
-    const email = newEmail('privacy36', lang);
-    const search = `p${randomInt(100000, 1000000)}`;
-    const name = `E2E Privacy ${search}`;
-    await newAccount(email, lang, 'TALENT', 'E2E Demo');
-    const profile = await makeTalentProfile(email, name);
-    const { items } = await call('GET', `/talents?q=${search}`, await signIn(PRODUCER));
-    if (items.length !== 1 || items[0].id !== profile.id) {
-      fail(`the producer's search for ${search} finds ${items.length} talents, not the new profile alone`);
-    }
-    return { TALENT_EMAIL: email, TALENT_SEARCH: search, TALENT_NAME_RE: pattern(name) };
+    const talent = await findableTalent('privacy36', lang, 'Privacy');
+    return { TALENT_EMAIL: talent.email, TALENT_SEARCH: talent.search, TALENT_NAME_RE: pattern(talent.name) };
   },
 
   // A throwaway talent made for this try alone, never a seeded account: a new account with a
