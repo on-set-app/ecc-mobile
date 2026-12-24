@@ -2,12 +2,16 @@
 # SHOOT_END on the calendar's first page (scripts/setup.mjs picks them), then the application
 # deadline: "3 days before shoot", or, when DEADLINE_CUSTOM is yes, today picked on its calendar.
 #   * The dates field is found by its testID: its spoken name is the heading's ("Shoot dates").
+#   * centerElement: Maestro counts a field as visible while the form's bottom bar still covers it
+#     (Save changes, or Next and Save as draft), and a tap there lands on the bar. It scrolls on
+#     until the field is clear of the bar.
 appId: ${APP_ID}
 ---
 - scrollUntilVisible:
     element:
       id: shoot-dates
     direction: DOWN
+    centerElement: true
     timeout: 20000
 - tapOn:
     id: shoot-dates
@@ -24,6 +28,7 @@ appId: ${APP_ID}
       - scrollUntilVisible:
           element: "${DEADLINE_3_DAYS}, .*"
           direction: DOWN
+          centerElement: true
           timeout: 10000
       - tapOn: "${DEADLINE_3_DAYS}, .*"
 - runFlow:
@@ -33,6 +38,7 @@ appId: ${APP_ID}
       - scrollUntilVisible:
           element: "${PICK_DATE}"
           direction: DOWN
+          centerElement: true
           timeout: 10000
       - tapOn: "${PICK_DATE}"
       - extendedWaitUntil:

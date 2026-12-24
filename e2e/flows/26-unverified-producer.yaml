@@ -45,6 +45,13 @@ name: 26-unverified-producer
     timeout: 20000
 - assertVisible: "${BEFORE_PUBLISHING}"
 - takeScreenshot: ${LANG}-26-go-live-note
+# Its link is the page's last line: Maestro counts it as visible while the bottom bar (the tick,
+# Submit and Edit details) still covers it, so scroll on until it is clear of the bar.
+- scrollUntilVisible:
+    element: "${GO_LIVE_NOTE_CTA}"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
 - tapOn: "${GO_LIVE_NOTE_CTA}"
 # Verification: the National ID, not sent yet.
 - extendedWaitUntil:
@@ -71,6 +78,7 @@ name: 26-unverified-producer
       text: "${CHOOSE_FROM_LIBRARY}"
       index: 1
     direction: DOWN
+    centerElement: true
     timeout: 15000
 - tapOn:
     text: "${CHOOSE_FROM_LIBRARY}"

@@ -19,7 +19,8 @@ name: 25-project-team
     timeout: 15000
 - tapOn: "${TEAM_EMAIL_PH}"
 - inputText: ${SECOND_EMAIL}
-- hideKeyboard
+# Return closes the keyboard (Maestro's hideKeyboard can't dismiss this one).
+- pressKey: Enter
 - tapOn: "${PERMISSION_VIEWER}"
 - takeScreenshot: ${LANG}-25-invite
 - tapOn: "${SEND_TEAM_INVITE}"

@@ -19,7 +19,8 @@ name: 17-create-and-submit-project
     timeout: 20000
 - tapOn: "${PROJECT_NAME_PH}"
 - inputText: ${PROJECT_TITLE}
-- hideKeyboard
+# Return closes the keyboard (Maestro's hideKeyboard can't dismiss this one).
+- pressKey: Enter
 # The types come from the server.
 - extendedWaitUntil:
     visible: "${PROJECT_TYPE}"
@@ -40,10 +41,12 @@ name: 17-create-and-submit-project
     notVisible: "${PLACE_SEARCH_PH}"
     timeout: 10000
 - assertVisible: "${PLACE_LABEL}, .*${PLACE_CITY}.*"
-# No dates yet: a new project can be saved without them.
+# No dates yet: a new project can be saved without them. (centerElement: a field Maestro counts as
+# visible can still sit under the bottom bar; it scrolls on until the field is clear of it.)
 - scrollUntilVisible:
     element: ".*${PROJECT_BRIEF_PH}.*"
     direction: DOWN
+    centerElement: true
     timeout: 20000
 - tapOn: ".*${PROJECT_BRIEF_PH}.*"
 - inputText: E2E rooftop scenes for the demo app.
