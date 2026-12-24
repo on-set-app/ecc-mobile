@@ -1059,7 +1059,7 @@ const FLOWS = {
     const skill = lang === 'ar' ? 'سباحة' : 'Swimming';
     return {
       TALENT_EMAIL: talent.email,
-      PHOTO: `Photo, .*(Today|${month.slice(0, 3)}[a-z]* ${now.getDate()}, ${now.getFullYear()}).*`,
+      PHOTO: `Photo, (Today|${month.slice(0, 3)}[a-z]* ${now.getDate()}(, ${now.getFullYear()})?), [^,]*`,
       // Portfolio rows: "Photo, [Cover photo · ]Taken <Mon YYYY>[ · N months old]".
       OLD_COVER_ROW: `${photo}, ${cover} · ${taken}${oldYear} · .*`,
       OLD_ROW: `${photo}, ${taken}${oldYear} · .*`,
