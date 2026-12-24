@@ -5,6 +5,7 @@ import type { TextInputInstance, TextInputProps } from 'react-native';
 import { FormCardInput } from '@/src/design/components';
 import { oneTimeCodeFieldValue } from '@/src/lib/one-time-code';
 import { ONE_TIME_CODE_LENGTH } from '@/src/shared/dto/auth';
+import { NUMBER_KEYBOARD } from '@/src/design/number-keyboard';
 
 // =============================================================================
 // The 6-digit code from an email (B1: reset, verification). A FormCard row,
@@ -36,7 +37,7 @@ export const CodeInput = forwardRef<TextInputInstance, Props>(function CodeInput
       label={t('auth.code.label')}
       value={value}
       onChangeText={(next) => onChangeText(oneTimeCodeFieldValue(next))}
-      keyboardType="number-pad"
+      keyboardType={NUMBER_KEYBOARD}
       textContentType="oneTimeCode"
       autoComplete="one-time-code"
       autoCorrect={false}
