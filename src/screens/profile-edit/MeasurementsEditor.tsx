@@ -14,6 +14,7 @@ import {
 import { knowsProfileExtras, valueLabelKey, VALUE_LISTS } from '@/src/lib/value-lists';
 
 import { announceFirstError, ProfileFieldEditorFrame, useProfileFieldEditor } from './ProfileFieldEditor';
+import { NUMBER_KEYBOARD } from '@/src/design/number-keyboard';
 
 // =============================================================================
 // Measurements (Modeling tab): chest, waist and hips (40–200 cm), and once
@@ -72,7 +73,7 @@ export function MeasurementsEditor() {
                 editor.setDraft((prev) => ({ ...prev, [field]: numericInput(value, CM_DIGITS) }));
                 setErrors((prev) => ({ ...prev, [field]: undefined }));
               }}
-              keyboardType="number-pad"
+              keyboardType={NUMBER_KEYBOARD}
               maxLength={CM_DIGITS}
               error={errors[field] ? rangeError(field) : undefined}
             />

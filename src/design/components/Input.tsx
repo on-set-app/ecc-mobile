@@ -1,7 +1,6 @@
 import { forwardRef, useState, type ReactNode, type Ref } from 'react';
 import {
   Platform,
-  Text as RNText,
   TextInput,
   type TextInputInstance,
   type TextInputProps,
@@ -16,6 +15,8 @@ import { FIELD_MIN_HEIGHT, INPUT_MAX_FONT_SCALE, ROW_VALUE_MIN_HEIGHT, inputText
 import { useLayoutDirection } from '../../i18n/layout-direction-context';
 import { fontFamilyFor, radius, space, typography } from '../tokens';
 import { useTheme } from '../theme';
+import { spokenName } from '../field-affix';
+import { FieldAffix } from './FieldAffix';
 import { FieldFootnote } from './FormErrors';
 import { Text } from './Text';
 
@@ -25,17 +26,18 @@ interface Props extends TextInputProps {
   label?: string;
   helper?: string;
   error?: string;
+  /**
+   * A fixed box at the start of the field, inside its outline: "+20" before
+   * a phone number, the currency before an amount (FieldAffix). It is not
+   * part of the value, takes no typing or focus, and is read to screen
+   * readers after the field's name.
+   */
   prefix?: string;
   /**
-   * Affects how the prefix is rendered.
-   *  - 'label' (default): muted secondary tone, 8pt gap. Use for currency
-   *    & quantity prefixes (e.g. "ج.م") that read as decoration around the
-   *    user's value.
-   *  - 'inline-content': primary tone, 4pt gap, LTR-locked. Use for country
-   *    codes / string prefixes that the user reads as the first part of
-   *    their input (e.g. "+20" on the phone screen).
+   * The whole field reads left to right, in Arabic too: the prefix box on
+   * the left, the text after it (a phone number).
    */
-  prefixVariant?: 'label' | 'inline-content';
+  ltr?: boolean;
   /**
    * No typing. `editable={false}` and `readOnly` do the same (a form saving
    * passes `editable={!saving}`): any of the three locks the field, drawn
@@ -64,7 +66,7 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
     helper,
     error,
     prefix,
-    prefixVariant = 'label',
+    ltr = false,
     disabled,
     editable,
     readOnly,
@@ -125,9 +127,17 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
         style={
           row
             ? // The card draws the field; the row only lays out the value and its control.
-              { flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: ROW_VALUE_MIN_HEIGHT }
+              {
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: space[2],
+                minHeight: ROW_VALUE_MIN_HEIGHT,
+                ...(ltr ? { direction: 'ltr' as const } : null),
+              }
             : {
                 flexDirection: 'row',
+                // A left-to-right field keeps its prefix box on the left in Arabic too.
+                ...(ltr ? { direction: 'ltr' as const } : null),
                 alignItems: multiline ? 'stretch' : 'center',
                 borderRadius: radius.md,
                 borderColor,
@@ -143,45 +153,14 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
               }
         }
       >
-        {prefix ? (
-          // Render prefix as a raw RNText (not the design Text variant) so we
-          // can set fontSize/fontWeight/paddingVertical to EXACTLY match the
-          // TextInput. Variant inheritance was making the prefix sit on a
-          // slightly different baseline + a different effective weight than
-          // the user-typed digits, which read as a noticeable misalignment
-          // on real devices. Like the single-line input it has no line
-          // height of its own: both are the font's line, centred in the row.
-          <RNText
-            maxFontSizeMultiplier={INPUT_MAX_FONT_SCALE}
-            style={{
-              marginEnd: prefixVariant === 'inline-content' ? space[1] : space[2],
-              fontFamily: fontFamilyFor(locale),
-              fontSize: typography.scale.callout.size,
-              color:
-                prefixVariant === 'inline-content'
-                  ? theme.text.primary
-                  : theme.text.secondary,
-              paddingVertical: 0,
-              ...(Platform.OS === 'android'
-                ? ({ includeFontPadding: false } as object)
-                : null),
-              // Force LTR for country codes so "+20" is never visually
-              // mirrored regardless of i18n direction. Currency keeps
-              // natural directionality.
-              writingDirection:
-                prefixVariant === 'inline-content' ? 'ltr' : undefined,
-            }}
-          >
-            {prefix}
-          </RNText>
-        ) : null}
+        {prefix ? <FieldAffix text={prefix} theme={theme} locale={locale} locked={locked} ltr={ltr} /> : null}
         <TextInput
           ref={ref}
           {...rest}
           // The field's name for VoiceOver and TalkBack (and UI tests): the caller's own, else the
           // label shown above it, else the placeholder. Without it a field whose label is a
           // separate text was announced as an unnamed "text field" once it held a value.
-          accessibilityLabel={rest.accessibilityLabel ?? label ?? rest.placeholder}
+          accessibilityLabel={spokenName(rest.accessibilityLabel ?? label ?? rest.placeholder, prefix)}
           // After the caller's props, from the one lock: neither editable
           // nor readOnly can reopen a locked field.
           {...fieldLockProps(locked)}
@@ -208,7 +187,8 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
               // A TextInput aligns physically, and unset it follows the
               // device language on iOS — pin it to the app's start side.
               // Callers can still override (e.g. an email field).
-              textAlign: inputTextAlign(direction),
+              textAlign: ltr ? 'left' : inputTextAlign(direction),
+              ...(ltr ? { writingDirection: 'ltr' as const } : null),
               paddingVertical: 0,
               ...(multiline ? { minHeight: MULTILINE_MIN_HEIGHT } : null),
               ...(Platform.OS === 'android'

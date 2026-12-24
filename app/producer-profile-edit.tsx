@@ -87,6 +87,7 @@ import {
   ProducerPhoneRow,
 } from '@/src/screens/producer/ProducerPresenceFields';
 import { SettingsPage, SettingsPageState } from '@/src/screens/settings/SettingsPage';
+import { NUMBER_KEYBOARD } from '@/src/design/number-keyboard';
 
 // =============================================================================
 // Company profile (R-26) — the design's pushed page: the round Back, every
@@ -491,7 +492,7 @@ function ProducerProfileEditScreen() {
                 p ? { ...p, foundedYear: numericInput(v, 4) } : p,
               )
             }
-            keyboardType="numeric"
+            keyboardType={NUMBER_KEYBOARD}
             ref={formErrors.inputRef('foundedYear')}
             onBlur={() => formErrors.blur('foundedYear')}
             error={formErrors.errorFor('foundedYear')}

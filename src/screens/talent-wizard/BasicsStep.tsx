@@ -39,6 +39,7 @@ import { LocationField } from '@/src/screens/location/LocationField';
 import { SetupFieldSet, SetupScreen } from '@/src/screens/setup/SetupParts';
 import type { Gender } from '@/src/shared/enums';
 import { getFunnel, patchFunnel } from '@/src/store/funnel';
+import { NUMBER_KEYBOARD } from '@/src/design/number-keyboard';
 
 // =============================================================================
 // Talent setup, step 1 — "Your talent profile" (the design's talentSetup).
@@ -223,7 +224,7 @@ export function BasicsStep({ draft, onChange, onDone, onSignOut }: BasicsStepPro
         ref={form.inputRef('heightCm')}
         onBlur={() => form.blur('heightCm')}
         error={form.errorFor('heightCm')}
-        keyboardType="number-pad"
+        keyboardType={NUMBER_KEYBOARD}
         maxLength={3}
       />
 
@@ -241,7 +242,7 @@ export function BasicsStep({ draft, onChange, onDone, onSignOut }: BasicsStepPro
               value={draft.playingAgeMin}
               onChangeText={(v) => patch('playingAgeMin', numericInput(v, 2))}
               onBlur={() => form.blur('playingAge')}
-              keyboardType="number-pad"
+              keyboardType={NUMBER_KEYBOARD}
               maxLength={2}
             />
           </View>
@@ -252,7 +253,7 @@ export function BasicsStep({ draft, onChange, onDone, onSignOut }: BasicsStepPro
               value={draft.playingAgeMax}
               onChangeText={(v) => patch('playingAgeMax', numericInput(v, 2))}
               onBlur={() => form.blur('playingAge')}
-              keyboardType="number-pad"
+              keyboardType={NUMBER_KEYBOARD}
               maxLength={2}
             />
           </View>
