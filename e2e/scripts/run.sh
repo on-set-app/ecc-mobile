@@ -79,6 +79,9 @@ run_flow() {
     --format junit --output "$dir/report-$tag.xml" \
     --test-output-dir "$dir/maestro/$tag" --debug-output "$dir/debug/$tag") </dev/null
   local result=$?
+  # Throwaway probe: the screen size and the phone field's bounds, from Maestro's own log.
+  find "$dir/debug/$tag" -name maestro.log -exec grep -h "Element bounds\|DeviceWidth" {} + 2>/dev/null \
+    | sed 's/^/[probe] /' | tail -n 6 || true
   if [ $result -ne 0 ]; then
     echo "The screen $flow stopped on (try $try):"
     maestro --device "$UDID" hierarchy 2>/dev/null </dev/null | python3 "$here/visible-text.py" || true

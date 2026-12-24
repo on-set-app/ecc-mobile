@@ -65,6 +65,12 @@ name: 14-producer-setup
     visible: "${TAKEN_PHONE}"
     timeout: 5000
 - takeScreenshot: ${LANG}-14-phone
+# Throwaway probe: Maestro logs the field's bounds (where "+20" left it room). No scrolling.
+- scrollUntilVisible:
+    element: "${TAKEN_PHONE}"
+    direction: DOWN
+    visibilityPercentage: 1
+    timeout: 5000
 # The number pad has no Return key: a tap on the field's label (plain text above it) closes it.
 - tapOn:
     text: "${PHONE_LABEL}"
