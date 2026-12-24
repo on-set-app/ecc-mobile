@@ -10,6 +10,7 @@ import {
 import type { VerificationKind } from '@/src/shared/enums';
 
 import { DocumentCapture } from './DocumentCapture';
+import { NUMBER_KEYBOARD } from '@/src/design/number-keyboard';
 
 // =============================================================================
 // The fields one verification kind takes (round 4 set 2): a web link; or a
@@ -47,7 +48,7 @@ export function ProducerSubmitFields({ kind, values, errors, disabled, onChange 
           value={values.taxIdNumber}
           // Digits only, in Western numerals whatever keyboard typed them.
           onChangeText={(v) => onChange('taxIdNumber', numericInput(v, TAX_ID_INPUT_MAX))}
-          keyboardType="number-pad"
+          keyboardType={NUMBER_KEYBOARD}
           helper={t('verifyProducer.taxIdHelper')}
           error={error('taxId')}
           disabled={disabled}

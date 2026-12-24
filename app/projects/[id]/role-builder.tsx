@@ -82,6 +82,7 @@ import {
 } from '@/src/lib/talent-types';
 import { useGuardianMinors } from '@/src/store/public-features';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
+import { NUMBER_KEYBOARD } from '@/src/design/number-keyboard';
 
 // =============================================================================
 // RoleBuilderForm (R-07) — the design's Create role, a pushed page in the
@@ -592,7 +593,7 @@ function RoleBuilderScreen() {
           label={t('projects.role.headcountLabel')}
           value={form.headcount}
           onChangeText={(v) => setField('headcount', numericInput(v, 2))}
-          keyboardType="numeric"
+          keyboardType={NUMBER_KEYBOARD}
           helper={t('projects.role.headcountHelper')}
           ref={formErrors.inputRef('headcount')}
           onBlur={() => formErrors.blur('headcount')}
@@ -744,7 +745,7 @@ function RoleBuilderScreen() {
             prefix={t('common.currencyEgp')}
             value={form.payAmountEgp}
             onChangeText={(v) => setField('payAmountEgp', numericInput(v, 8))}
-            keyboardType="numeric"
+            keyboardType={NUMBER_KEYBOARD}
             helper={t('projects.role.payAmountHelper')}
             ref={formErrors.inputRef('payAmountEgp')}
             onBlur={() => formErrors.blur('payAmountEgp')}
