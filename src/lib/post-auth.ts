@@ -160,10 +160,25 @@ export type SocialAuthOutcome =
 /** AUTH_PROVIDER_NOT_CONFIGURED: the server cannot check Apple / Google tokens yet. */
 export const PROVIDER_NOT_CONFIGURED_KEY = 'auth.social.notConfigured';
 
+/**
+ * EMAIL_IN_USE on an Apple / Google sign-up: an ON-SET account already has the
+ * provider's email. Said on the screen the person is on, in the email sign-up
+ * form's own words; no button, no other screen, and no promise of a way in
+ * (admin accounts cannot sign in to the app).
+ */
+export const SOCIAL_EMAIL_IN_USE_KEY = 'auth.form.errors.emailInUse';
+
+/** SOCIAL_TOKEN_INVALID: the server could not confirm the Apple / Google token. */
+export const SOCIAL_TOKEN_INVALID_KEY = 'auth.social.tokenInvalid';
+
 /** POST /auth/apple or /auth/google refused. */
 export function socialAuthOutcome(error: unknown): SocialAuthOutcome {
   if (isAuthError(error, AUTH_ERROR_CODES.AccountNotFound)) return { kind: 'noAccount' };
   if (isAuthError(error, AUTH_ERROR_CODES.SocialEmailUnverified)) return { kind: 'emailUnverified' };
+  if (isAuthError(error, AUTH_ERROR_CODES.EmailInUse)) return { kind: 'message', key: SOCIAL_EMAIL_IN_USE_KEY };
+  if (isAuthError(error, AUTH_ERROR_CODES.SocialTokenInvalid)) {
+    return { kind: 'message', key: SOCIAL_TOKEN_INVALID_KEY };
+  }
   if (isAuthError(error, AUTH_ERROR_CODES.AuthProviderNotConfigured)) {
     return { kind: 'message', key: PROVIDER_NOT_CONFIGURED_KEY };
   }

@@ -1,31 +1,39 @@
 name: E2E regression
 
 # End-to-end regression on the iOS simulator (since 2026-12-22).
-#   plan   (Linux)  decides what runs: all flows, the quick set, or nothing (below);
+#   plan   (Linux)  decides what runs: all flows, the main six, the quick set, or nothing (below);
 #   build  (1 Mac)  builds a Release simulator app with EXPO_PUBLIC_API_URL=http://localhost:3000/v1,
 #                   checked in the bundle, and hands it to the test jobs;
 #   test   (Macs)   each starts its own local ecc-backend (default: main) on Postgres 16 and Redis
 #                   with the seeded demo accounts, points production's hosts at a dead address,
 #                   and runs its share of e2e/flows. All flows: two Macs share English, one runs
-#                   Arabic. Quick set: one Mac, English.
+#                   Arabic. The main six (01-06): one Mac in English, one in Arabic. Quick set:
+#                   one Mac, English.
 # Each flow starts by itself: e2e/scripts/setup.mjs prepares its accounts, offers and bookings
 # through the local API first. A failed flow gets one clean second try, and the run's summary
-# names every flow that needed it. Screenshots and videos are kept only when a job fails (14 days).
+# names every flow that needed it. Screenshots and videos are kept only when a job fails (14 days,
+# or 3 once the repository is private).
 #
-# When it runs:
+# When it runs (a private repository pays for its Mac minutes, so some of this follows whether
+# this repository is private, read at the start of every run; nobody has to change a setting):
 #   * before every TestFlight upload (testflight.yml calls it; a failure stops the upload): all
-#     flows, skipped when the same app and backend commits already passed all flows;
-#   * at night (main): all flows, only when this app commit has not passed all flows yet;
-#   * on a pull request that changes e2e/ or these workflows: all flows, on every push;
+#     flows while the repository is public, the main six (01-06, English and Arabic) once it is
+#     private; skipped when the same app and backend commits already passed that set (or all);
+#   * at night (main), only while the repository is public: all flows, only when this app commit
+#     has not passed all flows yet;
+#   * on a pull request that changes e2e/ or these workflows: all flows, on every push, while the
+#     repository is public; once it is private, as any app pull request (next);
 #   * on any other app pull request: the quick set, once, when it is opened as ready or marked
 #     ready (not on every push: macOS runners are scarce and each run builds the app);
 #   * by hand (Actions → E2E regression → Run workflow).
 # A run that GitHub failed because no Mac ever picked a job up is started again by
 # e2e-restart.yml, up to three times; a real test failure is never restarted that way.
 #
-# The repository is public, so the run's artifacts can be seen by others: demo data only.
-# Nothing here uses a repository secret; the backend's secrets are random per run, and the dev
-# login code works only in that local backend (it refuses it in production).
+# While the repository is public, the run's artifacts can be seen by others: demo data only.
+# The one repository secret is ECC_BACKEND_DEPLOY_KEY, a read-only deploy key for ecc-backend:
+# the run needs it once ecc-backend is private, and reads ecc-backend without it while it is
+# public. The backend's own secrets are random per run, and the dev login code works only in that
+# local backend (it refuses it in production).
 
 on:
   workflow_dispatch:
@@ -35,10 +43,10 @@ on:
         default: main
         type: string
       set:
-        description: Which flows (all, or quick = 02 05 06 07 12 in English)
+        description: Which flows (all; main = 01-06 in English and Arabic; quick = 02 05 06 07 12 in English)
         default: all
         type: choice
-        options: [all, quick]
+        options: [all, main, quick]
       fresh_build:
         description: Build the native app even if a cached one matches (no JavaScript-only reuse)
         default: false
@@ -56,6 +64,11 @@ on:
       called:
         default: true
         type: boolean
+    secrets:
+      # Read-only access to ecc-backend (see the top of this file). Optional: unset, ecc-backend
+      # is read without signing in, which works only while it is public.
+      ECC_BACKEND_DEPLOY_KEY:
+        required: false
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   schedule:
@@ -90,6 +103,8 @@ jobs:
       shards: ${{ steps.plan.outputs.shards }}
       backend_sha: ${{ steps.backend.outputs.sha }}
       pass_key: ${{ steps.backend.outputs.pass_key }}
+      main_pass_key: ${{ steps.backend.outputs.main_pass_key }}
+      private: ${{ steps.repo.outputs.private }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -98,17 +113,30 @@ jobs:
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
           filter: blob:none
           persist-credentials: false
+      # The backend branch, tag or commit to test, read only to name its commit. With
+      # ECC_BACKEND_DEPLOY_KEY over SSH; without it (empty), over HTTPS with the run's own token,
+      # which can read ecc-backend only while it is public.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: on-set-app/ecc-backend
+          ref: ${{ inputs.backend_ref || 'main' }}
+          ssh-key: ${{ secrets.ECC_BACKEND_DEPLOY_KEY }}
+          path: backend-ref
+          sparse-checkout: package.json
+          sparse-checkout-cone-mode: false
+          fetch-depth: 1
+          filter: blob:none
+          persist-credentials: false
       - name: Which backend commit
         id: backend
         env:
           REF: ${{ inputs.backend_ref || 'main' }}
         run: |
-          sha=$(git ls-remote https://github.com/on-set-app/ecc-backend "refs/heads/$REF" "refs/tags/$REF" | head -1 | cut -f1)
-          # A commit id is used as given.
-          [ -n "$sha" ] || sha="$REF"
+          sha=$(git -C backend-ref rev-parse HEAD)
           echo "Backend $REF = $sha"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "pass_key=e2e-pass-$GITHUB_SHA-$sha" >> "$GITHUB_OUTPUT"
+          echo "main_pass_key=e2e-main-pass-$GITHUB_SHA-$sha" >> "$GITHUB_OUTPUT"
       # A pass marker, saved after every run of all flows that passed, keyed by both commits.
       - name: Did these commits already pass all flows?
         id: passed
@@ -119,6 +147,32 @@ jobs:
           # The night run asks only whether this app commit passed, with any backend.
           restore-keys: e2e-pass-${{ github.sha }}-
           lookup-only: true
+      # The same marker for the main six (01-06, English and Arabic), the set a private
+      # repository runs before an upload.
+      - name: Did these commits already pass the main six?
+        id: main_passed
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .e2e-pass
+          key: ${{ steps.backend.outputs.main_pass_key }}
+          lookup-only: true
+      # A private repository pays for its Mac minutes (a public one doesn't): before an upload it
+      # runs the main six instead of every flow, and there is no night run. Read from the event
+      # when it says (pushes, pull requests, hand runs, TestFlight's call), else from the API.
+      - name: Is this repository private?
+        id: repo
+        env:
+          EVENT_PRIVATE: ${{ github.event.repository.private }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          private="$EVENT_PRIVATE"
+          if [ "$private" != true ] && [ "$private" != false ]; then
+            private=$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)
+          fi
+          case "$private" in true|false) ;; *) echo "::error::Could not tell whether $GITHUB_REPOSITORY is private"; exit 1 ;; esac
+          echo "Private: $private"
+          echo "private=$private" >> "$GITHUB_OUTPUT"
       - name: Decide
         id: plan
         env:
@@ -130,7 +184,9 @@ jobs:
           SET_INPUT: ${{ inputs.set }}
           ONLY_INPUT: ${{ inputs.only }}
           ALREADY_PASSED: ${{ steps.passed.outputs.cache-hit }}
+          MAIN_ALREADY_PASSED: ${{ steps.main_passed.outputs.cache-hit }}
           APP_PASSED_KEY: ${{ steps.passed.outputs.cache-matched-key }}
+          PRIVATE: ${{ steps.repo.outputs.private }}
         run: |
           set -euo pipefail
           set_=none
@@ -143,22 +199,37 @@ jobs:
                 set_=pick
               fi ;;
             call)
-              # Before an upload: skipped only when these same app and backend commits passed.
+              # Before an upload: skipped only when these same app and backend commits passed
+              # all flows (or, in a private repository, the main six).
               if [ "${ALREADY_PASSED:-}" = true ]; then
                 echo "::notice::These app and backend commits already passed all flows: nothing to run."
+              elif [ "$PRIVATE" = true ] && [ "${MAIN_ALREADY_PASSED:-}" = true ]; then
+                echo "::notice::These app and backend commits already passed the main six: nothing to run."
+              elif [ "$PRIVATE" = true ]; then
+                echo "::notice::A private repository pays for its Mac minutes: the main six (01-06, English and Arabic) before this upload."
+                set_=main
               else
                 set_=all
               fi ;;
             schedule)
-              # At night: only when the app changed since its last full pass (any backend).
-              if [ -n "${APP_PASSED_KEY:-}" ]; then
+              # At night: only while the repository is public, and only when the app changed
+              # since its last full pass (any backend).
+              if [ "$PRIVATE" = true ]; then
+                echo "::notice::No night run while the repository is private (it pays for its Mac minutes)."
+              elif [ -n "${APP_PASSED_KEY:-}" ]; then
                 echo "::notice::This app commit already passed all flows ($APP_PASSED_KEY): nothing to run."
               else
                 set_=all
               fi ;;
             pull_request)
               changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+              e2e_changed=false
               if grep -qE '^(e2e/|\.github/workflows/e2e(-restart)?\.yml$)' <<<"$changed"; then
+                e2e_changed=true
+              fi
+              # A private repository: an e2e pull request is treated like any app pull request
+              # (below), not every flow on every push.
+              if [ "$e2e_changed" = true ] && [ "$PRIVATE" != true ]; then
                 set_=all
               elif ! grep -qvE '(\.md$|^docs/|^\.github/)' <<<"$changed"; then
                 echo "::notice::Only docs or workflows changed: nothing to run."
@@ -166,6 +237,9 @@ jobs:
                 set_=quick
               else
                 echo "::notice::A draft, or a later push to an app pull request: the quick set runs when it is marked ready."
+              fi
+              if [ "$e2e_changed" = true ] && [ "$PRIVATE" = true ]; then
+                echo "::notice::A private repository pays for its Mac minutes: this e2e pull request gets the quick set once, when ready, not every flow on every push. Run more by hand (Actions → E2E regression)."
               fi ;;
           esac
           order=$(sed -n '/flowsOrder:/,$p' e2e/flows/config.yaml | sed -n 's/^ *- *//p' | tr '\n' ' ')
@@ -184,10 +258,14 @@ jobs:
             ar=$(tr ' ' '\n' <<<"$en1" | { grep -E "$ar_re" || true; } | tr '\n' ' ' | sed 's/ *$//')
             [ -n "$en1" ] || { echo "::error::only: no flow numbered $ONLY_INPUT"; exit 1; }
           fi
+          # The main six: 01 to 06, in English and in Arabic.
+          main6=$(pick '^0[1-6]-')
           case "$set_" in
             all|pick) shards=$(jq -cn --arg a "$en1" --arg b "$en2" --arg c "$ar" \
                    '[{name:"en-1",lang:"en",flows:$a},{name:"en-2",lang:"en",flows:$b},{name:"ar",lang:"ar",flows:$c}]
                     | map(select(.flows != ""))') ;;
+            main) shards=$(jq -cn --arg a "$main6" \
+                   '[{name:"main-en",lang:"en",flows:$a},{name:"main-ar",lang:"ar",flows:$a}]') ;;
             quick) shards=$(jq -cn --arg a "$QUICK_FLOWS" '[{name:"quick",lang:"en",flows:$a}]') ;;
             # Nothing runs, but a matrix may not be empty even on a skipped job.
             *) shards='[{"name":"none","lang":"en","flows":""}]' ;;
@@ -354,10 +432,12 @@ jobs:
             src/i18n/locales
             src/shared/constants
           persist-credentials: false
+      # With ECC_BACKEND_DEPLOY_KEY when it is set (see the plan job).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: on-set-app/ecc-backend
           ref: ${{ env.BACKEND_SHA }}
+          ssh-key: ${{ secrets.ECC_BACKEND_DEPLOY_KEY }}
           path: e2e-backend
           persist-credentials: false
 
@@ -460,14 +540,17 @@ jobs:
         with:
           name: e2e-${{ matrix.shard.name }}-${{ github.run_number }}-${{ github.run_attempt }}
           path: e2e-output
-          retention-days: 14
+          # A private repository's artifacts count against the plan's storage (500 MB on Free):
+          # 3 days there, 14 while public.
+          retention-days: ${{ needs.plan.outputs.private == 'true' && 3 || 14 }}
           if-no-files-found: warn
 
   # Every shard passed all flows: remember these commits, so TestFlight and the night run skip them.
+  # The main six passed: the same, under its own key (a private repository's uploads skip on it).
   passed:
     name: Remember the pass
     needs: [plan, test]
-    if: needs.plan.outputs.set == 'all' && needs.test.result == 'success'
+    if: (needs.plan.outputs.set == 'all' || needs.plan.outputs.set == 'main') && needs.test.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -475,4 +558,4 @@ jobs:
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .e2e-pass
-          key: ${{ needs.plan.outputs.pass_key }}
+          key: ${{ needs.plan.outputs.set == 'all' && needs.plan.outputs.pass_key || needs.plan.outputs.main_pass_key }}
