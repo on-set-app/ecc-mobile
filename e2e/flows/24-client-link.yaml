@@ -72,10 +72,11 @@ name: 24-client-link
     visible: "${LINK_CREATED_PIN}"
     timeout: 15000
 - takeScreenshot: ${LANG}-24-created
-# Its page shows the PIN: four digits.
+# Its page shows the PIN: four digits. (Spelled out: Maestro reads a "${...}" up to the last "}"
+# in the text, so a {4} after a variable breaks it.)
 - tapOn: "${NEW_LINK}, .*"
 - extendedWaitUntil:
-    visible: "${LINK_PIN}, [0-9]{4}"
+    visible: "${LINK_PIN}, [0-9][0-9][0-9][0-9]"
     timeout: 15000
 - takeScreenshot: ${LANG}-24-link-page
 - tapOn: "${BACK}"
