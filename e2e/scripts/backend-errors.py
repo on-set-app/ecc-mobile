@@ -59,6 +59,8 @@ def describe(line):
         parts.append((str(req.get("method", "")) + " " + masked).strip())
     if status is not None:
         parts.append(f"-> {status}")
+    if isinstance(data.get("responseTime"), (int, float)):
+        parts.append(f"in {round(data['responseTime'])}ms")
     err = data.get("err") or {}
     for key in ("type", "code", "message"):
         if err.get(key):
