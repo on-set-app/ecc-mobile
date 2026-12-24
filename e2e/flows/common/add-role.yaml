@@ -5,7 +5,8 @@ appId: ${APP_ID}
 ---
 - tapOn: "${ROLE_NAME_PH}"
 - inputText: ${ROLE}
-- hideKeyboard
+# Return closes the keyboard (Maestro's hideKeyboard can't dismiss this one).
+- pressKey: Enter
 - tapOn: "${ROLE_ACTOR}"
 - tapOn: "${ROLE_FEMALE}"
 # A multiline field reads as its label and placeholder together.

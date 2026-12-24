@@ -48,11 +48,20 @@ name: 24-client-link
 - tapOn:
     text: "${CREATE_LINK}"
     below: "${ASK_PIN}"
-# Made: the link is copied and the system share sheet opens; closed, the toast says the PIN.
+# Made: the link is copied and the system share sheet opens; closed, the toast says the PIN. On
+# iOS 26 the sheet has no Close button: a tap above it, on its dismiss region, closes it.
 - extendedWaitUntil:
-    visible: "Close"
+    visible:
+      id: PopoverDismissRegion
     timeout: 15000
     optional: true
+- runFlow:
+    when:
+      visible:
+        id: PopoverDismissRegion
+    commands:
+      - tapOn:
+          point: "50%,20%"
 - runFlow:
     when:
       visible: "Close"
