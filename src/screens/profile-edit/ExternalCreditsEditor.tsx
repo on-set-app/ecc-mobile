@@ -15,6 +15,7 @@ import type { ExternalCreditView } from '@/src/shared/dto/talent';
 import { EXTERNAL_CREDITS_MAX, ExternalCreditInput } from '@/src/shared/dto/talent';
 
 import { CreditFormatFields, type CreditFormatValue } from './CreditFormatFields';
+import { NUMBER_KEYBOARD } from '@/src/design/number-keyboard';
 
 // =============================================================================
 // ExternalCreditsEditor — Phase 4 "External work" section of profile-edit.
@@ -243,7 +244,7 @@ export function ExternalCreditsEditor({ credits, onChanged, designFields = false
             label={t('profile.external.field.year')}
             value={draft.year}
             onChangeText={(v) => setField('year', numericInput(v))}
-            keyboardType="number-pad"
+            keyboardType={NUMBER_KEYBOARD}
             maxLength={4}
             error={errors.year}
           />

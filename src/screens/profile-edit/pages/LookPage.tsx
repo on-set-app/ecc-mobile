@@ -27,6 +27,7 @@ import {
 } from '../look-labels';
 import { ProfilePageFrame, useProfilePage } from '../useProfilePage';
 import { SubEditorRows } from './SubEditorRows';
+import { NUMBER_KEYBOARD } from '@/src/design/number-keyboard';
 
 // =============================================================================
 // Look & sizes: height and weight, build, skin, hair and eyes, clothing and
@@ -100,7 +101,7 @@ export function LookPage() {
                 value={form.heightCm}
                 onChangeText={(v) => setForm((p) => ({ ...p, heightCm: numericInput(v) }))}
                 placeholder={t('wizard.craft.heightPlaceholder')}
-                keyboardType="number-pad"
+                keyboardType={NUMBER_KEYBOARD}
                 maxLength={3}
                 ref={formErrors.inputRef('heightCm')}
                 onBlur={() => formErrors.blur('heightCm')}
@@ -110,7 +111,7 @@ export function LookPage() {
                 label={t('wizard.basics2.weight')}
                 value={form.weightKg}
                 onChangeText={(v) => setForm((p) => ({ ...p, weightKg: numericInput(v) }))}
-                keyboardType="number-pad"
+                keyboardType={NUMBER_KEYBOARD}
                 maxLength={3}
                 ref={formErrors.inputRef('weightKg')}
                 onBlur={() => formErrors.blur('weightKg')}
@@ -138,7 +139,7 @@ export function LookPage() {
                 label={t('hub.field.shoeSizeEu')}
                 value={form.shoeSizeEu}
                 onChangeText={(v) => setForm((p) => ({ ...p, shoeSizeEu: numericInput(v) }))}
-                keyboardType="number-pad"
+                keyboardType={NUMBER_KEYBOARD}
                 maxLength={2}
                 ref={formErrors.inputRef('shoeSizeEu')}
                 onBlur={() => formErrors.blur('shoeSizeEu')}
