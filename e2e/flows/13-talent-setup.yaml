@@ -2,9 +2,9 @@
 # verified email, no profile yet) signs in and sets up. Continue with nothing filled shows every
 # field's message; each goes once its field is filled. The date-of-birth calendar offers no day
 # under 18, so its under-18 message can't be reached: the flow checks that the day after the last
-# one can't be picked and that the message never shows. The display name is pasted (an Arabic one
-# in the Arabic run). Talent types: none picked says so, then two. Photos skipped: Account ready,
-# then Today.
+# one can't be picked and that the message never shows. The display name is Latin in both runs:
+# Arabic typed through the simulator's English keyboard came out with its letters out of order.
+# Talent types: none picked says so, then two. Photos skipped: Account ready, then Today.
 appId: ${APP_ID}
 name: 13-talent-setup
 ---
@@ -29,14 +29,12 @@ name: 13-talent-setup
     timeout: 10000
 - takeScreenshot: ${LANG}-13-basics-empty
 
-# Display name: pasted from Maestro's clipboard. Maestro types pasted text through the keyboard
-# like inputText, so the name in the field is checked before going on.
+# Display name: typed, then checked in the field before going on.
 - tapOn:
     id: setup-display-name
 - waitForAnimationToEnd:
     timeout: 3000
-- setClipboard: ${DISPLAY_NAME}
-- pasteText
+- inputText: ${DISPLAY_NAME}
 - extendedWaitUntil:
     visible:
       id: setup-display-name
