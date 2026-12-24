@@ -7,18 +7,27 @@ import { toAsciiDigits, toEgyptE164 } from '../shared/dto/phone';
 // "+20 " is rendered INSIDE the TextInput's value (not as a separate <Text>
 // prefix) so the prefix and the typed digits come from the same text
 // renderer — no font-weight / baseline drift on iOS. The user types after
-// the prefix; onChangeText keeps only the trailing digits (max 11).
+// the prefix; onChangeText keeps only the digits (max 11). The field reads
+// left to right in Arabic too (PhoneField), and "+20" is taken out wherever
+// it ends up: in a right-to-left field a tap could put the caret before it,
+// and the first digit typed there used to come out as "1+20 " → "120".
 // Backspacing into the prefix is a no-op. (Moved from app/auth/signup.tsx.)
 // =============================================================================
 
 export const PHONE_DISPLAY_PREFIX = '+20 ';
 const MAX_DIGITS = 11;
 
-/** The digits the user is "actually" typing, whatever the field now holds. */
+/** Direction marks a right-to-left text field can carry; never digits. */
+const BIDI_MARKS = /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+
+/**
+ * The digits the user is "actually" typing, whatever the field now holds.
+ * The "+20" prefix is removed wherever it is, not only at the start, so a
+ * digit typed before it is kept in its place and the 2 and 0 never join the
+ * number.
+ */
 export function stripPhonePrefix(input: string): string {
-  let s = toAsciiDigits(input);
-  if (s.startsWith(PHONE_DISPLAY_PREFIX)) s = s.slice(PHONE_DISPLAY_PREFIX.length);
-  else if (s.startsWith('+20')) s = s.slice(3).replace(/^\s+/, '');
+  const s = toAsciiDigits(input).replace(BIDI_MARKS, '').replace(/\+20/g, '');
   return s.replace(/\D/g, '').slice(0, MAX_DIGITS);
 }
 

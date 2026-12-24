@@ -43,6 +43,9 @@ export const PhoneField = forwardRef<TextInputInstance, PhoneFieldProps>(functio
       maxLength={MAX_FIELD_LENGTH}
       helper={t('auth.phoneHelper')}
       error={error}
+      // A phone number reads left to right in Arabic too, so "+20" stays in
+      // front of the digits and the caret can't land before it mid-number.
+      style={{ writingDirection: 'ltr' }}
     />
   );
 });
