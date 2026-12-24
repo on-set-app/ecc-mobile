@@ -281,6 +281,7 @@ jobs:
             en1=$(pick "^($nums)-"); en2=""
             ar=$(tr ' ' '\n' <<<"$en1" | { grep -E "$ar_re" || true; } | tr '\n' ' ' | sed 's/ *$//')
             [ -n "$en1" ] || { echo "::error::only: no flow numbered $ONLY_INPUT"; exit 1; }
+            en1=""  # Throwaway: Arabic only.
           fi
           # The main six: 01 to 06, in English and in Arabic.
           main6=$(pick '^0[1-6]-')

@@ -81,7 +81,7 @@ run_flow() {
   local result=$?
   # Throwaway probe: the screen size and the phone field's bounds, from Maestro's own log.
   find "$dir/debug/$tag" -name maestro.log -exec grep -h "Element bounds\|DeviceWidth" {} + 2>/dev/null \
-    | sed 's/^/[probe] /' | tail -n 6 || true
+    | sed 's/^/[probe] /' || true
   if [ $result -ne 0 ]; then
     echo "The screen $flow stopped on (try $try):"
     maestro --device "$UDID" hierarchy 2>/dev/null </dev/null | python3 "$here/visible-text.py" || true
