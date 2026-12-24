@@ -790,9 +790,10 @@ const FLOWS = {
 
   // The unverified producer with nothing filed (what an earlier try sent is removed) and a complete
   // draft of this try, whose review step shows the go-live note. PHOTO names the system photo
-  // picker's cell for the demo image the flow adds to the library today ("Photo, Today, …" or
-  // "Photo, December 23, 2026, …"; the simulator keeps this machine's clock). The simulator's own
-  // sample photos are years old.
+  // picker's cell for the demo image the flow adds to the library today ("Photo, December 24,
+  // 4:12 PM": this year's photos have no year; "Photo, Today, …" kept too; the simulator keeps this
+  // machine's clock). It ends at the cell's time, so the grid's own label, which lists every photo
+  // after it, doesn't match. The simulator's own sample photos are years old.
   '26-unverified-producer': async () => {
     sql(`DELETE FROM "Verification" WHERE "userId" = (SELECT id FROM "User" WHERE email = ${sqlText(SECOND_PRODUCER)})`);
     const draft = await makeProject(SECOND_PRODUCER, `[E2E] Go live ${runTag()}`, ['Lead']);
@@ -801,7 +802,7 @@ const FLOWS = {
     return {
       SECOND_EMAIL: SECOND_PRODUCER,
       DRAFT_TITLE: pattern(draft.title),
-      PHOTO: `Photo, .*(Today|${month.slice(0, 3)}[a-z]* ${now.getDate()}, ${now.getFullYear()}).*`,
+      PHOTO: `Photo, (Today|${month.slice(0, 3)}[a-z]* ${now.getDate()}(, ${now.getFullYear()})?), [^,]*`,
     };
   },
 };

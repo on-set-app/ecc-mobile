@@ -48,25 +48,18 @@ name: 24-client-link
 - tapOn:
     text: "${CREATE_LINK}"
     below: "${ASK_PIN}"
-# Made: the link is copied and the system share sheet opens; closed, the toast says the PIN. On
-# iOS 26 the sheet has no Close button: a tap above it, on its dismiss region, closes it.
+# Made: the link is copied and the system share sheet opens; closed, the toast says the PIN for
+# 4 seconds. The sheet (iOS 26) has no Close button: a tap above it, on its dismiss region, closes
+# it. That tap doesn't wait for the screen to settle (the sheet going and the toast coming keep it
+# moving), and isn't repeated, so the toast is still there to be read.
 - extendedWaitUntil:
     visible:
       id: PopoverDismissRegion
     timeout: 15000
-    optional: true
-- runFlow:
-    when:
-      visible:
-        id: PopoverDismissRegion
-    commands:
-      - tapOn:
-          point: "50%,20%"
-- runFlow:
-    when:
-      visible: "Close"
-    commands:
-      - tapOn: "Close"
+- tapOn:
+    point: "50%,20%"
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 500
 - extendedWaitUntil:
     visible: "${LINK_CREATED_PIN}"
     timeout: 15000
