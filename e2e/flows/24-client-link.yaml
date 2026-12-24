@@ -35,10 +35,18 @@ name: 24-client-link
 - extendedWaitUntil:
     visible: "${NEW_LINK_TITLE}"
     timeout: 15000
-- tapOn: "${LINK_NAME}"
+# The field reads its label, which is shown above it under the same name: the second match is the
+# field itself (a tap on the label focuses nothing, and the link kept its default name).
+- tapOn:
+    text: "${LINK_NAME}"
+    index: 1
 - eraseText: 80
 - inputText: ${NEW_LINK}
-- hideKeyboard
+- extendedWaitUntil:
+    visible: "${NEW_LINK}"
+    timeout: 5000
+# Return (Done) closes the keyboard.
+- pressKey: Enter
 - scrollUntilVisible:
     element: "${ASK_PIN}"
     direction: DOWN
