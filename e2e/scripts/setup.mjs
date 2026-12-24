@@ -444,12 +444,26 @@ function projectTypeLabel(lang) {
   return labels.get(key);
 }
 
-/** A seeded demo talent by email: { email, name }. */
-function demoTalent(email) {
-  const rows = sql(`SELECT tp."displayName" FROM "User" u JOIN "TalentProfile" tp ON tp."userId" = u.id
-    WHERE u.email = ${sqlText(email)}`);
-  if (rows.length !== 1) fail(`demo talent ${email} not found`);
-  return { email, name: rows[0][0] };
+/**
+ * A new talent of this try for the producer to find by typing, never a seeded one: the seeded
+ * names are Arabic, and Arabic typed or pasted through Maestro comes out with its letters out of
+ * order. Its name is "E2E <word> <search>"; search (a letter and six digits) is what the producer
+ * types, and it must find this profile alone before the flow starts. A new account made as the app
+ * makes one, with the run's password, a profile (public, as every new profile is) and the try's
+ * language. { email, name, search }.
+ */
+async function findableTalent(prefix, lang, word) {
+  const search = `${word[0].toLowerCase()}${randomInt(100000, 1000000)}`;
+  const email = newEmail(prefix, lang);
+  const name = `E2E ${word} ${search}`;
+  await newAccount(email, lang, 'TALENT', 'E2E Demo');
+  const profile = await makeTalentProfile(email, name);
+  await call('PATCH', '/me/locale', await signIn(email), { locale: lang });
+  const { items } = await call('GET', `/talents?q=${search}`, await signIn(PRODUCER));
+  if (items.length !== 1 || items[0].id !== profile.id) {
+    fail(`the producer's search for ${search} finds ${items.length} talents, not the new profile alone`);
+  }
+  return { email, name, search };
 }
 
 /**
@@ -706,40 +720,41 @@ const FLOWS = {
     };
   },
 
-  // A seeded talent to find by name (pasted: Arabic can't be typed). The no-results step filters on
-  // Non-binary, which no seeded talent is: a talent stored so would make it find someone.
-  '21-search-talent': async () => {
+  // A talent of this try to find by name (findableTalent: the producer types TALENT_SEARCH). The
+  // no-results step filters on Non-binary, which no talent is: one stored so would make it find
+  // someone.
+  '21-search-talent': async (lang) => {
     const [nonBinary] = sql(`SELECT count(*) FROM "TalentProfile" WHERE gender = 'NON_BINARY'`);
     if (nonBinary[0] !== '0') fail('a talent profile is Non-binary: flow 21 counts on none being so');
-    await signIn(PRODUCER);
-    const talent = demoTalent(TALENTS[0]);
-    return { TALENT_NAME: talent.name, TALENT_NAME_RE: pattern(talent.name) };
+    const talent = await findableTalent('search21', lang, 'Search');
+    return { TALENT_SEARCH: talent.search, TALENT_NAME_RE: pattern(talent.name) };
   },
 
-  // The producer's saved list starts empty (anything an earlier try left is removed).
-  '22-saved-talent': async () => {
+  // The producer's saved list starts empty (anything an earlier try left is removed), and a talent
+  // of this try to find by name and save (findableTalent: the producer types TALENT_SEARCH).
+  '22-saved-talent': async (lang) => {
     const token = await signIn(PRODUCER);
     for (let page = 0; page < 20; page++) {
       const { items } = await call('GET', '/producers/me/saved-talent?limit=50', token);
       if (items.length === 0) break;
       for (const item of items) await call('DELETE', `/talents/${item.id}/save`, token);
     }
-    const talent = demoTalent(TALENTS[1]);
-    return { TALENT_NAME: talent.name, TALENT_NAME_RE: pattern(talent.name) };
+    const talent = await findableTalent('saved22', lang, 'Keep');
+    return { TALENT_SEARCH: talent.search, TALENT_NAME_RE: pattern(talent.name) };
   },
 
-  // A live project of this try with two open roles, and a talent with a password who is on
-  // neither: the producer invites them to both in the app.
-  '23-invitations': async () => {
+  // A live project of this try with two open roles (for an actress, as the new talent is), and a
+  // talent of this try on neither (findableTalent: the producer types TALENT_SEARCH): the producer
+  // invites them to both in the app.
+  '23-invitations': async (lang) => {
     const tag = runTag();
     const project = await makeProject(PRODUCER, `[E2E] Invite ${tag}`, [`Host ${tag}`, `Dancer ${tag}`], {
       live: true,
     });
-    const [talent] = freshTalents(project.roles[0].id, 1);
-    await signIn(talent.email);
+    const talent = await findableTalent('invite23', lang, 'Invite');
     return {
       TALENT_EMAIL: talent.email,
-      TALENT_NAME: talent.name,
+      TALENT_SEARCH: talent.search,
       TALENT_NAME_RE: pattern(talent.name),
       PROJECT_TITLE: pattern(project.title),
       APPLY_ROLE: pattern(project.roles[0].title),

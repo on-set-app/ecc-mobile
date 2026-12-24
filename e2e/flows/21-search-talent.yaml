@@ -1,8 +1,8 @@
-# The verified demo producer searches the seeded talent. By name: TALENT_NAME (a seeded talent,
-# pasted, since Arabic can't be typed) is found, then the search is cleared. By filters: the Actor
-# type, then Female from the filter sheet; both show as chips and Female is removed by its chip.
-# Non-binary, which no seeded talent is (scripts/setup.mjs checks), finds no one; Clear filters
-# takes every filter off. Runs in English and Arabic.
+# The verified demo producer searches talent. By name: a talent of this try (scripts/setup.mjs) is
+# found by typing TALENT_SEARCH, a part of their Latin name that no one else has, then the search
+# is cleared. By filters: the Actor type, then Female from the filter sheet; both show as chips and
+# Female is removed by its chip. Non-binary, which no talent is (scripts/setup.mjs checks), finds
+# no one; Clear filters takes every filter off. Runs in English and Arabic.
 appId: ${APP_ID}
 name: 21-search-talent
 ---
@@ -19,8 +19,7 @@ name: 21-search-talent
 - takeScreenshot: ${LANG}-21-talent
 # By name. A card reads the name, then its other facts; the search box holds the name alone.
 - tapOn: "${TALENT_SEARCH_PH}"
-- setClipboard: ${TALENT_NAME}
-- pasteText
+- inputText: ${TALENT_SEARCH}
 - extendedWaitUntil:
     visible: ".*${TALENT_NAME_RE}.*[,،] .*"
     timeout: 20000
