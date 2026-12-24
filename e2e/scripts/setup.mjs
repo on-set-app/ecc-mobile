@@ -1233,12 +1233,13 @@ const FLOWS = {
   },
 
   // The verified producer with a live project of this try and a shortlisted applicant on it (whose
-  // chat is open), and that seeded talent's name to search for (pasted: Arabic can't be typed).
-  '41-producer-tour': async () => {
+  // chat is open): a talent of this try, whom the producer also finds by typing TALENT_SEARCH
+  // (findableTalent).
+  '41-producer-tour': async (lang) => {
     const tag = runTag();
     const project = await makeProject(PRODUCER, `[E2E] Tour ${tag}`, [`Lead ${tag}`], { live: true });
     const role = project.roles[0];
-    const [talent] = freshTalents(role.id, 1);
+    const talent = await findableTalent('tour41', lang, 'Tour');
     const application = await apply(talent, role.id);
     await shortlist(application);
     await threadOf(talent, application);
@@ -1246,7 +1247,7 @@ const FLOWS = {
     return {
       PROJECT_TITLE: pattern(project.title),
       ROLE_TITLE: pattern(role.title),
-      TALENT_NAME: talent.name,
+      TALENT_SEARCH: talent.search,
       TALENT_NAME_RE: pattern(talent.name),
     };
   },

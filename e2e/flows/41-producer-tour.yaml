@@ -62,10 +62,10 @@ name: 41-producer-tour
     timeout: 20000
 - assertVisible: "${FILTERS}.*"
 - takeScreenshot: ${LANG}-41-talent
-# A card reads the name, then its other facts (pasted: Arabic can't be typed).
+# A card reads the name, then its other facts. TALENT_SEARCH is a part of the applicant's Latin
+# name that no one else has.
 - tapOn: "${TALENT_SEARCH_PH}"
-- setClipboard: ${TALENT_NAME}
-- pasteText
+- inputText: ${TALENT_SEARCH}
 - extendedWaitUntil:
     visible: ".*${TALENT_NAME_RE}.*[,،] .*"
     timeout: 20000
