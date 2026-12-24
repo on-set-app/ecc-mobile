@@ -100,17 +100,18 @@ name: 13-talent-setup
     timeout: 10000
 - assertNotVisible: "${ERR_GOVERNORATE}"
 
-# Mobile number: the field always reads "+20 " and the digits after it.
+# Mobile number: "+20" is a fixed box beside the field, not part of its text, so the field holds the
+# digits alone. Its spoken name ends with the box ("Mobile number, +20").
 - scrollUntilVisible:
     element: "${ERR_PHONE}"
     direction: DOWN
-- tapOn: "\\+20 .*"
+- tapOn: "${PHONE_LABEL}, \\+20"
 - inputText: ${PHONE}
 - extendedWaitUntil:
-    visible: "\\+20 ${PHONE}"
+    visible: "${PHONE}"
     timeout: 5000
-# The number pad has no Return key: a tap on the field's label (plain text on the page; the field
-# reads the same label, after it) closes it.
+- takeScreenshot: ${LANG}-13-phone
+# The number pad has no Return key: a tap on the field's label (plain text above it) closes it.
 - tapOn:
     text: "${PHONE_LABEL}"
     index: 0

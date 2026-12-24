@@ -14,6 +14,25 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 flows="$here/../flows"
 status=0
+
+# Slower Macs (GitHub's Intel ones) get longer waits: E2E_WAIT_SCALE multiplies every `timeout:`
+# in the flows. Maestro then runs a scaled copy (with ../media, which flows add photos from), so
+# the flow files stay as written. A wait ends as soon as its screen shows, so a passing flow takes
+# no longer; only a wait that fails takes longer to fail.
+wait_scale="${E2E_WAIT_SCALE:-1}"
+case "$wait_scale" in
+  '' | *[!0-9]* | 0) echo "::error::E2E_WAIT_SCALE must be a whole number from 1, not '$wait_scale'"; exit 1 ;;
+esac
+if [ "$wait_scale" -gt 1 ]; then
+  scaled="$(mktemp -d)"
+  cp -R "$flows" "$scaled/"
+  # Flows that pick a photo or video find it at ../media, next to the flows.
+  if [ -d "$here/../media" ]; then cp -R "$here/../media" "$scaled/"; fi
+  find "$scaled/flows" -name '*.yaml' -exec env WS="$wait_scale" \
+    perl -pi -e 's/^(\s*timeout:\s*)(\d+)(\s*)$/$1 . ($2 * $ENV{WS}) . $3/e' {} +
+  flows="$scaled/flows"
+  echo "Waits in the flows: $wait_scale times as long"
+fi
 summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
 shard="${E2E_SHARD:-$E2E_LANGUAGES}"
 
@@ -50,6 +69,9 @@ run_flow() {
     return 1
   fi
   while IFS= read -r -d '' arg; do [ -n "$arg" ] && prep+=("$arg"); done < <(cat "$prepared"; printf '\0')
+  # Where the backend log stands now: a failure prints what the server said from here on.
+  local log_from
+  log_from=$(wc -c < "${OUT:-.}/backend.log" 2>/dev/null | tr -d ' ') || log_from=0
   (cd "$dir/screens" && maestro --device "$UDID" test "$flows/$flow.yaml" \
     -e APP_ID="$APP_ID" -e LANG="$lang" -e CODE="$E2E_CODE" -e RUN="$run_id" \
     -e PRODUCER_EMAIL=studio@demo.on-set.app -e PASSWORD_VALUE="$E2E_PASSWORD" \
@@ -61,6 +83,7 @@ run_flow() {
     echo "The screen $flow stopped on (try $try):"
     maestro --device "$UDID" hierarchy 2>/dev/null </dev/null | python3 "$here/visible-text.py" || true
     python3 "$here/failed-steps.py" "$dir/maestro/$tag" "$dir/debug/$tag" || true
+    python3 "$here/backend-errors.py" "${OUT:-.}/backend.log" "${log_from:-0}" || true
   fi
   return $result
 }
