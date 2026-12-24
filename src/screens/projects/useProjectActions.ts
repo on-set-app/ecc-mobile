@@ -14,7 +14,7 @@ import {
 } from '@/src/lib/close-blockers';
 import { archiveProject, closeProject, deleteProject, getProject } from '@/src/lib/project-client';
 import { invalidTransitionMoved, lifecycleRefusal } from '@/src/lib/project-lifecycle';
-import type { ProjectSegment } from '@/src/lib/project-segments';
+import { requestProjectShelf, SHELF_AFTER, type ProjectSegment } from '@/src/lib/project-segments';
 import { deleteDraftErrorKey } from '@/src/lib/project-submit-check';
 import { isProjectTeamRefusal } from '@/src/lib/project-team';
 import type { ProjectView } from '@/src/shared/dto/project';
@@ -41,11 +41,6 @@ const CLOSE_PRECHECK_LIMIT = 50;
 type LifecycleAction = 'finish' | 'archive';
 
 /** Where each action moves the project on the Projects tab. */
-const SHELF_AFTER: Record<LifecycleAction, ProjectSegment> = {
-  finish: 'finished',
-  archive: 'drafts',
-};
-
 const COPY: Record<LifecycleAction, 'projects.close' | 'projects.archive'> = {
   finish: 'projects.close',
   archive: 'projects.archive',
@@ -75,9 +70,13 @@ export function useProjectActions({ onChanged }: { onChanged: () => Promise<void
   // `busy` re-renders the rows) must not start a second flow.
   const startedRef = useRef(false);
 
+  // The shelf waits in project-segments for the tab to take on focus; the
+  // param stays for a cold start, where the tab mounts with it.
   const toShelf = useCallback(
-    (segment: ProjectSegment) =>
-      router.dismissTo({ pathname: '/(tabs)/projects', params: { segment } } as never),
+    (segment: ProjectSegment) => {
+      requestProjectShelf(segment);
+      router.dismissTo({ pathname: '/(tabs)/projects', params: { segment } } as never);
+    },
     [router],
   );
 
@@ -98,7 +97,7 @@ export function useProjectActions({ onChanged }: { onChanged: () => Promise<void
                 try {
                   await deleteProject(project.id);
                   toast.showSuccess(t('projects.detail.deleteDraft.done'));
-                  toShelf('drafts');
+                  toShelf(SHELF_AFTER.deleteDraft);
                 } catch (err) {
                   if (isProjectTeamRefusal(err)) {
                     // B6: the caller's standing changed: the calm line, then
