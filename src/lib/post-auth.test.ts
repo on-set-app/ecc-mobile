@@ -19,6 +19,8 @@ import {
   postAuthDestination,
   signedInStep,
   socialAuthOutcome,
+  SOCIAL_EMAIL_IN_USE_KEY,
+  SOCIAL_TOKEN_INVALID_KEY,
 } from './post-auth';
 
 const err = (status: number, code?: string, params?: Record<string, unknown>) => ({ status, code, params });
@@ -258,5 +260,44 @@ describe('retired routes', () => {
     expect(legacyAuthRedirect({ route: LEGACY_AUTH_ROUTES.AccountType, intent: 'signin' })).toEqual({
       pathname: SIGNED_OUT_ENTRY_ROUTE,
     });
+  });
+});
+
+describe('social sign-in failures show only the message', () => {
+  it('adds no status or code to any refusal', () => {
+    for (const refusal of [
+      err(401, 'INVALID_ID_TOKEN'),
+      err(401, 'SOCIAL_TOKEN_INVALID'),
+      err(409, 'EMAIL_IN_USE'),
+      err(503, 'AUTH_PROVIDER_NOT_CONFIGURED'),
+      err(500),
+      err(429),
+      err(0),
+    ]) {
+      expect(Object.keys(socialAuthOutcome(refusal)).sort()).toEqual(['key', 'kind']);
+    }
+  });
+});
+
+describe('Apple / Google: email in use and a refused token', () => {
+  it('says on the same screen that the email already has an account, with no button or redirect', () => {
+    expect(socialAuthOutcome(err(409, 'EMAIL_IN_USE'))).toEqual({ kind: 'message', key: SOCIAL_EMAIL_IN_USE_KEY });
+    expect(typeof lookUp(en, SOCIAL_EMAIL_IN_USE_KEY)).toBe('string');
+    expect(typeof lookUp(ar, SOCIAL_EMAIL_IN_USE_KEY)).toBe('string');
+    expect(String(lookUp(en, SOCIAL_EMAIL_IN_USE_KEY)).toLowerCase()).not.toContain('password');
+  });
+
+  it("uses the email sign-up form's words for an email that already has an account", () => {
+    expect(SOCIAL_EMAIL_IN_USE_KEY).toBe('auth.form.errors.emailInUse');
+    expect(lookUp(en, SOCIAL_EMAIL_IN_USE_KEY)).toBe('An account with this email already exists.');
+  });
+
+  it('gives a refused provider token its own message', () => {
+    expect(socialAuthOutcome(err(401, 'SOCIAL_TOKEN_INVALID'))).toEqual({
+      kind: 'message',
+      key: SOCIAL_TOKEN_INVALID_KEY,
+    });
+    expect(typeof lookUp(en, SOCIAL_TOKEN_INVALID_KEY)).toBe('string');
+    expect(typeof lookUp(ar, SOCIAL_TOKEN_INVALID_KEY)).toBe('string');
   });
 });

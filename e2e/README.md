@@ -13,7 +13,8 @@ touches production.
      demo data (`prisma/seed/fixtures.dev.ts`).
    - It runs with `NODE_ENV=development`, so every emailed code (sign-up, reset) is the fixed code
      `000000`. The backend refuses that setting in production.
-   - Its secrets are random for each run, and no repository secret is used.
+   - Its secrets are random for each run. The one repository secret is `ECC_BACKEND_DEPLOY_KEY`,
+     only to read `ecc-backend` once it is private (below).
 3. **The app is built for the simulator.** It is a Release build with
    `EXPO_PUBLIC_API_URL=http://localhost:3000/v1`, and the run stops if the JS bundle doesn't carry
    that URL. (A Release build without it would talk to production.)
@@ -24,20 +25,54 @@ touches production.
      It also clears the local sign-in counters and keeps the demo shoot dates ahead.
    - A failed flow gets one clean second try (a new set-up, a fresh launch, and its own `RUN`, so
      02 signs up with a new email). The run's summary names every flow that needed it.
-   - Screenshots, a video and Maestro's output are kept for 14 days, only when a job fails.
+   - Screenshots, a video and Maestro's output are kept only when a job fails: 14 days, or 3 once
+     this repository is private (its artifacts then count against the plan's storage, 500 MB on
+     the Free plan; one failed tester's are often 300–400 MB).
    - **The repository is public, so others can see those artifacts.** Keep everything in the
      flows to demo data.
 
+## When ecc-backend is private
+
+The run checks out `ecc-backend`. While it is public, the run reads it without signing in. Once it
+is private, the run needs a read-only deploy key for it, saved in this repository. Do this **before**
+`ecc-backend` is made private, or every run (and so every TestFlight upload) stops at checkout:
+
+1. On your computer, make a key pair with no passphrase:
+   `ssh-keygen -t ed25519 -N "" -C "ecc-mobile e2e" -f ecc-backend-e2e`
+2. In `ecc-backend`: Settings → Deploy keys → Add deploy key. Paste `ecc-backend-e2e.pub`.
+   Leave **Allow write access** off.
+3. In `ecc-mobile`: Settings → Secrets and variables → Actions → New repository secret, named
+   `ECC_BACKEND_DEPLOY_KEY`. Paste the whole of `ecc-backend-e2e` (the private key, with its
+   `BEGIN` and `END` lines). Then delete both files from your computer.
+4. Run E2E regression by hand once (the quick set is enough). Its plan job reads the backend
+   commit with the key; a key problem fails there, in seconds, before any Mac starts.
+
+With the secret set, the run uses the key whether `ecc-backend` is public or private.
+`testflight.yml` passes this one secret, and no other, to the check it runs before an upload.
+Anyone who can push a branch here can run workflows that use the key, so it can read
+`ecc-backend` and nothing else.
+
 ## When it runs
 
-- **Before every TestFlight upload** (`testflight.yml`): all flows. A failure stops the upload.
-  Skipped when the same app and backend commits already passed all flows.
-- **At night** (main): all flows, only when that app commit has not passed all flows yet.
-- **On pull requests** that change `e2e/**` or these workflows: all flows, on every push.
+- **Before every TestFlight upload** (`testflight.yml`). A failure stops the upload.
+  - While this repository is public: all flows. Skipped when the same app and backend commits
+    already passed all flows.
+  - Once it is private: the main six, 01–06 in English and in Arabic, on two Macs. Skipped when
+    the same commits already passed those six (or all flows).
+- **At night** (main), only while this repository is public: all flows, only when that app commit
+  has not passed all flows yet.
+- **On pull requests** that change `e2e/**` or these workflows: all flows, on every push, while
+  this repository is public. Once it is private, they are treated like other app pull requests
+  (the quick set once, when ready); run more by hand.
 - **On other app pull requests:** the quick set (02, 05, 06, 07, 12) on one Mac, once, when the
   pull request is opened as ready or marked ready.
-- **By hand:** Actions → E2E regression → Run workflow. You can pick the backend ref, all flows
-  or the quick set, a fresh native build, and which Macs.
+- **By hand:** Actions → E2E regression → Run workflow. You can pick the backend ref, all flows,
+  the main six or the quick set, a fresh native build, and which Macs. A private repository can
+  still run all flows this way.
+- **Public or private is read at the start of every run.** Public repositories run GitHub's
+  standard Macs for free; a private one pays for its Mac minutes from the plan's monthly amount
+  (and is stopped when that runs out, unless a payment method is set). So nobody has to change a
+  setting when the repository's visibility changes.
 - A run that failed because GitHub never found a Mac for a job is started again by
   `e2e-restart.yml`, up to three times. A real test failure is never restarted that way.
 
