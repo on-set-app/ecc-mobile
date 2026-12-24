@@ -61,6 +61,8 @@ export interface LocationFieldProps {
   sheetTitle?: string;
   disabled?: boolean;
   appearance?: LocationFieldAppearance;
+  /** The field look's control, for the end-to-end flows. */
+  testID?: string;
 }
 
 export function LocationField({
@@ -74,6 +76,7 @@ export function LocationField({
   sheetTitle,
   disabled = false,
   appearance = LOCATION_FIELD_APPEARANCES.FIELD,
+  testID,
 }: LocationFieldProps) {
   const { t, i18n } = useTranslation();
   const lang: LocationLang = i18n.language === 'en' ? 'en' : 'ar';
@@ -121,6 +124,7 @@ export function LocationField({
           helper={helper}
           glyph={<DisclosureChevron />}
           accessibilityHint={t('locationSheet.fieldHint')}
+          testID={testID}
         />
       )}
       <LocationSheet

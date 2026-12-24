@@ -1,0 +1,137 @@
+# A new producer account (scripts/setup.mjs: Create account, a name, Choose your account: Producer,
+# a verified email, no profile yet) signs in to Producer information. Save with nothing filled
+# shows the missing fields' messages; each goes once its field is filled. A number already on
+# another account (the seeded studio's) is refused under the number, and goes once it changes; a
+# free number saves: Account ready, then Projects with no projects.
+appId: ${APP_ID}
+name: 14-producer-setup
+---
+- runFlow: common/launch-fresh.yaml
+- runFlow:
+    file: common/sign-in-form.yaml
+    env:
+      EMAIL: ${ACCOUNT_EMAIL}
+- extendedWaitUntil:
+    visible: "${PRODUCER_TITLE}"
+    timeout: 60000
+- takeScreenshot: ${LANG}-14-producer-information
+# Save is the last thing on the page.
+- scrollUntilVisible:
+    element: "${PRODUCER_SAVE}"
+    direction: DOWN
+- tapOn: "${PRODUCER_SAVE}"
+# Every missing field's message shows at once, and the page goes back up to the first: Account type.
+- extendedWaitUntil:
+    visible: "${ERR_ACCOUNT_TYPE}"
+    timeout: 10000
+- takeScreenshot: ${LANG}-14-missing-fields
+
+# Account type: Independent professional (a row reads "title, subtitle").
+- tapOn:
+    id: setup-account-type
+- extendedWaitUntil:
+    visible: "${GROUP_INDEPENDENT}, .*"
+    timeout: 10000
+- tapOn: "${GROUP_INDEPENDENT}, .*"
+- extendedWaitUntil:
+    notVisible: "${GROUP_INDEPENDENT}, .*"
+    timeout: 10000
+- assertNotVisible: "${ERR_ACCOUNT_TYPE}"
+
+# The name (labelled "Your professional name" for an independent producer).
+- scrollUntilVisible:
+    element: "${ERR_COMPANY_NAME}"
+    direction: DOWN
+- tapOn:
+    id: setup-company-name
+- inputText: E2E Demo Studio
+- extendedWaitUntil:
+    visible:
+      id: setup-company-name
+      text: "E2E Demo Studio"
+    timeout: 5000
+- assertNotVisible: "${ERR_COMPANY_NAME}"
+# Return closes the keyboard.
+- pressKey: Enter
+
+# Mobile number: first the seeded studio's. "+20" is a fixed box beside the field, not part of its
+# text, so the field holds the digits alone. Its spoken name ends with the box ("Mobile number, +20").
+- scrollUntilVisible:
+    element: "${ERR_PHONE}"
+    direction: DOWN
+- tapOn: "${PHONE_LABEL}, \\+20"
+- inputText: ${TAKEN_PHONE}
+- extendedWaitUntil:
+    visible: "${TAKEN_PHONE}"
+    timeout: 5000
+- takeScreenshot: ${LANG}-14-phone
+# The number pad has no Return key: a tap on the field's label (plain text above it) closes it.
+- tapOn:
+    text: "${PHONE_LABEL}"
+    index: 0
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertNotVisible: "${ERR_PHONE}"
+
+# City: Cairo, then Nasr City (place names from src/lib/location-labels.ts).
+- scrollUntilVisible:
+    element: "${ERR_LOCATION}"
+    direction: DOWN
+- tapOn:
+    id: setup-location
+- extendedWaitUntil:
+    visible: "Cairo|القاهرة"
+    timeout: 10000
+- tapOn: "Cairo|القاهرة"
+- extendedWaitUntil:
+    visible: "Nasr City|مدينة نصر"
+    timeout: 10000
+- tapOn: "Nasr City|مدينة نصر"
+- extendedWaitUntil:
+    notVisible: "Nasr City|مدينة نصر"
+    timeout: 10000
+- assertNotVisible: "${ERR_LOCATION}"
+
+# Save: the number is saved first, and the studio's is refused under it (only that message).
+- scrollUntilVisible:
+    element: "${PRODUCER_SAVE}"
+    direction: DOWN
+- tapOn: "${PRODUCER_SAVE}"
+- extendedWaitUntil:
+    visible: "${ERR_PHONE_IN_USE}"
+    timeout: 20000
+- assertNotVisible: "${ERR_PHONE}"
+- takeScreenshot: ${LANG}-14-phone-in-use
+# The refused number takes focus. Its 10 digits out, a free number in: the message goes.
+- tapOn: "${PHONE_LABEL}, \\+20"
+- eraseText: 10
+- inputText: ${PHONE}
+- extendedWaitUntil:
+    visible: "${PHONE}"
+    timeout: 5000
+- assertNotVisible: "${ERR_PHONE_IN_USE}"
+- tapOn:
+    text: "${PHONE_LABEL}"
+    index: 0
+- waitForAnimationToEnd:
+    timeout: 3000
+- scrollUntilVisible:
+    element: "${PRODUCER_SAVE}"
+    direction: DOWN
+- takeScreenshot: ${LANG}-14-filled
+- tapOn: "${PRODUCER_SAVE}"
+
+- extendedWaitUntil:
+    visible: "${DONE_HEADLINE}"
+    timeout: 30000
+- takeScreenshot: ${LANG}-14-account-ready
+- tapOn: "${OPEN_APP}"
+- runFlow:
+    file: common/after-sign-in.yaml
+    env:
+      TAB: ${TAB_PROJECTS}
+      SHOT: "14"
+- extendedWaitUntil:
+    visible: "${PROJECTS_EMPTY}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-14-projects-empty

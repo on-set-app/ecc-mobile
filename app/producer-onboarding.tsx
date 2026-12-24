@@ -346,6 +346,9 @@ export default function ProducerOnboardingScreen() {
       />
 
       <Input
+        // The end-to-end flows find these fields by id: each label reads the
+        // same as its control, and this one changes with the type (e2e/README.md).
+        testID="setup-company-name"
         label={isIndividual ? t('producerWizard.identity.freelanceName') : t('setup.producer.companyName')}
         value={form.companyName}
         onChangeText={(v) => patch('companyName', v)}
@@ -416,6 +419,7 @@ export default function ProducerOnboardingScreen() {
             setForm((prev) => ({ ...prev, governorate: picked.governorate, city: picked.city }))
           }
           error={formErrors.errorFor('location')}
+          testID="setup-location"
         />
       </View>
 

@@ -78,6 +78,9 @@ export function AccountTypeField({
         error={error}
         disabled={disabled}
         glyph={<DisclosureChevron />}
+        // The end-to-end flows find the field by this id: its label reads the
+        // same as the control (e2e/README.md).
+        testID="setup-account-type"
       />
       <FormSheet visible={open} title={label} onCancel={() => setOpen(false)}>
         {/* The groups with one type (today, all four) as one list. */}
