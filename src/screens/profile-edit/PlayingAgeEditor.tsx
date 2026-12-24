@@ -13,6 +13,7 @@ import {
 import { PLAYING_AGE_MAX, PLAYING_AGE_MIN } from '@/src/shared/dto/talent';
 
 import { announceFirstError, ProfileFieldEditorFrame, useProfileFieldEditor } from './ProfileFieldEditor';
+import { NUMBER_KEYBOARD } from '@/src/design/number-keyboard';
 
 // =============================================================================
 // Playing age (Acting tab): the youngest and oldest age the talent can play,
@@ -70,7 +71,7 @@ export function PlayingAgeEditor() {
             helper={t('profile.editors.playingAge.helper', { min: PLAYING_AGE_MIN, max: PLAYING_AGE_MAX })}
             value={draft.min}
             onChangeText={(value) => setField('min', value)}
-            keyboardType="number-pad"
+            keyboardType={NUMBER_KEYBOARD}
             maxLength={AGE_DIGITS}
             error={errorText(errors.min)}
           />
@@ -78,7 +79,7 @@ export function PlayingAgeEditor() {
             label={t('profile.editors.playingAge.max')}
             value={draft.max}
             onChangeText={(value) => setField('max', value)}
-            keyboardType="number-pad"
+            keyboardType={NUMBER_KEYBOARD}
             maxLength={AGE_DIGITS}
             error={errorText(errors.max)}
           />
