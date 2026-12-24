@@ -1649,7 +1649,7 @@
         "DEFERRED": "Deferred",
         "BARTER": "Barter"
       },
-      "payAmountLabel": "Amount (EGP)",
+      "payAmountLabel": "Amount",
       "payAmountHelper": "Optional. Total per person — leave it blank and the role just shows “Paid”.",
       "descriptionLabel": "Role description",
       "descriptionPlaceholder": "What you're looking for: appearance, experience, anything that matters.",
