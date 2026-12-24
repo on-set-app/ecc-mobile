@@ -7,7 +7,9 @@ Reads the backend log from START_BYTE (its size when the try began) and prints o
 per request the backend refused or failed, and per warning or error it logged, so the job log
 says what the server answered when a screen shows an error. Run artifacts can be hard to reach;
 the job log is not. Query values that look like codes or tokens are masked (demo data only, but
-no need to print them). At most the last 40 lines.
+no need to print them). Under a logged error, the useful lines of its stack (pino-pretty prints
+the err object on the lines after it): the error's name and message, such as Prisma's, without
+code frames, file paths or `at` frames. At most the last 40 lines.
 """
 import json
 import re
@@ -20,6 +22,10 @@ NOISE = ("DEV OTP bypass",)
 # The demo seed makes media rows without files (no ImageMagick on the Mac): those 404s are expected.
 EXPECTED_404 = "/v1/media/dev/"
 WANTED_LEVELS = {"WARN", "ERROR", "FATAL"}
+# Lines of a stack that say nothing about the cause: JSON keys and braces, code frames, file paths
+# and call frames.
+STACK_NOISE = re.compile(r'^(?:$|[{}]|err: \{|"(?:type|message|stack)":|at |\u2192|\d+ |/)')
+STACK_LINES = 3
 
 
 def split_json(rest):
@@ -72,7 +78,22 @@ def main():
     except OSError as error:
         print(f"(no backend log: {error})")
         return
-    found = [d for d in (describe(l) for l in text.splitlines()) if d]
+    found = []
+    stack_left = 0
+    for raw in text.splitlines():
+        line = ANSI.sub("", raw)
+        if LINE.match(line):
+            described = describe(line)
+            stack_left = 0
+            if described:
+                found.append(described)
+                if described.split(" ")[1] in ("ERROR", "FATAL"):
+                    stack_left = STACK_LINES
+            continue
+        part = line.strip()
+        if stack_left and not STACK_NOISE.match(part):
+            found.append("    " + SECRET_QUERY.sub(lambda m: m.group(1) + "***", part)[:300])
+            stack_left -= 1
     print("--- the backend's warnings, errors and refusals during this try ---")
     if not found:
         print("(none)")
