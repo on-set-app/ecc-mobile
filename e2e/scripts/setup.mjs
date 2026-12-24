@@ -398,15 +398,15 @@ const FLOWS = {
     return { TALENT_EMAIL: talent.email, TALENT_NAME: pattern(talent.name), PRODUCER_MESSAGE: pattern(text) };
   },
 
-  // A new talent account with no profile; the flow sets it up. The display name it pastes (an
-  // Arabic one in the Arabic run), a free number, the calendar's last date of birth and the day
-  // after it (too young), or "none" when that day is on the next month's page.
+  // A new talent account with no profile; the flow sets it up. The display name it types (Latin in
+  // both runs: see the flow), a free number, the calendar's last date of birth and the day after it
+  // (too young), or "none" when that day is on the next month's page.
   '13-talent-setup': async (lang) => {
     const email = newEmail('setup13', lang);
     await newAccount(email, lang, 'TALENT', 'E2E Talent Setup');
     const latest = latestAdultDay();
     const next = new Date(latest.y, latest.m, latest.d + 1);
-    const displayName = lang === 'ar' ? 'موهبة تجريبية' : 'E2E Talent Setup';
+    const displayName = 'E2E Talent Setup';
     if (pattern(displayName) !== displayName) fail('the display name must read the same as a pattern');
     return {
       ACCOUNT_EMAIL: email,
