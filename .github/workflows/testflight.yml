@@ -35,6 +35,9 @@ jobs:
   # stops the upload; its screenshots and videos are kept with this run.
   e2e:
     uses: ./.github/workflows/e2e.yml
+    # Only the read-only ecc-backend key, which the check needs once ecc-backend is private.
+    secrets:
+      ECC_BACKEND_DEPLOY_KEY: ${{ secrets.ECC_BACKEND_DEPLOY_KEY }}
 
   ios:
     name: Build and upload to TestFlight

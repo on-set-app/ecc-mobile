@@ -24,6 +24,9 @@ import { AUTH_FINISH_ERROR_KEY, isAuthFinishError, useAuthFinish } from './useAu
 //   * SOCIAL_EMAIL_UNVERIFIED → Sign in (email and password), saying the
 //     provider's email could not be confirmed; from Create account and from
 //     Sign in alike (Sign in opens afresh with the notice);
+//   * EMAIL_IN_USE (sign-up: another account has that email) → one message
+//     on this screen, no button and no other screen;
+//   * SOCIAL_TOKEN_INVALID → its own message;
 //   * anything else → the caller's form message.
 // =============================================================================
 
