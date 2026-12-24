@@ -101,7 +101,7 @@ Anyone who can push a branch here can run workflows that use the key, so it can 
 | 17-create-and-submit-project | The producer makes a project and a role; Review names the missing dates and deadline and Submit stays put; without a role the draft offers Continue, not Submit; with dates and a role it goes to review, the seed's admin approves it (local admin API) and its card is Live |
 | 18-rejected-project | The seeded rejected film shows the moderator's reason; Try again, dates and a deadline, a role, then Submit: in review |
 | 19-manage-project | On a live project: a new deadline, a role closed, then Finish (it moves to Finished); another live project archived (Drafts, Archived); a draft deleted |
-| 21-search-talent | Talent search by name (pasted), then the Actor type and Female, one filter removed by its chip, a filter that finds no one, and Clear filters |
+| 21-search-talent | Talent search by name (typed), then the Actor type and Female, one filter removed by its chip, a filter that finds no one, and Clear filters |
 | 22-saved-talent | Save a talent from their profile; on Saved talent, remove and Undo, remove again: the list is empty, also when opened again |
 | 23-invitations | The producer invites a talent to apply to two roles; the talent declines one invitation and applies to the other from it |
 | 24-client-link | A client link of the shortlist with a PIN (the share sheet is closed; the PIN shows on its page); turned off, turned on, and an expired link extended by 7 days |
@@ -169,7 +169,7 @@ What the flows meet after a sign-in or a saved reset (`flows/common/after-sign-i
 - **Your name:** an account with no name is asked for one first (`app/auth/name.tsx`). The seeded demo accounts have none, so the first sign-in of each in a run fills it.
 - **The notification primer:** a full screen on the first arrival at home while the OS permission is undetermined (`app/notification-primer.tsx`). The flows find it by its footnote and choose "Not now" (a talent's Today can show its own "Not now", on the modeling type card).
 
-The simulator keeps an English keyboard in both languages: Maestro types through the keyboard, and an Arabic keyboard drops Latin letters. For the same reason the flows type only Latin text (the role search uses the seeded projects' "[E2E]" tag), 13's display name included: an Arabic name pasted through Maestro came out with its letters out of order. The one exception is a seeded talent's name for a search (21–23): the seeded names are Arabic, so they go in with `setClipboard` and `pasteText`, and the flow fails plainly (no card with the name) if the pasted text came out wrong.
+The simulator keeps an English keyboard in both languages: Maestro types through the keyboard, and an Arabic keyboard drops Latin letters. For the same reason the flows type only Latin text (the role search uses the seeded projects' "[E2E]" tag), 13's display name included: an Arabic name pasted through Maestro came out with its letters out of order. So the talent a producer searches for by name (21–23) is never a seeded one, whose name is Arabic: the set-up makes a talent for the try named "E2E <word> <letter and six digits>", and the producer types the letter and digits, which only that talent has.
 
 Each flow is its own Maestro run (`scripts/run.sh`). When one fails, the job log shows the screen it stopped on and its last steps with how long each took (`scripts/failed-steps.py`), so a failure can be read without the uploaded screenshots.
 

@@ -1,5 +1,6 @@
 # A live project of this try with two open roles, APPLY_ROLE and DECLINE_ROLE (scripts/setup.mjs).
-# The producer finds TALENT_NAME by name and, from the profile, invites them to apply to each role.
+# The producer finds a talent of this try by typing TALENT_SEARCH (a part of their Latin name) and,
+# from the profile, invites them to apply to each role.
 # The talent signs in, opens Invitations (on Roles), declines DECLINE_ROLE's and applies to
 # APPLY_ROLE from its invitation.
 appId: ${APP_ID}
@@ -16,13 +17,12 @@ name: 23-invitations
     visible: "${TALENT_SEARCH_PH}"
     timeout: 20000
 - tapOn: "${TALENT_SEARCH_PH}"
-- setClipboard: ${TALENT_NAME}
-- pasteText
+- inputText: ${TALENT_SEARCH}
 - extendedWaitUntil:
-    visible: ".*${TALENT_NAME_RE}.*, .*"
+    visible: ".*${TALENT_NAME_RE}.*[,،] .*"
     timeout: 20000
 - hideKeyboard
-- tapOn: ".*${TALENT_NAME_RE}.*, .*"
+- tapOn: ".*${TALENT_NAME_RE}.*[,،] .*"
 - runFlow:
     file: common/invite-to-role.yaml
     env:
