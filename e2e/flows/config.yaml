@@ -30,3 +30,8 @@ executionOrder:
     - 24-client-link
     - 25-project-team
     - 26-unverified-producer
+    - 35-settings
+    - 36-privacy
+    - 37-delete-account
+    - 38-help-and-legal
+    - 39-links-and-lost-connection

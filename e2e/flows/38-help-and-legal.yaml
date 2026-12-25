@@ -1,0 +1,241 @@
+# A demo talent (scripts/setup.mjs: one still under the backend's support and report limits) in
+# Settings → Help & support: an FAQ answer; the contact form sent empty, then with a subject and a
+# message too short (each field's message, both times), then with demo text (sent to the local
+# backend, and the form clears); Report a concern sent empty (its three messages), then with a
+# reason, demo details and the good-faith tick. Then Terms & privacy (Terms of Service, then
+# Privacy Policy) and Your agreements, which lists the report's good-faith tick. Demo text only.
+appId: ${APP_ID}
+name: 38-help-and-legal
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "38"
+- tapOn: "${TAB_PROFILE}"
+- extendedWaitUntil:
+    visible: "${SETTINGS}"
+    timeout: 20000
+- tapOn: "${SETTINGS}"
+- scrollUntilVisible:
+    element: "${HELP_SUPPORT}, .*"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "${HELP_SUPPORT}, .*"
+
+# An FAQ: its answer in a sheet, closed with Done.
+- extendedWaitUntil:
+    visible: "${FAQ_QUESTION}, .*"
+    timeout: 20000
+- takeScreenshot: ${LANG}-38-help
+- tapOn: "${FAQ_QUESTION}, .*"
+- extendedWaitUntil:
+    visible: "${FAQ_ANSWER}"
+    timeout: 10000
+- takeScreenshot: ${LANG}-38-faq
+# The sheet's own Done, under the answer (the dimmed backdrop is named Done too).
+- tapOn:
+    text: "${DONE}"
+    below: "${FAQ_ANSWER}"
+- extendedWaitUntil:
+    notVisible: "${FAQ_ANSWER}"
+    timeout: 10000
+
+# The contact form, empty: a message under each field.
+- scrollUntilVisible:
+    element: "${SUPPORT_SUBMIT}"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "${SUPPORT_SUBMIT}"
+- extendedWaitUntil:
+    visible: "${ERR_SUPPORT_SUBJECT}"
+    timeout: 10000
+- assertVisible: "${ERR_SUPPORT_MESSAGE}"
+- takeScreenshot: ${LANG}-38-support-empty
+
+# Too short: a two-letter subject and a nine-letter message keep both messages. The fields' labels
+# read the same as the fields, so they are found by id, and what was typed is checked in them (a
+# multiline field may read its label too). The keyboard is closed by a tap on the form's heading:
+# open, it covers the message field, and the subject's Return key doesn't move to it.
+- tapOn:
+    id: support-subject
+- inputText: Hi
+- extendedWaitUntil:
+    visible:
+      id: support-subject
+      text: Hi
+    timeout: 5000
+- tapOn: "${SUPPORT_CONTACT}"
+- tapOn:
+    id: support-message
+- inputText: Too short
+- extendedWaitUntil:
+    visible:
+      id: support-message
+      text: ".*Too short.*"
+    timeout: 5000
+- tapOn: "${SUPPORT_CONTACT}"
+- scrollUntilVisible:
+    element: "${SUPPORT_SUBMIT}"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "${SUPPORT_SUBMIT}"
+- extendedWaitUntil:
+    visible: "${ERR_SUPPORT_SUBJECT}"
+    timeout: 10000
+- assertVisible: "${ERR_SUPPORT_MESSAGE}"
+- assertNotVisible: "${SUPPORT_SENT}"
+- takeScreenshot: ${LANG}-38-support-too-short
+
+# Demo text: the messages go as each field becomes right, and the request is sent.
+- tapOn:
+    id: support-subject
+- eraseText: 10
+- inputText: E2E demo question
+- extendedWaitUntil:
+    visible:
+      id: support-subject
+      text: E2E demo question
+    timeout: 5000
+- tapOn: "${SUPPORT_CONTACT}"
+- tapOn:
+    id: support-message
+- eraseText: 20
+- inputText: E2E demo message from the test run.
+- extendedWaitUntil:
+    visible:
+      id: support-message
+      text: ".*E2E demo message from the test run.*"
+    timeout: 5000
+- tapOn: "${SUPPORT_CONTACT}"
+- extendedWaitUntil:
+    notVisible: "${ERR_SUPPORT_SUBJECT}"
+    timeout: 10000
+- assertNotVisible: "${ERR_SUPPORT_MESSAGE}"
+- scrollUntilVisible:
+    element: "${SUPPORT_SUBMIT}"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "${SUPPORT_SUBMIT}"
+- extendedWaitUntil:
+    visible: "${SUPPORT_SENT}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-38-support-sent
+# The form clears once the request has arrived.
+- assertNotVisible:
+    id: support-subject
+    text: E2E demo question
+
+# Report a concern, sent empty: what it's about, the details and the tick are each asked for.
+- scrollUntilVisible:
+    element: "${REPORT_CONCERN}, .*"
+    direction: UP
+    timeout: 15000
+- tapOn: "${REPORT_CONCERN}, .*"
+- scrollUntilVisible:
+    element: "${CONCERN_SUBMIT}"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "${CONCERN_SUBMIT}"
+- scrollUntilVisible:
+    element: "${ERR_CONCERN_REASON}"
+    direction: UP
+    timeout: 10000
+- assertVisible: "${ERR_CONCERN_DETAILS}"
+- scrollUntilVisible:
+    element: "${ERR_CONCERN_GOOD_FAITH}"
+    direction: DOWN
+    timeout: 10000
+- takeScreenshot: ${LANG}-38-concern-empty
+
+# A reason, demo details (found by id: the label reads the same as the field) and the tick.
+- scrollUntilVisible:
+    element: "${CONCERN_OTHER}"
+    direction: UP
+    timeout: 10000
+- tapOn: "${CONCERN_OTHER}"
+- extendedWaitUntil:
+    notVisible: "${ERR_CONCERN_REASON}"
+    timeout: 10000
+- tapOn:
+    id: report-details
+- inputText: E2E demo concern written by the test run.
+- extendedWaitUntil:
+    visible:
+      id: report-details
+      text: ".*E2E demo concern written by the test run.*"
+    timeout: 5000
+# A tap on the form's "Reason" heading closes the multiline field's keyboard (the page's title is
+# outside the scrolling form, and a tap there leaves the keyboard open over Submit). The first
+# match is the heading; the reasons' group reads the same.
+- tapOn:
+    text: "${CONCERN_REASON_LABEL}"
+    index: 0
+- extendedWaitUntil:
+    notVisible: "${ERR_CONCERN_DETAILS}"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "${CONCERN_GOOD_FAITH}"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "${CONCERN_GOOD_FAITH}"
+- extendedWaitUntil:
+    notVisible: "${ERR_CONCERN_GOOD_FAITH}"
+    timeout: 10000
+- takeScreenshot: ${LANG}-38-concern-filled
+- scrollUntilVisible:
+    element: "${CONCERN_SUBMIT}"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "${CONCERN_SUBMIT}"
+# Sent: back on Help & support, with a toast.
+- extendedWaitUntil:
+    visible: "${CONCERN_SENT}"
+    timeout: 20000
+- assertVisible: "${HELP_SUPPORT}"
+- takeScreenshot: ${LANG}-38-concern-sent
+
+# Terms & privacy: the principles, Terms of Service first, then Privacy Policy.
+- tapOn: "${BACK}"
+- scrollUntilVisible:
+    element: "${TERMS_PRIVACY}, .*"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "${TERMS_PRIVACY}, .*"
+- extendedWaitUntil:
+    visible: "${LEGAL_PRINCIPLES}"
+    timeout: 15000
+- assertVisible:
+    text: "${LEGAL_TERMS}"
+    selected: true
+- takeScreenshot: ${LANG}-38-terms
+- tapOn: "${LEGAL_PRIVACY}"
+- extendedWaitUntil:
+    visible:
+      text: "${LEGAL_PRIVACY}"
+      selected: true
+    timeout: 10000
+- assertVisible:
+    text: "${LEGAL_TERMS}"
+    selected: false
+- scrollUntilVisible:
+    element: "${LEGAL_SECTIONS}"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: "1\\. .+"
+- takeScreenshot: ${LANG}-38-privacy-policy
+- tapOn: "${BACK}"
+
+# Your agreements: the report's good-faith tick, "for a report", with the Terms and Privacy
+# acceptances from sign-up.
+- scrollUntilVisible:
+    element: "${AGREEMENTS}, .*"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "${AGREEMENTS}, .*"
+- extendedWaitUntil:
+    visible: "${AGREEMENT_REPORT}, .*${AGREEMENT_FOR_REPORT}.*"
+    timeout: 20000
+- assertVisible: "${AGREEMENT_TERMS}, .*"
+- takeScreenshot: ${LANG}-38-agreements

@@ -1,0 +1,75 @@
+# A new talent of this try (scripts/setup.mjs: public, and the verified producer finds them by
+# name before the flow starts) hides their profile in Privacy & security, the app's visibility
+# setting: the producer's talent search no longer finds them. They make it public again, and the
+# search finds them again. The producer types TALENT_SEARCH, the name's own part; a card reads the
+# name, then its other facts, while the search box holds the typed text alone.
+appId: ${APP_ID}
+name: 36-privacy
+---
+# Hidden.
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "36"
+- runFlow:
+    file: common/profile-visibility.yaml
+    env:
+      FROM: ${VISIBILITY_PUBLIC}
+      TO: ${VISIBILITY_HIDDEN}
+      SHOT: 36-hide
+
+# Out of the producer's search.
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${PRODUCER_EMAIL}
+      TAB: ${TAB_PROJECTS}
+      SHOT: "36"
+- tapOn: "${TAB_TALENT}"
+- extendedWaitUntil:
+    visible: "${TALENT_SEARCH_PH}"
+    timeout: 20000
+- tapOn: "${TALENT_SEARCH_PH}"
+- inputText: ${TALENT_SEARCH}
+- extendedWaitUntil:
+    visible: "${NO_NAME_MATCH}"
+    timeout: 20000
+- assertNotVisible: ".*${TALENT_NAME_RE}.*[,،] .*"
+- hideKeyboard
+- takeScreenshot: ${LANG}-36-search-hidden
+
+# Public again.
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "36"
+- runFlow:
+    file: common/profile-visibility.yaml
+    env:
+      FROM: ${VISIBILITY_HIDDEN}
+      TO: ${VISIBILITY_PUBLIC}
+      SHOT: 36-show
+
+# Back in the producer's search.
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${PRODUCER_EMAIL}
+      TAB: ${TAB_PROJECTS}
+      SHOT: "36"
+- tapOn: "${TAB_TALENT}"
+- extendedWaitUntil:
+    visible: "${TALENT_SEARCH_PH}"
+    timeout: 20000
+- tapOn: "${TALENT_SEARCH_PH}"
+- inputText: ${TALENT_SEARCH}
+- extendedWaitUntil:
+    visible: ".*${TALENT_NAME_RE}.*[,،] .*"
+    timeout: 20000
+- assertNotVisible: "${NO_NAME_MATCH}"
+- hideKeyboard
+- takeScreenshot: ${LANG}-36-search-public

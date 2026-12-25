@@ -10,6 +10,10 @@
 #
 # Each language gets its own folder in $OUT: screenshots, a video, JUnit reports and Maestro's
 # debug output (the workflow keeps them only when something failed).
+#
+# A flow that stops the backend (flows/scripts/backend-switch.js: 39, a lost connection) gets
+# scripts/backend-switch.mjs for each try: started before its set-up, stopped after Maestro, then
+# the backend is made healthy again (started again if the try left it down), pass or fail.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 flows="$here/../flows"
@@ -54,6 +58,35 @@ warm_driver() {
   return 1
 }
 
+# The backend switch for one try (scripts/backend-switch.mjs). $1 its log file.
+switch_port="${E2E_SWITCH_PORT:-3999}"
+switch_pid=""
+start_switch() {
+  E2E_SWITCH_PORT="$switch_port" node "$here/backend-switch.mjs" serve >"$1" 2>&1 &
+  switch_pid=$!
+  for _ in $(seq 1 50); do
+    curl -s -o /dev/null "http://127.0.0.1:$switch_port/" && return 0
+    kill -0 "$switch_pid" 2>/dev/null || break
+    sleep 0.2
+  done
+  echo "::warning::The backend switch did not start"
+  cat "$1"
+  return 1
+}
+# Stops the switch (which starts the backend again if it stopped it), then checks the backend is
+# healthy, starting it again from the switch's record if not. $1 flow, $2 language, $3 its log.
+stop_switch() {
+  [ -n "$switch_pid" ] || return 0
+  kill -TERM "$switch_pid" 2>/dev/null
+  wait "$switch_pid" 2>/dev/null
+  switch_pid=""
+  if ! node "$here/backend-switch.mjs" restore; then
+    echo "::error::The backend is down after $1 ($2) and could not be started again"
+    cat "$3"
+    return 1
+  fi
+}
+
 # One try of one flow: set-up, then Maestro. $1 flow, $2 language, $3 try number.
 run_flow() {
   local flow="$1" lang="$2" try="$3" dir="$OUT/$2" tag="$1"
@@ -64,8 +97,13 @@ run_flow() {
   # The set-up names its accounts and titles as NUL-separated `-e NAME=value` arguments.
   local prepared="$dir/setup-$tag.args" arg
   local prep=()
-  if ! node "$here/setup.mjs" "$flow" "$lang" > "$prepared"; then
+  local switch_log="$dir/backend-switch-$tag.log"
+  if grep -q 'scripts/backend-switch.js' "$flows/$flow.yaml"; then
+    start_switch "$switch_log" || { stop_switch "$flow" "$lang" "$switch_log"; return 1; }
+  fi
+  if ! E2E_SWITCH_URL="http://127.0.0.1:$switch_port" node "$here/setup.mjs" "$flow" "$lang" > "$prepared"; then
     echo "::warning::The set-up for $flow ($lang) failed"
+    stop_switch "$flow" "$lang" "$switch_log"
     return 1
   fi
   while IFS= read -r -d '' arg; do [ -n "$arg" ] && prep+=("$arg"); done < <(cat "$prepared"; printf '\0')
@@ -85,6 +123,8 @@ run_flow() {
     python3 "$here/failed-steps.py" "$dir/maestro/$tag" "$dir/debug/$tag" || true
     python3 "$here/backend-errors.py" "${OUT:-.}/backend.log" "${log_from:-0}" || true
   fi
+  # The backend is healthy again before anything else runs, whatever the try did.
+  stop_switch "$flow" "$lang" "$switch_log" || result=1
   return $result
 }
 

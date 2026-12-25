@@ -1,0 +1,148 @@
+# Links into the app, through its onset:// scheme (universal links can't open here: the runner
+# sends on-set.app nowhere, so their paths go through the scheme):
+#   * signed out, the old reset email's link (/reset-password) opens Forgot password, saying why;
+#   * signed in, a demo talent's (scripts/setup.mjs) old links to retired pages open where they
+#     went: /plan Settings, /tapes My applications, /share-visibility Privacy & security,
+#     /saved-searches Saved roles; an invite link (/i/<code>) just opens the app; /roles/<id>
+#     opens the role; a path the app doesn't have shows the not-found page, whose Go home goes home.
+# Then a lost connection: with the local backend stopped (flows/scripts/backend-switch.js), Your
+# agreements shows the connection error with Try again; with it started again, Try again loads
+# the list. scripts/run.sh brings the backend back after this flow whatever happens in it.
+appId: ${APP_ID}
+name: 39-links-and-lost-connection
+---
+# Signed out: the old reset link.
+- runFlow: common/launch-fresh.yaml
+- extendedWaitUntil:
+    visible: "${SIGN_IN}"
+    timeout: 60000
+- runFlow:
+    file: common/open-link.yaml
+    env:
+      LINK: onset://reset-password?token=e2e-old-link
+- extendedWaitUntil:
+    visible: "${RESET_LINK_RETIRED}"
+    timeout: 20000
+- assertVisible: "${FORGOT_TITLE}"
+- takeScreenshot: ${LANG}-39-old-reset-link
+
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "39"
+
+# Old links to retired pages.
+- runFlow:
+    file: common/open-link.yaml
+    env:
+      LINK: onset://plan
+- extendedWaitUntil:
+    visible: "${SETTINGS_LANGUAGE}, .*"
+    timeout: 20000
+- assertVisible: "${SETTINGS}"
+- takeScreenshot: ${LANG}-39-plan-link
+- runFlow:
+    file: common/open-link.yaml
+    env:
+      LINK: onset://tapes
+- extendedWaitUntil:
+    visible: "${MY_APPLICATIONS}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-39-tapes-link
+- runFlow:
+    file: common/open-link.yaml
+    env:
+      LINK: onset://share-visibility
+- extendedWaitUntil:
+    visible: "${PRIVACY_SECURITY}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-39-share-visibility-link
+- runFlow:
+    file: common/open-link.yaml
+    env:
+      LINK: onset://saved-searches
+- extendedWaitUntil:
+    visible: "${SAVED_ROLES}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-39-saved-searches-link
+
+# An invite link, signed in: the app, at home (not the not-found page).
+- runFlow:
+    file: common/open-link.yaml
+    env:
+      LINK: onset://i/E2EDEMO39
+- extendedWaitUntil:
+    visible: "${TAB_TODAY}"
+    timeout: 20000
+- assertNotVisible: "${SAVED_ROLES}"
+- assertNotVisible: "${NOT_FOUND_TITLE}"
+- takeScreenshot: ${LANG}-39-invite-link
+
+# A role's link: its page, down to Apply.
+- runFlow:
+    file: common/open-link.yaml
+    env:
+      LINK: onset://roles/${ROLE_ID}
+- extendedWaitUntil:
+    visible: ".*كومبارس مشاهد السوق.*"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "${APPLY_CTA}"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: ${LANG}-39-role-link
+
+# A page the app doesn't have.
+- runFlow:
+    file: common/open-link.yaml
+    env:
+      LINK: onset://e2e-no-such-page
+- extendedWaitUntil:
+    visible: "${NOT_FOUND_TITLE}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-39-not-found
+- tapOn: "${NOT_FOUND_HOME}"
+- extendedWaitUntil:
+    visible: "${TAB_TODAY}"
+    timeout: 20000
+- assertNotVisible: "${NOT_FOUND_TITLE}"
+
+# Lost connection: Your agreements while the backend is down.
+- tapOn: "${TAB_PROFILE}"
+- extendedWaitUntil:
+    visible: "${SETTINGS}"
+    timeout: 20000
+- tapOn: "${SETTINGS}"
+- scrollUntilVisible:
+    element: "${AGREEMENTS}, .*"
+    direction: DOWN
+    timeout: 20000
+- runScript:
+    file: scripts/backend-switch.js
+    env:
+      SWITCH_URL: ${SWITCH_URL}
+      ACTION: stop
+- tapOn: "${AGREEMENTS}, .*"
+- extendedWaitUntil:
+    visible:
+      text: "${LOAD_RETRY}"
+      below: "${ERR_NETWORK}"
+    timeout: 30000
+- assertVisible: "${AGREEMENTS}"
+- takeScreenshot: ${LANG}-39-offline
+
+# Back up: Try again loads the list (the seeded talent's Terms acceptance, at least).
+- runScript:
+    file: scripts/backend-switch.js
+    env:
+      SWITCH_URL: ${SWITCH_URL}
+      ACTION: start
+- tapOn: "${LOAD_RETRY}"
+- extendedWaitUntil:
+    visible: "${AGREEMENT_TERMS}, .*|${AGREEMENTS_EMPTY}"
+    timeout: 30000
+- assertNotVisible: "${ERR_NETWORK}"
+- assertNotVisible: "${LOAD_RETRY}"
+- takeScreenshot: ${LANG}-39-back-online

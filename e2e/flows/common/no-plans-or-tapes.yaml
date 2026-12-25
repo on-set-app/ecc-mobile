@@ -1,0 +1,11 @@
+# Plans and self-tapes are gone on purpose: nothing on the screen may offer either. The words are
+# the ones the app used before they were removed (their i18n keys went with them, so strings.json
+# can't name them), in both languages:
+#   * a whole element, or a row's first line, that is a plan or tape word ("Plan", "Pro",
+#     "Upgrade", "Current plan", "Self-tape", "Tape requests", "الباقة", "برو", "سيلف تيب", …);
+#   * any element that mentions upgrading or a self-tape anywhere in its text.
+# Only what is on the screen now is checked; the caller scrolls.
+appId: ${APP_ID}
+---
+- assertNotVisible: "(Plans?|Pro|Go Pro|Upgrade|Choose a plan|Current plan|Confirm plan|Plan updated|Free plan|Self[- ]?tapes?|Tapes|Tape requests?|الباقة|الباقات|الباقة الحالية|اختار الباقة|تأكيد الباقة|الباقة اتغيّرت|برو|سيلف تيب|تصوير ذاتي)([,،] .*)?"
+- assertNotVisible: ".*(upgrade|switch to pro|self[- ]?tape|سيلف تيب|تصوير ذاتي|حوّل لباقة|ON-SET Pro).*"
