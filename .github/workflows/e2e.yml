@@ -273,8 +273,8 @@ jobs:
           half=$(( ($(wc -w <<<"$en") + 1) / 2 ))
           en1=$(tr ' ' '\n' <<<"$en" | head -n "$half" | tr '\n' ' ' | sed 's/ *$//')
           en2=$(tr ' ' '\n' <<<"$en" | tail -n +"$((half + 1))" | tr '\n' ' ' | sed 's/ *$//')
-          # Arabic, right to left: 01 to 07, 12, 13, 14, 17 and 21.
-          ar_re='^(0[1-7]|1[2347]|21)-'
+          # Arabic, right to left: 01 to 07, 12, 13, 14, 17, 21 and 35.
+          ar_re='^(0[1-7]|1[2347]|21|35)-'
           ar=$(pick "$ar_re")
           if [ "$set_" = pick ]; then
             nums=$(tr -s ' ' '\n' <<<"$ONLY_INPUT" | sed '/^$/d' | awk '{ printf "%02d\n", $1 }' | paste -sd '|' -)
@@ -413,8 +413,10 @@ jobs:
     needs: [plan, build]
     if: needs.plan.outputs.run == 'true'
     runs-on: ${{ needs.plan.outputs.mac }}
-    # Intel runs each flow in about twice the time.
-    timeout-minutes: ${{ needs.plan.outputs.mac == 'macos-26-intel' && 180 || 90 }}
+    # Each English half now holds about 16 flows: on a busy Mac that is around 75 minutes of flows,
+    # plus the backend and simulator set-up and any retries, which outgrew 90 (#123's first full
+    # run stopped there). Intel runs each flow in about twice the time.
+    timeout-minutes: ${{ needs.plan.outputs.mac == 'macos-26-intel' && 300 || 150 }}
     strategy:
       fail-fast: false
       matrix:

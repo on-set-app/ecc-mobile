@@ -125,6 +125,9 @@ function ReportConcernScreen() {
       </View>
 
       <Input
+        // The end-to-end flows find this field by id: its label reads the same
+        // as the control (e2e/README.md).
+        testID="report-details"
         ref={form.inputRef('details')}
         label={t('concern.detailsLabel')}
         value={details}
