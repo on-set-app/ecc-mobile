@@ -33,8 +33,10 @@ appId: ${APP_ID}
       - extendedWaitUntil:
           visible: "${EMAIL}"
           timeout: 5000
-# A password field shows one dot (U+2022) for each letter it holds.
-- tapOn: "${PASSWORD_PH}"
+# The email's Next key moves on to the password, as a person would. At the largest text size the
+# password field, and Sign in below it, sit under the keyboard by then, where a tap hits a key
+# instead. A password field shows one dot (U+2022) for each letter it holds.
+- pressKey: Enter
 - inputText: ${PASSWORD_VALUE}
 - extendedWaitUntil:
     visible: "${'\u2022'.repeat(PASSWORD_VALUE.length)}"
@@ -44,6 +46,9 @@ appId: ${APP_ID}
     when:
       notVisible: "${'\u2022'.repeat(PASSWORD_VALUE.length)}"
     commands:
+      # A tap on the screen's intro text closes the keyboard (the form keeps taps on its controls
+      # only), so the password field can then be tapped at any text size.
+      - tapOn: "${SIGN_IN_LEAD}"
       - tapOn: "${PASSWORD_PH}"
       - eraseText:
           charactersToErase: 80
@@ -52,6 +57,8 @@ appId: ${APP_ID}
       - extendedWaitUntil:
           visible: "${'\u2022'.repeat(PASSWORD_VALUE.length)}"
           timeout: 5000
+# The keyboard closed first, for the same reason.
+- tapOn: "${SIGN_IN_LEAD}"
 - tapOn:
     text: "${SIGN_IN}"
     below: "${FORGOT}"

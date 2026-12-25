@@ -35,11 +35,12 @@ name: 41-producer-tour
     visible: "${PROJECT_MENU}"
     timeout: 20000
 - scrollUntilVisible:
-    element: "${PROJECT_APPLICANTS}"
+    # The row reads "Applicants, <how many are where>", so the title alone matches nothing.
+    element: "${PROJECT_APPLICANTS}, .*"
     direction: DOWN
     timeout: 30000
 - takeScreenshot: ${LANG}-41-project
-- tapOn: "${PROJECT_APPLICANTS}"
+- tapOn: "${PROJECT_APPLICANTS}, .*"
 - extendedWaitUntil:
     visible: "${BOARD_MENU}"
     timeout: 20000

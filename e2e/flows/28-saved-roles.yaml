@@ -51,11 +51,9 @@ name: 28-saved-roles
 - tapOn:
     text: "${UNSAVE_ROLE}"
     above: "${SAVED_CLOSED_HEADER}"
-- extendedWaitUntil:
-    visible: "${SAVED_REMOVED_ONE}"
-    timeout: 10000
-- assertNotVisible: "${OPEN_TILE}"
-- takeScreenshot: ${LANG}-28-removed
+# Undo shows for 5 seconds (SAVED_UNDO_WINDOW_MS in src/lib/saved-roles.ts), so it's tapped as
+# soon as it shows: on a busy Mac a check and a screenshot first used up the window, and the tap
+# then landed on what had moved into its place.
 - tapOn: "${SAVED_UNDO}"
 - extendedWaitUntil:
     visible: "${OPEN_TILE}"
@@ -68,6 +66,8 @@ name: 28-saved-roles
 - extendedWaitUntil:
     visible: "${SAVED_UNDO}"
     timeout: 10000
+- assertNotVisible: "${OPEN_TILE}"
+- takeScreenshot: ${LANG}-28-removed
 - extendedWaitUntil:
     notVisible: "${SAVED_UNDO}"
     timeout: 20000

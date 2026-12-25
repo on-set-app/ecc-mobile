@@ -96,13 +96,19 @@ warm_app() {
 # $1 flow (its name in the log), $2 language, $3 try, then the try's Maestro folders.
 lost_letters=0
 count_lost_letters() {
-  local name="$1" lang="$2" try="$3" field
+  local name="$1" lang="$2" try="$3" field log="" d
   shift 3
+  # Maestro writes the same maestro.log into more than one of a try's folders: read one of them.
+  for d in "$@"; do
+    log=$(find "$d" -name maestro.log 2>/dev/null | head -n 1)
+    [ -n "$log" ] && break
+  done
+  [ -n "$log" ] || return 0
   while IFS= read -r field; do
     [ -n "$field" ] || continue
     echo "::warning::$name ($lang, try $try): typed text lost letters in the $field field and was typed again"
     lost_letters=$((lost_letters + 1))
-  done < <(find "$@" -name maestro.log -exec grep -ho 'e2e-lost-letters: [a-z ]* COMPLETED' {} + 2>/dev/null |
+  done < <(grep -o 'e2e-lost-letters: [a-z ]* COMPLETED' "$log" 2>/dev/null |
     sed 's/^e2e-lost-letters: //; s/ COMPLETED$//')
 }
 

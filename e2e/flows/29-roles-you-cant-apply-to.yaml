@@ -44,6 +44,13 @@ name: 29-roles-you-cant-apply-to
     timeout: 20000
 - assertNotVisible: "${APPLY_CTA}"
 - takeScreenshot: ${LANG}-29-applied
+# The role page's header, with Back, scrolls with the page: back to the top first.
+- swipe:
+    start: "50%,35%"
+    end: "50%,85%"
+- swipe:
+    start: "50%,35%"
+    end: "50%,85%"
 - tapOn: "${BACK}"
 
 # Closed while applying: the send is refused, and the form goes back to the role.
@@ -90,6 +97,13 @@ name: 29-roles-you-cant-apply-to
     timeout: 20000
 - assertNotVisible: "${APPLY_CTA}"
 - takeScreenshot: ${LANG}-29-closed-on-its-page
+# The role page's header, with Back, scrolls with the page: back to the top first.
+- swipe:
+    start: "50%,35%"
+    end: "50%,85%"
+- swipe:
+    start: "50%,35%"
+    end: "50%,85%"
 - tapOn: "${BACK}"
 
 # Saved, then closed: under Closed in Saved roles; it opens as not available.

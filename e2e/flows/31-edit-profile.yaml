@@ -16,13 +16,7 @@ name: 31-edit-profile
 - extendedWaitUntil:
     visible: "${MY_PROFILE}"
     timeout: 20000
-- scrollUntilVisible:
-    element:
-      id: profile-edit-open
-    direction: DOWN
-    timeout: 20000
-- tapOn:
-    id: profile-edit-open
+- runFlow: common/open-edit-profile.yaml
 - extendedWaitUntil:
     visible: "${PAGE_BASICS}, .*"
     timeout: 20000

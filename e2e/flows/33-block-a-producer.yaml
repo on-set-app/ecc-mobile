@@ -44,8 +44,11 @@ name: 33-block-a-producer
 - extendedWaitUntil:
     visible: "${BLOCKED_TOAST} ${BLOCK_CANCELLED_ONE}.*"
     timeout: 20000
+# The line at the foot of the chat. Matched from its start: the cancelled booking's note,
+# "Cancelled because you blocked this producer.", rightly stays after an unblock, and Maestro
+# matches text without regard to case.
 - extendedWaitUntil:
-    visible: ".*${LOCK_YOU_BLOCKED}.*"
+    visible: "${LOCK_YOU_BLOCKED}.*"
     timeout: 15000
 - takeScreenshot: ${LANG}-33-blocked
 
@@ -67,7 +70,7 @@ name: 33-block-a-producer
 - extendedWaitUntil:
     visible: ".*${LOCK_CLOSED}.*"
     timeout: 15000
-- assertNotVisible: ".*${LOCK_YOU_BLOCKED}.*"
+- assertNotVisible: "${LOCK_YOU_BLOCKED}.*"
 - takeScreenshot: ${LANG}-33-unblocked
 
 # The booking went with the block: the application is withdrawn.

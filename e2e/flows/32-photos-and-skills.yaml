@@ -17,13 +17,7 @@ name: 32-photos-and-skills
       TAB: ${TAB_TODAY}
       SHOT: "32"
 - tapOn: "${TAB_PROFILE}"
-- scrollUntilVisible:
-    element:
-      id: profile-edit-open
-    direction: DOWN
-    timeout: 20000
-- tapOn:
-    id: profile-edit-open
+- runFlow: common/open-edit-profile.yaml
 - extendedWaitUntil:
     visible: "${PAGE_MEDIA}, .*"
     timeout: 20000

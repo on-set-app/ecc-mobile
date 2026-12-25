@@ -31,10 +31,11 @@ name: 20-work-through-applicants
     timeout: 20000
 # Applicants is under Manage project, below the fold.
 - scrollUntilVisible:
-    element: "${PROJECT_APPLICANTS}"
+    # The row reads "Applicants, <how many are where>", so the title alone matches nothing.
+    element: "${PROJECT_APPLICANTS}, .*"
     direction: DOWN
     timeout: 20000
-- tapOn: "${PROJECT_APPLICANTS}"
+- tapOn: "${PROJECT_APPLICANTS}, .*"
 - extendedWaitUntil:
     visible: "${BOARD_MENU}"
     timeout: 20000

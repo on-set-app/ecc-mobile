@@ -83,13 +83,7 @@ name: 40-talent-tour
     timeout: 20000
 - assertVisible: "${SETTINGS}"
 - takeScreenshot: ${LANG}-40-profile
-- scrollUntilVisible:
-    element:
-      id: profile-edit-open
-    direction: DOWN
-    timeout: 20000
-- tapOn:
-    id: profile-edit-open
+- runFlow: common/open-edit-profile.yaml
 - extendedWaitUntil:
     visible: "${EDIT_PROFILE}"
     timeout: 20000
