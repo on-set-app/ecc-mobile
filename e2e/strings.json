@@ -305,6 +305,7 @@
   "ERR_SUPPORT_MESSAGE": "support.errors.message",
   "SUPPORT_SENT": "support.sent",
   "REPORT_CONCERN": "concern.title",
+  "CONCERN_REASON_LABEL": "concern.reasonLabel",
   "CONCERN_OTHER": "concern.reasons.other",
   "CONCERN_GOOD_FAITH": "consents.ticks.REPORT_GOOD_FAITH.2026-12-21",
   "CONCERN_SUBMIT": "concern.submit",

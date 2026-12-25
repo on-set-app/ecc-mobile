@@ -166,8 +166,12 @@ name: 38-help-and-legal
       id: report-details
       text: ".*E2E demo concern written by the test run.*"
     timeout: 5000
-# The page's title closes the multiline field's keyboard.
-- tapOn: "${REPORT_CONCERN}"
+# A tap on the form's "Reason" heading closes the multiline field's keyboard (the page's title is
+# outside the scrolling form, and a tap there leaves the keyboard open over Submit). The first
+# match is the heading; the reasons' group reads the same.
+- tapOn:
+    text: "${CONCERN_REASON_LABEL}"
+    index: 0
 - extendedWaitUntil:
     notVisible: "${ERR_CONCERN_DETAILS}"
     timeout: 10000
