@@ -110,9 +110,13 @@ run_flow() {
   # Where the backend log stands now: a failure prints what the server said from here on.
   local log_from
   log_from=$(wc -c < "${OUT:-.}/backend.log" 2>/dev/null | tr -d ' ') || log_from=0
-  # DIAGNOSTIC (navtrace): the app's navigation trace from here on, printed after the flow.
-  local trace_from
-  trace_from=$(date '+%Y-%m-%d %H:%M:%S')
+  # DIAGNOSTIC (navtrace): the app's navigation trace, streamed during the flow (React Native
+  # logs console.info at the "info" level, which `log show` does not keep) and printed after it.
+  local trace_file="$dir/navtrace-$tag.log" trace_pid
+  xcrun simctl spawn "$UDID" log stream --level info --style compact \
+    --predicate 'subsystem == "com.facebook.react.log"' > "$trace_file" 2>/dev/null </dev/null &
+  trace_pid=$!
+  sleep 2
   (cd "$dir/screens" && maestro --device "$UDID" test "$flows/$flow.yaml" \
     -e APP_ID="$APP_ID" -e LANG="$lang" -e CODE="$E2E_CODE" -e RUN="$run_id" \
     -e PRODUCER_EMAIL=studio@demo.on-set.app -e PASSWORD_VALUE="$E2E_PASSWORD" \
@@ -120,11 +124,10 @@ run_flow() {
     --format junit --output "$dir/report-$tag.xml" \
     --test-output-dir "$dir/maestro/$tag" --debug-output "$dir/debug/$tag") </dev/null
   local result=$?
+  kill "$trace_pid" 2>/dev/null; wait "$trace_pid" 2>/dev/null
   echo "--- navtrace, $flow ($lang, try $try) ---"
-  xcrun simctl spawn "$UDID" log show --style compact --start "$trace_from" \
-    --predicate 'eventMessage CONTAINS "[navtrace]"' 2>/dev/null </dev/null \
-    | grep -F '[navtrace]' | sed -E 's/^([0-9-]+ )?([0-9:.]+).*\[navtrace\]/\2/' | tail -n 400 || true
-  echo "--- end of navtrace ---"
+  grep -F '[navtrace] ' "$trace_file" | sed -E 's/^[0-9-]+ ([0-9:.]+).*\[navtrace\] /\1 /' | tail -n 400 || true
+  echo "--- end of navtrace ($(wc -l < "$trace_file" | tr -d " ") log lines streamed) ---"
   if [ $result -ne 0 ]; then
     echo "The screen $flow stopped on (try $try):"
     maestro --device "$UDID" hierarchy 2>/dev/null </dev/null | python3 "$here/visible-text.py" || true
