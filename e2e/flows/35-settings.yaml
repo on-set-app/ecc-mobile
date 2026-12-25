@@ -57,10 +57,18 @@ name: 35-settings
     direction: DOWN
     timeout: 20000
 - runFlow: common/no-plans-or-tapes.yaml
-- scrollUntilVisible:
-    element: "${SETTINGS_LANGUAGE}, ${LANGUAGE_NAME}"
-    direction: UP
-    timeout: 20000
+# Back to the top of the page. Language is its first row: a scroll that stops as soon as the row
+# shows can leave it under the header, where a tap lands on the status bar. Two swipes down bring
+# the page to its top, with the row below the header.
+- swipe:
+    start: "50%,35%"
+    end: "50%,85%"
+- swipe:
+    start: "50%,35%"
+    end: "50%,85%"
+- extendedWaitUntil:
+    visible: "${SETTINGS_LANGUAGE}, ${LANGUAGE_NAME}"
+    timeout: 10000
 
 # The other language: the same page, its words and its direction switched at once.
 - tapOn: "${SETTINGS_LANGUAGE}, ${LANGUAGE_NAME}"
