@@ -18,8 +18,10 @@ name: 32-photos-and-skills
       SHOT: "32"
 - tapOn: "${TAB_PROFILE}"
 - runFlow: common/open-edit-profile.yaml
-- extendedWaitUntil:
-    visible: "${PAGE_MEDIA}, .*"
+# A new profile's checklist ("12 left" and its items) comes first and can push the pages below the fold.
+- scrollUntilVisible:
+    element: "${PAGE_MEDIA}, .*"
+    direction: DOWN
     timeout: 20000
 - tapOn: "${PAGE_MEDIA}, .*"
 - extendedWaitUntil:

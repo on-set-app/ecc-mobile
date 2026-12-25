@@ -21,6 +21,11 @@ name: 41-producer-tour
     timeout: 20000
 - assertVisible: "${BELL}.*"
 - takeScreenshot: ${LANG}-41-projects
+# At the largest text size the title and "Needs your attention" push the segments below the fold.
+- scrollUntilVisible:
+    element: "${SEG_LIVE}"
+    direction: DOWN
+    timeout: 20000
 - tapOn: "${SEG_LIVE}"
 - scrollUntilVisible:
     element:

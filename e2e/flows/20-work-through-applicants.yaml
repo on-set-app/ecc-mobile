@@ -182,11 +182,12 @@ name: 20-work-through-applicants
     direction: DOWN
     timeout: 20000
 - tapOn: "${TEAM_NOTES}, ${ADD_A_NOTE}"
+# The note box reads its label and then its placeholder ("New note What stood out?").
 - extendedWaitUntil:
-    visible: "${NOTE_PH}"
+    visible: ".*${NOTE_PH}"
     timeout: 15000
 - assertVisible: ".*${NOTES_HELPER}.*"
-- tapOn: "${NOTE_PH}"
+- tapOn: ".*${NOTE_PH}"
 - inputText: E2E note strong audition
 - takeScreenshot: ${LANG}-20-note
 - tapOn: "${ADD_NOTE}"

@@ -17,8 +17,10 @@ name: 31-edit-profile
     visible: "${MY_PROFILE}"
     timeout: 20000
 - runFlow: common/open-edit-profile.yaml
-- extendedWaitUntil:
-    visible: "${PAGE_BASICS}, .*"
+# A new profile's checklist ("12 left" and its items) comes first and can push the pages below the fold.
+- scrollUntilVisible:
+    element: "${PAGE_BASICS}, .*"
+    direction: DOWN
     timeout: 20000
 - takeScreenshot: ${LANG}-31-edit-profile
 

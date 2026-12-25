@@ -88,9 +88,8 @@ name: 29-roles-you-cant-apply-to
     timeout: 15000
 - assertNotVisible: "${APPLIED}"
 # Back on the role page, which reads the role again: it now shows as closed, with no Apply.
-- extendedWaitUntil:
-    visible: "${ROLE_DETAILS}"
-    timeout: 15000
+# It comes back scrolled down, with its title (in the header, which scrolls with the page) out of
+# view, so the closed button is what's looked for.
 - scrollUntilVisible:
     element: "${ROLE_CLOSED_CTA}"
     direction: DOWN
