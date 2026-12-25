@@ -58,10 +58,11 @@ name: 31-edit-profile
     start: "50%,65%"
     end: "50%,45%"
 - tapOn: "${PAGE_ABOUT}, ${NOT_FILLED}"
+# The box reads its label with the placeholder ("About me A few lines…").
 - extendedWaitUntil:
-    visible: "${BIO_PH}"
+    visible: ".*${BIO_PH}"
     timeout: 20000
-- tapOn: "${BIO_PH}"
+- tapOn: ".*${BIO_PH}"
 - inputText: E2E bio not saved
 # The bio is several lines: a tap outside it closes the keyboard (the page keeps taps).
 - tapOn: "${SOCIAL_LINKS}"

@@ -98,8 +98,10 @@ name: 41-producer-tour
     direction: UP
     timeout: 30000
 - tapOn: "${BACK}"
-- extendedWaitUntil:
-    visible: "${TALENT_SEARCH_PH}|${CLEAR_SEARCH}"
+# The lift above scrolled the search box off the top; Back keeps that scroll.
+- scrollUntilVisible:
+    element: "${TALENT_SEARCH_PH}|${CLEAR_SEARCH}"
+    direction: UP
     timeout: 20000
 
 # Messages: the applicant's chat and its composer.
@@ -131,10 +133,11 @@ name: 41-producer-tour
 - extendedWaitUntil:
     visible: "${COMPANY_PROFILE}"
     timeout: 20000
+# Save ends a long page: at the largest Arabic text 30 s of scrolling did not reach it.
 - scrollUntilVisible:
     element: "${PROFILE_SAVE}"
     direction: DOWN
-    timeout: 30000
+    timeout: 90000
 - takeScreenshot: ${LANG}-41-company-profile
 - tapOn: "${BACK}"
 - scrollUntilVisible:

@@ -140,7 +140,9 @@ name: 32-photos-and-skills
 - tapOn: "${SKILL_HIT}"
 - takeScreenshot: ${LANG}-32-skill-search
 - tapOn: "${SKILLS_SEARCH_CLEAR}"
-- hideKeyboard
+# The keyboard's Search key closes it (the box has no submit action); Maestro's hideKeyboard
+# could not.
+- pressKey: Enter
 - extendedWaitUntil:
     visible: "${REMOVE_SKILL}"
     timeout: 10000
