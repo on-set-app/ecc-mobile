@@ -6,6 +6,7 @@ import type { ComponentType } from 'react';
 import { Roles, type UserRole } from '../shared/enums';
 import { useSession } from '../store/session';
 import { setReturnPath, shouldRememberReturnPath } from './return-path';
+import { navTrace } from './nav-trace';
 import {
   resolveRouteAccess,
   resolveSignedOutScreenAccess,
@@ -83,6 +84,7 @@ export function useRouteGuard(options: RouteGuardOptions = {}): RouteAccess {
     if (shouldRememberReturnPath({ reason, hadAccess: hadAccessRef.current })) {
       setReturnPath(pathname);
     }
+    navTrace('guard:redirect', { from: pathname, to: redirectTo, reason });
     router.replace(redirectTo as never);
   }, [redirectTo, reason, pathname, router, isFocused]);
 

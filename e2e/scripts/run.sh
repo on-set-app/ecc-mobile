@@ -110,6 +110,9 @@ run_flow() {
   # Where the backend log stands now: a failure prints what the server said from here on.
   local log_from
   log_from=$(wc -c < "${OUT:-.}/backend.log" 2>/dev/null | tr -d ' ') || log_from=0
+  # DIAGNOSTIC (navtrace): the app's navigation trace from here on, printed after the flow.
+  local trace_from
+  trace_from=$(date '+%Y-%m-%d %H:%M:%S')
   (cd "$dir/screens" && maestro --device "$UDID" test "$flows/$flow.yaml" \
     -e APP_ID="$APP_ID" -e LANG="$lang" -e CODE="$E2E_CODE" -e RUN="$run_id" \
     -e PRODUCER_EMAIL=studio@demo.on-set.app -e PASSWORD_VALUE="$E2E_PASSWORD" \
@@ -117,6 +120,11 @@ run_flow() {
     --format junit --output "$dir/report-$tag.xml" \
     --test-output-dir "$dir/maestro/$tag" --debug-output "$dir/debug/$tag") </dev/null
   local result=$?
+  echo "--- navtrace, $flow ($lang, try $try) ---"
+  xcrun simctl spawn "$UDID" log show --style compact --start "$trace_from" \
+    --predicate 'eventMessage CONTAINS "[navtrace]"' 2>/dev/null </dev/null \
+    | grep -F '[navtrace]' | sed -E 's/^([0-9-]+ )?([0-9:.]+).*\[navtrace\]/\2/' | tail -n 400 || true
+  echo "--- end of navtrace ---"
   if [ $result -ne 0 ]; then
     echo "The screen $flow stopped on (try $try):"
     maestro --device "$UDID" hierarchy 2>/dev/null </dev/null | python3 "$here/visible-text.py" || true

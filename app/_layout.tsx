@@ -12,7 +12,9 @@ import {
   IBMPlexSansArabic_700Bold,
 } from '@expo-google-fonts/ibm-plex-sans-arabic';
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
-import { Stack, usePathname, useRouter } from 'expo-router';
+import { Stack, useNavigationContainerRef, usePathname, useRouter } from 'expo-router';
+
+import { describeNavState, navTrace } from '@/src/lib/nav-trace';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
@@ -150,6 +152,7 @@ function RootLayoutInner() {
   // B7: and so does coming back to the app, on the same one-minute cache.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
+      navTrace('appState', { state });
       if (state === 'active') void refreshPublicFeatures();
     });
     return () => subscription.remove();
@@ -228,6 +231,16 @@ function RootLayoutInner() {
   // stays silent. The decision is `decidePushAction` (notification-primer).
   const pathname = usePathname();
   const atHome = isPrimerMoment(pathname);
+  // DIAGNOSTIC (navtrace): every path and navigation state change.
+  useEffect(() => {
+    navTrace('path', { pathname });
+  }, [pathname]);
+  const navRef = useNavigationContainerRef();
+  useEffect(() => {
+    return navRef.addListener('state', (e) => {
+      navTrace('state', { nav: describeNavState(e.data.state as never) });
+    });
+  }, [navRef]);
   const primerOpening = useRef(false);
   const registered = useRef(false);
   useEffect(() => {
@@ -240,14 +253,17 @@ function RootLayoutInner() {
     // quick tab arrivals cannot both open it.
     const offerPrimer = atHome && !primerOpening.current;
     if (offerPrimer) primerOpening.current = true;
+    navTrace('primer:check', { atHome, offerPrimer });
     void (async () => {
       const action = await resolvePushAction(offerPrimer);
+      navTrace('primer:action', { action, offerPrimer });
       if (action === 'register' && !registered.current) {
         // Once per signed-in session, as before (not on every tab arrival).
         registered.current = true;
         void ensurePushRegistration();
       }
       if (action === 'show-primer') {
+        navTrace('primer:push');
         router.push(NOTIFICATION_PRIMER_ROUTE as never);
       }
     })();

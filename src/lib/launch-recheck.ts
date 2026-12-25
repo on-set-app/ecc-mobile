@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 import type { SessionState } from '../store/session';
+import { navTrace } from './nav-trace';
 import { SIGNED_IN_GATE_HREF } from './route-access';
 
 // =============================================================================
@@ -41,6 +42,7 @@ export function useLaunchRecheck(session: SessionState, router: RouterLike): voi
     const href = launchRecheckHref(previous.current, session);
     previous.current = session;
     if (!href) return;
+    navTrace('launchRecheck', { href });
     if (router.canDismiss()) router.dismissAll();
     router.replace(href as never);
   }, [session, router]);

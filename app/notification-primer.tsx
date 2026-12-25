@@ -1,5 +1,5 @@
 import { Stack as RouterStack, useRouter } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,6 +13,7 @@ import {
   getPushPermission,
   notePrimerDismissed,
 } from '@/src/lib/push-registration';
+import { navTrace } from '@/src/lib/nav-trace';
 import { homeHrefForRole } from '@/src/lib/route-access';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
@@ -46,6 +47,11 @@ export default function NotificationPrimerScreen() {
   const role = session.status === 'signed-in' ? session.pair.user.role : null;
   const producer = role === Roles.PRODUCER;
   const [busy, setBusy] = useState(false);
+  // DIAGNOSTIC (navtrace): when the primer is mounted and unmounted.
+  useEffect(() => {
+    navTrace('primer:mount');
+    return () => navTrace('primer:unmount');
+  }, []);
 
   const lines: { glyph: Glyph; text: string }[] = producer
     ? [
@@ -58,11 +64,14 @@ export default function NotificationPrimerScreen() {
       ];
 
   const close = () => {
-    if (router.canGoBack()) router.back();
+    const canGoBack = router.canGoBack();
+    navTrace('primer:close', { canGoBack });
+    if (canGoBack) router.back();
     else router.replace(homeHrefForRole(role) as never);
   };
 
   const onNotNow = async () => {
+    navTrace('primer:notNow', { busy });
     if (busy) return;
     await notePrimerDismissed();
     close();
