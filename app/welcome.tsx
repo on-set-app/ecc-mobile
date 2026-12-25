@@ -29,6 +29,7 @@ import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
 import { AUTH_ROUTES } from '@/src/lib/auth-routes';
 import { isIntroSeen, isSignedOutSinceLaunch, markIntroSeen } from '@/src/lib/intro';
 import { welcomeOpeningSlide } from '@/src/lib/intro-gate';
+import { createLeaveGuard } from '@/src/lib/leave-guard';
 import {
   INTRO_SLIDES,
   introPageOffset,
@@ -108,12 +109,14 @@ function WelcomeScreen() {
   );
   const pagerRef = useRef<ScrollViewInstance>(null);
   // A push takes a frame to cover this screen: a fast double tap must not
-  // open two screens. Released when the screen has focus again.
-  const leaving = useRef(false);
+  // open two screens. Released when the screen has focus again, when the
+  // push throws, or after a moment, so a push that never happened cannot
+  // leave the buttons dead (src/lib/leave-guard.ts).
+  const [leaving] = useState(createLeaveGuard);
   useFocusEffect(
     useCallback(() => {
-      leaving.current = false;
-    }, []),
+      leaving.release();
+    }, [leaving]),
   );
 
   const { width, height } = frame;
@@ -169,10 +172,14 @@ function WelcomeScreen() {
 
   // Skip, Get started and Sign in: the slides are done on this device.
   const leave = (href: string) => {
-    if (leaving.current) return;
-    leaving.current = true;
+    if (!leaving.tryStart()) return;
     void markIntroSeen();
-    router.push(href as never);
+    try {
+      router.push(href as never);
+    } catch (err) {
+      leaving.release();
+      throw err;
+    }
   };
 
   return (
