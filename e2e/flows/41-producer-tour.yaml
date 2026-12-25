@@ -79,6 +79,11 @@ name: 41-producer-tour
 # the largest text size its tap landed on a category chip just above the keyboard (Model), which
 # filtered the talent out.
 - pressKey: Enter
+# At the largest text size the card is taller than the space left below the search box, and its
+# centre, where Maestro taps, sits under the tab bar. A short swipe lifts it.
+- swipe:
+    start: "50%,65%"
+    end: "50%,45%"
 - tapOn: ".*${TALENT_NAME_RE}.*[,،] .*"
 - extendedWaitUntil:
     visible: "${TALENT_PROFILE_TITLE}"

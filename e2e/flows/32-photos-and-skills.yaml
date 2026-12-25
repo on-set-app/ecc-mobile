@@ -43,10 +43,11 @@ name: 32-photos-and-skills
     index: 0
 - runFlow:
     file: common/pick-photo.yaml
+# The row reads "Taken <month>" once the upload is done, which took over 30 s on the CI Mac.
 - scrollUntilVisible:
     element: "${NEW_ROW}"
     direction: DOWN
-    timeout: 30000
+    timeout: 90000
 - takeScreenshot: ${LANG}-32-added
 
 # The new one becomes the cover.

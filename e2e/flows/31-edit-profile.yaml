@@ -52,6 +52,11 @@ name: 31-edit-profile
     element: "${PAGE_ABOUT}, ${NOT_FILLED}"
     direction: DOWN
     timeout: 15000
+# The row ends up at the bottom edge of the screen, where a tap on it opened nothing twice in a
+# row (the cause is not in the app code). A short swipe lifts it first.
+- swipe:
+    start: "50%,65%"
+    end: "50%,45%"
 - tapOn: "${PAGE_ABOUT}, ${NOT_FILLED}"
 - extendedWaitUntil:
     visible: "${BIO_PH}"
