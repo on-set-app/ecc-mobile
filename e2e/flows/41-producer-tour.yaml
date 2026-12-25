@@ -75,7 +75,10 @@ name: 41-producer-tour
 - extendedWaitUntil:
     visible: ".*${TALENT_NAME_RE}.*[,،] .*"
     timeout: 20000
-- hideKeyboard
+# The keyboard's Search key closes it. Maestro's hideKeyboard taps the screen to do that, and at
+# the largest text size its tap landed on a category chip just above the keyboard (Model), which
+# filtered the talent out.
+- pressKey: Enter
 - tapOn: ".*${TALENT_NAME_RE}.*[,،] .*"
 - extendedWaitUntil:
     visible: "${TALENT_PROFILE_TITLE}"
