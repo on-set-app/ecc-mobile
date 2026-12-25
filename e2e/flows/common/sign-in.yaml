@@ -10,10 +10,48 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: "${SIGN_IN_LEAD}"
     timeout: 15000
+# Typed text can lose letters on the test simulator (once the email field kept only its first
+# letter). Each typed value is checked in its field and, if letters are missing, typed again once.
+# The retype's label, "e2e-lost-letters: <field>", is how scripts/run.sh counts them: each one is a
+# warning in the job log. The emails hold only letters, digits, "-", "." and "@" (a "." in the
+# pattern also matches itself).
 - tapOn: "${EMAIL_PH}"
 - inputText: ${EMAIL}
+- extendedWaitUntil:
+    visible: "${EMAIL}"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "${EMAIL}"
+    commands:
+      - tapOn: "${EMAIL_PH}"
+      - eraseText:
+          charactersToErase: 80
+          label: "e2e-lost-letters: email"
+      - inputText: ${EMAIL}
+      - extendedWaitUntil:
+          visible: "${EMAIL}"
+          timeout: 5000
+# A password field shows one dot (U+2022) for each letter it holds.
 - tapOn: "${PASSWORD_PH}"
 - inputText: ${PASSWORD_VALUE}
+- extendedWaitUntil:
+    visible: "${'\u2022'.repeat(PASSWORD_VALUE.length)}"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "${'\u2022'.repeat(PASSWORD_VALUE.length)}"
+    commands:
+      - tapOn: "${PASSWORD_PH}"
+      - eraseText:
+          charactersToErase: 80
+          label: "e2e-lost-letters: password"
+      - inputText: ${PASSWORD_VALUE}
+      - extendedWaitUntil:
+          visible: "${'\u2022'.repeat(PASSWORD_VALUE.length)}"
+          timeout: 5000
 - tapOn:
     text: "${SIGN_IN}"
     below: "${FORGOT}"

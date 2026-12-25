@@ -17,8 +17,25 @@ appId: ${APP_ID}
       visible: "${NAME_TITLE}"
     commands:
       - takeScreenshot: ${LANG}-${SHOT}-your-name
+      # Checked in the field and typed again once if letters were lost (as in sign-in.yaml).
       - tapOn: "${FULL_NAME_PH}"
       - inputText: E2E Demo
+      - extendedWaitUntil:
+          visible: "E2E Demo"
+          timeout: 5000
+          optional: true
+      - runFlow:
+          when:
+            notVisible: "E2E Demo"
+          commands:
+            - tapOn: "${FULL_NAME_PH}"
+            - eraseText:
+                charactersToErase: 40
+                label: "e2e-lost-letters: name"
+            - inputText: E2E Demo
+            - extendedWaitUntil:
+                visible: "E2E Demo"
+                timeout: 5000
       - tapOn: "${CONTINUE}"
       - extendedWaitUntil:
           visible: "${PRIMER_NOTE}|${TAB}"

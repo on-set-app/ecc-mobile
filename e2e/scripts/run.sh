@@ -15,6 +15,14 @@
 # scripts/backend-switch.mjs for each try: started before its set-up, stopped after Maestro, then
 # the backend is made healthy again (started again if the try left it down), pass or fail.
 #
+# Before the first flow in each language, the app is opened once and Welcome waited for
+# (flows/common/warm-up.yaml): the first launch after a boot is the slow one. It taps nothing, and
+# a warm-up that fails is only a warning.
+#
+# Typed text that lost letters and was typed again (the shared steps' "e2e-lost-letters: <field>",
+# flows/common/sign-in.yaml and after-sign-in.yaml) is a warning in the job log, one for each, and
+# counted in the summary.
+#
 # A flow marked "# e2e: large-text" on a line of its own (40 and 41, the tours) runs a second
 # time at the largest accessibility text size, with its own tries and summary row. The size is
 # set just before Maestro and put back to the default straight after, pass or fail, and again
@@ -69,6 +77,34 @@ text_size() {
   xcrun simctl ui "$UDID" content_size "$1" >/dev/null 2>&1 || echo "::warning::Could not set the text size to $1"
 }
 trap 'text_size large' EXIT
+
+# Opens the app once and waits for Welcome (flows/common/warm-up.yaml). $1 language.
+warm_app() {
+  local started=$SECONDS
+  if (cd "$dir/screens" && maestro --device "$UDID" test "$flows/common/warm-up.yaml" \
+      -e APP_ID="$APP_ID" -e LANG="$1" "${strings[@]}" \
+      --test-output-dir "$dir/maestro/warm-up" --debug-output "$dir/debug/warm-up") \
+      </dev/null >"$dir/warm-up.log" 2>&1; then
+    echo "App warm-up in $1: Welcome showed after $((SECONDS - started))s"
+  else
+    echo "::warning::The app warm-up in $1 didn't reach Welcome ($((SECONDS - started))s); the flows go on"
+    tail -n 20 "$dir/warm-up.log"
+  fi
+}
+
+# Typed text that lost letters and was typed again in one try: a warning for each, and the count.
+# $1 flow (its name in the log), $2 language, $3 try, then the try's Maestro folders.
+lost_letters=0
+count_lost_letters() {
+  local name="$1" lang="$2" try="$3" field
+  shift 3
+  while IFS= read -r field; do
+    [ -n "$field" ] || continue
+    echo "::warning::$name ($lang, try $try): typed text lost letters in the $field field and was typed again"
+    lost_letters=$((lost_letters + 1))
+  done < <(find "$@" -name maestro.log -exec grep -ho 'e2e-lost-letters: [a-z ]* COMPLETED' {} + 2>/dev/null |
+    sed 's/^e2e-lost-letters: //; s/ COMPLETED$//')
+}
 
 # The backend switch for one try (scripts/backend-switch.mjs). $1 its log file.
 switch_port="${E2E_SWITCH_PORT:-3999}"
@@ -143,6 +179,7 @@ run_flow() {
     python3 "$here/backend-errors.py" "${OUT:-.}/backend.log" "${log_from:-0}" || true
   fi
   [ "$size" = large ] && text_size large
+  count_lost_letters "$flow$([ "$size" = large ] && echo ' (large text)')" "$lang" "$try" "$dir/maestro/$tag" "$dir/debug/$tag"
   # The backend is healthy again before anything else runs, whatever the try did.
   stop_switch "$flow" "$lang" "$switch_log" || result=1
   return $result
@@ -220,13 +257,14 @@ for lang in $E2E_LANGUAGES; do
   strings=()
   while IFS= read -r -d '' arg; do strings+=("$arg"); done < <(node "$here/strings-env.mjs" "$lang"; printf '\0')
   [ "${#strings[@]}" -gt 0 ] || { echo "::error::no $lang strings"; status=1; echo "::endgroup::"; continue; }
+  warm_app "$lang"
   echo "::endgroup::"
 
   xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$dir/video-$lang.mp4" >/dev/null 2>&1 &
   video=$!
   sleep 2
 
-  failed=(); retried=()
+  failed=(); retried=(); lost_letters=0
   for flow in $wanted; do
     [ -f "$flows/$flow.yaml" ] || { echo "::error::No flow named $flow"; failed+=("$flow"); continue; }
     try_flow "$flow" "$lang" default "$flow"
@@ -236,6 +274,10 @@ for lang in $E2E_LANGUAGES; do
   done
 
   kill -INT "$video" 2>/dev/null; wait "$video" 2>/dev/null
+  if [ "$lost_letters" -gt 0 ]; then
+    echo "Typed text typed again in $lang: $lost_letters time(s)"
+    echo "| (typed text that lost letters, typed again) | $lang | $lost_letters time(s) | |" >> "$summary"
+  fi
   if [ "${#retried[@]}" -gt 0 ]; then
     echo "Passed only on the second try in $lang: ${retried[*]}"
   fi

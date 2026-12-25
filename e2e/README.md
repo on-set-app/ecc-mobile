@@ -243,6 +243,11 @@ The simulator keeps an English keyboard in both languages: Maestro types through
 
 Each flow is its own Maestro run (`scripts/run.sh`). When one fails, the job log shows the screen it stopped on and its last steps with how long each took (`scripts/failed-steps.py`), so a failure can be read without the uploaded screenshots.
 
+Two things the test Macs do, handled where they can't hide an app problem:
+
+- **The first launch after a boot is slow.** Clearing the app's data took about a minute there, and a tap once waited 56 seconds for the screen, so the first flow often lost its first try. Before the first flow in each language, `run.sh` opens the app once and waits for Welcome (`flows/common/warm-up.yaml`). It taps nothing, so a Sign in that really stops answering still fails the flows. A warm-up that fails is only a warning.
+- **Typed text can lose letters.** Once the sign-in email kept only its first letter. The shared steps check the typed email, password (one dot for each letter) and "Your name" in their fields, and type a value again once if letters are missing. Each retype is a warning in the job log (`typed text lost letters in the email field…`), counted in the run's summary, so it can be told apart from an app that drops text.
+
 ## Running it on a Mac
 
 You need Xcode, Maestro 2.13.0, and the backend running locally with `OTP_DEV_FIXED_CODE=000000`
