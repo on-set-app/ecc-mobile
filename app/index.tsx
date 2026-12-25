@@ -1,5 +1,7 @@
-import { Redirect } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Redirect, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+
+import { navTrace } from '@/src/lib/nav-trace';
 import { View } from 'react-native';
 
 import { ProfileCheckState } from '@/src/components/ProfileCheckState';
@@ -22,6 +24,12 @@ export default function Index() {
   const session = useSession();
   const theme = useTheme();
   const guardianMinors = useGuardianMinors();
+  // DIAGNOSTIC (navtrace): each time the root gate has focus (its Redirect then fires).
+  useFocusEffect(
+    useCallback(() => {
+      navTrace('gate:focus', { status: session.status });
+    }, [session.status]),
+  );
 
   // A-01: never a blank white frame while the session or profile loads —
   // the canvas colour, so the gate is invisible in both themes.

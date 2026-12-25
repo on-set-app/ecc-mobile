@@ -30,6 +30,7 @@ import {
   TAB_BAR_PADDING,
   tabBarFloats,
 } from '@/src/lib/tab-bar-layout';
+import { describeNavState, navTrace } from '@/src/lib/nav-trace';
 import { TAB_ICONS, tabIconStroke, type TabIconRoute } from '@/src/lib/tab-icons';
 
 import { useTheme } from '../theme';
@@ -103,7 +104,15 @@ export function TabBar({
           target: route.key,
           canPreventDefault: true,
         });
-        if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+        const navigate = !focused && !event.defaultPrevented;
+        navTrace('tab:press', {
+          tab: route.name,
+          focused,
+          prevented: event.defaultPrevented,
+          navigate,
+          nav: describeNavState(state as never),
+        });
+        if (navigate) navigateToTab(route.key);
       },
       onLongPress: () => {
         emitter.emit({ type: 'tabLongPress', target: route.key });
@@ -230,6 +239,7 @@ export function TabBarCapsule({
                 accessibilityState={{ selected: focused }}
                 accessibilityLabel={entry.accessibilityLabel}
                 onPressIn={() => {
+                  navTrace('tab:pressIn', { tab: entry.route });
                   if (process.env.EXPO_OS === 'ios') {
                     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   }
