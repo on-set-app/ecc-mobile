@@ -21,3 +21,12 @@ executionOrder:
     - 14-producer-setup
     - 15-auth-errors
     - 16-sign-out-and-return
+    - 17-create-and-submit-project
+    - 18-rejected-project
+    - 19-manage-project
+    - 21-search-talent
+    - 22-saved-talent
+    - 23-invitations
+    - 24-client-link
+    - 25-project-team
+    - 26-unverified-producer

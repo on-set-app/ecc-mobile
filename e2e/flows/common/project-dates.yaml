@@ -1,0 +1,48 @@
+# Edit project (src/screens/projects/ProjectForm.tsx), open: the shoot days SHOOT_START to
+# SHOOT_END on the calendar's first page (scripts/setup.mjs picks them), then the application
+# deadline: "3 days before shoot", or, when DEADLINE_CUSTOM is yes, today picked on its calendar.
+#   * The dates field is found by its testID: its spoken name is the heading's ("Shoot dates").
+#   * centerElement: Maestro counts a field as visible while the form's bottom bar still covers it
+#     (Save changes, or Next and Save as draft), and a tap there lands on the bar. It scrolls on
+#     until the field is clear of the bar.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: shoot-dates
+    direction: DOWN
+    centerElement: true
+    timeout: 20000
+- tapOn:
+    id: shoot-dates
+- extendedWaitUntil:
+    visible: "${SHOOT_START}"
+    timeout: 10000
+- tapOn: "${SHOOT_START}"
+- tapOn: "${SHOOT_END}"
+- tapOn: "${DONE}"
+- runFlow:
+    when:
+      true: ${DEADLINE_CUSTOM == 'no'}
+    commands:
+      - scrollUntilVisible:
+          element: "${DEADLINE_3_DAYS}, .*"
+          direction: DOWN
+          centerElement: true
+          timeout: 10000
+      - tapOn: "${DEADLINE_3_DAYS}, .*"
+- runFlow:
+    when:
+      true: ${DEADLINE_CUSTOM == 'yes'}
+    commands:
+      - scrollUntilVisible:
+          element: "${PICK_DATE}"
+          direction: DOWN
+          centerElement: true
+          timeout: 10000
+      - tapOn: "${PICK_DATE}"
+      - extendedWaitUntil:
+          visible: "${DEADLINE_TODAY}"
+          timeout: 10000
+      - tapOn: "${DEADLINE_TODAY}"
+      - tapOn: "${DONE}"

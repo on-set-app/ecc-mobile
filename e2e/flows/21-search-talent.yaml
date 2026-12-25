@@ -1,0 +1,80 @@
+# The verified demo producer searches talent. By name: a talent of this try (scripts/setup.mjs) is
+# found by typing TALENT_SEARCH, a part of their Latin name that no one else has, then the search
+# is cleared. By filters: the Actor type, then Female from the filter sheet; both show as chips and
+# Female is removed by its chip. Non-binary, which no talent is (scripts/setup.mjs checks), finds
+# no one; Clear filters takes every filter off. Runs in English and Arabic.
+appId: ${APP_ID}
+name: 21-search-talent
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${PRODUCER_EMAIL}
+      TAB: ${TAB_PROJECTS}
+      SHOT: "21"
+- tapOn: "${TAB_TALENT}"
+- extendedWaitUntil:
+    visible: "${TALENT_SEARCH_PH}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-21-talent
+# By name. A card reads the name, then its other facts; the search box holds the name alone.
+- tapOn: "${TALENT_SEARCH_PH}"
+- inputText: ${TALENT_SEARCH}
+- extendedWaitUntil:
+    visible: ".*${TALENT_NAME_RE}.*[,،] .*"
+    timeout: 20000
+- hideKeyboard
+- takeScreenshot: ${LANG}-21-by-name
+- tapOn: "${CLEAR_SEARCH}"
+- extendedWaitUntil:
+    visible: "${TALENT_SEARCH_PH}"
+    timeout: 10000
+# By filters: the Actor type (the segment), then Female (the sheet).
+- tapOn: "${SEARCH_TYPE_ACTOR}"
+- extendedWaitUntil:
+    visible: "${REMOVE_FILTER}"
+    timeout: 15000
+- tapOn: "${FILTERS_APPLIED}"
+- extendedWaitUntil:
+    visible: "${FILTER_SHEET_TITLE}"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "${GENDER_FEMALE}"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "${GENDER_FEMALE}"
+- tapOn: "${APPLY_FILTERS}.*"
+- extendedWaitUntil:
+    visible: "${REMOVE_FILTER}${GENDER_FEMALE}"
+    timeout: 15000
+- assertVisible: "${FILTERS_APPLIED}"
+- takeScreenshot: ${LANG}-21-filters
+# Female off by its chip; the Actor chip stays.
+- tapOn: "${REMOVE_FILTER}${GENDER_FEMALE}"
+- extendedWaitUntil:
+    notVisible: "${REMOVE_FILTER}${GENDER_FEMALE}"
+    timeout: 15000
+- assertVisible: "${REMOVE_FILTER}"
+- takeScreenshot: ${LANG}-21-filter-removed
+# No one: Non-binary. The empty state may also offer filters to drop; Clear filters is in both.
+- tapOn: "${FILTERS_APPLIED}"
+- extendedWaitUntil:
+    visible: "${FILTER_SHEET_TITLE}"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "${GENDER_NON_BINARY}"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "${GENDER_NON_BINARY}"
+- tapOn: "${APPLY_FILTERS}.*"
+- extendedWaitUntil:
+    visible: "${NO_FILTER_MATCHES}|${NO_MATCHES}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-21-no-results
+- tapOn: "${CLEAR_FILTERS}"
+- extendedWaitUntil:
+    notVisible: "${REMOVE_FILTER}"
+    timeout: 15000
+- assertNotVisible: "${NO_FILTER_MATCHES}|${NO_MATCHES}"
+- assertVisible: "${FILTERS}"
+- takeScreenshot: ${LANG}-21-cleared

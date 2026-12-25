@@ -1,0 +1,41 @@
+# The system photo picker, opened from the app: allows access if iOS asks first (it can ask twice
+# for full access), then picks the newest photo, the demo image the flow added today. The picker
+# (iOS 26) lists newest first, top left, and doesn't always name each cell to UI tests (its grid
+# reads all its photos in one label, "Photo, <date>, Photo, <date>, …"): the cell is tapped by its
+# name, PHOTO (scripts/setup.mjs), when the picker gives it one, else by its place.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible: "Allow Full Access|Allow Access to All Photos|Photo, .*"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "Allow Full Access|Allow Access to All Photos"
+    commands:
+      - tapOn: "Allow Full Access|Allow Access to All Photos"
+      - extendedWaitUntil:
+          visible: "Allow Full Access|Photo, .*"
+          timeout: 10000
+- runFlow:
+    when:
+      visible: "Allow Full Access"
+    commands:
+      - tapOn: "Allow Full Access"
+- extendedWaitUntil:
+    visible: "Photo, .*"
+    timeout: 20000
+# Unnamed: the first cell, top left (this simulator's screen: the grid starts under the picker's
+# tabs, three photos a row). Once a photo is picked the picker closes, so only one of these runs.
+- runFlow:
+    when:
+      notVisible: "${PHOTO}"
+    commands:
+      - tapOn:
+          point: "16%,25%"
+- runFlow:
+    when:
+      visible: "${PHOTO}"
+    commands:
+      - tapOn:
+          text: "${PHOTO}"
+          index: 0

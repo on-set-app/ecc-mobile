@@ -1,0 +1,97 @@
+# A draft of this try with one role (scripts/setup.mjs). Its owner, the verified demo producer,
+# invites the second demo producer (SECOND_EMAIL) as a Viewer. The second producer accepts from
+# Projects: the project opens, and a viewer gets no project menu and no Add role. The owner then
+# removes them from the team.
+appId: ${APP_ID}
+name: 25-project-team
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${PRODUCER_EMAIL}
+      TAB: ${TAB_PROJECTS}
+      SHOT: "25"
+- runFlow:
+    file: common/open-team.yaml
+# The email field's Return key is Send (src/screens/project-team/InviteForm.tsx): the permission
+# is picked first, then the email typed and sent with Return.
+- scrollUntilVisible:
+    element: "${SEND_TEAM_INVITE}"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "${PERMISSION_VIEWER}"
+- tapOn: "${TEAM_EMAIL_PH}"
+- inputText: ${SECOND_EMAIL}
+- takeScreenshot: ${LANG}-25-invite
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "${TEAM_INVITE_SENT}"
+    timeout: 15000
+# Its row: the email, then the permission and when it runs out.
+- assertVisible: "${SECOND_EMAIL_RE}, .*"
+- takeScreenshot: ${LANG}-25-invited
+# The second producer accepts, from Projects.
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${SECOND_EMAIL}
+      TAB: ${TAB_PROJECTS}
+      SHOT: "25"
+- extendedWaitUntil:
+    visible: ".*${PROJECT_INVITES_ROW}.*"
+    timeout: 20000
+- tapOn: ".*${PROJECT_INVITES_ROW}.*"
+- extendedWaitUntil:
+    visible: "${PROJECT_INVITES_TITLE}"
+    timeout: 15000
+# A row reads "project · owner, permission · expiry".
+- scrollUntilVisible:
+    element: ".*${PROJECT_TITLE}.* · .*"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: ${LANG}-25-invitations
+- tapOn: ".*${PROJECT_TITLE}.* · .*"
+- tapOn: "${ACCEPT_INVITE}"
+- extendedWaitUntil:
+    visible: "${JOINED_PROJECT}"
+    timeout: 15000
+# The project's page, as a viewer: no project menu, no Add role, no next step for the draft.
+# (Once the invitation's sheet, titled with the project's name, has gone.)
+- extendedWaitUntil:
+    notVisible: "${ACCEPT_INVITE}"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "${PROJECT_TITLE}"
+    timeout: 20000
+- assertNotVisible: "${PROJECT_MENU}"
+- assertNotVisible: "${ADD_ROLE}"
+- assertNotVisible: "${CONTINUE_DRAFT}"
+- takeScreenshot: ${LANG}-25-viewer
+- scrollUntilVisible:
+    element: "${PROJECT_TEAM}, .*${PERMISSION_VIEWER}.*"
+    direction: DOWN
+    timeout: 20000
+# The owner removes them.
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${PRODUCER_EMAIL}
+      TAB: ${TAB_PROJECTS}
+      SHOT: "25"
+- runFlow:
+    file: common/open-team.yaml
+# A member's row reads "name, email, permission".
+- extendedWaitUntil:
+    visible: ".*${SECOND_EMAIL_RE}, ${PERMISSION_VIEWER}"
+    timeout: 15000
+- tapOn: ".*${SECOND_EMAIL_RE}, ${PERMISSION_VIEWER}"
+- tapOn: "${REMOVE_MEMBER}"
+- extendedWaitUntil:
+    visible: "${REMOVE_MEMBER_TITLE}"
+    timeout: 10000
+- tapOn: "${REMOVE_MEMBER}"
+- extendedWaitUntil:
+    visible: "${MEMBER_REMOVED}"
+    timeout: 15000
+- assertNotVisible: ".*${SECOND_EMAIL_RE}, ${PERMISSION_VIEWER}"
+- takeScreenshot: ${LANG}-25-removed

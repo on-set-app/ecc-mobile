@@ -121,15 +121,32 @@ by hand can also pick either one for itself.
 | 14-producer-setup | A new producer account sets up: the missing fields' messages, a number already on another account refused under the number, then Account ready and Projects with no projects |
 | 15-auth-errors | Create account without the tick, a wrong password, a wrong reset code, a too-short password: each message alone and gone once fixed, with the button tapped while the keyboard is open |
 | 16-sign-out-and-return | Sign out asks first (Cancel keeps the session), Sign out, sign in again; closing and opening the app keeps the session |
+| 17-create-and-submit-project | The producer makes a project and a role; Review names the missing dates and deadline and Submit stays put; without a role the draft offers Continue, not Submit; with dates and a role it goes to review, the seed's admin approves it (local admin API) and its card is Live |
+| 18-rejected-project | The seeded rejected film shows the moderator's reason; Try again, dates and a deadline, a role, then Submit: in review |
+| 19-manage-project | On a live project: a new deadline, a role closed, then Finish (it moves to Finished); another live project archived (Drafts, Archived); a draft deleted |
+| 21-search-talent | Talent search by name (typed), then the Actor type and Female, one filter removed by its chip, a filter that finds no one, and Clear filters |
+| 22-saved-talent | Save a talent from their profile; on Saved talent, remove and Undo, remove again: the list is empty, also when opened again |
+| 23-invitations | The producer invites a talent to apply to two roles; the talent declines one invitation and applies to the other from it |
+| 24-client-link | A client link of the shortlist with a PIN (the share sheet is closed; the PIN shows on its page); turned off, turned on, and an expired link extended by 7 days |
+| 25-project-team | The owner invites the second producer as a Viewer; they accept and see no project menu and no Add role; the owner removes them |
+| 26-unverified-producer | The unverified producer: talent search locked, the go-live note on Review, the National ID's two sides from the photo library, then In review on Verification and in the note |
 
-- Arabic runs 01–07, 12, 13 and 14.
+- Arabic runs 01–07, 12, 13, 14, 17 and 21.
 - **Accounts:** seeded demo accounts only. The set-up script picks each flow's talents (an unused
   one where the flow needs a fresh start) and gives them the run's password. The producer is
-  `studio@demo.on-set.app`.
+  `studio@demo.on-set.app`; 25 and 26 also use the unverified `newproducer@demo.on-set.app`.
 - 13 and 14 start from a new account the set-up script makes through the local API as the app
   does (Create account, a name, Choose your account, the email verified with the fixed code), at a
   new `@demo.on-set.app` address on every try. Phone numbers come from the seed's demo block
   (`+201000000…`).
+- **Projects:** 19, 23, 24 and 25 get projects made for that try alone, so a second try never meets
+  the first one's changes. 18 puts the seeded rejected film back as the seed made it.
+- **Moderation:** the seed's admin (`admin@onset.dev`) approves projects through the local admin
+  API: the set-up's own projects, and 17's from the flow (`flows/scripts/approve-project.js`). A
+  seed made without `SEED_ADMIN_PASSWORD` leaves the admin with no password; the set-up then gives
+  it the run's.
+- **Photo library:** 26 adds `media/demo-document.png` (a plain colour, no photo of anyone) to the
+  simulator's library and picks it for both sides of an ID.
 
 ## Selecting elements
 
@@ -156,6 +173,8 @@ Where text alone can't pick the right element, the control carries a `testID`:
 | `setup-location` | Governorate / city in the talent setup and City in the producer setup (`BasicsStep.tsx`, `app/producer-onboarding.tsx`, through `src/screens/location/LocationField.tsx`); their labels read the same |
 | `setup-account-type` | Account type in the producer setup (`src/screens/setup/AccountTypeField.tsx`); its label reads the same |
 | `setup-company-name` | The company or professional name in the producer setup (`app/producer-onboarding.tsx`); its label changes with the account type |
+| `project-card` | A project's card on Projects (`src/screens/projects/ProjectRow.tsx`); "Needs you" rows can name a project too |
+| `shoot-dates` | The shoot dates field in Edit project (`src/screens/projects/ProjectForm.tsx`); it is named "Shoot dates", like its heading |
 
 Keep these IDs when redesigning those screens.
 
@@ -173,7 +192,7 @@ What the flows meet after a sign-in or a saved reset (`flows/common/after-sign-i
 - **Your name:** an account with no name is asked for one first (`app/auth/name.tsx`). The seeded demo accounts have none, so the first sign-in of each in a run fills it.
 - **The notification primer:** a full screen on the first arrival at home while the OS permission is undetermined (`app/notification-primer.tsx`). The flows find it by its footnote and choose "Not now" (a talent's Today can show its own "Not now", on the modeling type card).
 
-The simulator keeps an English keyboard in both languages: Maestro types through the keyboard, and an Arabic keyboard drops Latin letters. For the same reason the flows type only Latin text (the role search uses the seeded projects' "[E2E]" tag), 13's display name included: an Arabic name typed or pasted through Maestro came out with its letters out of order.
+The simulator keeps an English keyboard in both languages: Maestro types through the keyboard, and an Arabic keyboard drops Latin letters. For the same reason the flows type only Latin text (the role search uses the seeded projects' "[E2E]" tag), 13's display name included: an Arabic name pasted through Maestro came out with its letters out of order. So the talent a producer searches for by name (21–23) is never a seeded one, whose name is Arabic: the set-up makes a talent for the try named "E2E <word> <letter and six digits>", and the producer types the letter and digits, which only that talent has.
 
 Each flow is its own Maestro run (`scripts/run.sh`). When one fails, the job log shows the screen it stopped on and its last steps with how long each took (`scripts/failed-steps.py`), so a failure can be read without the uploaded screenshots.
 
