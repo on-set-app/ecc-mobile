@@ -1,5 +1,5 @@
 import type { ApplicationView } from '../shared/dto/application';
-import { ApplicationStatuses, type ApplicationStatus } from '../shared/enums';
+import { ApplicationStatuses, BookingStatuses, type ApplicationStatus, type BookingStatus } from '../shared/enums';
 
 // =============================================================================
 // My applications' segments: All, Submitted and Offers.
@@ -33,9 +33,23 @@ export interface ApplicationGroup {
   readonly items: readonly ApplicationView[];
 }
 
-/** An offer is out (or the talent is booked) on this application. */
+/** Booking states that are over: the offer no longer stands. */
+const ENDED_BOOKINGS: ReadonlySet<BookingStatus> = new Set([
+  BookingStatuses.CANCELLED,
+  BookingStatuses.DECLINED,
+]);
+
+/**
+ * An offer is out (or the talent is booked) on this application. The server
+ * keeps the id of a CANCELLED booking (the producer cancelled it, or a block
+ * ended it), so a booking id alone is not an offer: its status must still be
+ * open. A server that doesn't send the status yet is read as before.
+ */
 export function hasOffer(app: ApplicationView): boolean {
-  return app.activeBookingId !== null || app.status === ApplicationStatuses.BOOKED;
+  if (app.status === ApplicationStatuses.BOOKED) return true;
+  if (app.activeBookingId === null) return false;
+  const status = app.activeBookingStatus;
+  return status == null || !ENDED_BOOKINGS.has(status);
 }
 
 /**
