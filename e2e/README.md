@@ -18,9 +18,9 @@ touches production.
 3. **The app is built for the simulator.** It is a Release build with
    `EXPO_PUBLIC_API_URL=http://localhost:3000/v1`, and the run stops if the JS bundle doesn't carry
    that URL. (A Release build without it would talk to production.)
-4. **The flows run.** One Mac builds the app; for all flows, up to four Macs test it: English
-   is split in order into as few testers as keep each near 15 flows (at most three), and one
-   runs Arabic. `scripts/run.sh` runs each flow as its own Maestro run.
+4. **The flows run.** One Mac builds the app; for all flows, up to four testers check it, three
+   at a time at most (the fourth starts when one ends): English is split in order into as few
+   testers as keep each near 15 flows (at most three), and one runs Arabic. `scripts/run.sh` runs each flow as its own Maestro run.
    - Before each flow, `scripts/setup.mjs` prepares what it needs through the local API: fresh
      demo accounts, an offer, a booking, a message. So every flow starts by itself, in any order.
      It also clears the local sign-in counters and keeps the demo shoot dates ahead.
