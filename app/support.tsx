@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { ScrollViewInstance } from 'react-native';
 
 import {
+  BottomBar,
   Button,
   FormMessage,
   Input,
@@ -92,6 +93,20 @@ function SupportScreen() {
       onBack={() => safeBack(router, '/settings')}
       scrollProps={{ keyboardDismissMode: 'interactive' }}
       scrollRef={scrollRef}
+      bottomBar={
+        // Pinned under the form, it rides on the keyboard: never covered.
+        <BottomBar>
+          {/* A refusal tied to no field, right by the Submit it answers. */}
+          <FormMessage ref={form.messageRef()} message={form.message} />
+          <Button
+            label={t('support.submit')}
+            size="lg"
+            fullWidth
+            loading={sending}
+            onPress={() => void onSubmit()}
+          />
+        </BottomBar>
+      }
     >
       <ListGroup>
         {FAQS.map((faq) => (
@@ -126,6 +141,8 @@ function SupportScreen() {
             maxLength={SUPPORT_SUBJECT_MAX}
             editable={!sending}
             returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => form.focus('message')}
           />
           <Input
             testID="support-message"
@@ -140,15 +157,6 @@ function SupportScreen() {
             multiline
             textAlignVertical="top"
           />
-          <Button
-            label={t('support.submit')}
-            size="lg"
-            fullWidth
-            loading={sending}
-            onPress={() => void onSubmit()}
-          />
-          {/* A refusal tied to no field, right under the Submit it answers. */}
-          <FormMessage ref={form.messageRef()} message={form.message} />
         </Stack>
       </Section>
     </SettingsPage>

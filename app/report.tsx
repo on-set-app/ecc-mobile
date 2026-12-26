@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { View, type ScrollViewInstance } from 'react-native';
 
 import {
+  BottomBar,
   Button,
   Chip,
   FieldError,
@@ -97,6 +98,20 @@ function ReportConcernScreen() {
       onBack={onBack}
       scrollProps={{ keyboardDismissMode: 'interactive' }}
       scrollRef={scrollRef}
+      bottomBar={
+        // Pinned under the form, it rides on the keyboard: never covered.
+        <BottomBar>
+          {/* A refusal tied to no field, right by the Submit it answers. */}
+          <FormMessage ref={form.messageRef()} message={form.message} />
+          <Button
+            label={t('concern.submit')}
+            size="lg"
+            fullWidth
+            loading={sending}
+            onPress={() => void onSubmit()}
+          />
+        </BottomBar>
+      }
     >
       <View ref={form.fieldRef('reason')} collapsable={false}>
         <Stack gap={2}>
@@ -152,17 +167,6 @@ function ReportConcernScreen() {
         </Stack>
       </View>
 
-      <Stack gap={3}>
-        <Button
-          label={t('concern.submit')}
-          size="lg"
-          fullWidth
-          loading={sending}
-          onPress={() => void onSubmit()}
-        />
-        {/* A refusal tied to no field, right under the Submit it answers. */}
-        <FormMessage ref={form.messageRef()} message={form.message} />
-      </Stack>
       {/* The design's closing amber note. */}
       <Notice message={t('concern.fromScreenNote')} />
     </SettingsPage>

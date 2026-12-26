@@ -34,9 +34,14 @@ const EDGES_ABOVE_FLOATING_BAR = ['top', 'left', 'right'] as const;
 export interface ScreenShellProps extends ViewProps {
   /** Let the children run beneath a floating tab bar; they own the inset. */
   underTabBar?: boolean;
+  /**
+   * Safe-area edges where no tab bar floats (default: all four). A page that
+   * ends in a BottomBar leaves the bottom to the bar, which pads it itself.
+   */
+  edges?: readonly ('top' | 'right' | 'bottom' | 'left')[];
 }
 
-export function ScreenShell({ style, children, underTabBar = false, ...rest }: ScreenShellProps) {
+export function ScreenShell({ style, children, underTabBar = false, edges, ...rest }: ScreenShellProps) {
   const theme = useTheme();
   const { overlap } = useTabBarInset();
   const floatingBar = overlap > 0;
@@ -50,7 +55,7 @@ export function ScreenShell({ style, children, underTabBar = false, ...rest }: S
       ]}
       {...rest}
     >
-      <SafeAreaView style={{ flex: 1 }} edges={floatingBar ? EDGES_ABOVE_FLOATING_BAR : undefined}>
+      <SafeAreaView style={{ flex: 1 }} edges={floatingBar ? EDGES_ABOVE_FLOATING_BAR : edges}>
         <EnterView style={{ flex: 1 }}>{children}</EnterView>
       </SafeAreaView>
     </View>

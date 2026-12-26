@@ -19,6 +19,9 @@ import { useTheme } from '@/src/design/theme';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { space } from '@/src/design/tokens';
 
+// The bottom inset belongs to the BottomBar, which pads it itself.
+const EDGES_ABOVE_BOTTOM_BAR = ['top', 'left', 'right'] as const;
+
 // =============================================================================
 // SettingsPage — the frame of Settings and the pages one step in from it
 // (notifications, privacy, support, report, sign out, verification): the
@@ -26,7 +29,9 @@ import { space } from '@/src/design/tokens';
 // (round Back leading, the compact title, optional round buttons trailing;
 // DESIGN.md, Navigation rules), then the page's scrolling body with the
 // 16 margin and 24 between groups, kept above the keyboard for the pages
-// with a form (support, report).
+// with a form (support, report). A form's Submit goes in `bottomBar` (a
+// BottomBar), pinned under the scrolling body: it rides on the keyboard, so
+// the keyboard never covers it, with the form's one message beside it.
 //
 // These pages hide the native bar (the root stack's default), so Back reads
 // first for screen readers and the edge swipe still pops the stack.
@@ -48,6 +53,8 @@ export interface SettingsPageProps {
   state?: ReactNode;
   /** Drawn behind the whole page, over the canvas. */
   backdrop?: ReactNode;
+  /** A BottomBar under the scrolling body (a form's Submit): it rides on the keyboard. */
+  bottomBar?: ReactNode;
   children?: ReactNode;
 }
 
@@ -59,6 +66,7 @@ export function SettingsPage({
   scrollRef,
   state,
   backdrop,
+  bottomBar,
   children,
 }: SettingsPageProps) {
   const theme = useTheme();
@@ -69,6 +77,7 @@ export function SettingsPage({
   const page = (
     <ScreenShell
       underTabBar={!state}
+      edges={bottomBar && !state ? EDGES_ABOVE_BOTTOM_BAR : undefined}
       style={backdrop ? { backgroundColor: 'transparent' } : undefined}
     >
       <ScreenHeader
@@ -86,12 +95,13 @@ export function SettingsPage({
             contentContainerStyle={{
               paddingHorizontal: space[4],
               paddingTop: space[3],
-              paddingBottom: space[16] + tabBar.overlap,
+              paddingBottom: (bottomBar ? space[4] : space[16]) + tabBar.overlap,
               gap: space[6],
             }}
           >
             {children}
           </KeyboardScrollView>
+          {bottomBar}
         </KeyboardAvoider>
       )}
     </ScreenShell>
