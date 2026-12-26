@@ -422,6 +422,9 @@ jobs:
     timeout-minutes: ${{ needs.plan.outputs.mac == 'macos-26-intel' && 300 || 150 }}
     strategy:
       fail-fast: false
+      # A full run has three English testers and the Arabic one; three at a time leaves Macs for
+      # other runs (the fourth starts when one ends).
+      max-parallel: 3
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:
