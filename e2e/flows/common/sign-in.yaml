@@ -10,10 +10,55 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: "${SIGN_IN_LEAD}"
     timeout: 15000
+# Typed text can lose letters on the test simulator (once the email field kept only its first
+# letter). Each typed value is checked in its field and, if letters are missing, typed again once.
+# The retype's label, "e2e-lost-letters: <field>", is how scripts/run.sh counts them: each one is a
+# warning in the job log. The emails hold only letters, digits, "-", "." and "@" (a "." in the
+# pattern also matches itself).
 - tapOn: "${EMAIL_PH}"
 - inputText: ${EMAIL}
-- tapOn: "${PASSWORD_PH}"
+- extendedWaitUntil:
+    visible: "${EMAIL}"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "${EMAIL}"
+    commands:
+      - tapOn: "${EMAIL_PH}"
+      - eraseText:
+          charactersToErase: 80
+          label: "e2e-lost-letters: email"
+      - inputText: ${EMAIL}
+      - extendedWaitUntil:
+          visible: "${EMAIL}"
+          timeout: 5000
+# The email's Next key moves on to the password, as a person would. At the largest text size the
+# password field, and Sign in below it, sit under the keyboard by then, where a tap hits a key
+# instead. A password field shows one dot (U+2022) for each letter it holds.
+- pressKey: Enter
 - inputText: ${PASSWORD_VALUE}
+- extendedWaitUntil:
+    visible: "${'\u2022'.repeat(PASSWORD_VALUE.length)}"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "${'\u2022'.repeat(PASSWORD_VALUE.length)}"
+    commands:
+      # A tap on the screen's intro text closes the keyboard (the form keeps taps on its controls
+      # only), so the password field can then be tapped at any text size.
+      - tapOn: "${SIGN_IN_LEAD}"
+      - tapOn: "${PASSWORD_PH}"
+      - eraseText:
+          charactersToErase: 80
+          label: "e2e-lost-letters: password"
+      - inputText: ${PASSWORD_VALUE}
+      - extendedWaitUntil:
+          visible: "${'\u2022'.repeat(PASSWORD_VALUE.length)}"
+          timeout: 5000
+# The keyboard closed first, for the same reason.
+- tapOn: "${SIGN_IN_LEAD}"
 - tapOn:
     text: "${SIGN_IN}"
     below: "${FORGOT}"

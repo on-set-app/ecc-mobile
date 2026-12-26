@@ -24,14 +24,25 @@ executionOrder:
     - 17-create-and-submit-project
     - 18-rejected-project
     - 19-manage-project
+    - 20-work-through-applicants
     - 21-search-talent
     - 22-saved-talent
     - 23-invitations
     - 24-client-link
     - 25-project-team
     - 26-unverified-producer
+    - 27-search-roles
+    - 28-saved-roles
+    - 29-roles-you-cant-apply-to
+    - 30-my-applications
+    - 31-edit-profile
+    - 32-photos-and-skills
+    - 33-block-a-producer
+    - 34-notifications
     - 35-settings
     - 36-privacy
     - 37-delete-account
     - 38-help-and-legal
     - 39-links-and-lost-connection
+    - 40-talent-tour
+    - 41-producer-tour

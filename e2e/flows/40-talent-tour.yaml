@@ -1,0 +1,111 @@
+# e2e: large-text
+# Every main talent screen opens and its main button can be reached (scripts/setup.mjs: a new
+# talent of this try with an offer waiting and an accepted booking, each with its chat). Today and
+# its bell; the offer; Roles, its search, Filters and Saved roles, and My applications; Messages and a
+# chat's composer; Profile, Edit profile and Settings down to Sign out. Runs in English and Arabic;
+# run.sh runs it again at the largest accessibility text size (the marker on the first line).
+appId: ${APP_ID}
+name: 40-talent-tour
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "40"
+
+# Today: the bell, then the offer.
+- extendedWaitUntil:
+    visible: "${TODAY_TITLE}"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "${BELL}.*"
+    timeout: 20000
+- takeScreenshot: ${LANG}-40-today
+- tapOn: "${BELL}.*"
+- extendedWaitUntil:
+    visible: "${MARK_ALL_READ}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-40-notifications
+- tapOn: "${BACK}"
+- scrollUntilVisible:
+    element: "${OFFER_CTA}"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "${OFFER_CTA}"
+- extendedWaitUntil:
+    visible: "${OFFER_TITLE}"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: ".*${OFFER_ROLE}.*"
+    timeout: 15000
+- takeScreenshot: ${LANG}-40-offer
+- tapOn: "${BACK}"
+
+# Roles: search, Filters and Saved roles in reach; My applications.
+- tapOn: "${TAB_ROLES}"
+- extendedWaitUntil:
+    visible: "${SEARCH_PH}"
+    timeout: 20000
+- assertVisible: "${ROLE_FILTERS}.*"
+- assertVisible: "${ROLES_SAVED_BUTTON}.*"
+- takeScreenshot: ${LANG}-40-roles
+- scrollUntilVisible:
+    element: "${MY_APPLICATIONS}"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "${MY_APPLICATIONS}"
+- scrollUntilVisible:
+    element: ".*${BOOKED_ROLE}.*"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: ${LANG}-40-my-applications
+- tapOn: "${BACK}"
+
+# Messages: a chat and its composer.
+- tapOn: "${TAB_MESSAGES}"
+- scrollUntilVisible:
+    element: "${OPEN_THREAD}.*${BOOKED_ROLE}.*"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: ${LANG}-40-messages
+- tapOn: "${OPEN_THREAD}.*${BOOKED_ROLE}.*"
+- extendedWaitUntil:
+    visible: ".*${COMPOSER_PH}.*"
+    timeout: 20000
+- takeScreenshot: ${LANG}-40-chat
+- tapOn: "${BACK}"
+
+# Profile: Edit profile and Settings.
+- tapOn: "${TAB_PROFILE}"
+- extendedWaitUntil:
+    visible: "${MY_PROFILE}"
+    timeout: 20000
+- assertVisible: "${SETTINGS}"
+- takeScreenshot: ${LANG}-40-profile
+- runFlow: common/open-edit-profile.yaml
+- extendedWaitUntil:
+    visible: "${EDIT_PROFILE}"
+    timeout: 20000
+# A new profile's checklist ("12 left" and its items) comes first and can push the pages below the fold.
+- scrollUntilVisible:
+    element: "${PAGE_BASICS}, .*"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: ${LANG}-40-edit-profile
+- tapOn: "${BACK}"
+# The profile's header scrolls with it.
+- scrollUntilVisible:
+    element: "${SETTINGS}"
+    direction: UP
+    timeout: 20000
+- tapOn: "${SETTINGS}"
+- scrollUntilVisible:
+    element: "${SETTINGS_SIGN_OUT}, .*"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: ${LANG}-40-settings
+- tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${SETTINGS}"
+    timeout: 20000

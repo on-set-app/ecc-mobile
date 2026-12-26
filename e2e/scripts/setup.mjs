@@ -11,9 +11,10 @@
 //     so their roles never close under the flows as the calendar moves on.
 // Then the flow's own starting point is made through the backend's API as the real accounts
 // would make it (sign up, apply, shortlist, offer, accept, decline, messages, projects, client
-// links; the seed's admin approves projects). The database is written directly only for those
-// counters and dates, for flow 11's shoot moved into the past, and for demo data an API can't put
-// back:
+// links, saved and closed roles, photos, blocks' bookings, the bell's notices: every notice comes
+// from the event itself; the seed's admin approves projects). The database is written directly
+// only for those counters and dates, for flow 11's shoot and flow 29's deadline moved into the
+// past (as time would), and for demo data an API can't put back:
 //   * the seed's admin gets the run's password when the seed gave it none (17, 19, 23, 24);
 //   * flow 18's seeded rejected film goes back to how the seed made it;
 //   * flow 24's older client link is made to have expired;
@@ -508,15 +509,120 @@ async function makeTalentProfile(email, displayName) {
   });
 }
 
+/** A new talent of this try: an account made as the app makes one, with a profile. { email, name }. */
+async function newTalent(prefix, lang, displayName) {
+  const email = newEmail(prefix, lang);
+  await newAccount(email, lang, 'TALENT', 'E2E Demo');
+  await makeTalentProfile(email, displayName);
+  // The bell's lines are written in the account's language.
+  await call('PATCH', '/me/locale', await signIn(email), { locale: lang });
+  return { email, name: displayName };
+}
+
+/** Bookmarked by the talent (the role must be open), as the role page's Save role does. */
+const saveRole = async (talent, role) => call('POST', `/discover/roles/${role}/save`, await signIn(talent.email), {});
+/** The producer stops casting the role (Close role); the project stays live. */
+const closeRole = async (role) => call('POST', `/roles/${role}/close`, await signIn(PRODUCER), {});
+
+/** A producer's company profile id (what a talent blocks). */
+function producerProfileId(email) {
+  const rows = sql(`SELECT pp.id FROM "ProducerProfile" pp JOIN "User" u ON u.id = pp."userId"
+    WHERE u.email = ${sqlText(email)}`);
+  if (rows.length !== 1) fail(`no producer profile for ${email}`);
+  return rows[0][0];
+}
+
+/** The role as a talent opens it: the HTTP status of GET /discover/roles/:id (404 = not open). */
+async function roleStatusFor(talent, role) {
+  const res = await fetch(`${API}/discover/roles/${role}`, {
+    headers: { authorization: `Bearer ${await signIn(talent.email)}` },
+  });
+  return res.status;
+}
+
+/**
+ * A photo in the talent's gallery, uploaded as the app uploads one: an upload URL, the bytes put
+ * there (the local backend's media stub, so local only), then registered. The image is the demo
+ * PNG (a plain colour). `capturedAt` is the month the talent says it was taken.
+ */
+const DEMO_IMAGE = new URL('../media/demo-document.png', import.meta.url);
+async function uploadPhoto(talent, { shotType, addToSlot = false, isPrimary = false, capturedAt }) {
+  const token = await signIn(talent.email);
+  const bytes = readFileSync(DEMO_IMAGE);
+  const upload = await call('POST', '/media/upload-url', token, {
+    kind: 'IMAGE',
+    contentType: 'image/png',
+    sizeBytes: bytes.length,
+    purpose: 'ASSET',
+    shotType,
+    ...(addToSlot ? { addToSlot } : {}),
+  });
+  if (!isLocal(upload.uploadUrl)) fail(`the upload URL is not local (${new URL(upload.uploadUrl).hostname})`);
+  const put = await fetch(upload.uploadUrl, { method: 'PUT', headers: upload.headers, body: bytes });
+  if (!put.ok) fail(`PUT the demo photo → ${put.status}`);
+  return call('POST', '/media', token, {
+    key: upload.key,
+    kind: 'IMAGE',
+    isPrimary,
+    sizeBytes: bytes.length,
+    mimeType: 'image/png',
+    shotType,
+    capturedAt,
+    ...(addToSlot ? { addToSlot } : {}),
+  });
+}
+
+/** The talent's bell, waited on until it holds these notice types (events are written as they land). */
+async function noticesOf(talent, types) {
+  for (let attempt = 1; attempt <= 20; attempt++) {
+    const { items } = await call('GET', '/notifications/me?limit=50', await signIn(talent.email));
+    const found = types.map((type) => items.find((n) => n.type === type));
+    if (found.every(Boolean)) return found;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  fail(`no ${types.join(', ')} notices for ${talent.email}`);
+}
+
+/** A role search as the talent makes it in Roles: the ids it finds (the first page). */
+async function rolesFound(talent, query) {
+  const { items } = await call('GET', `/discover/roles?${new URLSearchParams(query)}`, await signIn(talent.email));
+  return items.map((role) => role.id);
+}
+
 // ── The app's copy in a given language (flow 35 switches to the other one) ───────────────────
 const locales = {};
-/** A key's text in src/i18n/locales/<lang>.json, as a pattern (as strings-env.mjs makes them). */
-function copyIn(lang, key) {
+function localeText(lang, key) {
   locales[lang] ??= JSON.parse(readFileSync(new URL(`../../src/i18n/locales/${lang}.json`, import.meta.url), 'utf8'));
   const text = key.split('.').reduce((node, part) => node?.[part], locales[lang]);
-  if (typeof text !== 'string' || text.includes('{{')) fail(`no plain ${key} in src/i18n/locales/${lang}.json`);
+  if (typeof text !== 'string') fail(`no ${key} in src/i18n/locales/${lang}.json`);
+  return text;
+}
+/** A key's text in src/i18n/locales/<lang>.json, as a pattern (as strings-env.mjs makes them). */
+function copyIn(lang, key) {
+  const text = localeText(lang, key);
+  if (text.includes('{{')) fail(`no plain ${key} in src/i18n/locales/${lang}.json`);
   return pattern(text);
 }
+/**
+ * A key's text with its {{placeholders}} filled in, as a pattern. A value of null matches
+ * anything; `isolated` lets anything sit around each value (the app wraps names in direction marks).
+ */
+function copyWith(lang, key, values, { isolated = false } = {}) {
+  return localeText(lang, key)
+    .split(/(\{\{[^}]+\}\})/)
+    .map((piece) => {
+      const name = piece.match(/^\{\{\s*(\w+)/)?.[1];
+      if (!name) return pattern(piece);
+      if (!(name in values)) fail(`no value for {{${name}}} in ${key}`);
+      if (values[name] === null) return '.*';
+      return isolated ? `.*${pattern(String(values[name]))}.*` : pattern(String(values[name]));
+    })
+    .join('');
+}
+// A governorate as the app names it (src/lib/location-labels.ts: English as stored, Arabic by name;
+// the workflow checks out no src/lib, so the two the flows pick are here).
+const GOVERNORATE_AR = { Cairo: 'القاهرة', Alexandria: 'الإسكندرية' };
+const governorateIn = (lang, governorate) => pattern(lang === 'ar' ? GOVERNORATE_AR[governorate] : governorate);
 /** Settings → Language's line in that language: the language's own name. */
 const ownLanguageName = (lang) => copyIn(lang, lang === 'en' ? 'settings.languageEnglish' : 'settings.languageArabic');
 
@@ -720,6 +826,20 @@ const FLOWS = {
     };
   },
 
+  // A live project of this try with one role and three new applicants, seeded talents applied
+  // through the API. Their display names (Arabic) are told apart by the whole name.
+  '20-work-through-applicants': async () => {
+    const tag = runTag();
+    const project = await makeProject(PRODUCER, `[E2E] Applicants ${tag}`, [`Lead ${tag}`], { live: true });
+    const role = project.roles[0];
+    const talents = freshTalents(role.id, 3);
+    if (new Set(talents.map((t) => t.name)).size !== 3) fail('two of the three demo talents share a display name');
+    for (const talent of talents) await apply(talent, role.id);
+    await signIn(PRODUCER);
+    const [a, b, c] = talents.map((t) => pattern(t.name));
+    return { PROJECT_TITLE: pattern(project.title), NAME_A: a, NAME_B: b, NAME_C: c };
+  },
+
   // A talent of this try to find by name (findableTalent: the producer types TALENT_SEARCH). The
   // no-results step filters on Non-binary, which no talent is: one stored so would make it find
   // someone.
@@ -824,6 +944,207 @@ const FLOWS = {
     };
   },
 
+  // ── 27-34: the talent's roles, applications, profile, blocks and bell ──
+
+  // The seeded roles: a search for "E2E" with Cairo and Actor finds the film's wife role, and with
+  // Alexandria and Actor finds nothing (checked here first, as the talent's own search). The cities
+  // and the Filters button's counts in the app's language.
+  '27-search-roles': async (lang) => {
+    const wife = roleId(FILM, 'الزوجة');
+    const [talent] = freshTalents(wife, 1);
+    const cairo = await rolesFound(talent, { q: 'E2E', governorate: 'Cairo', category: 'ACTOR', limit: '50' });
+    if (!cairo.includes(wife)) fail('the search for E2E, Cairo and Actor does not find the film\'s wife role');
+    const alexandria = await rolesFound(talent, { q: 'E2E', governorate: 'Alexandria', category: 'ACTOR', limit: '50' });
+    if (alexandria.length > 0) fail(`the search for E2E, Alexandria and Actor finds ${alexandria.length} roles, not none`);
+    return {
+      TALENT_EMAIL: talent.email,
+      CITY_CAIRO: governorateIn(lang, 'Cairo'),
+      CITY_ALEXANDRIA: governorateIn(lang, 'Alexandria'),
+      FILTERS_ONE: copyWith(lang, 'search.filters.titleCount', { count: 1 }),
+      FILTERS_TWO: copyWith(lang, 'search.filters.titleCount', { count: 2 }),
+    };
+  },
+
+  // A new talent of this try (nothing saved yet) and a live project of this try with two roles: the
+  // talent saved one and the producer then closed it; the other is open and not saved. Tiles read
+  // "role · project, …"; the undo line names the role alone.
+  '28-saved-roles': async (lang) => {
+    const tag = runTag();
+    const talent = await newTalent('saved28', lang, 'E2E Saved Demo');
+    const project = await makeProject(PRODUCER, `[E2E] Bookmarks ${tag}`, [`Open ${tag}`, `Closed ${tag}`], {
+      live: true,
+    });
+    const [open, closed] = project.roles;
+    await saveRole(talent, closed.id);
+    await closeRole(closed.id);
+    return {
+      TALENT_EMAIL: talent.email,
+      TAG: tag,
+      OPEN_TILE: `.*${pattern(open.title)}.*Bookmarks ${tag}.*`,
+      CLOSED_TILE: `.*${pattern(closed.title)}.*Bookmarks ${tag}.*`,
+    };
+  },
+
+  // A new talent of this try and roles they can't apply to: one they applied to, one they saved
+  // that the producer then closed, and one in a project whose applications closed yesterday (the
+  // deadline moved into the past, as time would). A fourth is open; the flow's own script closes it
+  // while the talent fills in the application (scripts/close-role.js, as the producer).
+  '29-roles-you-cant-apply-to': async (lang) => {
+    const tag = runTag();
+    const talent = await newTalent('cant29', lang, 'E2E Cant Apply Demo');
+    const project = await makeProject(
+      PRODUCER,
+      `[E2E] Cant apply ${tag}`,
+      [`Applied ${tag}`, `Closed ${tag}`, `Closing ${tag}`],
+      { live: true },
+    );
+    const [applied, closed, closing] = project.roles;
+    await apply(talent, applied.id);
+    await saveRole(talent, closed.id);
+    await closeRole(closed.id);
+    const late = await makeProject(PRODUCER, `[E2E] Late ${tag}`, [`Late ${tag}`], { live: true });
+    sql(`UPDATE "Project" SET "applyDeadline" = now() - interval '1 day' WHERE id = ${sqlText(late.id)}`);
+    for (const role of [closed.id, late.roles[0].id]) {
+      const status = await roleStatusFor(talent, role);
+      if (status !== 404) fail(`role ${role} still opens for the talent (${status})`);
+    }
+    const tile = (role, projectWord) => `.*${pattern(role.title)}.*${projectWord} ${tag}.*`;
+    return {
+      TALENT_EMAIL: talent.email,
+      TAG: tag,
+      APPLIED_TILE: tile(applied, 'Cant apply'),
+      CLOSED_TILE: tile(closed, 'Cant apply'),
+      CLOSING_TILE: tile(closing, 'Cant apply'),
+      LATE_TILE: tile(late.roles[0], 'Late'),
+      CLOSING_ID: closing.id,
+      LATE_ID: late.roles[0].id,
+      API_URL: API,
+    };
+  },
+
+  // A new talent of this try with one application, made through the API, which the producer has
+  // seen (the board marks it so when it shows them).
+  '30-my-applications': async (lang) => {
+    const tag = runTag();
+    const talent = await newTalent('apps30', lang, 'E2E Applications Demo');
+    const project = await makeProject(PRODUCER, `[E2E] My apps ${tag}`, [`Applied ${tag}`], { live: true });
+    const role = project.roles[0];
+    await apply(talent, role.id);
+    await call('POST', `/projects/${project.id}/applications/seen`, await signIn(PRODUCER), { roleId: role.id });
+    return { TALENT_EMAIL: talent.email, ROLE_ROW: `.*${pattern(role.title)}.*` };
+  },
+
+  // A new talent of this try with a profile named OLD_NAME, no bio and no links.
+  '31-edit-profile': async (lang) => {
+    const talent = await newTalent('edit31', lang, 'E2E Edit Demo');
+    return { TALENT_EMAIL: talent.email, OLD_NAME: talent.name };
+  },
+
+  // A new talent of this try with, made through the API, three Digitals (the group holds four) and
+  // one portfolio photo, the cover, all said to be taken two years ago. PHOTO is the system photo
+  // picker's cell for the demo image the flow adds to the library today (as for 26). The labels the
+  // flow reads, in the app's language: Manage media's rows and Skills.
+  '32-photos-and-skills': async (lang) => {
+    const talent = await newTalent('media32', lang, 'E2E Media Demo');
+    const now = new Date();
+    const oldYear = now.getUTCFullYear() - 2;
+    const capturedAt = new Date(Date.UTC(oldYear, 5, 1)).toISOString();
+    for (let i = 0; i < 3; i++) await uploadPhoto(talent, { shotType: 'DIGITALS', addToSlot: true, capturedAt });
+    await uploadPhoto(talent, { shotType: 'OTHER', isPrimary: true, capturedAt });
+    const photo = copyIn(lang, 'profile.media.photo');
+    const cover = copyIn(lang, 'profile.media.coverPhoto');
+    const taken = copyWith(lang, 'profile.media.taken', { month: null });
+    const digitals = localeText(lang, 'profile.gallery.slot.DIGITALS');
+    const month = MONTHS[now.getMonth()];
+    const skill = lang === 'ar' ? 'سباحة' : 'Swimming';
+    return {
+      TALENT_EMAIL: talent.email,
+      PHOTO: `Photo, (Today|${month.slice(0, 3)}[a-z]* ${now.getDate()}(, ${now.getFullYear()})?), [^,]*`,
+      // Portfolio rows: "Photo, [Cover photo · ]Taken <Mon YYYY>[ · N months old]".
+      OLD_COVER_ROW: `${photo}, ${cover} · ${taken}${oldYear} · .*`,
+      OLD_ROW: `${photo}, ${taken}${oldYear} · .*`,
+      NEW_ROW: `${photo}, ${taken}${now.getUTCFullYear()}`,
+      NEW_COVER_ROW: `${photo}, ${cover} · ${taken}${now.getUTCFullYear()}`,
+      ADD_DIGITAL: copyWith(lang, 'profile.gallery.addShot', { slot: digitals }),
+      DIGITALS_3: `${pattern(digitals)} · ${copyWith(lang, 'profile.gallery.groupCount', { n: 3, max: 4 })}`,
+      DIGITALS_FULL: `${pattern(digitals)} · ${copyWith(lang, 'profile.gallery.groupCount', { n: 4, max: 4 })}`,
+      SKILL_HIT: `${pattern(skill)}, .*`,
+      REMOVE_SKILL: copyWith(lang, 'profile.skills.removeA11y', { skill }),
+      SKILLS_ONE_PICKED: copyWith(lang, 'profile.skills.pickedCount', { picked: 1, max: null }),
+      ONE_SKILL: copyWith(lang, 'editProfile.summary.skills_one', { count: 1 }),
+      SKILLS_ROW_ONE: `${copyIn(lang, 'wizard.craft.skillsLabel')}, ${copyWith(lang, 'funnel.skills.count_one', { count: 1 })}`,
+    };
+  },
+
+  // A new talent of this try with an accepted booking on a live project of this try (applied,
+  // shortlisted, offered, accepted: the chat about it is open), and the lines Block shows for it.
+  '33-block-a-producer': async (lang) => {
+    const tag = runTag();
+    const talent = await newTalent('block33', lang, 'E2E Block Demo');
+    const project = await makeProject(PRODUCER, `[E2E] Block ${tag}`, [`Booked ${tag}`], { live: true });
+    const role = project.roles[0];
+    const application = await apply(talent, role.id);
+    await shortlist(application);
+    await threadOf(talent, application);
+    await accept(talent, await offer(application));
+    // What the app's Block sheet asks first (GET /talents/me/block-preview): this booking alone.
+    const preview = await call(
+      'GET',
+      `/talents/me/block-preview?producerId=${producerProfileId(PRODUCER)}`,
+      await signIn(talent.email),
+    );
+    const cancels = preview.cancelsBookings.map((b) => b.roleTitle);
+    if (cancels.length !== 1 || cancels[0] !== role.title) fail(`Block would cancel ${cancels.join(', ') || 'nothing'}`);
+    const values = { role: role.title, project: project.title, date: null };
+    return {
+      TALENT_EMAIL: talent.email,
+      ROLE_TITLE: pattern(role.title),
+      // One booking: "Your booking for <role> in <project> on <date> will be cancelled." (or with
+      // no date, when the booking has none ahead).
+      BLOCK_CANCELS: `(${copyWith(lang, 'block.sheet.happens.cancelsOne', values, { isolated: true })}|${copyWith(
+        lang,
+        'block.sheet.happens.cancelsOneNoDate',
+        values,
+        { isolated: true },
+      )})`,
+    };
+  },
+
+  // A new talent of this try whose bell got real notices: shortlisted, a message from the producer
+  // and an offer, each from the event itself (the API's shortlist, message and offer). Their
+  // titles as the server wrote them, in the account's language. And a second new talent with an
+  // empty bell (checked).
+  '34-notifications': async (lang) => {
+    const tag = runTag();
+    const talent = await newTalent('bell34', lang, 'E2E Bell Demo');
+    const project = await makeProject(PRODUCER, `[E2E] Notices ${tag}`, [`Notices ${tag}`], { live: true });
+    const application = await apply(talent, project.roles[0].id);
+    await shortlist(application);
+    const thread = await threadOf(talent, application);
+    await call('POST', `/threads/${thread}/messages`, await signIn(PRODUCER), { body: `E2E notice message ${tag}` });
+    await offer(application);
+    const [shortlisted, message, offered] = await noticesOf(talent, [
+      'APPLICATION_SHORTLISTED',
+      'MESSAGE_RECEIVED',
+      'BOOKING_ISSUED',
+    ]);
+    const quiet = await newTalent('quiet34', lang, 'E2E Quiet Demo');
+    const { items } = await call('GET', '/notifications/me', await signIn(quiet.email));
+    if (items.length > 0) fail(`a new talent's bell is not empty (${items.map((n) => n.type).join(', ')})`);
+    const unread = copyIn(lang, 'notifications.unreadA11y');
+    // A row reads "[Unread. ]<title>. <body>. <when>".
+    const row = (notice) => `${pattern(notice.title)}\\. .*`;
+    return {
+      TALENT_EMAIL: talent.email,
+      QUIET_EMAIL: quiet.email,
+      SHORTLISTED_UNREAD: `${unread}\\. ${row(shortlisted)}`,
+      MESSAGE_UNREAD: `${unread}\\. ${row(message)}`,
+      OFFER_UNREAD: `${unread}\\. ${row(offered)}`,
+      SHORTLISTED_READ: row(shortlisted),
+      ANY_UNREAD: `${unread}\\. .*`,
+    };
+  },
+
   // A demo talent who has not applied to the film's extras role (its role page offers Apply), and
   // the other language's words for Settings, which strings.json holds only in the run's language:
   // the page's title, its Back button and the Language row ("Language, English" / "اللغة, العربية").
@@ -892,6 +1213,44 @@ const FLOWS = {
     const [talent] = freshTalents(role, 1);
     await signIn(talent.email);
     return { TALENT_EMAIL: talent.email, ROLE_ID: role, SWITCH_URL: switchUrl };
+  },
+
+  // ── 40-41: every main screen, at the default text size and again at the largest (run.sh) ──
+
+  // A new talent of this try with something on every tab: on a live project of this try, an offer
+  // waiting on one role and an accepted booking on the other (each with its chat).
+  '40-talent-tour': async (lang) => {
+    const tag = runTag();
+    const talent = await newTalent('tour40', lang, 'E2E Tour Demo');
+    const project = await makeProject(PRODUCER, `[E2E] Tour ${tag}`, [`Offer ${tag}`, `Booked ${tag}`], { live: true });
+    const [offered, booked] = project.roles;
+    await offerTo(talent, offered.id);
+    await accept(talent, await offerTo(talent, booked.id));
+    return {
+      TALENT_EMAIL: talent.email,
+      OFFER_ROLE: pattern(offered.title),
+      BOOKED_ROLE: pattern(booked.title),
+    };
+  },
+
+  // The verified producer with a live project of this try and a shortlisted applicant on it (whose
+  // chat is open): a talent of this try, whom the producer also finds by typing TALENT_SEARCH
+  // (findableTalent).
+  '41-producer-tour': async (lang) => {
+    const tag = runTag();
+    const project = await makeProject(PRODUCER, `[E2E] Tour ${tag}`, [`Lead ${tag}`], { live: true });
+    const role = project.roles[0];
+    const talent = await findableTalent('tour41', lang, 'Tour');
+    const application = await apply(talent, role.id);
+    await shortlist(application);
+    await threadOf(talent, application);
+    await signIn(PRODUCER);
+    return {
+      PROJECT_TITLE: pattern(project.title),
+      ROLE_TITLE: pattern(role.title),
+      TALENT_SEARCH: talent.search,
+      TALENT_NAME_RE: pattern(talent.name),
+    };
   },
 };
 

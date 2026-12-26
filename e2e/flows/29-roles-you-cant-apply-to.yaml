@@ -1,0 +1,140 @@
+# Roles a new talent can't apply to (scripts/setup.mjs, projects of this try):
+#   * "Applied TAG", applied to already: its tile says Submitted, and its page offers View
+#     application, not Apply;
+#   * "Closing TAG", open when the talent starts to apply: the producer closes it while the form is
+#     filled in (scripts/close-role.js), and sending it is refused with the app's line for a call
+#     that stopped taking applications; its page then shows it as closed;
+#   * "Closed TAG", saved and then closed by the producer: not in the search; in Saved roles under
+#     Closed; opening it says it isn't available any more;
+#   * "Late TAG", whose project's applications closed yesterday: not in the search; its link says
+#     the same.
+# Opening a role that isn't open shows "not found": the server serves only open roles
+# (GET /discover/roles/:id). The role page's closed state is checked where the app reaches it:
+# after the refused send, the page reads the role again and shows it as closed, with no Apply.
+appId: ${APP_ID}
+name: 29-roles-you-cant-apply-to
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "29"
+- tapOn: "${TAB_ROLES}"
+- extendedWaitUntil:
+    visible: "${SEARCH_PH}"
+    timeout: 20000
+- tapOn: "${SEARCH_PH}"
+- inputText: ${TAG}
+- pressKey: Enter
+- scrollUntilVisible:
+    element: "${APPLIED_TILE}, ${APP_SUBMITTED}"
+    direction: DOWN
+    timeout: 30000
+- assertVisible: "${CLOSING_TILE}"
+- assertNotVisible: "${CLOSED_TILE}"
+- assertNotVisible: "${LATE_TILE}"
+- takeScreenshot: ${LANG}-29-search
+
+# Applied already: View application, no Apply.
+- tapOn: "${APPLIED_TILE}, ${APP_SUBMITTED}"
+- scrollUntilVisible:
+    element: "${VIEW_APPLICATION}"
+    direction: DOWN
+    timeout: 20000
+- assertNotVisible: "${APPLY_CTA}"
+- takeScreenshot: ${LANG}-29-applied
+# The role page's header, with Back, scrolls with the page: back to the top first.
+- swipe:
+    start: "50%,35%"
+    end: "50%,85%"
+- swipe:
+    start: "50%,35%"
+    end: "50%,85%"
+- tapOn: "${BACK}"
+
+# Closed while applying: the send is refused, and the form goes back to the role.
+- extendedWaitUntil:
+    visible: "${CLOSING_TILE}"
+    timeout: 20000
+- tapOn: "${CLOSING_TILE}"
+- scrollUntilVisible:
+    element: "${APPLY_CTA}"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "${APPLY_CTA}"
+- extendedWaitUntil:
+    visible: "${SUBMIT_APPLICATION}"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "${TICK_SHARE}"
+    direction: DOWN
+- tapOn: "${TICK_AVAILABLE}"
+- tapOn: "${TICK_SHARE}"
+- runScript:
+    file: scripts/close-role.js
+    env:
+      API_URL: ${API_URL}
+      PRODUCER_EMAIL: ${PRODUCER_EMAIL}
+      PASSWORD_VALUE: ${PASSWORD_VALUE}
+      ROLE_ID: ${CLOSING_ID}
+- tapOn: "${SUBMIT_APPLICATION}"
+- extendedWaitUntil:
+    visible: "${ERR_ROLE_NOT_OPEN}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-29-closed-while-applying
+- extendedWaitUntil:
+    notVisible: "${SUBMIT_APPLICATION}"
+    timeout: 15000
+- assertNotVisible: "${APPLIED}"
+# Back on the role page, which reads the role again: it now shows as closed, with no Apply.
+# It comes back scrolled down, with its title (in the header, which scrolls with the page) out of
+# view, so the closed button is what's looked for.
+- scrollUntilVisible:
+    element: "${ROLE_CLOSED_CTA}"
+    direction: DOWN
+    timeout: 20000
+- assertNotVisible: "${APPLY_CTA}"
+- takeScreenshot: ${LANG}-29-closed-on-its-page
+# The role page's header, with Back, scrolls with the page: back to the top first.
+- swipe:
+    start: "50%,35%"
+    end: "50%,85%"
+- swipe:
+    start: "50%,35%"
+    end: "50%,85%"
+- tapOn: "${BACK}"
+
+# Saved, then closed: under Closed in Saved roles; it opens as not available.
+- extendedWaitUntil:
+    visible: "${ROLES_SAVED_BUTTON}.*"
+    timeout: 20000
+- tapOn: "${ROLES_SAVED_BUTTON}.*"
+- extendedWaitUntil:
+    visible: "${CLOSED_TILE}, ${ROLE_TILE_CLOSED}"
+    timeout: 20000
+- assertVisible: "${SAVED_CLOSED_HEADER}"
+- takeScreenshot: ${LANG}-29-saved-closed
+- tapOn: "${CLOSED_TILE}, ${ROLE_TILE_CLOSED}"
+- extendedWaitUntil:
+    visible: "${ERR_NOT_AVAILABLE}"
+    timeout: 20000
+- assertNotVisible: "${APPLY_CTA}"
+- takeScreenshot: ${LANG}-29-closed-role
+- tapOn:
+    text: "${BACK}"
+    below: "${ERR_NOT_AVAILABLE}"
+
+# Applications closed yesterday: its link opens the same message.
+- extendedWaitUntil:
+    visible: "${SAVED_CLOSED_HEADER}"
+    timeout: 15000
+- runFlow:
+    file: common/open-link.yaml
+    env:
+      LINK: onset://roles/${LATE_ID}
+- extendedWaitUntil:
+    visible: "${ERR_NOT_AVAILABLE}"
+    timeout: 20000
+- assertNotVisible: "${APPLY_CTA}"
+- takeScreenshot: ${LANG}-29-deadline-passed

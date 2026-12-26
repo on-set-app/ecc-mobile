@@ -1,0 +1,13 @@
+# Not a flow: scripts/run.sh runs it once per language, after the simulator boots and before the
+# first flow. The first launch after a boot is the slow one: clearing the app's data took about a
+# minute there, and a tap then waited 56 seconds for the screen. The first flow that met it often
+# lost its first try. This opens the app fresh and waits for Welcome, and taps nothing, so a Sign in
+# that really stops answering still fails the flows.
+appId: ${APP_ID}
+---
+- runFlow: launch-fresh.yaml
+- extendedWaitUntil:
+    visible: "${SIGN_IN}"
+    timeout: 180000
+- waitForAnimationToEnd:
+    timeout: 15000

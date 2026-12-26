@@ -1,0 +1,18 @@
+# From the Profile tab: scrolls to "Edit profile" and opens it.
+#
+# The scroll stops as soon as the button shows, which can leave it under the tab bar: the bar
+# floats over the page, so the button counts as visible there, and a tap on it opens a tab
+# instead (once Today, from the middle of "Edit profile"). The page goes on below the button, so a
+# short swipe lifts it clear of the bar first.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      id: profile-edit-open
+    direction: DOWN
+    timeout: 20000
+- swipe:
+    start: "50%,65%"
+    end: "50%,45%"
+- tapOn:
+    id: profile-edit-open

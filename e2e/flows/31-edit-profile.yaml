@@ -1,0 +1,110 @@
+# A new talent edits their profile (scripts/setup.mjs: a profile named OLD_NAME, no bio). Basics:
+# the display name is changed and saved; Edit profile's row shows the new name. About & links: a bio
+# is typed, then Back: the app asks before dropping it; Keep editing keeps the text, Discard
+# changes drops it, and the row still says nothing is filled in. Producer preview: the profile as a
+# producer sees it, with the saved name, no unsaved bio and no edit buttons.
+appId: ${APP_ID}
+name: 31-edit-profile
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "31"
+- tapOn: "${TAB_PROFILE}"
+- extendedWaitUntil:
+    visible: "${MY_PROFILE}"
+    timeout: 20000
+- runFlow: common/open-edit-profile.yaml
+# A new profile's checklist ("12 left" and its items) comes first and can push the pages below the fold.
+- scrollUntilVisible:
+    element: "${PAGE_BASICS}, .*"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: ${LANG}-31-edit-profile
+
+# Basics: a new display name, saved.
+- tapOn: "${PAGE_BASICS}, .*"
+- extendedWaitUntil:
+    visible: "${OLD_NAME}"
+    timeout: 20000
+- tapOn: "${OLD_NAME}"
+- eraseText: 40
+- inputText: E2E Saved Name
+- pressKey: Enter
+- scrollUntilVisible:
+    element: "${PROFILE_SAVE}"
+    direction: DOWN
+    timeout: 15000
+- takeScreenshot: ${LANG}-31-basics
+- tapOn: "${PROFILE_SAVE}"
+- extendedWaitUntil:
+    visible: "${PROFILE_SAVED}"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "${PAGE_BASICS}, E2E Saved Name.*"
+    timeout: 20000
+- takeScreenshot: ${LANG}-31-saved
+
+# About & links: a bio typed and not saved. Back asks first.
+- scrollUntilVisible:
+    element: "${PAGE_ABOUT}, ${NOT_FILLED}"
+    direction: DOWN
+    timeout: 15000
+# The row ends up at the bottom edge of the screen, where a tap on it opened nothing twice in a
+# row (the cause is not in the app code). A short swipe lifts it first.
+- swipe:
+    start: "50%,65%"
+    end: "50%,45%"
+- tapOn: "${PAGE_ABOUT}, ${NOT_FILLED}"
+# The box reads its label with the placeholder ("About me A few lines…").
+- extendedWaitUntil:
+    visible: ".*${BIO_PH}"
+    timeout: 20000
+- tapOn: ".*${BIO_PH}"
+- inputText: E2E bio not saved
+# The bio is several lines: a tap outside it closes the keyboard (the page keeps taps).
+- tapOn: "${SOCIAL_LINKS}"
+- tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${DISCARD_TITLE}"
+    timeout: 10000
+- takeScreenshot: ${LANG}-31-unsaved-warning
+- tapOn: "${KEEP_EDITING}"
+- extendedWaitUntil:
+    notVisible: "${DISCARD_TITLE}"
+    timeout: 10000
+- assertVisible: "E2E bio not saved"
+- tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${DISCARD_TITLE}"
+    timeout: 10000
+- tapOn: "${DISCARD_CONFIRM}"
+- extendedWaitUntil:
+    visible: "${PAGE_ABOUT}, ${NOT_FILLED}"
+    timeout: 20000
+- takeScreenshot: ${LANG}-31-discarded
+
+# Producer preview: the saved name; nothing unsaved; nothing to edit.
+- tapOn: "${BACK}"
+- scrollUntilVisible:
+    element: "${PRODUCER_PREVIEW}"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "${PRODUCER_PREVIEW}"
+- extendedWaitUntil:
+    visible: "${TALENT_PROFILE_TITLE}"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: ".*E2E Saved Name.*"
+    timeout: 15000
+- assertNotVisible: ".*${OLD_NAME}.*"
+- assertNotVisible: ".*E2E bio not saved.*"
+- assertNotVisible:
+    id: profile-edit-open
+- takeScreenshot: ${LANG}-31-producer-preview
+- tapOn: "${BACK}"
+- extendedWaitUntil:
+    visible: "${PRODUCER_PREVIEW}"
+    timeout: 15000

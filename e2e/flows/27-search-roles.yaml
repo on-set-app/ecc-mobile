@@ -1,0 +1,86 @@
+# A demo talent searches the seeded roles: "E2E" with the filters Cairo and Actor finds the
+# "[E2E] Cairo 2040" film's wife role; each filter shows as a chip that removes it, and the Filters
+# button counts them. Cairo off by its chip, Alexandria on from the sheet: nothing matches
+# (scripts/setup.mjs checks no open E2E Actor role is in Alexandria); the empty state's Clear filters
+# takes the filters and the search off. Runs in English and Arabic.
+appId: ${APP_ID}
+name: 27-search-roles
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      EMAIL: ${TALENT_EMAIL}
+      TAB: ${TAB_TODAY}
+      SHOT: "27"
+- tapOn: "${TAB_ROLES}"
+- extendedWaitUntil:
+    visible: "${SEARCH_PH}"
+    timeout: 20000
+# Arabic can't be typed: the seeded test projects' titles start with "[E2E]".
+- tapOn: "${SEARCH_PH}"
+- inputText: E2E
+# Return closes the search field's keyboard.
+- pressKey: Enter
+- tapOn: "${ROLE_FILTERS}"
+- extendedWaitUntil:
+    visible: "${ROLE_FILTER_SHEET}"
+    timeout: 15000
+- tapOn: "${CITY_CAIRO}"
+# Talent type is under the cities.
+- scrollUntilVisible:
+    element: "${TYPE_ACTOR}"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "${TYPE_ACTOR}"
+- takeScreenshot: ${LANG}-27-filter-sheet
+- tapOn: "${ROLE_APPLY_FILTERS}"
+- extendedWaitUntil:
+    notVisible: "${ROLE_FILTER_SHEET}"
+    timeout: 15000
+# Each filter is a chip ("Remove filter Cairo"), and the button counts them.
+- extendedWaitUntil:
+    visible: "${REMOVE_FILTER}${CITY_CAIRO}"
+    timeout: 15000
+- assertVisible: "${REMOVE_FILTER}${TYPE_ACTOR}"
+- assertVisible: "${FILTERS_TWO}"
+# A tile reads "role · project, …".
+- scrollUntilVisible:
+    element: ".*الزوجة.*فيلم القاهرة ٢٠٤٠.*"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: ${LANG}-27-filtered
+# Cairo off by its chip; Actor stays.
+- scrollUntilVisible:
+    element: "${REMOVE_FILTER}${CITY_CAIRO}"
+    direction: UP
+    timeout: 15000
+- tapOn: "${REMOVE_FILTER}${CITY_CAIRO}"
+- extendedWaitUntil:
+    notVisible: "${REMOVE_FILTER}${CITY_CAIRO}"
+    timeout: 15000
+- assertVisible: "${REMOVE_FILTER}${TYPE_ACTOR}"
+- assertVisible: "${FILTERS_ONE}"
+- takeScreenshot: ${LANG}-27-filter-removed
+# Alexandria and Actor: nothing.
+- tapOn: "${FILTERS_ONE}"
+- extendedWaitUntil:
+    visible: "${ROLE_FILTER_SHEET}"
+    timeout: 15000
+- tapOn: "${CITY_ALEXANDRIA}"
+- tapOn: "${ROLE_APPLY_FILTERS}"
+- extendedWaitUntil:
+    visible: "${ROLES_EMPTY_FILTERED}"
+    timeout: 20000
+- assertVisible: "${REMOVE_FILTER}${CITY_ALEXANDRIA}"
+- takeScreenshot: ${LANG}-27-no-results
+# The chips end in their own Clear filters too: the empty state's is the one under its message.
+- tapOn:
+    text: "${ROLES_CLEAR_FILTERS}"
+    below: "${ROLES_EMPTY_FILTERED}"
+- extendedWaitUntil:
+    notVisible: "${ROLES_EMPTY_FILTERED}"
+    timeout: 20000
+- assertNotVisible: "${REMOVE_FILTER}"
+- assertVisible: "${ROLE_FILTERS}"
+- assertVisible: "${SEARCH_PH}"
+- takeScreenshot: ${LANG}-27-cleared

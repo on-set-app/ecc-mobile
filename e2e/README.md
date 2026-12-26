@@ -18,8 +18,9 @@ touches production.
 3. **The app is built for the simulator.** It is a Release build with
    `EXPO_PUBLIC_API_URL=http://localhost:3000/v1`, and the run stops if the JS bundle doesn't carry
    that URL. (A Release build without it would talk to production.)
-4. **The flows run.** One Mac builds the app; for all flows, three Macs test it (two share
-   English, one runs Arabic). `scripts/run.sh` runs each flow as its own Maestro run.
+4. **The flows run.** One Mac builds the app; for all flows, up to four testers check it, three
+   at a time at most (the fourth starts when one ends): English is split in order into as few
+   testers as keep each near 15 flows (at most three), and one runs Arabic. `scripts/run.sh` runs each flow as its own Maestro run.
    - Before each flow, `scripts/setup.mjs` prepares what it needs through the local API: fresh
      demo accounts, an offer, a booking, a message. So every flow starts by itself, in any order.
      It also clears the local sign-in counters and keeps the demo shoot dates ahead.
@@ -124,35 +125,62 @@ by hand can also pick either one for itself.
 | 17-create-and-submit-project | The producer makes a project and a role; Review names the missing dates and deadline and Submit stays put; without a role the draft offers Continue, not Submit; with dates and a role it goes to review, the seed's admin approves it (local admin API) and its card is Live |
 | 18-rejected-project | The seeded rejected film shows the moderator's reason; Try again, dates and a deadline, a role, then Submit: in review |
 | 19-manage-project | On a live project: a new deadline, a role closed, then Finish (it moves to Finished); another live project archived (Drafts, Archived); a draft deleted |
+| 20-work-through-applicants | Three new applicants on a project of that try: one to Shortlist; one to Not this time and Undo (back in New), then Shortlist; one to Not this time, which goes under Rejected once sent; the two shortlisted compared; a team note; Remove from shortlist puts one back in New |
 | 21-search-talent | Talent search by name (typed), then the Actor type and Female, one filter removed by its chip, a filter that finds no one, and Clear filters |
 | 22-saved-talent | Save a talent from their profile; on Saved talent, remove and Undo, remove again: the list is empty, also when opened again |
 | 23-invitations | The producer invites a talent to apply to two roles; the talent declines one invitation and applies to the other from it |
 | 24-client-link | A client link of the shortlist with a PIN (the share sheet is closed; the PIN shows on its page); turned off, turned on, and an expired link extended by 7 days |
 | 25-project-team | The owner invites the second producer as a Viewer; they accept and see no project menu and no Add role; the owner removes them |
 | 26-unverified-producer | The unverified producer: talent search locked, the go-live note on Review, the National ID's two sides from the photo library, then In review on Verification and in the note |
+| 27-search-roles | The talent's role search ("E2E") with the filters Cairo and Actor (each a chip, counted on Filters) finds the seeded film's wife role; Cairo removed by its chip; Alexandria finds nothing; the empty state's Clear filters takes filters and search off |
+| 28-saved-roles | A role saved from its page (Saved roles counts 2), the closed one under Closed; remove and Undo, remove again; Remove all for the closed ones: the list is empty, also when opened again |
+| 29-roles-you-cant-apply-to | A role applied to (Submitted, View application); a role closed while the talent fills in the application (the send is refused, and its page then shows it as closed, with no Apply); a saved role closed since, and a role whose deadline passed: "This isn't available any more." |
+| 30-my-applications | An application's segments (none under Offers), its timeline (received, seen by the producer, no outcome yet), Withdraw confirmed: Withdrawn, and gone from Submitted |
+| 31-edit-profile | A new display name saved (Edit profile shows it); an unsaved bio: Back asks first, Keep editing keeps it, Discard changes drops it; Producer preview shows the saved name, not the bio, and no edit button |
+| 32-photos-and-skills | Manage media: a photo from the library, made the cover; the old one removed; a fourth Digital (its month asked first) fills the group (4 of 4, no Add row). Skills: a search with no match, then Swimming picked and saved |
+| 33-block-a-producer | Block from a chat: the sheet names the accepted booking it cancels and the neutral notice; blocked (the toast counts the booking, the chat locks); unblocked (the chat stays closed); the application reads Withdrawn |
+| 34-notifications | Notices from real events (shortlisted, a message, an offer) read Unread; one opened goes to My applications and is read; Mark all as read; a new talent's empty bell, with nothing to mark |
 | 35-settings | Settings: the language switched to the other one and back (the page's words and direction follow at once), dark mode on and off; no plan, Pro, Upgrade or self-tape anywhere on Profile, Settings or a role page |
 | 36-privacy | A new talent hides their profile in Privacy & security: the producer's talent search no longer finds them; public again, and it does |
 | 37-delete-account | A throwaway talent deletes their account: the warning (Cancel keeps it), then the account is locked and signing in with it is refused |
 | 38-help-and-legal | Help & support: an FAQ answer, the contact form's messages (empty, too short) then a request sent; Report a concern's messages, then a report sent; Terms & privacy (both documents); Your agreements lists the report's tick |
 | 39-links-and-lost-connection | Old and invite links through the app's scheme open the right page (signed out and in), an unknown path shows the not-found page; with the backend stopped, Your agreements shows the connection error, and Try again works once it is back |
+| 40-talent-tour | Every main talent screen opens and its main button is in reach: Today, the bell and an offer; Roles, Filters, Saved roles and My applications; Messages and a chat; Profile, Edit profile and Settings. Also at the largest text size |
+| 41-producer-tour | The same for the producer: Projects, New project, the bell, a project and its applicants; Talent, a search and a profile's Invite to project; Messages and a chat; Account, Company profile and Settings. Also at the largest text size |
 
-- Arabic runs 01–07, 12, 13, 14, 17, 21 and 35.
+- Arabic runs 01–07, 12, 13, 14, 17, 21, 27, 35, 40 and 41.
+- **Large text:** a flow with the line `# e2e: large-text` (40 and 41) runs a second time with
+  the simulator's text at the largest accessibility size (`xcrun simctl ui … content_size
+  accessibility-extra-large`), as "<flow> (large text)" in the summary, with its own tries and its
+  screenshots in `screens-large`. `run.sh` sets the size only around that Maestro run and puts it
+  back to the default after it, pass or fail, and again when it exits.
 - **Accounts:** seeded demo accounts only. The set-up script picks each flow's talents (an unused
   one where the flow needs a fresh start) and gives them the run's password. The producer is
   `studio@demo.on-set.app`; 25 and 26 also use the unverified `newproducer@demo.on-set.app`.
-- 13, 14, 36 and 37 start from a new account the set-up script makes through the local API as the
-  app does (Create account, a name, Choose your account, the email verified with the fixed code),
-  at a new `@demo.on-set.app` address on every try. 36 and 37 also get a talent profile, so they
-  sign in to Today; 37 deletes only its own new account, never a seeded one. Phone numbers come
-  from the seed's demo block (`+201000000…`).
-- **Projects:** 19, 23, 24 and 25 get projects made for that try alone, so a second try never meets
-  the first one's changes. 18 puts the seeded rejected film back as the seed made it.
+- 13, 14, 28–34, 36, 37 and 40 start from a new account the set-up script makes through the local
+  API as the app does (Create account, a name, Choose your account, the email verified with the
+  fixed code), at a new `@demo.on-set.app` address on every try. 28–34, 36, 37 and 40 also get a
+  talent profile, so they sign in to Today; 37 deletes only its own new account, never a seeded
+  one. Phone numbers come from the seed's demo block (`+201000000…`).
+- **Projects:** 19, 20, 23–25, 28–30, 33, 34, 40 and 41 get projects made for that try alone, so a
+  second try never meets the first one's changes. 18 puts the seeded rejected film back as the seed made it.
 - **Moderation:** the seed's admin (`admin@onset.dev`) approves projects through the local admin
   API: the set-up's own projects, and 17's from the flow (`flows/scripts/approve-project.js`). A
   seed made without `SEED_ADMIN_PASSWORD` leaves the admin with no password; the set-up then gives
   it the run's.
 - **Photo library:** 26 adds `media/demo-document.png` (a plain colour, no photo of anyone) to the
-  simulator's library and picks it for both sides of an ID.
+  simulator's library and picks it for both sides of an ID; 32 adds it too and picks it for a
+  portfolio photo and a Digital. 32's set-up uploads the same image through the local API (the
+  backend's development media stub, local only) for the photos the talent already has.
+- **Closing and deadlines:** 28 and 29 close roles as the producer would (Close role, through the
+  API); 29's script `flows/scripts/close-role.js` does it while the application form is open.
+  29's late role has its project's deadline moved to yesterday in the local database, as time
+  would.
+- **Blocking:** 33 blocks the verified producer from the talent's own new account, whose booking
+  with them is the one the block cancels; the producer is told only that the talent is no longer
+  available. Unblocking leaves the chat closed, as the backend does.
+- **Notifications:** 34's notices come from the events themselves (the producer's shortlist,
+  message and offer through the API); none is written into the database.
 - **Links:** 39 opens links with the app's `onset://` scheme. Universal links
   (`https://on-set.app/…`) can't open on the runner, which sends on-set.app nowhere, so their paths
   (the old reset link, an invite) go through the scheme too.
@@ -211,9 +239,14 @@ What the flows meet after a sign-in or a saved reset (`flows/common/after-sign-i
 - **Your name:** an account with no name is asked for one first (`app/auth/name.tsx`). The seeded demo accounts have none, so the first sign-in of each in a run fills it.
 - **The notification primer:** a full screen on the first arrival at home while the OS permission is undetermined (`app/notification-primer.tsx`). The flows find it by its footnote and choose "Not now" (a talent's Today can show its own "Not now", on the modeling type card).
 
-The simulator keeps an English keyboard in both languages: Maestro types through the keyboard, and an Arabic keyboard drops Latin letters. For the same reason the flows type only Latin text (the role search uses the seeded projects' "[E2E]" tag), 13's display name included: an Arabic name pasted through Maestro came out with its letters out of order. So the talent a producer searches for by name (21–23) is never a seeded one, whose name is Arabic: the set-up makes a talent for the try named "E2E <word> <letter and six digits>", and the producer types the letter and digits, which only that talent has.
+The simulator keeps an English keyboard in both languages: Maestro types through the keyboard, and an Arabic keyboard drops Latin letters. For the same reason the flows type only Latin text (the role search uses the seeded projects' "[E2E]" tag), 13's display name included: an Arabic name pasted through Maestro came out with its letters out of order. So the talent a producer searches for by name (21–23 and 41) is never a seeded one, whose name is Arabic: the set-up makes a talent for the try named "E2E <word> <letter and six digits>", and the producer types the letter and digits, which only that talent has.
 
 Each flow is its own Maestro run (`scripts/run.sh`). When one fails, the job log shows the screen it stopped on and its last steps with how long each took (`scripts/failed-steps.py`), so a failure can be read without the uploaded screenshots.
+
+Two things the test Macs do, handled where they can't hide an app problem:
+
+- **The first launch after a boot is slow.** Clearing the app's data took about a minute there, and a tap once waited 56 seconds for the screen, so the first flow often lost its first try. Before the first flow in each language, `run.sh` opens the app once and waits for Welcome (`flows/common/warm-up.yaml`). It taps nothing, so a Sign in that really stops answering still fails the flows. A warm-up that fails is only a warning.
+- **Typed text can lose letters.** Once the sign-in email kept only its first letter. The shared steps check the typed email, password (one dot for each letter) and "Your name" in their fields, and type a value again once if letters are missing. Each retype is a warning in the job log (`typed text lost letters in the email field…`), counted in the run's summary, so it can be told apart from an app that drops text.
 
 ## Running it on a Mac
 
