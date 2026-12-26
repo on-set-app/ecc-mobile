@@ -1,4 +1,6 @@
-import { forwardRef, useState, type ReactNode, type Ref } from 'react';
+import { forwardRef, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+
+import { navTrace } from '@/src/lib/nav-trace';
 import {
   Platform,
   TextInput,
@@ -84,6 +86,13 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
   const direction = useLayoutDirection();
   const [focused, setFocused] = useState(false);
+  // DIAGNOSTIC (typing loss): which field, by its label or placeholder; lengths only, never text.
+  const traceId = String(rest.testID ?? label ?? rest.placeholder ?? '?').slice(0, 40);
+  const valueLength = typeof rest.value === 'string' ? rest.value.length : -1;
+  const lastTyped = useRef<number | null>(null);
+  useEffect(() => {
+    navTrace('input:value', { f: traceId, len: valueLength, typed: lastTyped.current });
+  }, [traceId, valueLength]);
 
   // QA 2026-11-02: a multiline field kept the single-line box (fixed 52 pt,
   // centred), so a caller's taller input overflowed it and the placeholder
@@ -165,11 +174,22 @@ export const Input = forwardRef<TextInputInstance, Props>(function Input(
           // nor readOnly can reopen a locked field.
           {...fieldLockProps(locked)}
           accessibilityState={{ ...rest.accessibilityState, disabled: locked }}
+          onChangeText={(text) => {
+            lastTyped.current = text.length;
+            navTrace('input:change', { f: traceId, len: text.length, prop: valueLength, locked });
+            rest.onChangeText?.(text);
+          }}
+          onKeyPress={(e) => {
+            navTrace('input:key', { f: traceId, k: e.nativeEvent.key.length === 1 ? 'c' : e.nativeEvent.key });
+            rest.onKeyPress?.(e);
+          }}
           onFocus={(e) => {
+            navTrace('input:focus', { f: traceId, len: valueLength, locked });
             setFocused(true);
             onFocus?.(e);
           }}
           onBlur={(e) => {
+            navTrace('input:blur', { f: traceId, len: valueLength });
             setFocused(false);
             onBlur?.(e);
           }}
