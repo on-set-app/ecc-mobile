@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { ApplicationStatusValues, ShootModeValues } from '../enums';
+import { ApplicationStatusValues, BookingStatusValues, ShootModeValues } from '../enums';
 import { ConsentsInput } from './consent';
 
 // =============================================================================
@@ -135,6 +135,11 @@ export const ApplicationView = z.object({
   // booking" to view the contract paper trail. CANCELLED also stays
   // visible until a new booking is issued.
   activeBookingId: z.string().nullable(),
+  // The status of that booking, null with no booking. A CANCELLED booking
+  // (the producer cancelled, or a block ended it) keeps its id above, so
+  // only this tells whether the offer still stands. Optional: servers
+  // before 2026-12-25 don't send it.
+  activeBookingStatus: z.enum(BookingStatusValues).nullish(),
   // ON-SET Phase 9 — null on the talent's own view and on the bare write
   // response.
   skillMatch: ApplicationSkillMatch.nullable(),
