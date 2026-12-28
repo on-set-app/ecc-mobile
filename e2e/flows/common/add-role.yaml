@@ -5,6 +5,26 @@ appId: ${APP_ID}
 ---
 - tapOn: "${ROLE_NAME_PH}"
 - inputText: ${ROLE}
+# Return only once the field shows every letter: on a slow simulator the app can take its typing
+# seconds late, and a Return that lands first checks an empty field (the "at least 2 characters"
+# error) and can cost letters. If letters are still missing, it is typed again once, as in
+# common/sign-in.yaml ("e2e-lost-letters: <field>" is counted by scripts/run.sh).
+- extendedWaitUntil:
+    visible: "${ROLE}"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "${ROLE}"
+    commands:
+      - tapOn: "${ROLE_NAME_PH}"
+      - eraseText:
+          charactersToErase: 130
+          label: "e2e-lost-letters: role name"
+      - inputText: ${ROLE}
+      - extendedWaitUntil:
+          visible: "${ROLE}"
+          timeout: 5000
 # Return closes the keyboard (Maestro's hideKeyboard can't dismiss this one).
 - pressKey: Enter
 - tapOn: "${ROLE_ACTOR}"
