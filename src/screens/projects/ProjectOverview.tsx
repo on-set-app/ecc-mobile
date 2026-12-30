@@ -15,6 +15,7 @@ import {
   Surface,
   Text,
   type ConfirmSheetAction,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { useTheme } from '@/src/design/theme';
@@ -107,6 +108,7 @@ export interface ProjectOverviewProps {
 }
 
 export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
+  const underNavBar = useScrollUnderNavBar();
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const describeType = useProjectTypeDisplay();
@@ -253,6 +255,7 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
     <ProjectPage
       title={title}
       backFallback="/(tabs)/projects"
+      underNavBar
       items={[
         menuItems.length > 0 && {
           type: 'menu',
@@ -266,6 +269,7 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
       ]}
     >
       <ScrollView
+        {...underNavBar}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],

@@ -14,6 +14,7 @@ import {
   Tag,
   Text,
   useToast,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -64,6 +65,7 @@ type Load =
   | { status: 'ready'; link: ClientLinkDetail };
 
 function ClientLinkDetailScreen() {
+  const underNavBar = useScrollUnderNavBar();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -164,8 +166,9 @@ function ClientLinkDetailScreen() {
     : undefined;
 
   return (
-    <ProjectPage title={title} backFallback="/(tabs)/projects">
+    <ProjectPage title={title} backFallback="/(tabs)/projects" underNavBar>
       <ScrollView
+        {...underNavBar}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />}
         contentContainerStyle={{
           paddingHorizontal: space[4],

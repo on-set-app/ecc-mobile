@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
-import { EmptyState, NativeHeader, ScreenShell, Section } from '@/src/design/components';
+import { EmptyState, NativeHeader, ScreenShell, Section, useScrollUnderNavBar } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -83,9 +83,11 @@ function InvitationsScreen() {
     setRefreshing(false);
   };
 
+  const underNavBar = useScrollUnderNavBar();
   return (
-    <ScreenShell>
+    <ScreenShell underNavBar>
       <ScrollView
+        {...underNavBar}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],

@@ -20,6 +20,7 @@ import {
   Text,
   useConfirmSheet,
   useToast,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { useDiscardGuard } from '@/src/design/use-discard-guard';
@@ -134,6 +135,7 @@ const ROLE_EDITABLE_STATUSES: readonly string[] = ['DRAFT', 'REJECTED', 'PUBLISH
 
 
 function RoleBuilderScreen() {
+  const underNavBar = useScrollUnderNavBar();
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const router = useRouter();
@@ -515,6 +517,7 @@ function RoleBuilderScreen() {
       title={title}
       backFallback={backHref}
       bottomBar={bottomBar}
+      underNavBar
       overlays={
         // Keyed on the slot so reopening always stages from the committed
         // list — a Modal that keeps its state would hand the producer back
@@ -533,6 +536,7 @@ function RoleBuilderScreen() {
       }
     >
       <KeyboardScrollView
+        {...underNavBar}
         ref={scrollRef}
         contentContainerStyle={{
           paddingHorizontal: space[4],

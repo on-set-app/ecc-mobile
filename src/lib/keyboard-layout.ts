@@ -64,6 +64,12 @@ export interface RevealInput {
   readonly viewportHeight: number;
   /** Room to keep above and below the field. */
   readonly margin: number;
+  /**
+   * The top of the viewport a clear navigation bar covers (iOS 26+: the
+   * scroll view runs beneath it and its content is inset by it). 0 by
+   * default: nothing covers the viewport.
+   */
+  readonly topInset?: number;
 }
 
 /**
@@ -75,7 +81,9 @@ export interface RevealInput {
  * viewport's bottom edge (the keyboard, or the bar riding on it). Above it,
  * the field's top lands `margin` under the viewport's top. A field taller
  * than the viewport (a long multiline note) shows its bottom, where the
- * caret is while typing. Offsets never go below 0.
+ * caret is while typing. Offsets never go above the content's top (0, or
+ * -topInset where a clear bar covers the top of the viewport and the
+ * content is inset by it).
  */
 export function revealScrollOffset({
   fieldTop,
@@ -83,17 +91,21 @@ export function revealScrollOffset({
   scrollY,
   viewportHeight,
   margin,
+  topInset = 0,
 }: RevealInput): number | null {
-  if (![fieldTop, fieldHeight, scrollY, viewportHeight, margin].every(Number.isFinite)) return null;
+  if (![fieldTop, fieldHeight, scrollY, viewportHeight, margin, topInset].every(Number.isFinite)) return null;
   if (viewportHeight <= 0) return null;
+  const top = Math.max(0, topInset);
+  // The content's top: 0, or above it by the bar's height (never -0).
+  const floor = top > 0 ? -top : 0;
   const fieldBottom = fieldTop + fieldHeight;
-  const visibleTop = scrollY + margin;
+  const visibleTop = scrollY + top + margin;
   const visibleBottom = scrollY + viewportHeight - margin;
   if (fieldBottom > visibleBottom) {
-    return Math.max(0, Math.round(fieldBottom + margin - viewportHeight));
+    return Math.max(floor, Math.round(fieldBottom + margin - viewportHeight));
   }
   if (fieldTop < visibleTop) {
-    return Math.max(0, Math.round(fieldTop - margin));
+    return Math.max(floor, Math.round(fieldTop - top - margin));
   }
   return null;
 }

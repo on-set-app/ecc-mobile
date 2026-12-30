@@ -12,6 +12,7 @@ import {
   Stack,
   useConfirmSheet,
   useToast,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -42,6 +43,7 @@ type Load =
   | { status: 'ready'; emailVerified: boolean; items: MyProjectInviteView[] };
 
 export function ProjectInvitesScreen() {
+  const underNavBar = useScrollUnderNavBar();
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -183,8 +185,9 @@ export function ProjectInvitesScreen() {
   }
 
   return (
-    <ProjectPage title={title} backFallback="/(tabs)/projects">
+    <ProjectPage title={title} backFallback="/(tabs)/projects" underNavBar>
       <ScrollView
+        {...underNavBar}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],

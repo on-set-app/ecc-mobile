@@ -12,6 +12,7 @@ import {
   NativeHeader,
   Section,
   useToast,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -69,10 +70,12 @@ function ReviewScreen() {
     }
   };
 
+  const underNavBar = useScrollUnderNavBar();
   return (
-    <DetailShell>
+    <DetailShell underNavBar>
       <KeyboardAvoider>
         <KeyboardScrollView
+          {...underNavBar}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             paddingHorizontal: space[4],

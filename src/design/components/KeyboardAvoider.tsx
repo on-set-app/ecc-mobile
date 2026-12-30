@@ -26,6 +26,7 @@ import {
   floatingSheetBottomPadding,
   revealScrollOffset,
 } from '../../lib/keyboard-layout';
+import { useClearNavBarHeight } from './nav-bar-inset';
 
 // =============================================================================
 // The keyboard rule (DESIGN.md, Keyboard): one behaviour on both platforms.
@@ -112,6 +113,10 @@ export const KeyboardScrollView = forwardRef<ScrollViewInstance, KeyboardScrollV
     const scrollY = useRef(0);
     const viewportHeight = useRef(0);
     const contentHeight = useRef(0);
+    // Under a clear navigation bar (iOS 26+) the scroll view runs beneath the
+    // bar and UIKit insets its content by it: the bar hides the viewport's top.
+    const clearBarHeight = useClearNavBarHeight();
+    const topInset = rest.contentInsetAdjustmentBehavior === 'automatic' ? clearBarHeight : 0;
     const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const reveal = useCallback(() => {
@@ -138,12 +143,13 @@ export const KeyboardScrollView = forwardRef<ScrollViewInstance, KeyboardScrollV
             scrollY: scrollY.current,
             viewportHeight: viewportHeight.current,
             margin: revealMargin,
+            topInset,
           });
           if (next !== null) scroll.scrollTo({ y: next, animated: true });
         },
         () => {},
       );
-    }, [revealMargin]);
+    }, [revealMargin, topInset]);
 
     // Reveal once the visible area holds still: the avoider resizes the
     // scroll view frame by frame while the keyboard moves.

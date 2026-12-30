@@ -20,6 +20,7 @@ import {
   useConfirmSheet,
   useToast,
   type ConfirmSheetAction,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { size, space } from '@/src/design/tokens';
@@ -303,6 +304,8 @@ export function ProjectTeamScreen() {
   // Render
   // ---------------------------------------------------------------------------
 
+  const underNavBar = useScrollUnderNavBar();
+
   if (load.status !== 'ready') {
     return (
       <ScreenShell>
@@ -341,8 +344,9 @@ export function ProjectTeamScreen() {
   const ownerIsMe = team.owner.userId === myUserId;
 
   return (
-    <ScreenShell>
+    <ScreenShell underNavBar>
       <KeyboardScrollView
+        {...underNavBar}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingHorizontal: space[4],

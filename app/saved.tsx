@@ -17,6 +17,7 @@ import {
   ScreenShell,
   Text,
   useToast,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
@@ -258,6 +259,7 @@ function SavedScreen() {
     [lang, openRole, remove, t, undo],
   );
 
+  const underNavBar = useScrollUnderNavBar();
   const header = <NativeHeader title={t('savedRoles.title')} backFallback="/(tabs)/explore" />;
 
   if (load.status !== 'ready') {
@@ -285,9 +287,10 @@ function SavedScreen() {
   }
 
   return (
-    <ScreenShell>
+    <ScreenShell underNavBar>
       {header}
       <FlatList
+        {...underNavBar}
         data={rows}
         keyExtractor={rowKey}
         renderItem={renderRow}
