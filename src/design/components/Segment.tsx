@@ -1,13 +1,14 @@
 import { Host, Picker, Text as SwiftText } from '@expo/ui/swift-ui';
 import { labelsHidden, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
 import { useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, Text as RNText, View, type LayoutChangeEvent } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { MaterialSurface } from '@/components/ui/chrome-material';
 
 import { useLayoutDirection } from '../../i18n/layout-direction-context';
-import { segmentLayout, SegmentWidthModes, systemSegmentFits } from '../segment-layout';
+import { segmentLayout, SegmentWidthModes, systemSegmentFits, usesSystemSegment } from '../segment-layout';
 import { MIN_TOUCH_TARGET, radius, space } from '../tokens';
 import { useTheme } from '../theme';
 import { usePressFeedback } from './Ripple';
@@ -17,12 +18,14 @@ import { Text } from './Text';
 // Segment — the segmented tabs (DESIGN.md, Shared parts): an exclusive choice
 // between a few views of the same content ("All / Invited / Applied").
 // -----------------------------------------------------------------------------
-// On iOS it is the system segmented control (@expo/ui's SwiftUI Picker in
+// On iOS in English it is the system segmented control (@expo/ui's SwiftUI Picker in
 // the segmented style): Liquid Glass on iOS 26, with the system's own thumb,
 // touch response, VoiceOver and selected state. The system control always
 // splits its width evenly and would cut a label that does not fit its share,
 // so it is drawn only while every label fits (systemSegmentFits); otherwise,
-// and on Android and the web, the Segment draws its own track below.
+// in Arabic (which keeps the app's Arabic face; the system control would
+// draw the system one), and on Android and the web, the Segment draws its
+// own track below (usesSystemSegment).
 //
 // The drawn track: a plain `chip` track, 3 pt inside it the selected option on a plain
 // `button` thumb with an ink label; the others muted. Content, so opaque in
@@ -64,7 +67,8 @@ interface Props<T extends string> {
 }
 
 export function Segment<T extends string>(props: Props<T>) {
-  return Platform.OS === 'ios' ? <SystemSegment {...props} /> : <DrawnSegment {...props} />;
+  const { i18n } = useTranslation();
+  return usesSystemSegment(Platform.OS, i18n.language) ? <SystemSegment {...props} /> : <DrawnSegment {...props} />;
 }
 
 /** The system face's size the labels are measured at, a little above the control's own. */

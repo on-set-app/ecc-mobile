@@ -88,3 +88,13 @@ export function systemSegmentFits(trackWidth: number, labelWidths: readonly numb
   const share = (trackWidth - SYSTEM_SEGMENT.padding * 2) / labelWidths.length;
   return Math.max(...labelWidths) + SYSTEM_SEGMENT.inset * 2 + SLACK <= share;
 }
+
+/**
+ * Whether the Segment is the system segmented control: on iOS, in English
+ * only. The system control draws its labels in the system face, and Arabic
+ * keeps the app's own Arabic face (IBM Plex Sans Arabic), so in Arabic the
+ * Segment draws its own track.
+ */
+export function usesSystemSegment(platform: string, language: string | undefined): boolean {
+  return platform === 'ios' && language === 'en';
+}
