@@ -8,11 +8,10 @@ import { useTheme } from '@/src/design/theme';
 // =============================================================================
 // DetailShell — the canvas of a pushed talent screen under the platform
 // navigation bar (NativeHeader): the paper ground, the side safe areas (the
-// top one too where no bar is shown), the screen enter, and the floating dock
-// as the root's last child, where it positions itself above the home
-// indicator.
+// top one too where no bar is shown) and the screen enter. The committing
+// action is a button in the page (DESIGN.md, Navigation: the dock rule).
 //
-//   <DetailShell dock={<FloatingActionBar primary={…} />}>
+//   <DetailShell>
 //     <NativeHeader title={…} backFallback="/(tabs)/explore" />
 //     <ScrollView …>…</ScrollView>
 //   </DetailShell>
@@ -20,7 +19,7 @@ import { useTheme } from '@/src/design/theme';
 
 const DETAIL_EDGES = ['top', 'left', 'right'] as const;
 
-export function DetailShell({ children, dock }: { children: ReactNode; dock?: ReactNode }) {
+export function DetailShell({ children }: { children: ReactNode }) {
   const theme = useTheme();
   const edges = useShellEdges(DETAIL_EDGES);
   return (
@@ -28,7 +27,6 @@ export function DetailShell({ children, dock }: { children: ReactNode; dock?: Re
       <SafeAreaView style={{ flex: 1 }} edges={edges}>
         <EnterView style={{ flex: 1 }}>{children}</EnterView>
       </SafeAreaView>
-      {dock}
     </View>
   );
 }
