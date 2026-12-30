@@ -173,6 +173,8 @@ function inkOf(name: string): Duo {
   return ink;
 }
 const BACKDROPS = ['#000000', '#FFFFFF'] as const;
+/** The glass tones drawn only straight on the page (see the glass pairs below). */
+const ON_PAGE_ONLY: ReadonlySet<string> = new Set(['pageChip', 'pageChipOn', 'searchField']);
 
 /** Each stop of a glass tone's veil over the given backdrops, as if the glass were fully clear. */
 function veilFills(
@@ -261,8 +263,16 @@ const pairs: Pair[] = schemes.flatMap((sc) => [
   ),
   // Glass tones: the solid twin at AA; on glass, each veil stop alone over
   // pure black and pure white (glass fully clear) at the tone's level.
+  // Chips and the search field are glass only on the page itself, never over
+  // a photo, a bar or a scrolling row (src/lib/material.ts, DESIGN.md
+  // Materials), so their veil is held over the page grounds the glass shows
+  // through, still fully clear. Page buttons can sit in a bottom bar over the
+  // content, so they keep the black-and-white floor.
   ...Object.entries(glassInks).flatMap(([tone, spec]) => {
     const material = color.material[tone as keyof typeof glassInks];
+    const backdrops = ON_PAGE_ONLY.has(tone)
+      ? (['bg', 'surface'] as const).map((g) => ({ name: g, hex: grounds[g][sc] as Hex }))
+      : PHOTO_BACKDROPS;
     return [
       ...spec.solid.map((ink) => ({
         label: `${ink} on material.${tone}.solid (${sc})`,
@@ -270,7 +280,7 @@ const pairs: Pair[] = schemes.flatMap((sc) => [
         bg: material.solid[sc],
         level: 'normal' as const,
       })),
-      ...veilFills(material, sc, PHOTO_BACKDROPS).flatMap(([ground, bg]) =>
+      ...veilFills(material, sc, backdrops).flatMap(([ground, bg]) =>
         spec.onGlass.map((ink) => ({
           label: `${ink} on material.${tone}.${ground} (${sc})`,
           fg: inkOf(ink)[sc],

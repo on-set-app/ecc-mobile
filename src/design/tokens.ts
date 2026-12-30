@@ -176,14 +176,16 @@ const material = {
   // solid twin inside a card or a sheet (src/lib/material.ts). Each solid
   // twin is the plain fill the part had before.
   // ---------------------------------------------------------------------------
-  /** The gold primary: gold-tinted glass with the dark `accentContrast` label. */
+  /** The gold primary: gold-tinted glass with the dark `accentContrast` label.
+   *  It can float over a photo (the dock), so its veil is held over pure black
+   *  and white: 0.68 is the least that keeps the label at AA there. */
   goldButton: {
     solid: { light: '#E6A741', dark: '#E6A741' },
     edge: { light: 'rgba(255, 236, 196, 0.7)', dark: 'rgba(255, 236, 196, 0.55)' },
     tint: { light: 'rgba(230, 167, 65, 0.55)', dark: 'rgba(230, 167, 65, 0.55)' },
     veil: [
-      { light: 'rgba(244, 196, 111, 0.78)', dark: 'rgba(244, 196, 111, 0.78)' },
-      { light: 'rgba(230, 167, 65, 0.78)', dark: 'rgba(230, 167, 65, 0.78)' },
+      { light: 'rgba(244, 196, 111, 0.68)', dark: 'rgba(244, 196, 111, 0.68)' },
+      { light: 'rgba(239, 184, 91, 0.68)', dark: 'rgba(239, 184, 91, 0.68)' },
     ],
   },
   /** Secondary and outline buttons on the page: clear glass, ink label. */
@@ -204,23 +206,25 @@ const material = {
       { light: 'rgba(250, 248, 244, 0.52)', dark: 'rgba(52, 50, 46, 0.73)' },
     ],
   },
-  /** A chip on the page, on: glass tinted gold, the amber `accentText` label. */
+  /** A chip on the page, on: glass tinted gold, the amber `accentText` label.
+   *  A page control: its veil is held over the page it sits on (see below). */
   pageChipOn: {
     solid: AMBER_SOFT,
     edge: CHIP_EDGE,
     tint: { light: 'rgba(222, 166, 81, 0.35)', dark: 'rgba(222, 166, 81, 0.3)' },
     veil: [
-      { light: 'rgba(255, 255, 255, 0.86)', dark: 'rgba(54, 53, 50, 0.84)' },
-      { light: 'rgba(250, 248, 244, 0.86)', dark: 'rgba(48, 47, 44, 0.84)' },
+      { light: 'rgba(255, 255, 255, 0.52)', dark: 'rgba(54, 53, 50, 0.73)' },
+      { light: 'rgba(250, 248, 244, 0.52)', dark: 'rgba(48, 47, 44, 0.73)' },
     ],
   },
-  /** The search field on the page: a glass capsule. Its placeholder is `text.secondary`, so the veil stays near opaque. */
+  /** The search field on the page: a glass capsule, as clear as a chip. A page
+   *  control: its veil is held over the page it sits on (see below). */
   searchField: {
     solid: SURFACE,
     edge: CONTROL_EDGE,
     veil: [
-      { light: 'rgba(255, 255, 255, 0.9)', dark: 'rgba(54, 53, 50, 0.87)' },
-      { light: 'rgba(250, 248, 244, 0.91)', dark: 'rgba(48, 47, 44, 0.87)' },
+      { light: 'rgba(255, 255, 255, 0.52)', dark: 'rgba(54, 53, 50, 0.73)' },
+      { light: 'rgba(250, 248, 244, 0.52)', dark: 'rgba(48, 47, 44, 0.73)' },
     ],
   },
   /** A message with Undo: a glass capsule above the tab bar or the bottom bar. */
