@@ -15,6 +15,7 @@ export { BottomBar, SCREEN_EDGES_ABOVE_BOTTOM_BAR } from './BottomBar';
 export { BookingStatusBadge, type BookingStatusBadgeProps } from './BookingStatusBadge';
 export { Button } from './Button';
 export { Chip, ChipRow } from './Chip';
+export { ComposerCapsule, type ComposerCapsuleProps } from './ComposerCapsule';
 export {
   DateField,
   DateRangeField,
