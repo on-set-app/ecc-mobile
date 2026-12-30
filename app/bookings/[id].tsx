@@ -21,6 +21,7 @@ import {
   Text,
   useConfirmSheet,
   useToast,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { size, space } from '@/src/design/tokens';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
@@ -551,6 +552,7 @@ function BookingDetailScreen() {
 
   const pageTitle = t('bookings.detailTitle');
 
+  const underNavBar = useScrollUnderNavBar();
   if (load.status !== 'ready') {
     return (
       <ProjectPage title={pageTitle} backFallback={backFallback}>
@@ -639,9 +641,10 @@ function BookingDetailScreen() {
 
   if (viewer === 'TALENT') {
     return (
-      <DetailShell>
+      <DetailShell underNavBar>
         <NativeHeader title={t(talentBookingTitleKey(booking.status))} backFallback={backFallback} />
         <ScrollView
+          {...underNavBar}
           contentContainerStyle={{
             paddingHorizontal: space[4],
             paddingTop: space[2],
@@ -718,6 +721,7 @@ function BookingDetailScreen() {
     <ProjectPage
       title={pageTitle}
       backFallback={backFallback}
+      underNavBar
       items={[
         actions.more && {
           type: 'menu',
@@ -753,6 +757,7 @@ function BookingDetailScreen() {
       }
     >
       <KeyboardScrollView
+        {...underNavBar}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],

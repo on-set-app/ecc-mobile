@@ -70,6 +70,28 @@ describe('revealScrollOffset', () => {
     expect(revealScrollOffset({ ...base, fieldTop: 100, fieldHeight: 600 })).toBe(324);
   });
 
+  describe('under a clear navigation bar (content inset by 100)', () => {
+    // At rest the offset is −100: the content starts below the bar.
+    const underBar = { ...base, scrollY: -100, topInset: 100 };
+
+    it('leaves a field below the bar alone', () => {
+      expect(revealScrollOffset({ ...underBar, fieldTop: 40, fieldHeight: 50 })).toBeNull();
+    });
+
+    it('brings a field hidden under the bar down to the margin below it', () => {
+      // Top 200 under a bar ending at 300 (offset 200 + 100) → 200 − 100 − 24.
+      expect(revealScrollOffset({ ...underBar, scrollY: 200, fieldTop: 200, fieldHeight: 50 })).toBe(76);
+    });
+
+    it('stops at the content top, below the bar', () => {
+      expect(revealScrollOffset({ ...underBar, scrollY: 0, fieldTop: 10, fieldHeight: 50 })).toBe(-100);
+    });
+
+    it('lifts a field under the keyboard as without the bar', () => {
+      expect(revealScrollOffset({ ...underBar, fieldTop: 600, fieldHeight: 50 })).toBe(274);
+    });
+  });
+
   it('does nothing before the scroll view is measured or on bad numbers', () => {
     expect(revealScrollOffset({ ...base, viewportHeight: 0, fieldTop: 600, fieldHeight: 50 })).toBeNull();
     expect(revealScrollOffset({ ...base, fieldTop: Number.NaN, fieldHeight: 50 })).toBeNull();

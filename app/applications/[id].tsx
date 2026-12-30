@@ -16,12 +16,14 @@ import {
   ListGroup,
   ListRow,
   NativeHeader,
+  NavBarInset,
   Notice,
   Stack,
   Surface,
   Tag,
   Text,
   useFloatingActionBarInset,
+  useScrollUnderNavBar,
   useShellEdges,
   useToast,
   type ConfirmSheetAction,
@@ -940,27 +942,31 @@ function ProfileUnavailable({
 }) {
   const { t } = useTranslation();
   const edges = useShellEdges(TOP_EDGE);
+  const underNavBar = useScrollUnderNavBar();
   return (
     <SafeAreaView style={{ flex: 1 }} edges={edges}>
       {header}
-      <ScrollView
-        contentContainerStyle={{
-          paddingHorizontal: space[4],
-          paddingTop: space[2],
-          paddingBottom: space[16] + bottomInset,
-          gap: space[4],
-        }}
-      >
-        <ProfileHeroPager
-          photos={photoUrl ? [{ id: 'cover', url: photoUrl, shotType: null, capturedAt: null, mediaIndex: null }] : []}
-          name={name}
-        />
-        <Text variant="title1" accessibilityRole="header">
-          {name}
-        </Text>
-        {children}
-        <EmptyState message={t('profile.errors.load')} action={{ label: t('common.retry'), onPress: onRetry }} />
-      </ScrollView>
+      <NavBarInset underNavBar>
+        <ScrollView
+          {...underNavBar}
+          contentContainerStyle={{
+            paddingHorizontal: space[4],
+            paddingTop: space[2],
+            paddingBottom: space[16] + bottomInset,
+            gap: space[4],
+          }}
+        >
+          <ProfileHeroPager
+            photos={photoUrl ? [{ id: 'cover', url: photoUrl, shotType: null, capturedAt: null, mediaIndex: null }] : []}
+            name={name}
+          />
+          <Text variant="title1" accessibilityRole="header">
+            {name}
+          </Text>
+          {children}
+          <EmptyState message={t('profile.errors.load')} action={{ label: t('common.retry'), onPress: onRetry }} />
+        </ScrollView>
+      </NavBarInset>
     </SafeAreaView>
   );
 }

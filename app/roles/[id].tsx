@@ -20,6 +20,7 @@ import {
   Text,
   useConfirmSheet,
   useToast,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { BookmarkGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
@@ -396,6 +397,7 @@ function RoleDetailScreen() {
 
   const goBack = () => safeBack(router, '/(tabs)/explore');
 
+  const underNavBar = useScrollUnderNavBar();
   const header = <NativeHeader title={t('roles.detail.title')} backFallback="/(tabs)/explore" />;
 
 
@@ -477,8 +479,9 @@ function RoleDetailScreen() {
   const savedLabel = role.savedByMe ? t('search.saved.remove') : t('search.saved.add');
 
   return (
-    <DetailShell>
+    <DetailShell underNavBar>
       <ScrollView
+        {...underNavBar}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],

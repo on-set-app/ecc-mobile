@@ -8,6 +8,8 @@ import {
 } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
+import { useClearNavBarHeight } from './components/nav-bar-inset';
+
 import {
   FIELDS_NEED_ATTENTION_KEY,
   applyServerErrors,
@@ -142,6 +144,10 @@ export function useFormErrors<F extends string>({
 }: FormErrorsOptions<F>): FormErrors<F> {
   const { t } = useTranslation();
   const reduceMotion = useReducedMotion();
+  // Under a clear navigation bar (iOS 26+) the page's scroll view runs
+  // beneath the bar and its content is inset by it (useScrollUnderNavBar):
+  // a revealed field lands below the bar, not under it.
+  const barTop = useClearNavBarHeight();
   const [state, setState] = useState<FormErrorState<F>>(emptyFormErrors);
   // Bumped by every Submit, refusal and message; a delayed reveal from an
   // older one does nothing.
@@ -204,7 +210,7 @@ export function useFormErrors<F extends string>({
       node.measureLayout(
         content,
         (_x, y) =>
-          scroller.scrollTo({ y: Math.max(0, y - SCROLL_MARGIN), animated: !reduceMotion }),
+          scroller.scrollTo({ y: Math.max(barTop > 0 ? -barTop : 0, y - barTop - SCROLL_MARGIN), animated: !reduceMotion }),
         () => undefined,
       );
     }

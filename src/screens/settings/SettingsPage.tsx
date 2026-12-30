@@ -16,6 +16,7 @@ import {
   type HeaderItem,
   Stack,
   Text,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -35,7 +36,9 @@ const EDGES_ABOVE_BOTTOM_BAR = ['top', 'left', 'right'] as const;
 // the keyboard never covers it, with the form's one message beside it.
 //
 // Every route using it is listed in src/lib/native-header-routes.ts, so its
-// bar is there from the first frame; Back keeps the edge swipe.
+// bar is there from the first frame; Back keeps the edge swipe. On iOS 26+
+// the bar is clear: the scrolling body runs beneath it and starts below it
+// (useScrollUnderNavBar); a `state` is laid out below it.
 //
 // `backdrop` draws something behind the page over the canvas colour (unused
 // today: Sign out stands on the still canvas).
@@ -72,12 +75,13 @@ export function SettingsPage({
   children,
 }: SettingsPageProps) {
   const theme = useTheme();
-  // On a tab screen the scrolling body runs beneath the tab bar's glass; a
-  // state that does not scroll stays above it. Off the tabs (every page
-  // using this today) the bar covers nothing and this changes nothing.
+  // Under the clear bar of iOS 26+ the body scrolls beneath it (UIKit insets
+  // it by the bar); a state that does not scroll starts below the bar.
+  const underNavBar = useScrollUnderNavBar();
   const page = (
     <ScreenShell
       underTabBar={!state}
+      underNavBar={!state}
       edges={bottomBar && !state ? EDGES_ABOVE_BOTTOM_BAR : undefined}
       style={backdrop ? { backgroundColor: 'transparent' } : undefined}
     >
@@ -86,6 +90,7 @@ export function SettingsPage({
         <KeyboardAvoider>
           <KeyboardScrollView
             ref={scrollRef}
+            {...underNavBar}
             {...scrollProps}
             contentContainerStyle={{
               paddingHorizontal: space[4],

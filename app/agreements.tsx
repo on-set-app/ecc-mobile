@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView } from 'react-native';
 
-import { Button, ListGroup, ListRow, NativeHeader, ScreenShell, Text } from '@/src/design/components';
+import { Button, ListGroup, ListRow, NativeHeader, ScreenShell, Text, useScrollUnderNavBar } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -78,6 +78,7 @@ function AgreementsScreen() {
     }
   };
 
+  const underNavBar = useScrollUnderNavBar();
   const header = <NativeHeader title={t('consents.list.title')} backFallback="/settings" />;
 
   if (load.status !== 'ready') {
@@ -96,9 +97,9 @@ function AgreementsScreen() {
   }
 
   return (
-    <ScreenShell>
+    <ScreenShell underNavBar>
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+        {...underNavBar}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],

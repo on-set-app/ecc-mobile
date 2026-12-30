@@ -7,6 +7,7 @@ import { screenShellKeepsBottomEdge } from '../../lib/tab-bar-layout';
 import { useTheme } from '../theme';
 import { useInNativeTab } from '../use-in-native-tab';
 import { EnterView } from './EnterView';
+import { NavBarInset } from './nav-bar-inset';
 
 // =============================================================================
 // ScreenShell — the ON-SET screen canvas: theme.bg + safe area + enter.
@@ -29,10 +30,14 @@ import { EnterView } from './EnterView';
 // screenShellKeepsBottomEdge). Outside the tabs `underTabBar` changes nothing.
 //
 // Native header: on a route whose navigation bar is shown (NativeHeader) the
-// bar already sits below the status bar and the page starts under it, so the
-// shell leaves out its top edge (useShellEdges). On a tab root the bar is
-// translucent on iOS and the list insets itself beneath it
-// (contentInsetAdjustmentBehavior="automatic").
+// bar already clears the status bar, so the shell leaves out its top edge
+// (useShellEdges). Where the bar is solid (Android, iOS before 26) the page
+// starts under it. On a pushed screen on iOS 26+ the bar is clear and the
+// page is laid out from the top of the window: the children are laid out
+// below the bar (NavBarInset), unless `underNavBar` says the child is the
+// page's scroll view, which insets itself (useScrollUnderNavBar) and runs
+// beneath the bar. On a tab root the bar is translucent on iOS and the list
+// insets itself beneath it (contentInsetAdjustmentBehavior="automatic").
 // =============================================================================
 
 const ALL_EDGES = ['top', 'right', 'bottom', 'left'] as const;
@@ -45,9 +50,22 @@ export interface ScreenShellProps extends ViewProps {
    * ends in a BottomBar leaves the bottom to the bar, which pads it itself.
    */
   edges?: readonly ('top' | 'right' | 'bottom' | 'left')[];
+  /**
+   * The child is the page's scroll view and takes useScrollUnderNavBar: it
+   * runs beneath a clear navigation bar (iOS 26+). Otherwise the children
+   * start below the bar.
+   */
+  underNavBar?: boolean;
 }
 
-export function ScreenShell({ style, children, underTabBar = false, edges, ...rest }: ScreenShellProps) {
+export function ScreenShell({
+  style,
+  children,
+  underTabBar = false,
+  underNavBar = false,
+  edges,
+  ...rest
+}: ScreenShellProps) {
   const theme = useTheme();
   const inNativeTab = useInNativeTab();
   const keepBottom = screenShellKeepsBottomEdge({ platform: Platform.OS, inNativeTab, underTabBar });
@@ -58,7 +76,9 @@ export function ScreenShell({ style, children, underTabBar = false, edges, ...re
   return (
     <View style={[{ flex: 1, backgroundColor: theme.bg }, style]} {...rest}>
       <SafeAreaView style={{ flex: 1 }} edges={shellEdges}>
-        <EnterView style={{ flex: 1 }}>{children}</EnterView>
+        <NavBarInset underNavBar={underNavBar}>
+          <EnterView style={{ flex: 1 }}>{children}</EnterView>
+        </NavBarInset>
       </SafeAreaView>
     </View>
   );

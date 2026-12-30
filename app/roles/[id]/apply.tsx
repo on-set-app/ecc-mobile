@@ -15,6 +15,7 @@ import {
   Surface,
   Text,
   useToast,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { size, space } from '@/src/design/tokens';
@@ -129,12 +130,14 @@ function ApplyScreen() {
     }
   };
 
+  const underNavBar = useScrollUnderNavBar();
   const header = <NativeHeader title={t('applications.applyTitle')} backFallback="/(tabs)/explore" />;
 
   return (
-    <DetailShell>
+    <DetailShell underNavBar>
       <KeyboardAvoider>
         <KeyboardScrollView
+          {...underNavBar}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             paddingHorizontal: space[4],

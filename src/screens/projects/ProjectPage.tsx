@@ -9,6 +9,7 @@ import {
   EnterView,
   KeyboardAvoider,
   NativeHeader,
+  NavBarInset,
   Stack,
   Text,
   useShellEdges,
@@ -32,6 +33,10 @@ import { space } from '@/src/design/tokens';
 //
 // The page is the keyboard rule's KeyboardAvoider (DESIGN.md, Keyboard): a
 // form body uses KeyboardScrollView, and the BottomBar rides on the keyboard.
+//
+// Under the clear bar of iOS 26+ the body starts below the bar, unless
+// `underNavBar`: the body is the page's scroll view, which takes
+// useScrollUnderNavBar and runs beneath the bar.
 // =============================================================================
 
 const EDGES_WITH_BAR: readonly Edge[] = ['top', 'left', 'right'];
@@ -54,6 +59,8 @@ export interface ProjectPageProps {
   bottomBar?: ReactNode;
   /** Modals the screen owns, drawn after everything else. */
   overlays?: ReactNode;
+  /** The body is the page's scroll view (useScrollUnderNavBar): it runs beneath a clear bar. */
+  underNavBar?: boolean;
   children: ReactNode;
 }
 
@@ -65,6 +72,7 @@ export function ProjectPage({
   titleMenu,
   bottomBar,
   overlays,
+  underNavBar = false,
   children,
 }: ProjectPageProps) {
   const theme = useTheme();
@@ -81,9 +89,11 @@ export function ProjectPage({
       />
       <KeyboardAvoider>
         <SafeAreaView style={{ flex: 1 }} edges={edges}>
-          <EnterView style={{ flex: 1 }}>
-            <View style={{ flex: 1 }}>{children}</View>
-          </EnterView>
+          <NavBarInset underNavBar={underNavBar}>
+            <EnterView style={{ flex: 1 }}>
+              <View style={{ flex: 1 }}>{children}</View>
+            </EnterView>
+          </NavBarInset>
         </SafeAreaView>
         {bottomBar}
       </KeyboardAvoider>

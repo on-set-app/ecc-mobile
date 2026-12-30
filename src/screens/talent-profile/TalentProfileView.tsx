@@ -9,6 +9,7 @@ import {
   ListGroup,
   ListRow,
   NativeHeader,
+  NavBarInset,
   Section,
   Segment,
   useShellEdges,
@@ -331,27 +332,31 @@ export function TalentProfileView({
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       {header}
       <SafeAreaView style={{ flex: 1 }} edges={edges}>
-        <ScrollView
-          // The owner's tab root: the list runs beneath the large title.
-          contentInsetAdjustmentBehavior={owner ? 'automatic' : undefined}
-          scrollIndicatorInsets={scrollIndicatorInsets}
-          stickyHeaderIndices={stickyIndex >= 0 ? [stickyIndex] : undefined}
-          refreshControl={
-            onRefresh ? (
-              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
-            ) : undefined
-          }
-          contentContainerStyle={{
-            paddingHorizontal: space[4],
-            paddingTop: space[2],
-            paddingBottom: space[16] + bottomInset,
-            gap: space[4],
-          }}
-        >
-          {blocks.map((block) => (
-            <View key={block.key}>{block.node}</View>
-          ))}
-        </ScrollView>
+        {/* Under the clear bar of iOS 26+ the page starts below the bar and
+            does not run beneath it: the sticky tabs would pin under the bar. */}
+        <NavBarInset>
+          <ScrollView
+            // The owner's tab root: the list runs beneath the large title.
+            contentInsetAdjustmentBehavior={owner ? 'automatic' : undefined}
+            scrollIndicatorInsets={scrollIndicatorInsets}
+            stickyHeaderIndices={stickyIndex >= 0 ? [stickyIndex] : undefined}
+            refreshControl={
+              onRefresh ? (
+                <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
+              ) : undefined
+            }
+            contentContainerStyle={{
+              paddingHorizontal: space[4],
+              paddingTop: space[2],
+              paddingBottom: space[16] + bottomInset,
+              gap: space[4],
+            }}
+          >
+            {blocks.map((block) => (
+              <View key={block.key}>{block.node}</View>
+            ))}
+          </ScrollView>
+        </NavBarInset>
       </SafeAreaView>
 
       <MediaViewerModal
