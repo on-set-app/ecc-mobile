@@ -50,8 +50,8 @@ const OVERLAY_INSET = space[3];
 /** Past this many photos the dots stop fitting; the counter still says it. */
 const MAX_DOTS = 8;
 const DOT_SIZE = 6;
-/** Half the compact round button's hit box: the arrows centre on ARROW_LINE. */
-const ARROW_HALF = roundButtonMetrics(RoundButtonSizes.Compact).hitBox / 2;
+/** Half the round button's hit box: the arrows centre on ARROW_LINE. */
+const ARROW_HALF = roundButtonMetrics(RoundButtonSizes.Regular).hitBox / 2;
 /** The current page's dot is a short bar. */
 const ACTIVE_DOT_WIDTH = 20;
 /** The arrows' centre line, from the top (the design: 45%). */
@@ -238,7 +238,6 @@ export function ProfileHeroPager({
             }}
           >
             <RoundButton
-              size="compact"
               mirrored
               disabled={index === 0}
               accessibilityLabel={t("profile.hero.previous")}
@@ -259,7 +258,6 @@ export function ProfileHeroPager({
             }}
           >
             <RoundButton
-              size="compact"
               mirrored
               disabled={index === count - 1}
               accessibilityLabel={t("profile.hero.next")}

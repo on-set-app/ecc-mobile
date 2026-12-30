@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { RoundButtonSizes } from '../../lib/floating-chrome';
 import { color, radius, space } from '../tokens';
 import { useTheme } from '../theme';
 import { OverlayChip } from './OverlayChip';
@@ -77,7 +76,6 @@ export function Hero({ source, accessibilityLabel, height = DEFAULT_HEIGHT, labe
       {paging && paging.total > 1 ? (
         <>
           <RoundButton
-            size={RoundButtonSizes.Compact}
             mirrored
             accessibilityLabel={paging.previousLabel}
             onPress={paging.onPrevious}
@@ -86,7 +84,6 @@ export function Hero({ source, accessibilityLabel, height = DEFAULT_HEIGHT, labe
             {({ color: ink }) => <BackGlyph color={ink} />}
           </RoundButton>
           <RoundButton
-            size={RoundButtonSizes.Compact}
             mirrored
             accessibilityLabel={paging.nextLabel}
             onPress={paging.onNext}
