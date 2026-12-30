@@ -22,7 +22,7 @@
   - **Bar items** (`items`, `src/design/header-items.ts`): SF Symbols on iOS (`bell` / `bell.badge`, `bookmark`, `line.3.horizontal.decrease.circle` with a count badge, `gearshape`, `plus`, `ellipsis`), the matching glyphs on Android; text items for Select, Done and Cancel; a "…" is the system menu on iOS and `ActionMenu` on Android. Every item keeps its accessibility label (the e2e flows tap it). The board's role switcher is the title itself (`titleMenu`).
   - **Not the native bar:** modal sheets keep `SheetHeader` (switching the native header on inside a modal froze it on iPhone; `src/design/modal-routes.test.ts`); the sign-in and setup steps, the chat thread (its bar carries the other person's photo) and photo headers (`Hero`) keep their round Back drawn in the page; the success screens have no bar.
 - **The dock is for two screens.** The floating dock (`FloatingActionBar`) is drawn only on the talent profile (Save, Share, Invite to project) and the applicant screen (Message, Reject, Shortlist). Everywhere else the committing action (Apply, Accept offer, Submit) is a button in the page, at the end of what it commits to, and Save is a bar item. A tab screen never has a dock: two bars never stack. `src/design/dock-usage.test.ts` holds the rule (its `MOVING` list names the screens still to move their action into the page).
-- Sheets for focused sub-tasks (`SheetPanel`, `FormSheet`): grabber, swipe to dismiss, Cancel leading and the verb trailing.
+- Sheets for focused sub-tasks (`FormSheet`; see Sheets below): grabber, pull down to dismiss, Cancel leading and the verb trailing.
 - **Undo, not "Are you sure?"** A decision that can be taken back is taken at once and says so in a toast with Undo ("Omar moved to Shortlist"). One the other person would hear of (Not this time) is held for the Undo window first, so an Undo means nobody was told; it still goes through when the screen is left or the app goes to the background (`src/lib/applicant-decision.ts`), and a failed save says so, as does an Undo pressed after it was sent ("Too late to undo"). The applicant screen moves to the next person by itself after a decision, and back to the list after the last.
 
 ## Layout rules
@@ -32,7 +32,7 @@
 - **No illustrations.** A header leads with its title; an empty list says so in an `EmptyState`; a success is the `SuccessScreen`.
 - **No spec-sheet grids** of icon, label and value cells. **No hero-metric blocks**; counts go into a sentence. **No small label above a heading.**
 - Spacing: 16 screen margin, 12 inside a section, 24 between groups, 32 between sections.
-- Corners (`radius`): icon box 13, media inside a tile 14, field 16, search 18, tile 20, segmented track 22, card 23, button and hero 25, sheet 30, tab bar 35, pills for chips and tags.
+- Corners (`radius`): icon box 13, media inside a tile 14, field 16, search 18, tile 20, segmented track 22, card 23, button and hero 25, the producer's logo 30, sheet 38, tab bar 35, pills for chips and tags.
 
 ### Using the display parts
 
@@ -75,13 +75,24 @@
 - **Inbox rows:** the avatar, the name in bold, "Project · Role" in gold on one line, the last message on one line; trailing the time, then the gold unread count or the pin.
 - **Chat:** the project bar is a card with "Project · Role" in gold. The viewer's bubbles are amber with dark ink (`bubbleMine`, the same in both themes), the other side's the surface; the time (and a tick on the viewer's) sits inside the bubble. A live offer or booking is the booking card (status chip and fact rows) in the log. The composer is one pill: the reply being quoted, the text and the gold send disc with an up arrow. Reply chips show only above an empty composer. Every conversation action is a row of the "…" Conversation sheet (Pin, Project details, Send an offer, Report conversation, then Block last); there is no + in the composer.
 
+## Sheets
+
+One sheet, drawn by us, for every focused sub-task: forms, filters, pickers (date, time, month, skills), the action menu and, on Android and web, confirmations. Every one is drawn on `SheetPanel`, so all sheets look the same.
+
+- **It floats, like the iOS 26 sheet:** 8 off the sides and the bottom edge (and off the top of the keyboard), all four corners round (`radius.sheet`, 38), the grabber on top. Glass (the `sheet` tone) on iOS 26+, the solid sheet fill with its shadow on Android, on web and with Reduce Transparency. A dimmed scrim behind it.
+- **Bar:** `FormSheet` draws Cancel leading, the title centred and the verb trailing as the filled pill (or one big footer button for a commitment, such as Make an offer). An inner page (City in a filter) has Back leading. A sheet whose content opens with its own question (the photo's month) leaves the bar's title out.
+- **Dismiss:** Cancel, a tap on the scrim, Android's back, or a pull down on the grabber or the bar (`src/lib/sheet-drag.ts`). While a request is in flight (`busy`) none of them closes it.
+- **Motion:** the sheet slides up from the bottom and back down, the same everywhere; a pulled sheet follows the finger and settles back.
+- **Not the system sheet.** `@expo/ui`'s `BottomSheet` (SwiftUI `.sheet`) was weighed and set aside because of the keyboard: React Native fields hosted in a SwiftUI sheet would be pushed up twice (SwiftUI's own keyboard inset and our `KeyboardAvoider`, which measures from the window), and a confirmation or a date picker opened from inside it would have to be presented by the SwiftUI sheet. Our sheet keeps the one keyboard behaviour below.
+- Modal routes (`presentation: 'modal'`) are the system's page sheet with `SheetHeader` as their bar (see Navigation rules). Full-screen viewers (photos, reels, the map pin) are not sheets.
+
 ## Keyboard and fields
 
 One behaviour on iOS and Android, for every screen and sheet with a text field (`src/design/components/KeyboardAvoider.tsx`, on `react-native-keyboard-controller`):
 
 - **The form area shrinks above the keyboard.** Wrap the screen's body in `KeyboardAvoider` (the frames `AuthScreen`, `SettingsPage`, `ProjectPage` and `FormSheet` already are) and put the fields in `KeyboardScrollView`.
 - **The focused field is always in view**, 24 clear of the keyboard or of the bar riding on it, when the keyboard opens, when focus moves and when a multiline field grows. The content stays scrollable while the keyboard is open, and a tap on a button lands on the first touch.
-- **The main button:** a pinned bottom action (`BottomBar`, an `AuthScreen` footer, a sheet's footer, the chat composer) is the avoider's last child and rides above the keyboard. A button inside the form scrolls with it. The floating dock (`FloatingActionBar`) steps aside while the keyboard is up. A sheet's bar verb stays in its bar.
+- **The main button:** a pinned bottom action (`BottomBar`, an `AuthScreen` footer, a sheet's footer, the chat composer) is the avoider's last child and rides above the keyboard. A sheet floats above the keyboard and shrinks to the room left, its content scrolling, its bar under the status bar at most. A button inside the form scrolls with it. The floating dock (`FloatingActionBar`) steps aside while the keyboard is up. A sheet's bar verb stays in its bar.
 - A list under a search field (tabs, pickers) sits in a `KeyboardAvoider` too, so its last rows stay reachable.
 - Never import React Native's `KeyboardAvoidingView` or set a `keyboardVerticalOffset`: `src/design/keyboard-usage.test.ts` fails.
 - **Field text:** a single-line field has no `lineHeight` (on iOS it pushes the text below centre); the input fills its box and the platform centres the font's line, which leaves room for Arabic marks at the largest text size. A multiline field keeps the language's line height and starts at the top. Raw `TextInput` lives only in `Input`, `SearchField` and the chat composer (`src/design/input-text.ts`).
