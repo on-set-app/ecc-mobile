@@ -1,18 +1,17 @@
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
-  ActionMenu,
   Button,
   ListGroup,
   ListRow,
-  RoundButton,
-  ScreenHeader,
+  NativeHeader,
   Section,
   Segment,
+  useShellEdges,
   type ConfirmSheetAction,
 } from '@/src/design/components';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
@@ -59,17 +58,17 @@ import { SETTINGS_ROUTE } from './profile-routes';
 
 // =============================================================================
 // TalentProfileView — the ONE talent profile layout, shared by:
-//   - owner     the talent's own Profile tab: "My profile" with the round
-//               Settings button, then "Edit profile" and "Producer preview"
+//   - owner     the talent's own Profile tab: the large title "My profile"
+//               with the Settings bar item, then "Edit profile" and "Producer preview"
 //               side by side; the "Complete your profile" card sits under
 //               the tabs and opens Edit profile;
-//   - producer  a producer's pushed screen: the compact header "Talent
+//   - producer  a producer's pushed screen: the native bar, "Talent
 //               profile" with Back and "…" (Profile options); the route
 //               draws the floating dock; the book ends with Trust & safety;
 //   - preview   the owner's "Producer preview": the producer layout with no
 //               actions;
 //   - applicant the producer layout on the applicant page (`applicant`):
-//               the page's header ("3 of 24"), the application's photos
+//               the page's own bar ("3 of 24"), the application's photos
 //               with the Showreel pill, its card in place of the stats and
 //               Team notes after the book.
 // Then the sticky tabs (Overview, Acting, Commercial, Modeling: those with
@@ -80,6 +79,7 @@ import { SETTINGS_ROUTE } from './profile-routes';
 // =============================================================================
 
 const ROUND_GLYPH_SIZE = 22;
+const TOP_EDGE = ['top'] as const;
 const BUTTON_GLYPH_SIZE = 18;
 
 export interface TalentProfileViewProps {
@@ -93,9 +93,9 @@ export interface TalentProfileViewProps {
   readonly onEdit?: ProfileEditHandler;
   /** Owner only: opens Edit profile (the button beside Producer preview, and the completion card). */
   readonly onEditProfile?: () => void;
-  /** Producer layout: the round back button. */
-  readonly onBack?: () => void;
-  /** Producer: the round "…" button's menu (Profile options), grown from the button. Absent in the preview. */
+  /** Producer layout: where Back goes when the screen opened with nothing under it. */
+  readonly backFallback?: Href;
+  /** Producer: the "…" bar item's menu (Profile options), grown from the item. Absent in the preview. */
   readonly more?: { readonly title: string; readonly actions: readonly ConfirmSheetAction[] };
   /** Producer: Trust & safety's "Report profile". Absent in the preview. */
   readonly onReport?: () => void;
@@ -115,6 +115,7 @@ export interface TalentProfileViewProps {
 }
 
 export interface ApplicantSlots {
+  /** The page's NativeHeader. */
   readonly header: ReactElement;
   /** The photos to page through, indexes into `media`. */
   readonly photos: readonly HeroPhoto[];
@@ -131,7 +132,7 @@ export function TalentProfileView({
   onPreview,
   onEdit = NO_PROFILE_EDITOR,
   onEditProfile,
-  onBack,
+  backFallback,
   more,
   onReport,
   bottomInset = 0,
@@ -186,36 +187,38 @@ export function TalentProfileView({
   })();
 
   // The scroll's children, in order; the tabs band sticks to the top.
+  const header = applicant ? (
+    applicant.header
+  ) : owner ? (
+    <NativeHeader
+      title={t('profile.myProfile')}
+      items={[
+        {
+          type: 'button',
+          label: t('settings.title'),
+          sf: 'gearshape',
+          glyph: (color) => <SettingsGlyph size={ROUND_GLYPH_SIZE} color={color} />,
+          onPress: openSettings,
+        },
+      ]}
+    />
+  ) : (
+    <NativeHeader
+      title={t('profile.talentProfileTitle')}
+      backFallback={backFallback}
+      items={[
+        more && {
+          type: 'menu',
+          label: t('profile.options.openA11y'),
+          sf: 'ellipsis',
+          glyph: (color) => <MoreIcon size={ROUND_GLYPH_SIZE} color={color} />,
+          title: more.title,
+          actions: more.actions,
+        },
+      ]}
+    />
+  );
   const blocks: { key: string; node: ReactElement; sticky?: boolean }[] = [];
-  blocks.push({
-    key: 'header',
-    node: applicant ? applicant.header : owner ? (
-      <ScreenHeader
-        title={t('profile.myProfile')}
-        style={{ marginBottom: 0 }}
-        actions={
-          <RoundButton accessibilityLabel={t('settings.title')} onPress={openSettings}>
-            {({ color }) => <SettingsGlyph size={ROUND_GLYPH_SIZE} color={color} />}
-          </RoundButton>
-        }
-      />
-    ) : (
-      <ScreenHeader
-        title={t('profile.talentProfileTitle')}
-        onBack={onBack}
-        style={{ marginBottom: 0 }}
-        actions={
-          more ? (
-            <ActionMenu title={more.title} actions={more.actions}>
-              <RoundButton accessibilityLabel={t('profile.options.openA11y')}>
-                {({ color }) => <MoreIcon size={ROUND_GLYPH_SIZE} color={color} />}
-              </RoundButton>
-            </ActionMenu>
-          ) : undefined
-        }
-      />
-    ),
-  });
   blocks.push({
     key: 'hero',
     node: (
@@ -322,11 +325,15 @@ export function TalentProfileView({
     });
   }
   const stickyIndex = blocks.findIndex((block) => block.sticky);
+  const edges = useShellEdges(TOP_EDGE);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      {header}
+      <SafeAreaView style={{ flex: 1 }} edges={edges}>
         <ScrollView
+          // The owner's tab root: the list runs beneath the large title.
+          contentInsetAdjustmentBehavior={owner ? 'automatic' : undefined}
           scrollIndicatorInsets={scrollIndicatorInsets}
           stickyHeaderIndices={stickyIndex >= 0 ? [stickyIndex] : undefined}
           refreshControl={

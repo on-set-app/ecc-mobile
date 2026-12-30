@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { Chip, RoundButton, SearchField, Stack, Text } from '@/src/design/components';
+import { Chip, SearchField, Stack, Text } from '@/src/design/components';
 import { CheckGlyph } from '@/src/design/icons/glyphs';
 import { space } from '@/src/design/tokens';
 import { PROFILE_SKILLS_LANGUAGES_ROUTE, PROFILE_SKILLS_PICKER_LINK } from '@/src/lib/profile-edit-routes';
@@ -54,13 +54,17 @@ export function SkillsPage() {
   return (
     <SettingsPage
       title={t('profile.skills.title')}
-      onBack={onBack}
+      backFallback={PROFILE_SKILLS_LANGUAGES_ROUTE}
       scrollProps={{ keyboardShouldPersistTaps: 'handled' }}
-      actions={
-        <RoundButton accessibilityLabel={t('common.done')} onPress={onBack}>
-          {({ color }) => <CheckGlyph size={20} color={color} />}
-        </RoundButton>
-      }
+      items={[
+        {
+          type: 'button',
+          label: t('common.done'),
+          sf: 'checkmark',
+          glyph: (color) => <CheckGlyph size={20} color={color} />,
+          onPress: onBack,
+        },
+      ]}
     >
       <SearchField
         value={query}

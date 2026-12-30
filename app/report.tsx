@@ -95,7 +95,7 @@ function ReportConcernScreen() {
   return (
     <SettingsPage
       title={t('concern.title')}
-      onBack={onBack}
+      backFallback="/settings"
       scrollProps={{ keyboardDismissMode: 'interactive' }}
       scrollRef={scrollRef}
       bottomBar={

@@ -5,12 +5,10 @@ import { Image } from 'expo-image';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
 import {
-  ActionMenu,
   EmptyState,
   ListGroup,
   ListRow,
-  RoundButton,
-  ScreenHeader,
+  NativeHeader,
   ScreenShell,
   Section,
   Surface,
@@ -155,19 +153,20 @@ function ProducerPublicProfileScreen() {
           ) : undefined
         }
       >
-        {/* Back and the title; Report and Block behind the round "…". */}
-        <ScreenHeader
+        {/* Back and the title; Report and Block behind the "…" bar item. */}
+        <NativeHeader
           title={t('profile.producer.publicTitle')}
-          onBack={goBack}
-          actions={
-            id ? (
-              <ActionMenu title={t('block.menuTitle')} actions={menuActions}>
-                <RoundButton accessibilityLabel={t('block.moreA11y')}>
-                  {({ color }) => <MoreIcon size={22} color={color} />}
-                </RoundButton>
-              </ActionMenu>
-            ) : undefined
-          }
+          backFallback="/(tabs)/explore"
+          items={[
+            Boolean(id) && {
+              type: 'menu',
+              label: t('block.moreA11y'),
+              sf: 'ellipsis',
+              glyph: (color) => <MoreIcon size={22} color={color} />,
+              title: t('block.menuTitle'),
+              actions: menuActions,
+            },
+          ]}
         />
 
         {load.status === 'loading' ? (

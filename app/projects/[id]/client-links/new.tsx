@@ -278,10 +278,9 @@ function NewClientLinkSheet() {
   return (
     <ProjectPage
       title={t('clientLinks.new.title')}
-      onBack={() => {
+      onCancel={() => {
         if (!busy) close();
       }}
-      backKind="cancel"
       bottomBar={
         load.status === 'ready' && roles.length > 0 ? (
           <BottomBar>

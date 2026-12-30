@@ -328,7 +328,7 @@ function ReviewScreen() {
 
   if (load.status !== 'ready') {
     return (
-      <ProjectPage title={title} onBack={onBack}>
+      <ProjectPage title={title} backFallback="/(tabs)/projects">
         <ProjectPageState
           error={load.status === 'error' ? load.message : null}
           errorTitle={t('projects.errors.title')}
@@ -382,7 +382,7 @@ function ReviewScreen() {
   return (
     <ProjectPage
       title={title}
-      onBack={onBack}
+      backFallback="/(tabs)/projects"
       bottomBar={
         // The step's one committing action, in the bottom bar.
         <BottomBar style={{ gap: space[2] }}>

@@ -1,3 +1,5 @@
+import { HeaderShownContext } from 'expo-router/react-navigation';
+import { use } from 'react';
 import { Platform, View, type ViewProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -28,6 +30,12 @@ import { EnterView } from './EnterView';
 // insets the tab screen above the Material bar itself, so the shell never
 // adds a bottom edge inside a tab there (src/lib/tab-bar-layout.ts,
 // screenShellKeepsBottomEdge). Outside the tabs `underTabBar` changes nothing.
+//
+// Native header: on a route whose navigation bar is shown (NativeHeader) the
+// bar already sits below the status bar and the page starts under it, so the
+// shell leaves out its top edge (useShellEdges). On a tab root the bar is
+// translucent on iOS and the list insets itself beneath it
+// (contentInsetAdjustmentBehavior="automatic").
 // =============================================================================
 
 const ALL_EDGES = ['top', 'right', 'bottom', 'left'] as const;
@@ -46,7 +54,9 @@ export function ScreenShell({ style, children, underTabBar = false, edges, ...re
   const theme = useTheme();
   const inNativeTab = useInNativeTab();
   const keepBottom = screenShellKeepsBottomEdge({ platform: Platform.OS, inNativeTab, underTabBar });
-  const shellEdges = keepBottom ? edges : (edges ?? ALL_EDGES).filter((edge) => edge !== 'bottom');
+  const shellEdges = useShellEdges(
+    keepBottom ? edges : (edges ?? ALL_EDGES).filter((edge) => edge !== 'bottom'),
+  );
 
   return (
     <View style={[{ flex: 1, backgroundColor: theme.bg }, style]} {...rest}>
@@ -55,4 +65,21 @@ export function ScreenShell({ style, children, underTabBar = false, edges, ...re
       </SafeAreaView>
     </View>
   );
+}
+
+type ShellEdge = 'top' | 'right' | 'bottom' | 'left';
+
+/** True on a route whose native navigation bar is shown (NativeHeader). */
+export function useNativeHeaderShown(): boolean {
+  return use(HeaderShownContext);
+}
+
+/**
+ * A shell's safe-area edges: without the top one under a native bar, which
+ * already clears the status bar (ScreenShell, DetailShell, ProjectPage).
+ */
+export function useShellEdges(edges: readonly ShellEdge[] | undefined): readonly ShellEdge[] | undefined {
+  const headerShown = useNativeHeaderShown();
+  if (!headerShown) return edges;
+  return (edges ?? ALL_EDGES).filter((edge) => edge !== 'top');
 }

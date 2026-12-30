@@ -35,7 +35,6 @@ import { isolate } from '@/src/lib/bidi';
 import { appDeferredCommits, UNDO_COMMIT_DELAY_MS } from '@/src/lib/deferred-commit';
 import { listSavedTalent } from '@/src/lib/producer-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
-import { safeBack } from '@/src/lib/safe-back';
 import {
   EMPTY_SAVED_TALENT,
   createSavedTalentRemovals,
@@ -259,11 +258,10 @@ function SavedTalentScreen() {
   );
 
   const title = t('talentSaved.list.title');
-  const onBack = () => safeBack(router, '/(tabs)/discover');
 
   if (status.kind !== 'ready') {
     return (
-      <ProjectPage title={title} onBack={onBack}>
+      <ProjectPage title={title} backFallback="/(tabs)/discover">
         <ProjectPageState
           error={status.kind === 'error' ? status.message : null}
           errorTitle={t('talentSaved.errors.load')}
@@ -297,7 +295,7 @@ function SavedTalentScreen() {
   }
 
   return (
-    <ProjectPage title={title} onBack={onBack}>
+    <ProjectPage title={title} backFallback="/(tabs)/discover">
       <FlatList
         data={visible}
         keyExtractor={(item) => item.id}

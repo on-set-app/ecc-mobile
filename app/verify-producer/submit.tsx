@@ -166,7 +166,7 @@ function VerifyProducerScreen() {
   return (
     <SettingsPage
       title={t('verifyProducer.title')}
-      onBack={() => safeBack(router, VERIFY_PRODUCER_ROUTE)}
+      backFallback={VERIFY_PRODUCER_ROUTE}
       state={gate.status === 'checking' ? <SettingsPageState message={null} /> : undefined}
     >
       {gate.status === 'pending' ? (

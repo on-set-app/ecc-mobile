@@ -12,7 +12,7 @@ import {
   ListRow,
   KeyboardScrollView,
   Notice,
-  ScreenHeader,
+  NativeHeader,
   ScreenShell,
   Stack,
   Tag,
@@ -44,7 +44,6 @@ import {
   revokeProjectInvite,
   updateProjectMember,
 } from '@/src/lib/project-team-client';
-import { safeBack } from '@/src/lib/safe-back';
 import { projectPermissionAllows } from '@/src/shared/constants/project-team';
 import type { ProjectInviteView, ProjectTeamMemberView, ProjectTeamView } from '@/src/shared/dto/project-team';
 import type { ProjectMemberPermission, ProjectPermission } from '@/src/shared/enums';
@@ -97,10 +96,7 @@ export function ProjectTeamScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const back = useCallback(
-    () => safeBack(router, (id ? `/projects/${id}` : '/(tabs)/projects') as Href),
-    [id, router],
-  );
+  const backHref = (id ? `/projects/${id}` : '/(tabs)/projects') as Href;
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -310,9 +306,7 @@ export function ProjectTeamScreen() {
   if (load.status !== 'ready') {
     return (
       <ScreenShell>
-        <View style={{ paddingHorizontal: space[4], paddingTop: space[2] }}>
-          <ScreenHeader title={t('projectTeam.title')} onBack={back} />
-        </View>
+        <NativeHeader title={t('projectTeam.title')} backFallback={backHref} />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[6] }}>
           {load.status === 'loading' ? (
             <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
@@ -360,10 +354,7 @@ export function ProjectTeamScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
         }
       >
-        <ScreenHeader
-          title={t('projectTeam.title')}
-          onBack={back}
-        />
+        <NativeHeader title={t('projectTeam.title')} backFallback={backHref} />
 
         <ListGroup
           footer={

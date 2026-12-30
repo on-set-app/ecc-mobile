@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView, View } from 'react-native';
@@ -32,7 +32,6 @@ import {
   visibleEntryCount,
 } from '@/src/lib/client-links';
 import { withProducerRoute } from '@/src/lib/route-guard';
-import { safeBack } from '@/src/lib/safe-back';
 import { LinkUrl } from '@/src/screens/client-links/LinkCard';
 import { Fact, FactsCard } from '@/src/screens/casting/FactsCard';
 import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
@@ -68,7 +67,6 @@ function ClientLinkDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
-  const router = useRouter();
   const toast = useToast();
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
@@ -125,12 +123,11 @@ function ClientLinkDetailScreen() {
   }, []);
   const actions = useClientLinkActions(mergeView);
 
-  const onBack = () => safeBack(router, '/(tabs)/projects');
   const title = t('clientLinks.detail.title');
 
   if (load.status !== 'ready') {
     return (
-      <ProjectPage title={title} onBack={onBack}>
+      <ProjectPage title={title} backFallback="/(tabs)/projects">
         {load.status === 'loading' ? (
           <ProjectPageState error={null} errorTitle={title} />
         ) : (
@@ -167,7 +164,7 @@ function ClientLinkDetailScreen() {
     : undefined;
 
   return (
-    <ProjectPage title={title} onBack={onBack}>
+    <ProjectPage title={title} backFallback="/(tabs)/projects">
       <ScrollView
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />}
         contentContainerStyle={{

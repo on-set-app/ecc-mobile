@@ -1,4 +1,4 @@
-import { Stack as RouterStack, useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, usePreventRemove, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState } from 'react-native';
@@ -36,7 +36,6 @@ import {
   type IdentityVerificationConfig,
 } from '@/src/lib/verification-client';
 import { VERIFY_PRODUCER_SUBMIT_ROUTE, VERIFY_SUBMIT_KIND_PARAM } from '@/src/lib/verification-routes';
-import { safeBack } from '@/src/lib/safe-back';
 import { identityVerificationStatusKey } from '@/src/lib/verification-status';
 import { SettingsPage } from '@/src/screens/settings/SettingsPage';
 import type { VerificationView } from '@/src/shared/dto/verification';
@@ -95,6 +94,8 @@ export function IdentityCaptureScreen({ audience, action = null }: Props) {
   const [notice, setNotice] = useState<Extract<IdentitySessionFailure, { type: 'message' }> | null>(null);
   const busyRef = useRef(false);
   const refreshing = useRef(false);
+  // No Back, by tap or swipe, while the provider's session is opening.
+  usePreventRemove(busy, () => {});
 
   const reload = useCallback(async () => {
     if (refreshing.current) return;
@@ -186,9 +187,7 @@ export function IdentityCaptureScreen({ audience, action = null }: Props) {
         : null;
 
   return (
-    <SettingsPage title={t('verifyIdentity.title')} onBack={() => (busy ? undefined : safeBack(router, fallback))}>
-      {/* No swipe back while the provider's session is opening. */}
-      <RouterStack.Screen options={{ gestureEnabled: !busy }} />
+    <SettingsPage title={t('verifyIdentity.title')} backFallback={fallback}>
       <Surface padding={4}>
         <Stack gap={2}>
           {existing && statusKey ? (

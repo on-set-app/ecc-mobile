@@ -222,13 +222,13 @@ export function ProfileFieldEditorFrame<D, S>({
   underSave,
 }: FrameProps<D, S>) {
   const { t } = useTranslation();
-  const { load, draft, saving, cancel } = editor;
+  const { load, draft, saving } = editor;
   const ready = load.status === 'ready' && draft !== null;
 
   return (
     <SettingsPage
       title={title}
-      onBack={cancel}
+      backFallback={BACK_FALLBACK}
       scrollRef={scrollRef}
       state={
         ready ? undefined : (

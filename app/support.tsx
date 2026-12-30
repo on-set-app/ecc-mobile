@@ -17,7 +17,6 @@ import {
 } from '@/src/design/components';
 import { useFormErrors } from '@/src/design/use-form-errors';
 import { withAuthRoute } from '@/src/lib/route-guard';
-import { safeBack } from '@/src/lib/safe-back';
 import { SUPPORT_FIELDS, supportRequestProblems, type SupportField } from '@/src/lib/support-requests';
 import { SettingsPage } from '@/src/screens/settings/SettingsPage';
 import { useSupportRequests } from '@/src/screens/settings/use-support-requests';
@@ -92,7 +91,7 @@ function SupportScreen() {
   return (
     <SettingsPage
       title={t('settings.support')}
-      onBack={() => safeBack(router, '/settings')}
+      backFallback="/settings"
       scrollProps={{ keyboardDismissMode: 'interactive' }}
       scrollRef={scrollRef}
       bottomBar={

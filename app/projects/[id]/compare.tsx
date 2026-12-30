@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
@@ -229,11 +229,12 @@ function ApplicantCompareScreen() {
     } as never);
 
   const title = t('applications.producer.compare.title');
-  const onBack = () => safeBack(router, projectId ? `/projects/${projectId}` : '/(tabs)/projects');
+  const backHref: Href = projectId ? `/projects/${projectId}` : '/(tabs)/projects';
+  const onBack = () => safeBack(router, backHref);
 
   if (load.status !== 'ready') {
     return (
-      <ProjectPage title={title} onBack={onBack}>
+      <ProjectPage title={title} backFallback={backHref}>
         <ProjectPageState
           error={load.status === 'error' ? load.message : null}
           errorTitle={t('applications.producer.compare.loadError')}
@@ -254,7 +255,7 @@ function ApplicantCompareScreen() {
   const requirements = compareRequirements(load.role, load.project.governorate);
 
   return (
-    <ProjectPage title={title} onBack={onBack}>
+    <ProjectPage title={title} backFallback={backHref}>
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: space[4],

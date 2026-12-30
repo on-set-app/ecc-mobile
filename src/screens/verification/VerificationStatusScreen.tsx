@@ -8,7 +8,6 @@ import { useTheme } from '@/src/design/theme';
 import { verificationStateMeta } from '@/src/design/verification-state';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { ACCOUNT_TAB_HREF } from '@/src/lib/route-access';
-import { safeBack } from '@/src/lib/safe-back';
 import { isNativeVerificationAvailable } from '@/src/lib/identity-verification';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import {
@@ -192,7 +191,7 @@ export function VerificationStatusScreen({ audience }: { audience: VerificationA
   return (
     <SettingsPage
       title={t('verification.status.title')}
-      onBack={() => safeBack(router, ACCOUNT_TAB_HREF)}
+      backFallback={ACCOUNT_TAB_HREF}
       state={
         load.status === 'loading' ? (
           <SettingsPageState message={null} />

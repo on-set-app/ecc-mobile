@@ -21,7 +21,6 @@ import { isolate } from '@/src/lib/bidi';
 import { formatDayYear } from '@/src/lib/date-format';
 import { projectTeamErrorMessage } from '@/src/lib/project-team';
 import { acceptProjectInvite, declineProjectInvite, listMyProjectInvites } from '@/src/lib/project-team-client';
-import { safeBack } from '@/src/lib/safe-back';
 import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { PROJECT_TEAM_ERROR_CODES, type MyProjectInviteView } from '@/src/shared/dto/project-team';
 
@@ -158,12 +157,11 @@ export function ProjectInvitesScreen() {
     });
   };
 
-  const onBack = () => safeBack(router, '/(tabs)/projects');
   const title = t('projectInvites.title');
 
   if (load.status !== 'ready') {
     return (
-      <ProjectPage title={title} onBack={onBack}>
+      <ProjectPage title={title} backFallback="/(tabs)/projects">
         {load.status === 'loading' ? (
           <ProjectPageState error={null} errorTitle={title} />
         ) : (
@@ -185,7 +183,7 @@ export function ProjectInvitesScreen() {
   }
 
   return (
-    <ProjectPage title={title} onBack={onBack}>
+    <ProjectPage title={title} backFallback="/(tabs)/projects">
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: space[4],

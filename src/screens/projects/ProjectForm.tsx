@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View, type ScrollViewInstance } from 'react-native';
@@ -159,7 +159,7 @@ export function ProjectForm({ projectId }: ProjectFormProps) {
     enabled: !isNew && load.status === 'ready',
   });
 
-  const backHref = projectId ? `/projects/${projectId}` : '/(tabs)/projects';
+  const backHref: Href = projectId ? `/projects/${projectId}` : '/(tabs)/projects';
   const onBack = () => safeBack(router, backHref);
 
   useEffect(() => {
@@ -333,8 +333,8 @@ export function ProjectForm({ projectId }: ProjectFormProps) {
   return (
     <ProjectPage
       title={isNew ? t('projects.navTitles.new') : t('projects.new.editTitle')}
-      onBack={onBack}
-      backKind={isNew ? 'cancel' : 'back'}
+      backFallback={isNew ? undefined : backHref}
+      onCancel={isNew ? onBack : undefined}
       bottomBar={
         <BottomBar>
           <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />

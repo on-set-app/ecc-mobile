@@ -9,7 +9,7 @@ import {
   Button,
   ConfirmAnchor,
   EmptyState,
-  ScreenHeader,
+  NativeHeader,
   Section,
   Surface,
   Tag,
@@ -114,12 +114,12 @@ function MyApplicationScreen() {
 
   const goBack = () => safeBack(router, '/my-applications');
 
-  const header = <ScreenHeader title={t('myApplication.title')} onBack={goBack} />;
+  const header = <NativeHeader title={t('myApplication.title')} backFallback="/my-applications" />;
 
   if (load.status !== 'ready') {
     return (
       <DetailShell>
-        <View style={styles.headerOnly}>{header}</View>
+        {header}
         <View style={styles.center} accessibilityLiveRegion="polite">
           {load.status === 'loading' ? (
             <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
@@ -243,7 +243,6 @@ function MyApplicationScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', padding: space[4] },
-  headerOnly: { paddingHorizontal: space[4], paddingTop: space[2] },
   content: { paddingHorizontal: space[4], paddingTop: space[2], gap: space[4] },
 });
 

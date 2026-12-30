@@ -9,7 +9,7 @@ import {
   EmptyState,
   ListGroup,
   ListRow,
-  ScreenHeader,
+  NativeHeader,
   ScreenShell,
   Section,
   Text,
@@ -25,7 +25,6 @@ import {
   type TriageBucket,
 } from '@/src/lib/freshness';
 import { withAuthRoute } from '@/src/lib/route-guard';
-import { safeBack } from '@/src/lib/safe-back';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import { PROFILE_GALLERY_ROUTE } from '@/src/lib/profile-edit-routes';
 import type { MediaAssetView } from '@/src/shared/dto/media';
@@ -132,7 +131,7 @@ function RemindersScreen() {
           gap: space[6],
         }}
       >
-        <ScreenHeader title={t('reminders.title')} onBack={() => safeBack(router, '/(tabs)/me')} />
+        <NativeHeader title={t('reminders.title')} backFallback="/(tabs)/me" />
         {load.status === 'loading' ? (
           <View style={{ paddingVertical: space[8], alignItems: 'center' }}>
             <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />

@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
-import { EmptyState, ListGroup, ScreenHeader, ScreenShell } from '@/src/design/components';
+import { EmptyState, ListGroup, NativeHeader, ScreenShell } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -145,7 +145,7 @@ function TalentCreditsScreen() {
         }}
         scrollEventThrottle={400}
       >
-        <ScreenHeader title={t('profile.credits.title')} onBack={goBack} />
+        <NativeHeader title={t('profile.credits.title')} backFallback="/(tabs)/explore" />
         {load.status === 'loading' ? (
           <View style={{ paddingVertical: space[8], alignItems: 'center' }}>
             <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />

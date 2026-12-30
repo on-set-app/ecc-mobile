@@ -6,7 +6,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
-  ActionMenu,
   Avatar,
   Button,
   DateField,
@@ -16,14 +15,14 @@ import {
   Input,
   ListGroup,
   ListRow,
+  NativeHeader,
   Notice,
-  RoundButton,
-  ScreenHeader,
   Stack,
   Surface,
   Tag,
   Text,
   useFloatingActionBarInset,
+  useShellEdges,
   useToast,
   type ConfirmSheetAction,
   type FloatingActionSecondary,
@@ -564,7 +563,7 @@ function ProducerApplicationDetailScreen() {
 
   if (!app || (!shown && !profileFailed)) {
     return (
-      <ProjectPage title={headerTitle} onBack={onBack}>
+      <ProjectPage title={headerTitle} backFallback={backFallback}>
         <ProjectPageState
           error={load.status === 'error' ? load.message : null}
           errorTitle={t('applications.errors.load')}
@@ -575,7 +574,7 @@ function ProducerApplicationDetailScreen() {
     );
   }
   if (!app.talent) {
-    return <ProjectPage title={headerTitle} onBack={onBack}>{null}</ProjectPage>;
+    return <ProjectPage title={headerTitle} backFallback={backFallback}>{null}</ProjectPage>;
   }
   const { talent } = app;
   const marks = applicantMarks(talent, context?.role.ageGroup, guardianMinors);
@@ -751,17 +750,19 @@ function ProducerApplicationDetailScreen() {
   const hasDock = primary !== null || dockSecondary.length > 0;
 
   const header = (
-    <ScreenHeader
+    <NativeHeader
       title={headerTitle}
-      onBack={onBack}
-      style={{ marginBottom: 0 }}
-      actions={
-        <ActionMenu title={talent.displayName} actions={moreActions}>
-          <RoundButton accessibilityLabel={t('applications.producer.moreActionsA11y')}>
-            {({ color: ink }) => <MoreIcon color={ink} size={HEADER_ICON} />}
-          </RoundButton>
-        </ActionMenu>
-      }
+      backFallback={backFallback}
+      items={[
+        {
+          type: 'menu',
+          label: t('applications.producer.moreActionsA11y'),
+          sf: 'ellipsis',
+          glyph: (ink) => <MoreIcon color={ink} size={HEADER_ICON} />,
+          title: talent.displayName,
+          actions: moreActions,
+        },
+      ]}
     />
   );
 
@@ -920,6 +921,8 @@ function ProducerApplicationDetailScreen() {
 // the application card, a Try again in place of the tabs, and Team notes.
 // The bottom bar stays: the decision does not need the profile.
 // =============================================================================
+const TOP_EDGE = ['top'] as const;
+
 function ProfileUnavailable({
   header,
   name,
@@ -936,8 +939,10 @@ function ProfileUnavailable({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
+  const edges = useShellEdges(TOP_EDGE);
   return (
-    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1 }} edges={edges}>
+      {header}
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: space[4],
@@ -946,7 +951,6 @@ function ProfileUnavailable({
           gap: space[4],
         }}
       >
-        {header}
         <ProfileHeroPager
           photos={photoUrl ? [{ id: 'cover', url: photoUrl, shotType: null, capturedAt: null, mediaIndex: null }] : []}
           name={name}

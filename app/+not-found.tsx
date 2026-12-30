@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { EmptyState } from '@/src/design/components';
-import { safeBack } from '@/src/lib/safe-back';
 import { SettingsPage } from '@/src/screens/settings/SettingsPage';
 
 // =============================================================================
@@ -20,7 +19,7 @@ export default function NotFoundScreen() {
   const router = useRouter();
 
   return (
-    <SettingsPage title={t('common.notFoundScreen.title')} onBack={() => safeBack(router, HOME_HREF)}>
+    <SettingsPage title={t('common.notFoundScreen.title')} backFallback={HOME_HREF}>
       <EmptyState
         message={t('common.notFoundScreen.message')}
         action={{ label: t('common.notFoundScreen.home'), onPress: () => router.replace(HOME_HREF) }}

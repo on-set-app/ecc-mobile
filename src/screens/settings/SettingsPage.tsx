@@ -1,3 +1,4 @@
+import type { Href } from 'expo-router';
 import type { ReactNode, Ref } from 'react';
 import {
   ActivityIndicator,
@@ -10,8 +11,9 @@ import {
   Button,
   KeyboardAvoider,
   KeyboardScrollView,
-  ScreenHeader,
+  NativeHeader,
   ScreenShell,
+  type HeaderItem,
   Stack,
   Text,
 } from '@/src/design/components';
@@ -25,16 +27,16 @@ const EDGES_ABOVE_BOTTOM_BAR = ['top', 'left', 'right'] as const;
 // =============================================================================
 // SettingsPage — the frame of Settings and the pages one step in from it
 // (notifications, privacy, support, report, sign out, verification): the
-// canvas with the screen enter (ScreenShell), the header drawn in the page
-// (round Back leading, the compact title, optional round buttons trailing;
-// DESIGN.md, Navigation rules), then the page's scrolling body with the
+// canvas with the screen enter (ScreenShell), the platform navigation bar
+// (NativeHeader: the system Back, the compact title, optional bar items
+// trailing; DESIGN.md, Navigation rules), then the page's scrolling body with the
 // 16 margin and 24 between groups, kept above the keyboard for the pages
 // with a form (support, report). A form's Submit goes in `bottomBar` (a
 // BottomBar), pinned under the scrolling body: it rides on the keyboard, so
 // the keyboard never covers it, with the form's one message beside it.
 //
-// These pages hide the native bar (the root stack's default), so Back reads
-// first for screen readers and the edge swipe still pops the stack.
+// Every route using it is listed in src/lib/native-header-routes.ts, so its
+// bar is there from the first frame; Back keeps the edge swipe.
 //
 // `backdrop` draws something behind the page over the canvas colour (unused
 // today: Sign out stands on the still canvas).
@@ -42,9 +44,10 @@ const EDGES_ABOVE_BOTTOM_BAR = ['top', 'left', 'right'] as const;
 
 export interface SettingsPageProps {
   title: string;
-  onBack: () => void;
-  /** Round buttons at the header's trailing end. */
-  actions?: ReactNode;
+  /** Where Back goes when the page opened with nothing under it (NativeHeader). */
+  backFallback?: Href;
+  /** Bar items at the header's trailing end. */
+  items?: readonly (HeaderItem | false | null | undefined)[];
   /** Pull to refresh, a keyboard dismiss mode and the like. */
   scrollProps?: Omit<ScrollViewProps, 'contentContainerStyle' | 'children'>;
   /** The scrolling body, for a form that brings its first error into view (useFormErrors). */
@@ -60,8 +63,8 @@ export interface SettingsPageProps {
 
 export function SettingsPage({
   title,
-  onBack,
-  actions,
+  backFallback,
+  items,
   scrollProps,
   scrollRef,
   state,
@@ -80,12 +83,7 @@ export function SettingsPage({
       edges={bottomBar && !state ? EDGES_ABOVE_BOTTOM_BAR : undefined}
       style={backdrop ? { backgroundColor: 'transparent' } : undefined}
     >
-      <ScreenHeader
-        title={title}
-        onBack={onBack}
-        actions={actions}
-        style={{ paddingHorizontal: space[4], paddingTop: space[2] }}
-      />
+      <NativeHeader title={title} backFallback={backFallback} items={items} />
       {state ?? (
         <KeyboardAvoider>
           <KeyboardScrollView

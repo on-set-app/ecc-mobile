@@ -9,7 +9,7 @@ import {
   KeyboardScrollView,
   RatingInput,
   Notice,
-  ScreenHeader,
+  NativeHeader,
   Section,
   useToast,
 } from '@/src/design/components';
@@ -81,7 +81,7 @@ function ReviewScreen() {
             gap: space[4],
           }}
         >
-          <ScreenHeader title={t('review.title')} onBack={goBack} />
+          <NativeHeader title={t('review.title')} backFallback="/my-applications" />
           <Section title={t('review.rating')}>
             <RatingInput value={score} onChange={setScore} disabled={busy} />
           </Section>

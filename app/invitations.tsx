@@ -1,16 +1,15 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
-import { EmptyState, ScreenHeader, ScreenShell, Section } from '@/src/design/components';
+import { EmptyState, NativeHeader, ScreenShell, Section } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { useBookingDataChanged } from '@/src/lib/booking-data-events';
 import { listMyInvitations } from '@/src/lib/invitation-client';
 import { withTalentRoute } from '@/src/lib/route-guard';
-import { safeBack } from '@/src/lib/safe-back';
 import {
   InvitationRows,
   useDeclineInvitation,
@@ -38,7 +37,6 @@ type Load =
 function InvitationsScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
-  const router = useRouter();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
 
@@ -98,10 +96,7 @@ function InvitationsScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
         }
       >
-        <ScreenHeader
-          title={t('invitations.title')}
-          onBack={() => safeBack(router, '/(tabs)/explore')}
-        />
+        <NativeHeader title={t('invitations.title')} backFallback="/(tabs)/explore" />
         {load.status === 'loading' ? (
           <View style={{ paddingVertical: space[8], alignItems: 'center' }}>
             <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />

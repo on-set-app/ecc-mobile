@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl } from 'react-native';
@@ -18,7 +18,6 @@ import { useTheme } from '@/src/design/theme';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { withoutBlockedProducer } from '@/src/lib/profile-visibility';
 import { withTalentRoute } from '@/src/lib/route-guard';
-import { safeBack } from '@/src/lib/safe-back';
 import { listBlockedProducers, unblockProducer } from '@/src/lib/talent-client';
 import { SettingsPage, SettingsPageState } from '@/src/screens/settings/SettingsPage';
 import { BLOCKED_PRODUCERS_LIST_MAX, type BlockedProducerView } from '@/src/shared/dto/talent';
@@ -46,7 +45,6 @@ type Load =
 function BlockedAccountsScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const router = useRouter();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
@@ -111,13 +109,12 @@ function BlockedAccountsScreen() {
   };
 
   const title = t('blockedList.title');
-  const onBack = () => safeBack(router, '/settings');
 
   if (load.status !== 'ready') {
     return (
       <SettingsPage
         title={title}
-        onBack={onBack}
+        backFallback="/settings"
         state={
           <SettingsPageState
             message={load.status === 'error' ? load.message : null}
@@ -141,7 +138,7 @@ function BlockedAccountsScreen() {
   return (
     <SettingsPage
       title={title}
-      onBack={onBack}
+      backFallback="/settings"
       scrollProps={{
         refreshControl: (
           <RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} tintColor={theme.text.secondary} />

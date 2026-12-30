@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -12,7 +12,7 @@ import {
   Button,
   ListGroup,
   ListRow,
-  ScreenHeader,
+  NativeHeader,
   ScreenShell,
   Segment,
   Stack,
@@ -133,11 +133,7 @@ export default function LegalScreen() {
 
   return (
     <ScreenShell>
-      <ScreenHeader
-        title={t('legal.label')}
-        onBack={onBack}
-        style={{ paddingHorizontal: space[4], paddingTop: space[2] }}
-      />
+      <NativeHeader title={t('legal.label')} backFallback={(params.from ?? '/') as Href} />
       <ScrollView
         ref={scrollRef}
         style={{ flex: 1 }}

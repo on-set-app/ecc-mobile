@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View, type ScrollViewInstance } from 'react-native';
@@ -435,7 +435,7 @@ function RoleBuilderScreen() {
   // the title, and the bottom bar. A new role on a draft goes on to Review
   // project (the design's next step), with "Save role" to come back to the
   // project page; an edit, or a role added to a live call, saves.
-  const onCancel = () => safeBack(router, id ? `/projects/${id}` : '/(tabs)/projects');
+  const backHref: Href = id ? `/projects/${id}` : '/(tabs)/projects';
   const appearanceOpen =
     Boolean(form.heightMin || form.heightMax || form.weightMin || form.weightMax) ||
     (['heightMin', 'heightMax', 'weightMin', 'weightMax'] as const).some((field) =>
@@ -499,7 +499,7 @@ function RoleBuilderScreen() {
 
   if (addClosed || loading) {
     return (
-      <ProjectPage title={title} onBack={onCancel} bottomBar={addClosed ? bottomBar : undefined}>
+      <ProjectPage title={title} backFallback={backHref} bottomBar={addClosed ? bottomBar : undefined}>
         {loading ? <ProjectPageState error={null} errorTitle={title} /> : null}
       </ProjectPage>
     );
@@ -513,7 +513,7 @@ function RoleBuilderScreen() {
   return (
     <ProjectPage
       title={title}
-      onBack={onCancel}
+      backFallback={backHref}
       bottomBar={bottomBar}
       overlays={
         // Keyed on the slot so reopening always stages from the committed

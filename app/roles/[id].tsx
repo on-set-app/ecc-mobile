@@ -12,8 +12,7 @@ import {
   ListGroup,
   ListRow,
   Notice,
-  RoundButton,
-  ScreenHeader,
+  NativeHeader,
   Section,
   Stack,
   Surface,
@@ -397,13 +396,13 @@ function RoleDetailScreen() {
 
   const goBack = () => safeBack(router, '/(tabs)/explore');
 
-  const header = <ScreenHeader title={t('roles.detail.title')} onBack={goBack} />;
+  const header = <NativeHeader title={t('roles.detail.title')} backFallback="/(tabs)/explore" />;
 
 
   if (load.status === 'loading') {
     return (
       <DetailShell>
-        <View style={{ paddingHorizontal: space[4], paddingTop: space[2] }}>{header}</View>
+        {header}
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
         </View>
@@ -414,7 +413,7 @@ function RoleDetailScreen() {
   if (load.status === 'error') {
     return (
       <DetailShell>
-        <View style={{ paddingHorizontal: space[4], paddingTop: space[2] }}>{header}</View>
+        {header}
         <View style={{ paddingHorizontal: space[4], paddingTop: space[4] }}>
           <EmptyState message={load.message} action={{ label: t('common.back'), onPress: goBack }} />
         </View>
@@ -487,20 +486,21 @@ function RoleDetailScreen() {
           gap: space[6],
         }}
       >
-        {/* Back, the title, and Save as the round bookmark (the design's
-            header): saving is a toggle, never the page's action. */}
-        <ScreenHeader
+        {/* Back, the title, and Save as the bookmark bar item: saving is
+            a toggle, never the page's action. */}
+        <NativeHeader
           title={t('roles.detail.title')}
-          onBack={goBack}
-          actions={
-            <RoundButton
-              accessibilityLabel={savedLabel}
-              accessibilityState={{ selected: role.savedByMe, busy: saving }}
-              onPress={() => void onToggleSave()}
-            >
-              {({ color }) => <BookmarkGlyph size={size.icon} color={color} filled={role.savedByMe} />}
-            </RoundButton>
-          }
+          backFallback="/(tabs)/explore"
+          items={[
+            {
+              type: 'button',
+              label: savedLabel,
+              sf: role.savedByMe ? 'bookmark.fill' : 'bookmark',
+              glyph: (color) => <BookmarkGlyph size={size.icon} color={color} filled={role.savedByMe} />,
+              selected: role.savedByMe,
+              onPress: () => void onToggleSave(),
+            },
+          ]}
         />
 
         {/* The banner, the talent type, the role, its project, the line. */}

@@ -303,7 +303,7 @@ export function ProfilePageFrame<F extends string>({ api, intro, children }: Fra
     return (
       <SettingsPage
         title={title}
-        onBack={api.onBack}
+        backFallback={PROFILE_EDIT_ROUTE}
         state={
           <SettingsPageState
             title={api.status === 'error' ? t('profile.errors.title') : undefined}
@@ -316,7 +316,7 @@ export function ProfilePageFrame<F extends string>({ api, intro, children }: Fra
   return (
     <SettingsPage
       title={title}
-      onBack={api.onBack}
+      backFallback={PROFILE_EDIT_ROUTE}
       scrollRef={api.scrollRef as RefObject<ScrollViewInstance | null>}
       scrollProps={{ keyboardShouldPersistTaps: 'handled' }}
     >

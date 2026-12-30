@@ -13,7 +13,7 @@ import {
   RatingInput,
   RatingStars,
   Section,
-  ScreenHeader,
+  NativeHeader,
   Notice,
   Stack,
   Surface,
@@ -22,7 +22,8 @@ import {
   useConfirmSheet,
   useToast,
 } from '@/src/design/components';
-import { space } from '@/src/design/tokens';
+import { size, space } from '@/src/design/tokens';
+import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
 import {
@@ -76,7 +77,6 @@ import { BookingReasonSheet, type BookingReasonMode } from '@/src/screens/bookin
 import { ShootPlanSheet } from '@/src/screens/booking/ShootPlanSheet';
 import { TalentBookingBody, talentBookingTitleKey } from '@/src/screens/booking/TalentBookingBody';
 import { DetailShell } from '@/src/screens/detail/DetailShell';
-import { DetailMoreButton, useDetailHardwareBack } from '@/src/screens/detail/DetailTopBar';
 import { findOwnApplication, recallApplication } from '@/src/screens/my-application/application-cache';
 import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import type { BookingView, UpdateShootPlanInput } from '@/src/shared/dto/booking';
@@ -552,14 +552,12 @@ function BookingDetailScreen() {
 
   const viewer: 'TALENT' | 'PRODUCER' = role === 'PRODUCER' ? 'PRODUCER' : 'TALENT';
   const goBack = () => safeBack(router, backFallback);
-  // Android hardware back with no history takes the same fallback as Back.
-  useDetailHardwareBack(goBack);
 
   const pageTitle = t('bookings.detailTitle');
 
   if (load.status !== 'ready') {
     return (
-      <ProjectPage title={pageTitle} onBack={goBack}>
+      <ProjectPage title={pageTitle} backFallback={backFallback}>
         <ProjectPageState
           error={load.status === 'error' ? load.message : null}
           errorTitle={t('bookings.errors.load')}
@@ -646,6 +644,7 @@ function BookingDetailScreen() {
   if (viewer === 'TALENT') {
     return (
       <DetailShell>
+        <NativeHeader title={t(talentBookingTitleKey(booking.status))} backFallback={backFallback} />
         <ScrollView
           contentContainerStyle={{
             paddingHorizontal: space[4],
@@ -654,7 +653,6 @@ function BookingDetailScreen() {
             gap: space[6],
           }}
         >
-          <ScreenHeader title={t(talentBookingTitleKey(booking.status))} onBack={goBack} />
           <TalentBookingBody
             booking={booking}
             ratings={ratings}
@@ -723,8 +721,18 @@ function BookingDetailScreen() {
   return (
     <ProjectPage
       title={pageTitle}
-      onBack={goBack}
-      actions={actions.more ? <DetailMoreButton title={t('bookings.moreTitle')} actions={moreActions} disabled={busy} /> : undefined}
+      backFallback={backFallback}
+      items={[
+        actions.more && {
+          type: 'menu',
+          label: t('block.moreA11y'),
+          sf: 'ellipsis',
+          glyph: (color) => <MoreIcon size={size.iconLg} color={color} />,
+          title: t('bookings.moreTitle'),
+          actions: moreActions,
+          disabled: busy,
+        },
+      ]}
       overlays={
         <>
           <BookingReasonSheet

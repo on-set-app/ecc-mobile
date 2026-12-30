@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl } from 'react-native';
@@ -9,7 +9,6 @@ import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { getOwnReferrals } from '@/src/lib/referral-client';
 import { seatCelebration } from '@/src/lib/referral-invite';
 import { withTalentRoute } from '@/src/lib/route-guard';
-import { safeBack } from '@/src/lib/safe-back';
 import { InviteFriendsContent } from '@/src/screens/referral/InviteFriendsContent';
 import { SettingsPage, SettingsPageState } from '@/src/screens/settings/SettingsPage';
 import type { OwnReferrals } from '@/src/shared/dto/referral';
@@ -33,7 +32,6 @@ type Load =
 function InviteFriendsScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const router = useRouter();
   const session = useSession();
   const userId = session.status === 'signed-in' ? session.pair.user.id : null;
   const [load, setLoad] = useState<Load>({ status: 'loading' });
@@ -81,7 +79,7 @@ function InviteFriendsScreen() {
   return (
     <SettingsPage
       title={t('referral.invite.title')}
-      onBack={() => safeBack(router, '/settings')}
+      backFallback="/settings"
       scrollProps={{
         refreshControl: (
           <RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} tintColor={theme.text.secondary} />

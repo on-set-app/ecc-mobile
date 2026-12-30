@@ -8,7 +8,6 @@ import {
   EmptyState,
   IconBox,
   ListGroup,
-  RoundButton,
   Text,
   useToast,
 } from '@/src/design/components';
@@ -29,7 +28,6 @@ import {
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { useNotificationsChanged } from '@/src/lib/use-notifications-changed';
 import { ACCOUNT_TAB_HREF } from '@/src/lib/route-access';
-import { safeBack } from '@/src/lib/safe-back';
 import { listStamp } from '@/src/screens/messaging/list-stamp';
 import { TipPlacements } from '@/src/lib/notification-tip';
 import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOffTip';
@@ -170,22 +168,22 @@ function NotificationsScreen() {
   };
 
   const unread = load.status === 'ready' ? load.unreadCount : 0;
-  const onBack = () => safeBack(router, ACCOUNT_TAB_HREF);
 
   return (
     <SettingsPage
       title={t('notifications.title')}
-      onBack={onBack}
-      actions={
-        // The design's round check: always there, inert while nothing is unread.
-        <RoundButton
-          accessibilityLabel={t('notifications.markAllRead')}
-          disabled={unread === 0}
-          onPress={() => void onMarkAllRead()}
-        >
-          {({ color }) => <CheckGlyph size={20} color={color} />}
-        </RoundButton>
-      }
+      backFallback={ACCOUNT_TAB_HREF}
+      items={[
+        // The check: always there, inert while nothing is unread.
+        {
+          type: 'button',
+          label: t('notifications.markAllRead'),
+          sf: 'checkmark.circle',
+          glyph: (color) => <CheckGlyph size={20} color={color} />,
+          disabled: unread === 0,
+          onPress: () => void onMarkAllRead(),
+        },
+      ]}
       state={
         load.status === 'loading' ? (
           <SettingsPageState message={null} />

@@ -397,13 +397,12 @@ function ProducerProfileEditScreen() {
 
   // The design's Company profile: a pushed page with the round Back, the
   // fields, then the one gold Save under them.
-  const onBack = () => safeBack(router, ACCOUNT_TAB_HREF);
 
   if (loading || loadError || !form) {
     return (
       <SettingsPage
         title={t('profile.producer.companyProfile')}
-        onBack={onBack}
+        backFallback={ACCOUNT_TAB_HREF}
         state={
           <SettingsPageState
             title={loading ? undefined : t('profile.errors.title')}
@@ -423,7 +422,7 @@ function ProducerProfileEditScreen() {
     : t('producerWizard.identity.companyName');
 
   return (
-    <SettingsPage title={t('profile.producer.companyProfile')} onBack={onBack} scrollRef={scrollRef}>
+    <SettingsPage title={t('profile.producer.companyProfile')} backFallback={ACCOUNT_TAB_HREF} scrollRef={scrollRef}>
       <Stack gap={6}>
         {/* The Account tab re-reads the profile on focus, so the new
             logo shows there as soon as this page closes. */}

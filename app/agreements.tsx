@@ -1,9 +1,9 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ActivityIndicator, ScrollView } from 'react-native';
 
-import { Button, ListGroup, ListRow, ScreenHeader, ScreenShell, Text } from '@/src/design/components';
+import { Button, ListGroup, ListRow, NativeHeader, ScreenShell, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -11,7 +11,6 @@ import { formatDayYear } from '@/src/lib/date-format';
 import { appendConsentPage, consentRowCopy } from '@/src/lib/my-consents';
 import { listMyConsents } from '@/src/lib/account-client';
 import { withAuthRoute } from '@/src/lib/route-guard';
-import { safeBack } from '@/src/lib/safe-back';
 import { LoadStateView } from '@/src/screens/privacy/LoadStateView';
 import type { MyConsentView } from '@/src/shared/dto/consent';
 
@@ -34,7 +33,6 @@ function AgreementsScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme();
-  const router = useRouter();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
@@ -80,12 +78,12 @@ function AgreementsScreen() {
     }
   };
 
-  const header = <ScreenHeader title={t('consents.list.title')} onBack={() => safeBack(router, '/settings')} />;
+  const header = <NativeHeader title={t('consents.list.title')} backFallback="/settings" />;
 
   if (load.status !== 'ready') {
     return (
       <ScreenShell>
-        <View style={{ paddingHorizontal: space[4], paddingTop: space[2] }}>{header}</View>
+        {header}
         <LoadStateView
           errorMessage={load.status === 'error' ? load.message : null}
           onRetry={() => {

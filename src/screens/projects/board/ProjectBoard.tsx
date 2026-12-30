@@ -8,10 +8,8 @@ import {
   Button,
   type ConfirmSheetAction,
   EmptyState,
-  HeaderTextButton,
   ListGroup,
   Notice,
-  RoundButton,
   Section,
   Segment,
   Stack,
@@ -1045,7 +1043,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     <ProjectPage
       // Select mode: its title and Done take the header's place; Back stays.
       title={selectMode ? selectTitle : roleTitle}
-      onBack={() => safeBack(router, '/(tabs)/projects')}
+      backFallback="/(tabs)/projects"
       titleMenu={
         project.roles.length > 1 && !selectMode
           ? {
@@ -1055,17 +1053,20 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
             }
           : undefined
       }
-      actions={
-        selectMode ? (
-          <HeaderTextButton label={t('applications.producer.select.done')} onPress={exitSelect} emphasized />
-        ) : (
-          <>
-            {canSelect ? <HeaderTextButton label={t('applications.producer.select.cta')} onPress={enterSelect} /> : null}
-            <RoundButton accessibilityLabel={t('projects.board.moreA11y')} onPress={openMoreMenu}>
-              {({ color }) => <MoreIcon size={MORE_ICON_SIZE} color={color} />}
-            </RoundButton>
-          </>
-        )
+      items={
+        selectMode
+          ? [{ type: 'button', label: t('applications.producer.select.done'), onPress: exitSelect, emphasized: true }]
+          : [
+              canSelect && { type: 'button', label: t('applications.producer.select.cta'), onPress: enterSelect },
+              // Opens the bottom-sheet menu: it carries the sort's footnote.
+              {
+                type: 'button',
+                label: t('projects.board.moreA11y'),
+                sf: 'ellipsis',
+                glyph: (color) => <MoreIcon size={MORE_ICON_SIZE} color={color} />,
+                onPress: openMoreMenu,
+              },
+            ]
       }
       bottomBar={
         selectMode ? (

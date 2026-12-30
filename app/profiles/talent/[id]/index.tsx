@@ -1,4 +1,4 @@
-import { Stack as RouterStack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -34,7 +34,6 @@ import {
 } from '@/src/lib/profile-view-model';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { canProducerShareTalent } from '@/src/lib/profile-visibility';
-import { safeBack } from '@/src/lib/safe-back';
 import {
   buildTalentProfileUrl,
   IS_PUBLIC_PROFILE_WEB_LIVE,
@@ -92,7 +91,6 @@ function TalentPublicProfileScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
-  const router = useRouter();
   const session = useSession();
   const isPreview = preview === PREVIEW_ON;
   const [load, setLoad] = useState<Load>({ status: 'loading' });
@@ -261,7 +259,7 @@ function TalentPublicProfileScreen() {
 
   // Loading and error states draw the page header; the loaded profile
   // draws its own compact header ("Talent profile", Back, "…").
-  const onBack = () => safeBack(router, isPreview ? '/(tabs)/me' : '/(tabs)/explore');
+  const backHref: Href = isPreview ? '/(tabs)/me' : '/(tabs)/explore';
 
   // Never render what a producer must not see, even from an older server;
   // the preview also applies the talent's own privacy choices. The preview
@@ -290,7 +288,7 @@ function TalentPublicProfileScreen() {
 
   if (load.status === 'loading') {
     return (
-      <ProjectPage title={t('profile.talentProfileTitle')} onBack={onBack}>
+      <ProjectPage title={t('profile.talentProfileTitle')} backFallback={backHref}>
         <ProjectPageState error={null} errorTitle={t('profile.errors.load')} />
       </ProjectPage>
     );
@@ -298,7 +296,7 @@ function TalentPublicProfileScreen() {
 
   if (load.status === 'error') {
     return (
-      <ProjectPage title={t('profile.talentProfileTitle')} onBack={onBack}>
+      <ProjectPage title={t('profile.talentProfileTitle')} backFallback={backHref}>
         <View
           style={{
             flex: 1,
@@ -369,13 +367,11 @@ function TalentPublicProfileScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* The native bar of the loading state goes; the page draws its own header. */}
-      <RouterStack.Screen options={{ headerShown: false }} />
       <TalentProfileView
         profile={shown}
         mode={isPreview ? ProfileModes.Preview : ProfileModes.Producer}
         credits={{ items: load.data.credits, total: load.data.creditsTotal }}
-        onBack={onBack}
+        backFallback={backHref}
         more={isPreview ? undefined : options}
         onReport={isPreview ? undefined : openReport}
         bottomInset={barShown ? barInset.contentPadding : 0}

@@ -10,7 +10,7 @@ import {
   KeyboardAvoider,
   KeyboardScrollView,
   Notice,
-  ScreenHeader,
+  NativeHeader,
   Section,
   Surface,
   Text,
@@ -129,7 +129,7 @@ function ApplyScreen() {
     }
   };
 
-  const header = <ScreenHeader title={t('applications.applyTitle')} onBack={goBack} />;
+  const header = <NativeHeader title={t('applications.applyTitle')} backFallback="/(tabs)/explore" />;
 
   return (
     <DetailShell>
