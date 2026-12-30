@@ -146,7 +146,7 @@ function isRouteOrUnder(route: string, base: string): boolean {
   return route === base || route.startsWith(`${base}/`) || route.startsWith(`${base}?`);
 }
 
-function retiredRouteLanding(route: string): string | null {
+export function retiredRouteLanding(route: string): string | null {
   for (const retired of RETIRED_ROUTES) {
     if (!isRouteOrUnder(route, retired.route)) continue;
     const query = route.indexOf('?');

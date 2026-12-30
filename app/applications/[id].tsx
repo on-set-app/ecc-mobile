@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { IconSymbol } from '@/components/ui/icon-symbol';
@@ -191,6 +191,8 @@ function ProducerApplicationDetailScreen() {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [busy, setBusy] = useState(false);
   const [bookSheetOpen, setBookSheetOpen] = useState(false);
+  // Runs once the offer sheet has finished closing (iOS), then clears.
+  const afterSheetRef = useRef<(() => void) | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
   // The server's refusal of the offer's reply-by day or usage rights, shown
   // under the field until it is edited or the sheet closes.
@@ -509,14 +511,19 @@ function ProducerApplicationDetailScreen() {
     setBusy(true);
     try {
       const booking = await issueBooking(id, issueBookingBody(offer));
-      setBookSheetOpen(false);
       toast.showSuccess(t('bookings.issuedSuccess'));
       // Navigate into the new booking detail so the producer sees the
-      // booked state immediately + can cancel/complete from there.
-      router.replace({
-        pathname: '/bookings/[id]',
-        params: { id: booking.id },
-      } as never);
+      // booked state immediately + can cancel/complete from there. On iOS
+      // only once the sheet has gone (OfferSheet's onDismissed): replacing
+      // the screen while its modal is still leaving can leave it blank.
+      const openBooking = () =>
+        router.replace({
+          pathname: '/bookings/[id]',
+          params: { id: booking.id },
+        } as never);
+      if (Platform.OS === 'ios') afterSheetRef.current = openBooking;
+      setBookSheetOpen(false);
+      if (Platform.OS !== 'ios') openBooking();
     } catch (err) {
       const fieldErrors = offerFieldErrors(err);
       if (fieldErrors) {
@@ -854,6 +861,11 @@ function ProducerApplicationDetailScreen() {
         onFieldEdited={(field) => setOfferErrors((prev) => ({ ...prev, [field]: undefined }))}
         onConfirm={onBookConfirm}
         onCancel={closeOfferSheet}
+        onDismissed={() => {
+          const next = afterSheetRef.current;
+          afterSheetRef.current = null;
+          next?.();
+        }}
       />
       <ReportSheet
         visible={reportOpen}
@@ -986,6 +998,7 @@ function OfferSheet({
   onFieldEdited,
   onConfirm,
   onCancel,
+  onDismissed,
 }: {
   visible: boolean;
   talentName: string;
@@ -999,6 +1012,8 @@ function OfferSheet({
   onFieldEdited: (field: keyof OfferFieldErrors) => void;
   onConfirm: (offer: OfferDraft) => void;
   onCancel: () => void;
+  /** iOS: the sheet has finished closing (FormSheet's onDismissed). */
+  onDismissed: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -1043,6 +1058,7 @@ function OfferSheet({
       visible={visible}
       title={t('applications.producer.sendOfferCta')}
       onCancel={onCancel}
+      onDismissed={onDismissed}
       scrimLabel={t('common.cancel')}
       busy={busy}
       footer={

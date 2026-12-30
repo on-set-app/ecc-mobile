@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formSheetVerbState } from '../sheet-action';
@@ -77,6 +77,13 @@ export interface FormSheetProps {
    * list being filtered, a step with fewer rows) does not make it jump.
    */
   fill?: boolean;
+  /**
+   * iOS only: called once the sheet has finished closing (the modal's own
+   * onDismiss). Navigate from here rather than in the same tick as hiding
+   * the sheet: a stack change while the modal is still leaving can leave
+   * iOS showing an empty screen. Other platforms never call it.
+   */
+  onDismissed?: () => void;
   children: ReactNode;
 }
 
@@ -94,6 +101,7 @@ export function FormSheet({
   leadingAction,
   header,
   fill = false,
+  onDismissed,
   children,
 }: FormSheetProps) {
   const { t } = useTranslation();
@@ -120,6 +128,7 @@ export function FormSheet({
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={leading}
+      onDismiss={Platform.OS === 'ios' ? onDismissed : undefined}
     >
       <View style={{ flex: 1 }}>
         <Pressable
