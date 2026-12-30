@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated';
 
-import { Chip } from '@/src/design/components';
+import { Chip, ChipRow } from '@/src/design/components';
 import { MIN_TOUCH_TARGET, motion, space } from '@/src/design/tokens';
 import {
   quickReplyKeys,
@@ -82,16 +82,18 @@ export function ChatQuickBar({ replyContext, draft, onPickReply }: ChatQuickBarP
           alignItems: 'center',
         }}
       >
-        {keys.map((key) => (
-          <Chip
-            key={key}
-            label={t(`messaging.quickReply.${key}.chip`)}
-            accessibilityHint={t('messaging.quickReplyHint')}
-            selected={key === selectedKey}
-            size="sm"
-            onPress={() => onPickReply(textFor(key))}
-          />
-        ))}
+        <ChipRow wrap={false}>
+          {keys.map((key) => (
+            <Chip
+              key={key}
+              label={t(`messaging.quickReply.${key}.chip`)}
+              accessibilityHint={t('messaging.quickReplyHint')}
+              selected={key === selectedKey}
+              size="sm"
+              onPress={() => onPickReply(textFor(key))}
+            />
+          ))}
+        </ChipRow>
       </ScrollView>
     </Animated.View>
   );

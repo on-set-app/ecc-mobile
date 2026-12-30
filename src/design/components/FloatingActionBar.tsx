@@ -1,10 +1,10 @@
 import { useIsFocused } from 'expo-router';
 import { useEffect, useMemo, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Pressable, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AccentSurface, MaterialSurface } from '@/components/ui/chrome-material';
+import { AccentSurface, GlassGroup, MaterialSurface, useSystemPressResponse } from '@/components/ui/chrome-material';
 import {
   FLOATING_ACTION_BAR_MAX_SECONDARY,
   floatingActionBarFrame,
@@ -31,12 +31,13 @@ import { useToastBottomBar } from './ToastProvider';
 // Apply for this role). With no primary it is a compact capsule of the
 // secondaries only, against the trailing edge.
 //
-// Material (DESIGN.md, Materials): the capsule is the `bar` glass tone —
-// the system's regular Liquid Glass on iOS 26+ (not interactive itself: it
-// holds the buttons), the solid twin with the bar shadow elsewhere. The
-// round secondaries are the `roundButton` tone, drawn as their veil alone on
-// the capsule's glass (never glass on glass), pressing to the pressed fill. The primary is the amber gradient
-// (AccentSurface). Each press ripples when motion is allowed.
+// Material (DESIGN.md, Materials): no bar behind the buttons. Each is its
+// own piece of glass, set in one glass group so they part and join as the
+// primary changes: the round secondaries in the `roundButton` tone and the
+// primary in gold-tinted glass (AccentSurface), each with the system's touch
+// response. Where glass is not drawn each piece is its solid twin with its
+// own shadow, pressing to the pressed fill with a ripple when motion is
+// allowed.
 //
 // Place it as the last child of the screen's root view (it positions itself,
 // absolutely, above the home indicator, or above the tab bar on a tab
@@ -190,10 +191,12 @@ export function FloatingActionBar({ primary, secondary = NO_SECONDARY }: Floatin
   if (!shown) return null;
 
   return (
-    <MaterialSurface
-      tone="bar"
-      shadow="bar"
-      cornerRadius={frame.cornerRadius}
+    <GlassGroup
+      // The pieces sit `padding` apart; within half of that their glass
+      // bridges, so they part and join as the primary comes and goes.
+      spacing={frame.padding / 2}
+      // No bar behind the pieces: a touch between them reaches the page.
+      pointerEvents="box-none"
       style={{
         position: 'absolute',
         // Full width with a primary; otherwise a compact capsule at the end.
@@ -213,7 +216,7 @@ export function FloatingActionBar({ primary, secondary = NO_SECONDARY }: Floatin
         <SecondaryButton key={item.key} item={item} size={frame.itemSize} />
       ))}
       {primary ? <PrimaryButton primary={primary} size={frame.itemSize} layout={layout} /> : null}
-    </MaterialSurface>
+    </GlassGroup>
   );
 }
 
@@ -221,6 +224,8 @@ function SecondaryButton({ item, size }: { item: FloatingActionSecondary; size: 
   const theme = useTheme();
   const press = usePressFeedback(size / 2);
   const inactive = Boolean(item.disabled);
+  // On its own glass the system answers the touch: no ripple, no scale.
+  const systemPress = useSystemPressResponse(inactive ? undefined : 'roundButton');
   const selected = Boolean(item.selected);
   const iconState: FloatingActionIconState = {
     color: inactive ? theme.text.tertiary : theme.text.primary,
@@ -237,19 +242,22 @@ function SecondaryButton({ item, size }: { item: FloatingActionSecondary; size: 
         }}
         disabled={inactive}
         onPress={item.onPress}
-        onPressIn={press.onPressIn}
+        onPressIn={(e) => {
+          if (!systemPress) press.onPressIn(e);
+        }}
         onPressOut={press.onPressOut}
       >
         {({ pressed }) => (
           <MaterialSurface
             tone="roundButton"
-            ownGlass={false}
+            interactive={!inactive}
             pressed={pressed}
+            shadow="float"
             cornerRadius={size / 2}
             style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
           >
             {item.icon(iconState)}
-            {press.layer}
+            {systemPress ? null : press.layer}
           </MaterialSurface>
         )}
       </Pressable>
@@ -268,7 +276,7 @@ function PrimaryButton({
 }) {
   const theme = useTheme();
   const press = usePressFeedback(size / 2);
-  const { label, onPress, loading = false, disabled = false, done = false, icon } = primary;
+  const { label, disabled = false, done = false } = primary;
   const a11yLabel = primary.accessibilityLabel ?? label;
   const pill = {
     height: size,
@@ -301,6 +309,28 @@ function PrimaryButton({
   }
 
   const ink = theme.accentContrast;
+  return <PrimaryPill primary={primary} size={size} layout={layout} ink={ink} pill={pill} press={press} />;
+}
+
+function PrimaryPill({
+  primary,
+  size,
+  layout,
+  ink,
+  pill,
+  press,
+}: {
+  primary: FloatingActionPrimary;
+  size: number;
+  layout: FloatingActionPrimaryLayout;
+  ink: string;
+  pill: ViewStyle;
+  press: ReturnType<typeof usePressFeedback>;
+}) {
+  const { label, onPress, loading = false, icon } = primary;
+  const a11yLabel = primary.accessibilityLabel ?? label;
+  // On its own glass the system answers the touch: no ripple, no scale.
+  const systemPress = useSystemPressResponse('goldButton');
   return (
     <Animated.View style={[press.style, { flex: 1 }]}>
       <Pressable
@@ -310,11 +340,13 @@ function PrimaryButton({
         accessibilityState={{ disabled: loading, busy: loading }}
         disabled={loading}
         onPress={onPress}
-        onPressIn={press.onPressIn}
+        onPressIn={(e) => {
+          if (!systemPress) press.onPressIn(e);
+        }}
         onPressOut={press.onPressOut}
       >
         {({ pressed }) => (
-          <AccentSurface pressed={pressed} cornerRadius={size / 2} style={pill}>
+          <AccentSurface pressed={pressed} interactive shadow="float" cornerRadius={size / 2} style={pill}>
             {loading ? (
               <ActivityIndicator size="small" color={ink} />
             ) : (
@@ -323,7 +355,7 @@ function PrimaryButton({
                 {icon && layout.showIcon ? icon({ color: ink }) : null}
               </>
             )}
-            {press.layer}
+            {systemPress ? null : press.layer}
           </AccentSurface>
         )}
       </Pressable>

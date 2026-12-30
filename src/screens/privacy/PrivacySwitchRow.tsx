@@ -1,8 +1,7 @@
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { IconSymbolName } from '@/components/ui/icon-symbol';
-import { IconBox, Text } from '@/src/design/components';
-import { useTheme } from '@/src/design/theme';
+import { IconBox, Text, ToggleSwitch } from '@/src/design/components';
 import { size, space } from '@/src/design/tokens';
 
 // =============================================================================
@@ -30,7 +29,6 @@ interface PrivacySwitchRowProps {
 }
 
 export function PrivacySwitchRow({ title, hint, subtitle, value, disabled = false, icon, onValueChange }: PrivacySwitchRowProps) {
-  const theme = useTheme();
   const secondLine = subtitle ?? hint;
   return (
     <View
@@ -53,13 +51,10 @@ export function PrivacySwitchRow({ title, hint, subtitle, value, disabled = fals
           </Text>
         ) : null}
       </View>
-      <Switch
+      <ToggleSwitch
         value={value}
         disabled={disabled}
         onValueChange={onValueChange}
-        trackColor={{ false: theme.chip, true: theme.text.primary }}
-        thumbColor={theme.surface}
-        ios_backgroundColor={theme.chip}
         accessibilityRole="switch"
         accessibilityLabel={title}
         accessibilityHint={hint}

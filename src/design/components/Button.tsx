@@ -18,9 +18,11 @@ import { Text } from './Text';
 // =============================================================================
 // Button (DESIGN.md, Shared parts).
 // -----------------------------------------------------------------------------
-//   primary     — the amber gradient (AccentSurface) with a dark ink label.
-//                 One per screen.
-//   secondary   — the plain `button` tone (opaque), ink label.
+//   primary     — gold-tinted glass (AccentSurface) with a dark ink label;
+//                 the gold gradient where glass is not drawn. One per
+//                 screen, and glass wherever it sits.
+//   secondary   — the `pageButton` tone: clear glass with an ink label on
+//                 the page, its opaque twin inside a card or a sheet.
 //   outline     — the same button: the action beside the primary
 //                 ("Preview profile" beside "Edit profile").
 //   tinted      — the plain amber `chipAccent` tone with the amber ink label.
@@ -32,10 +34,11 @@ import { Text } from './Text';
 //   mediaPill   — on the photo itself (Welcome's Skip): smoked glass and a
 //                 white label that holds on any photo, in every theme.
 //
-// A button in the page is content, so it is never glass: secondary,
-// outline and tinted are plain tones, opaque everywhere. Only the media
-// variants are glass, being chrome over a photo: `mediaPill` on its own
-// glass, `media` as its veil on the media panel's glass.
+// What you tap on the page is glass (DESIGN.md, Materials): the primary
+// always, secondary and outline on the page itself (solid in a card or a
+// sheet, src/lib/material.ts). Tinted stays the plain amber tone. The media
+// variants are glass over a photo: `mediaPill` on its own glass, `media` as
+// its veil on the media panel's glass.
 //
 // Pill radius (25), heights sm 40, md 50, lg 53. Pressed: the pressed fill
 // (or the darker amber), a ripple and a slight scale; the last two only with
@@ -74,8 +77,8 @@ const PADDING: Record<Size, number> = { sm: space[3] + 2, md: space[4], lg: spac
 
 /** Variants drawn by the material, and their tone. */
 const MATERIAL_VARIANTS: Partial<Record<Variant, MaterialTone>> = {
-  secondary: 'button',
-  outline: 'button',
+  secondary: 'pageButton',
+  outline: 'pageButton',
   tinted: 'chipAccent',
   media: 'mediaButton',
   mediaPill: 'mediaPill',
@@ -100,7 +103,7 @@ export function Button({
   const inactive = Boolean(disabled);
   // On its own glass the system answers the touch: no ripple, no scale.
   const systemPress = useSystemPressResponse(
-    inactive ? undefined : MATERIAL_VARIANTS[variant],
+    inactive ? undefined : variant === 'primary' ? 'goldButton' : MATERIAL_VARIANTS[variant],
     variant !== 'media',
   );
 
@@ -153,9 +156,16 @@ export function Button({
     const tone = MATERIAL_VARIANTS[variant];
     if (variant === 'primary') {
       return (
-        <AccentSurface pressed={pressed} disabled={inactive} shadow="float" cornerRadius={corner} style={box}>
+        <AccentSurface
+          pressed={pressed}
+          disabled={inactive}
+          interactive
+          shadow="float"
+          cornerRadius={corner}
+          style={box}
+        >
           {content}
-          {press.layer}
+          {systemPress ? null : press.layer}
         </AccentSurface>
       );
     }

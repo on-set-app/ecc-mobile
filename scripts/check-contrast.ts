@@ -153,8 +153,20 @@ const glassInks: Record<
   },
   // A label over a photo.
   overlay: { solid: ['text.primary'], onGlass: ['text.primary'], level: 'normal' },
+  // The tapped parts on the page.
+  goldButton: { solid: ['accentContrast'], onGlass: ['accentContrast'], level: 'normal' },
+  pageButton: { solid: ['text.primary'], onGlass: ['text.primary'], level: 'normal' },
+  pageChip: { solid: ['text.primary'], onGlass: ['text.primary'], level: 'normal' },
+  pageChipOn: { solid: ['accentText'], onGlass: ['accentText'], level: 'normal' },
+  searchField: { solid: ['text.primary', 'text.secondary'], onGlass: ['text.primary', 'text.secondary'], level: 'normal' },
+  toast: { solid: ['text.primary'], onGlass: ['text.primary'], level: 'normal' },
 };
-const inks: Record<string, Duo> = { ...textOnGrounds, successInk: color.successInk, danger: color.danger };
+const inks: Record<string, Duo> = {
+  ...textOnGrounds,
+  successInk: color.successInk,
+  danger: color.danger,
+  accentContrast: color.accentContrast,
+};
 function inkOf(name: string): Duo {
   const ink = inks[name];
   if (!ink) throw new Error(`unknown ink: ${name}`);

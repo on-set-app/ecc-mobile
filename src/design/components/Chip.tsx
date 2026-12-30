@@ -1,8 +1,9 @@
-import { Pressable, View, type PressableProps } from 'react-native';
+import type { ReactNode } from 'react';
+import { Pressable, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Animated from 'react-native-reanimated';
 
-import { MaterialSurface } from '@/components/ui/chrome-material';
+import { GlassGroup, MaterialSurface, useSystemPressResponse } from '@/components/ui/chrome-material';
 
 import { MIN_TOUCH_TARGET, radius, space } from '../tokens';
 import { useTheme } from '../theme';
@@ -13,9 +14,12 @@ import { Text } from './Text';
 // Chip — a selectable pill for filters and pickers (DESIGN.md, Shared parts).
 // Chips exist only where they are tappable; static labels are Tags.
 // -----------------------------------------------------------------------------
-//   resting  — the plain `chip` tone, ink label
-//   selected — the plain amber `chipAccent` tone, amber ink label (semibold)
-// Chips are content: opaque in every material, never glass.
+//   resting  — the `pageChip` tone, ink label
+//   selected — the `pageChipOn` tone (gold-tinted), amber ink label
+// On the page a chip is a small glass capsule (set a row of them in a
+// ChipRow, so neighbours blend as they come and go); inside a card or a
+// sheet it is its opaque twin, the chip and amber fills (DESIGN.md,
+// Materials; src/lib/material.ts).
 //   disabled — the chip fill, muted label (a shape, not a button)
 //   removable — a small cross after the label: the tap takes the value
 //               out (the picked skills on the Skills page)
@@ -44,6 +48,9 @@ export function Chip({
 }: Props) {
   const theme = useTheme();
   const press = usePressFeedback(radius.pill);
+  const tone = selected ? 'pageChipOn' : 'pageChip';
+  // On its own glass the system answers the touch: no ripple, no scale.
+  const systemPress = useSystemPressResponse(disabled ? undefined : tone);
   const height = size === 'sm' ? 28 : 32;
   const ink = disabled ? theme.text.tertiary : selected ? theme.accentText : theme.text.primary;
 
@@ -58,7 +65,7 @@ export function Chip({
       accessibilityState={{ selected, disabled: Boolean(disabled) }}
       disabled={disabled}
       onPressIn={(e) => {
-        press.onPressIn(e);
+        if (!systemPress) press.onPressIn(e);
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
@@ -71,8 +78,9 @@ export function Chip({
       {({ pressed }) => (
         <Animated.View style={press.style}>
           <MaterialSurface
-            tone={selected ? 'chipAccent' : 'chip'}
+            tone={tone}
             pressed={pressed}
+            interactive={!disabled}
             fill={disabled ? theme.chip : undefined}
             cornerRadius={height / 2}
             style={{
@@ -96,5 +104,29 @@ export function Chip({
         </Animated.View>
       )}
     </Pressable>
+  );
+}
+
+/**
+ * A row of chips on the page (applied filters, quick replies): one glass
+ * group, so neighbouring capsules blend as they come and go. It wraps, or,
+ * with `wrap={false}`, stays one line inside a horizontal scroll view.
+ */
+export function ChipRow({
+  children,
+  wrap = true,
+  style,
+}: {
+  children: ReactNode;
+  wrap?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <GlassGroup
+      spacing={space[2]}
+      style={[{ flexDirection: 'row', flexWrap: wrap ? 'wrap' : 'nowrap', alignItems: 'center', gap: space[2] }, style]}
+    >
+      {children}
+    </GlassGroup>
   );
 }

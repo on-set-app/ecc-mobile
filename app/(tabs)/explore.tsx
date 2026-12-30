@@ -19,6 +19,7 @@ import {
 import {
   Button,
   Chip,
+  ChipRow,
   EmptyState,
   KeyboardAvoider,
   RoundButton,
@@ -552,19 +553,21 @@ function SearchScreen() {
           style={{ marginHorizontal: -space[4] }}
           contentContainerStyle={{ paddingHorizontal: space[4], gap: space[2] }}
         >
-          {chips.map((chip) => {
-            const label = chipLabel(chip);
-            return (
-              <Chip
-                key={chip.key}
-                label={label}
-                selected
-                onPress={() => applyRoleFilters(removeRoleFilterChip(filters, chip))}
-                accessibilityLabel={t('discover.filters.removeA11y', { label })}
-              />
-            );
-          })}
-          <Chip label={t('search.clearFilters')} onPress={() => applyRoleFilters(EMPTY_ROLE_FILTERS)} />
+          <ChipRow wrap={false}>
+            {chips.map((chip) => {
+              const label = chipLabel(chip);
+              return (
+                <Chip
+                  key={chip.key}
+                  label={label}
+                  selected
+                  onPress={() => applyRoleFilters(removeRoleFilterChip(filters, chip))}
+                  accessibilityLabel={t('discover.filters.removeA11y', { label })}
+                />
+              );
+            })}
+            <Chip label={t('search.clearFilters')} onPress={() => applyRoleFilters(EMPTY_ROLE_FILTERS)} />
+          </ChipRow>
         </ScrollView>
       ) : null}
 

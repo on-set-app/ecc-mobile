@@ -14,7 +14,7 @@ export { BookingOfferCard, type BookingOfferCardProps } from './BookingOfferCard
 export { BottomBar, SCREEN_EDGES_ABOVE_BOTTOM_BAR } from './BottomBar';
 export { BookingStatusBadge, type BookingStatusBadgeProps } from './BookingStatusBadge';
 export { Button } from './Button';
-export { Chip } from './Chip';
+export { Chip, ChipRow } from './Chip';
 export {
   DateField,
   DateRangeField,
@@ -107,6 +107,7 @@ export { TabBar, type TabBarItem } from './TabBar';
 export { Tag, type TagProps, type TagSize, type TagTone } from './Tag';
 export { Text } from './Text';
 export { TICK_BOX_SIZE, TickBox, TickMark, useTickMotion, type TickBoxProps } from './TickBox';
+export { ToggleSwitch, type ToggleSwitchProps } from './ToggleSwitch';
 export { Tile, type TileProps } from './Tile';
 export { Toast, type ToastAction, type ToastSeverity } from './Toast';
 export {

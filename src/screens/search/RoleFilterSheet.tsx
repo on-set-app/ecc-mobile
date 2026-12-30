@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Button, Chip, FormSheet, ListGroup, ListRow, Segment, Stack, Text } from '@/src/design/components';
+import { Button, Chip, FormSheet, ListGroup, ListRow, Segment, Stack, Text, ToggleSwitch } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { RolePayStatusValues, type DiscoverSort, type TalentCategory } from '@/src/shared/enums';
 import { EgyptGovernorates } from '@/src/shared/taxonomy/egypt';
@@ -127,7 +127,7 @@ export function RoleFilterSheet({ visible, initial, initialSort, caps, onApply, 
             title={t('search.filters.fitsMe')}
             subtitle={t('search.filters.fitsMeHint')}
             trailing={
-              <Switch
+              <ToggleSwitch
                 value={filters.fitsMe === true}
                 onValueChange={(on) => setFilters((p) => ({ ...p, fitsMe: on ? true : undefined }))}
                 accessibilityLabel={t('search.filters.fitsMe')}
