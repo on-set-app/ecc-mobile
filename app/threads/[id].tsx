@@ -23,6 +23,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
+  ActionMenu,
   Avatar,
   BackGlyph,
   BookingOfferCard,
@@ -920,16 +921,15 @@ function ThreadDetailScreen() {
         ]
       : []),
   ];
-  const openThreadMenu = () => {
-    // The keyboard would otherwise sit over the sheet and the one after it.
-    Keyboard.dismiss();
-    confirmSheet.show({
-      presentation: 'menu',
-      title: t('messaging.menu.title'),
-      cancelLabel: t('common.cancel'),
-      actions: menuActions,
-    });
-  };
+  // The menu grows from the header's "…" button. Each choice puts the
+  // keyboard away first: it would otherwise sit over the sheet it opens.
+  const threadMenuActions = menuActions.map((action) => ({
+    ...action,
+    onPress: () => {
+      Keyboard.dismiss();
+      action.onPress?.();
+    },
+  }));
 
   // Long press (or the screen reader's Reply) on a USER message quotes it
   // above the composer. SYSTEM lines and a locked thread offer no reply.
@@ -990,8 +990,8 @@ function ThreadDetailScreen() {
         thread={thread}
         viewerRole={viewerRole}
         onOpenCounterparty={openCounterparty}
-        // No button when the sheet would be empty.
-        onOptions={menuActions.length > 0 ? openThreadMenu : undefined}
+        // No button when the menu would be empty.
+        menu={menuActions.length > 0 ? { title: t('messaging.menu.title'), actions: threadMenuActions } : undefined}
       />
       <ThreadContextBar thread={thread} viewerRole={viewerRole} onPress={openContext} />
 
@@ -1206,13 +1206,13 @@ function ChatHeader({
   thread,
   viewerRole,
   onOpenCounterparty,
-  onOptions,
+  menu,
 }: {
   onBack: () => void;
   thread?: ThreadDetailView;
   viewerRole?: 'TALENT' | 'PRODUCER';
   onOpenCounterparty?: () => void;
-  onOptions?: () => void;
+  menu?: { title: string; actions: ConfirmSheetAction[] };
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -1288,10 +1288,12 @@ function ChatHeader({
           </Text>
         ) : null}
       </View>
-      {onOptions ? (
-        <RoundButton accessibilityLabel={t('block.moreA11y')} onPress={onOptions}>
-          {({ color: ink }) => <MoreIcon color={ink} />}
-        </RoundButton>
+      {menu ? (
+        <ActionMenu title={menu.title} actions={menu.actions}>
+          <RoundButton accessibilityLabel={t('block.moreA11y')}>
+            {({ color: ink }) => <MoreIcon color={ink} />}
+          </RoundButton>
+        </ActionMenu>
       ) : null}
     </View>
   );

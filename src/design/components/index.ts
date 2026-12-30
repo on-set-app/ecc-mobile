@@ -108,6 +108,7 @@ export { Tag, type TagProps, type TagSize, type TagTone } from './Tag';
 export { Text } from './Text';
 export { TICK_BOX_SIZE, TickBox, TickMark, useTickMotion, type TickBoxProps } from './TickBox';
 export { ToggleSwitch, type ToggleSwitchProps } from './ToggleSwitch';
+export { ActionMenu, menuActionsOf, type ActionMenuProps } from './ActionMenu';
 export { Tile, type TileProps } from './Tile';
 export { Toast, type ToastAction, type ToastSeverity } from './Toast';
 export {
