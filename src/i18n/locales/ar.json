@@ -702,7 +702,6 @@
     "ageYears_many": "{{count}} سنةً",
     "ageYears_other": "{{count}} سنة",
     "viewProfile": "عرض الملف",
-    "openProducerProfile": "عرض {{company}}",
     "openTalentProfile": "عرض {{name}}",
     "showreel": {
       "label": "شريط الأعمال",
@@ -1219,13 +1218,7 @@
     }
   },
   "tabs": {
-    "profile": "ملفي",
-    "explore": "الرئيسية",
     "projects": "المشاريع",
-    "discover": "بحث",
-    "messages": "رسائل",
-    "search": "بحث",
-    "home": "الرئيسية",
     "today": "اليوم",
     "roles": "الأدوار",
     "messagesTab": "الرسائل",

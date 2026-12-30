@@ -674,7 +674,6 @@
     "ageYears_one": "{{count}} year",
     "ageYears_other": "{{count}} years",
     "viewProfile": "View profile",
-    "openProducerProfile": "View {{company}}",
     "openTalentProfile": "View {{name}}",
     "showreel": {
       "label": "Showreel",
@@ -1181,13 +1180,7 @@
     }
   },
   "tabs": {
-    "profile": "Me",
-    "explore": "Home",
     "projects": "Projects",
-    "discover": "Search",
-    "messages": "Chat",
-    "search": "Search",
-    "home": "Home",
     "today": "Today",
     "roles": "Roles",
     "messagesTab": "Messages",
