@@ -3,15 +3,13 @@
 //   Chip                 — interactive selectable (tap toggles it, e.g. filters)
 //   Tag                  — static display badge (status, meta); never pressable
 //   Segment              — exclusive toggle between a small set of options
-//   SkillProficiencyChip — specialized stepper (tap cycles proficiency levels)
 // =============================================================================
 
 export { AnimatedIcon, useSelectIconTrigger } from './AnimatedIcon';
-export { Avatar, CompletenessAvatar, pickInitials } from './Avatar';
+export { Avatar, pickInitials } from './Avatar';
 export { AvatarPicker } from './AvatarPicker';
 export { BookingOfferCard, OFFER_COMPLETE_ANCHOR, type BookingOfferCardProps } from './BookingOfferCard';
-export { BottomBar, SCREEN_EDGES_ABOVE_BOTTOM_BAR } from './BottomBar';
-export { BookingStatusBadge, type BookingStatusBadgeProps } from './BookingStatusBadge';
+export { BottomBar } from './BottomBar';
 export { Button } from './Button';
 export { Chip, ChipRow } from './Chip';
 export { ComposerCapsule, type ComposerCapsuleProps } from './ComposerCapsule';
@@ -51,9 +49,9 @@ export {
   type ListGroupCellProps,
   type ListRowProps,
 } from './ListGroup';
-export { DriftView, MotionBackdrop, type MotionBackdropProps } from './MotionBackdrop';
+export { DriftView } from './MotionBackdrop';
 export { MediaPanel } from './MediaPanel';
-export { MEDIA_DISC_SIZE, MediaDisc, MediaRoundButton, type MediaRoundButtonProps } from './MediaRoundButton';
+export { MediaDisc, MediaRoundButton, type MediaRoundButtonProps } from './MediaRoundButton';
 export { NativeHeader, type HeaderItem, type HeaderTitleMenu, type NativeHeaderProps } from './NativeHeader';
 export { TabRootStack } from './TabRootStack';
 export { useNativeHeaderStyle, type NativeHeaderLook } from './native-header-style';
@@ -62,7 +60,6 @@ export {
   KeyboardScrollView,
   type KeyboardScrollViewProps,
   useKeyboardVisible,
-  useSheetBottomPadding,
 } from './KeyboardAvoider';
 export { useNotificationBell } from './NotificationBell';
 export { OptionRow } from './OptionRow';
@@ -72,13 +69,8 @@ export {
   type OverlayChipProps,
   type OverlayPillProps,
 } from './OverlayChip';
-export { ProducerLine, type ProducerLineProps } from './ProducerLine';
 export { ProgressBar } from './ProgressBar';
-export {
-  ProjectTypeGlyph,
-  ProjectTypeTile,
-  type ProjectTypeTileProps,
-} from './ProjectTypeTile';
+export { ProjectTypeTile, type ProjectTypeTileProps } from './ProjectTypeTile';
 export { ProjectStatusBadge } from './ProjectStatusBadge';
 export { RatingInput } from './RatingInput';
 export { RatingStars } from './RatingStars';
@@ -87,15 +79,9 @@ export { RoundButton, type ChromeIconState, type RoundButtonProps } from './Roun
 export { ScreenShell, useShellEdges } from './ScreenShell';
 export { Section, type SectionProps } from './Section';
 export { SheetHeader, type HeaderAction } from './SheetHeader';
-export { SheetPanel } from './SheetPanel';
 export { SearchField, type SearchFieldProps } from './SearchField';
 export { SendButton } from './SendButton';
 export { Segment } from './Segment';
-export {
-  SkillProficiencyChip,
-  SkillProficiencyChipDisplay,
-  type SkillProficiencyLevel,
-} from './SkillProficiencyChip';
 export { QuietFadeIn } from './QuietFadeIn';
 export { SuccessMark } from './SuccessMark';
 export { Stack } from './Stack';
@@ -103,11 +89,10 @@ export { Notice, type NoticeAction } from './Notice';
 export { Surface } from './Surface';
 export { Tag, type TagProps, type TagSize, type TagTone } from './Tag';
 export { Text } from './Text';
-export { TICK_BOX_SIZE, TickBox, TickMark, useTickMotion, type TickBoxProps } from './TickBox';
+export { TickBox, TickMark, useTickMotion, type TickBoxProps } from './TickBox';
 export { ToggleSwitch, type ToggleSwitchProps } from './ToggleSwitch';
-export { ActionMenu, menuActionsOf, type ActionMenuProps } from './ActionMenu';
+export { ActionMenu, type ActionMenuProps } from './ActionMenu';
 export { Tile, type TileProps } from './Tile';
-export { Toast, type ToastAction, type ToastSeverity } from './Toast';
 export {
   ConfirmAnchor,
   ConfirmSheetProvider,
@@ -120,8 +105,6 @@ export {
 export {
   ToastProvider,
   useToast,
-  useToastBottomBar,
-  TOAST_ACTION_DURATION_MS,
   type ToastApi,
   type ShowOptions,
 } from './ToastProvider';

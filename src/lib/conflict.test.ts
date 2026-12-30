@@ -187,8 +187,8 @@ describe('shouldShowScheduleCheck', () => {
   });
 });
 
-// What each surface draws for a result. The components (ConflictChip,
-// ConflictNotice, the role's "Your schedule" row) only carry this out.
+// What each surface draws for a result. The components (ConflictNotice,
+// the role's "Your schedule" row) only carry this out.
 describe('conflictDisplay', () => {
   const clash: ConflictInfo = { status: 'CONFLICT', items: [booking()] };
 
