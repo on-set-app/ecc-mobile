@@ -8,7 +8,7 @@ import {
 } from './retired-tape-routes';
 import { retiredProfileCompleteRouteLanding, retiredTrustChecksRouteLanding } from './retired-profile-routes';
 import { retiredProjectRouteLanding } from './retired-project-routes';
-import { homeHrefForRole } from './route-access';
+import { ACCOUNT_TAB_HREF, homeHrefForRole } from './route-access';
 import { VERIFICATION_STATUS_ROUTES } from './verification-routes';
 
 // =============================================================================
@@ -46,6 +46,13 @@ import { VERIFICATION_STATUS_ROUTES } from './verification-routes';
 // opens My profile, and /trust-checks?id=<talent> that talent's profile
 // (retired-profile-routes.ts). Complete your profile (/profile-complete)
 // was folded into Edit profile: its links open Edit profile.
+//
+// Tab routes with no tab: the bar is the system's (NativeTabs), which shows
+// only the signed-in role's four tabs and sends any other route in
+// app/(tabs) to the first tab without drawing it, so the redirect files
+// there (/(tabs)/applications, /(tabs)/bookings, /(tabs)/index) never run.
+// Their links are rewritten here instead, to the screen the redirect opened
+// (RETIRED_TAB_ROUTES).
 // =============================================================================
 
 /**
@@ -59,7 +66,8 @@ export const RETIRED_CALENDAR_ROUTE = '/calendar';
 /**
  * The talent Applications tab, retired with the four-tab bar: the list is
  * now My applications, reached from Roles. Its query (?segment=invitations)
- * is kept. The tab route itself still redirects, for links that skip this.
+ * is kept. The tab route's own redirect no longer runs (NativeTabs shows no
+ * route without a tab), so this rewrite is what keeps old links working.
  */
 export const RETIRED_APPLICATIONS_TAB_ROUTE = '/(tabs)/applications';
 
@@ -106,6 +114,34 @@ const RETIRED_ROUTES: readonly { route: string; landing: string; keepQuery?: boo
   { route: RETIRED_SHARE_VISIBILITY_ROUTE, landing: PRIVACY_ROUTE },
 ];
 
+/**
+ * Routes of app/(tabs) that are not a tab, matched exactly (a query is kept
+ * where noted), so /applications/<id> and /bookings/<id> are untouched.
+ *   - /applications (the bare URL of /(tabs)/applications): My applications.
+ *   - /(tabs)/bookings and /bookings, the retired producer Bookings tab:
+ *     each role's applications, as its redirect did — a talent's My
+ *     applications, a producer's Projects. The notice router has no session,
+ *     so it opens the role-neutral /tapes redirect, which picks exactly that
+ *     (retiredTapeLanding).
+ *   - /(tabs)/index and /(tabs), the old address of Me: Me (/(tabs)/me).
+ * /(tabs)/applications itself is in RETIRED_ROUTES (it keeps its query).
+ */
+export const RETIRED_TAB_ROUTES: readonly { route: string; landing: string; keepQuery?: boolean }[] = [
+  { route: '/applications', landing: TALENT_APPLICATIONS_ROUTE, keepQuery: true },
+  { route: '/(tabs)/bookings', landing: RETIRED_TAPES_ROUTE },
+  { route: '/bookings', landing: RETIRED_TAPES_ROUTE },
+  { route: '/(tabs)/index', landing: ACCOUNT_TAB_HREF },
+  { route: '/(tabs)', landing: ACCOUNT_TAB_HREF },
+];
+
+function retiredTabRouteLanding(route: string): string | null {
+  const query = route.indexOf('?');
+  const path = query >= 0 ? route.slice(0, query) : route;
+  const retired = RETIRED_TAB_ROUTES.find((entry) => entry.route === path);
+  if (!retired) return null;
+  return retired.keepQuery && query >= 0 ? `${retired.landing}${route.slice(query)}` : retired.landing;
+}
+
 function isRouteOrUnder(route: string, base: string): boolean {
   return route === base || route.startsWith(`${base}/`) || route.startsWith(`${base}?`);
 }
@@ -148,6 +184,7 @@ export function noticeRoute(actionRoute: unknown, type?: unknown): string | null
   return (
     statusRouteFor(actionRoute) ??
     retiredRouteLanding(actionRoute) ??
+    retiredTabRouteLanding(actionRoute) ??
     retiredTrustChecksRouteLanding(actionRoute) ??
     retiredProfileCompleteRouteLanding(actionRoute) ??
     retiredProjectRouteLanding(actionRoute) ??

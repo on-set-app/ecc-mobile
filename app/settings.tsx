@@ -8,6 +8,7 @@ import { isDarkModeOn, preferenceForDarkMode } from '@/src/lib/dark-mode-switch'
 import { PROFILE_AVAILABILITY_ROUTE, PROFILE_GALLERY_ROUTE } from '@/src/lib/profile-edit-routes';
 import { INVITE_FRIENDS_ROUTE } from '@/src/lib/referral-routes';
 import { withAuthRoute } from '@/src/lib/route-guard';
+import { ACCOUNT_TAB_HREF } from '@/src/lib/route-access';
 import { safeBack } from '@/src/lib/safe-back';
 import { notificationsRowState } from '@/src/lib/settings-notifications';
 import { usePushPermission } from '@/src/lib/use-push-permission';
@@ -79,7 +80,7 @@ function SettingsScreen() {
   const go = (href: string | { pathname: string; params: Record<string, string> }) => router.push(href as never);
 
   return (
-    <SettingsPage title={t('settings.title')} onBack={() => safeBack(router, '/(tabs)')}>
+    <SettingsPage title={t('settings.title')} onBack={() => safeBack(router, ACCOUNT_TAB_HREF)}>
       <ListGroup>
         <ListRow
           icon="person.fill"

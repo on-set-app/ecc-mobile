@@ -15,13 +15,6 @@ import {
   roundButtonMetrics,
   RoundButtonSizes,
 } from './floating-chrome';
-import { FLOATING_TAB_BAR_MAX_WIDTH } from './tab-bar-layout';
-
-describe('capsules', () => {
-  it('share one maximum width', () => {
-    expect(FLOATING_TAB_BAR_MAX_WIDTH).toBe(FLOATING_CHROME_MAX_WIDTH);
-  });
-});
 
 describe('floatingActionBarFrame', () => {
   const PHONE = { windowWidth: 393, safeAreaBottom: 34, safeAreaLeft: 0, safeAreaRight: 0, tabBarOverlap: 0 };

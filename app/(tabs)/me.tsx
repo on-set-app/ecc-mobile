@@ -242,7 +242,7 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
       profile={profile}
       mode="owner"
       credits={credits}
-      // Room for the floating tab bar (iOS, Android); 0 on web.
+      // Room for the tab bar on iOS (Android insets the tab screen itself).
       bottomInset={tabBar.overlap}
       scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
       onEdit={onEdit}

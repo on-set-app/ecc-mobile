@@ -41,7 +41,7 @@ const MAPPING = {
   // ON-SET Phase 8: the talent Home tab and the availability calendar.
   'house': 'home',
   'calendar': 'calendar-today',
-  // Tab bar outline halves (src/lib/tab-icons.ts). iOS swaps outline → filled
+  // Outline halves of the old tab bar glyphs. iOS swaps outline → filled
   // on select; Material Icons has no outline twin for most of these, so both
   // halves share one glyph here and selection reads from ink + label.
   'film': 'movie',

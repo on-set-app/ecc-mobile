@@ -15,6 +15,12 @@ import { useSession } from '@/src/store/session';
 // a producer lands on Projects, a talent on My applications (their BOOKED
 // rows).
 // A single booking is still /bookings/[id].
+//
+// Under NativeTabs (app/(tabs)/_layout.tsx) a route with no tab is never
+// drawn: opening it shows the role's first tab, so this redirect does not
+// run on any platform. Old links are rewritten before they are opened
+// (src/lib/notice-route.ts, RETIRED_TAB_ROUTES). The file stays so the route
+// is still registered.
 // =============================================================================
 
 export default function RetiredBookingsTab() {

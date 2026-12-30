@@ -5,7 +5,6 @@ import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-nativ
 
 import { Button, EmptyState, ScreenHeader, ScreenShell, Segment } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { listOwnApplications } from '@/src/lib/application-client';
@@ -53,8 +52,6 @@ function MyApplicationsScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
-  // The tab bar floats over this list: rows scroll beneath its glass.
-  const tabBar = useTabBarInset();
   const router = useRouter();
 
   const [segment, setSegment] = useState<MyApplicationsSegment>(MY_APPLICATIONS_SEGMENTS.ALL);
@@ -158,13 +155,12 @@ function MyApplicationsScreen() {
   }, [segmentStillEmpty, segment, loadMore]);
 
   return (
-    <ScreenShell underTabBar>
+    <ScreenShell>
       <ScrollView
-        scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],
-          paddingBottom: space[16] + tabBar.overlap,
+          paddingBottom: space[16],
           gap: space[4],
         }}
         refreshControl={
