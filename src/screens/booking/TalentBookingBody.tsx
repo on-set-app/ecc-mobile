@@ -4,6 +4,7 @@ import { Linking, View } from 'react-native';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
   Button,
+  ConfirmAnchor,
   ListGroup,
   ListRow,
   Notice,
@@ -341,16 +342,18 @@ export function TalentBookingBody({
             />
           ) : null}
           {steps.markDone ? (
-            <Button
-              label={t('bookings.talentSteps.markDone')}
-              variant="secondary"
-              size="lg"
-              fullWidth
-              loading={pendingStep === 'done'}
-              disabled={busy}
-              accessibilityHint={t('bookings.talentSteps.markDoneHint')}
-              onPress={onMarkDone}
-            />
+            <ConfirmAnchor id="mark-done">
+              <Button
+                label={t('bookings.talentSteps.markDone')}
+                variant="secondary"
+                size="lg"
+                fullWidth
+                loading={pendingStep === 'done'}
+                disabled={busy}
+                accessibilityHint={t('bookings.talentSteps.markDoneHint')}
+                onPress={onMarkDone}
+              />
+            </ConfirmAnchor>
           ) : null}
         </View>
       ) : null}

@@ -36,7 +36,7 @@ import { PrivacySwitchRow } from '@/src/screens/privacy/PrivacySwitchRow';
 import { brandCategoryLabel, yearMonthLabel } from '@/src/screens/talent-profile/profile-words';
 
 import { FieldLabel } from './EditSection';
-import { EntryFormButtons, EntryList } from './EntryList';
+import { EntryFormButtons, EntryList, entryAnchor } from './EntryList';
 import { announceFirstError, ProfileFieldEditorFrame, useProfileFieldEditor } from './ProfileFieldEditor';
 
 // =============================================================================
@@ -85,6 +85,7 @@ export function RecentBrandsEditor() {
       return;
     }
     confirmSheet.show({
+      anchor: entryAnchor(index),
       title: t('profile.discard.title'),
       message: t('profile.discard.body'),
       actions: [{ label: t('profile.discard.confirm'), variant: 'destructive', onPress: () => openForm(index, draft) }],

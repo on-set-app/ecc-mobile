@@ -27,7 +27,7 @@ import {
   type TrainingInput,
 } from '@/src/shared/dto/talent';
 
-import { EntryFormButtons, EntryList } from './EntryList';
+import { EntryFormButtons, EntryList, entryAnchor } from './EntryList';
 import { announceFirstError, ProfileFieldEditorFrame, useProfileFieldEditor } from './ProfileFieldEditor';
 import { NUMBER_KEYBOARD } from '@/src/design/number-keyboard';
 
@@ -80,6 +80,7 @@ export function TrainingEditor() {
       return;
     }
     confirmSheet.show({
+      anchor: entryAnchor(index),
       title: t('profile.discard.title'),
       message: t('profile.discard.body'),
       actions: [{ label: t('profile.discard.confirm'), variant: 'destructive', onPress: () => openForm(index, draft) }],

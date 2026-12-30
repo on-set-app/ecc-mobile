@@ -5,6 +5,7 @@ import { ActivityIndicator, View } from 'react-native';
 import {
   ActionMenu,
   Button,
+  ConfirmAnchor,
   EmptyState,
   ListGroup,
   ListRow,
@@ -21,7 +22,7 @@ import { offeredValues } from '@/src/lib/value-lists';
 import { PrivacySwitchRow } from '@/src/screens/privacy/PrivacySwitchRow';
 import { usePrivacyForm } from '@/src/screens/privacy/use-privacy-form';
 import { SettingsPage } from '@/src/screens/settings/SettingsPage';
-import { useDeleteAccount } from '@/src/screens/settings/use-delete-account';
+import { DELETE_ACCOUNT_ANCHOR, useDeleteAccount } from '@/src/screens/settings/use-delete-account';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
@@ -147,13 +148,15 @@ function PrivacyScreen() {
           </ListGroup>
           {/* Alone and red, with no chevron: it opens a confirmation, not a page. */}
           <ListGroup footer={t('privacyPage.deleteFooter')}>
-            <ListRow
-              title={t('settings.deleteAccount')}
-              tone="danger"
-              chevron={false}
-              disabled={deleteAccount.deleting}
-              onPress={deleteAccount.ask}
-            />
+            <ConfirmAnchor id={DELETE_ACCOUNT_ANCHOR}>
+              <ListRow
+                title={t('settings.deleteAccount')}
+                tone="danger"
+                chevron={false}
+                disabled={deleteAccount.deleting}
+                onPress={deleteAccount.ask}
+              />
+            </ConfirmAnchor>
           </ListGroup>
         </Stack>
       </Section>

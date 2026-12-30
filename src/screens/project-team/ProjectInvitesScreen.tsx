@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
 import {
+  ConfirmAnchor,
   EmptyState,
   ListGroup,
   ListRow,
@@ -129,6 +130,7 @@ export function ProjectInvitesScreen() {
     if (busyId) return;
     const permission = t(`projectTeam.permission.${invite.permission}`);
     confirmSheet.show({
+      anchor: `project-invite-${invite.id}`,
       title: invite.projectTitle,
       message: [
         t('projectInvites.invitedAs', { owner: isolate(invite.ownerName), permission }),
@@ -212,16 +214,17 @@ export function ProjectInvitesScreen() {
                 t('projectInvites.expiresShort', { date: formatDayYear(invite.expiresAt, lang) }),
               ].join(' · ');
               return (
-                <ListRow
-                  key={invite.id}
-                  icon="paperplane"
-                  title={rowTitle}
-                  subtitle={subtitle}
-                  disabled={busyId !== null}
-                  trailing={busyId === invite.id ? <ActivityIndicator color={theme.text.secondary} /> : undefined}
-                  onPress={() => openInvite(invite)}
-                  accessibilityLabel={`${rowTitle}, ${subtitle}`}
-                />
+                <ConfirmAnchor key={invite.id} id={`project-invite-${invite.id}`}>
+                  <ListRow
+                    icon="paperplane"
+                    title={rowTitle}
+                    subtitle={subtitle}
+                    disabled={busyId !== null}
+                    trailing={busyId === invite.id ? <ActivityIndicator color={theme.text.secondary} /> : undefined}
+                    onPress={() => openInvite(invite)}
+                    accessibilityLabel={`${rowTitle}, ${subtitle}`}
+                  />
+                </ConfirmAnchor>
               );
             })}
           </ListGroup>

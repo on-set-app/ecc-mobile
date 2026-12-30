@@ -22,6 +22,9 @@ const ME_PATH = '/me';
 /** Server error code for a suspended account trying to delete itself. */
 const ACCOUNT_SUSPENDED_CODE = 'ACCOUNT_SUSPENDED';
 
+/** The ConfirmAnchor around the Delete account row: the warning grows from it. */
+export const DELETE_ACCOUNT_ANCHOR = 'delete-account';
+
 export function useDeleteAccount(isProducer: boolean): { ask: () => void; deleting: boolean } {
   const { t } = useTranslation();
   const router = useRouter();
@@ -56,6 +59,7 @@ export function useDeleteAccount(isProducer: boolean): { ask: () => void; deleti
 
   const ask = () => {
     confirmSheet.show({
+      anchor: DELETE_ACCOUNT_ANCHOR,
       title: t('settings.deleteConfirmTitle'),
       message: isProducer
         ? `${t('settings.deleteConfirmBody')}\n\n${t('settings.deleteConfirmProducer')}`

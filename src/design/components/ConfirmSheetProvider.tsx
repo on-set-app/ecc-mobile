@@ -4,6 +4,7 @@ import {
   Button as SwiftButton,
   ConfirmationDialog,
   Host as SwiftHost,
+  RNHostView,
   Text as SwiftText,
 } from '@expo/ui/swift-ui';
 import {
@@ -11,13 +12,14 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
   type ComponentType,
   type ReactNode,
 } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import Svg, { Path } from 'react-native-svg';
 
@@ -30,6 +32,7 @@ import {
   type SheetState,
 } from '../sheet-presentation';
 import { radius, space } from '../tokens';
+import { noAnchors, resolveAnchor, withAnchor, withoutAnchor, type AnchorRegistry } from './confirm-anchor';
 import { useTheme } from '../theme';
 import { Button } from './Button';
 import { ListRow } from './ListGroup';
@@ -56,6 +59,8 @@ import { Text } from './Text';
 // cancel label (when provided) renders last as a ghost button. Scrim tap,
 // hardware back, and cancel all dismiss and fire onDismiss. An action press
 // dismisses first, then runs its onPress — same contract as Alert.alert.
+// On iOS a decision is the system confirmation dialog instead; `anchor`
+// names the ConfirmAnchor around the button that asks, so it grows from it.
 // =============================================================================
 
 /** The menu cards clip their rows (pressed fills) to the card's inner corners. */
@@ -92,6 +97,12 @@ export interface ConfirmSheetOptions {
    * Cancel is its own row below, like the iOS action sheet.
    */
   presentation?: 'confirm' | 'menu';
+  /**
+   * iOS: the id of the ConfirmAnchor around the button that asks, so the
+   * confirmation grows from it. Without one, or when that anchor is not
+   * mounted, it rises from the bottom centre. Ignored by menus.
+   */
+  anchor?: string;
 }
 
 export interface ConfirmSheetApi {
@@ -103,8 +114,9 @@ const WAITS_FOR_NATIVE = Platform.OS === 'ios';
 
 /**
  * On iOS a decision (`presentation: 'confirm'`) is the system confirmation
- * dialog (DESIGN.md, Materials): Liquid Glass on iOS 26+, rising from the
- * bottom of the screen, a destructive action red and Cancel apart. Android
+ * dialog (DESIGN.md, Materials): Liquid Glass on iOS 26+, growing from the
+ * button that asks (ConfirmAnchor) or else from the bottom centre, a
+ * destructive action red and Cancel apart. Android
  * and web keep the solid bottom sheet below, as do the menus that stay on it.
  */
 const SYSTEM_DIALOG = Platform.OS === 'ios';
@@ -113,6 +125,23 @@ const SYSTEM_DIALOG = Platform.OS === 'ios';
 const DIALOG_EXIT_MS = 350;
 
 const ConfirmSheetContext = createContext<ConfirmSheetApi | null>(null);
+
+/** The system dialog: what it says, whether it shows, and who draws it (an anchor's token, or null for the bottom centre). */
+interface DialogState {
+  options: ConfirmSheetOptions | null;
+  open: boolean;
+  presenter: string | null;
+}
+const closedDialog: DialogState = { options: null, open: false, presenter: null };
+
+/** What a ConfirmAnchor reads from its provider (iOS only). */
+interface AnchorApi {
+  dialog: DialogState;
+  register(id: string, token: string): () => void;
+  onChoose(action: ConfirmSheetAction): void;
+  onPresentedChange(presenter: string | null, presented: boolean): void;
+}
+const ConfirmAnchorContext = createContext<AnchorApi | null>(null);
 
 export function useConfirmSheet(): ConfirmSheetApi {
   const ctx = useContext(ConfirmSheetContext);
@@ -226,34 +255,54 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
 
   // --- The system dialog (iOS decisions) ---------------------------------
   // The content stays after the dialog closes, so it is still drawn while
-  // the dialog animates away; `dialogOpen` presents and dismisses it.
-  const [dialog, setDialog] = useState<ConfirmSheetOptions | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const dialogRef = useRef<ConfirmSheetOptions | null>(null);
+  // the dialog animates away; `open` presents and dismisses it. `presenter`
+  // is the ConfirmAnchor it grows from (its token), or null for the bottom
+  // centre: one dialog at a time, whoever draws it.
+  const [dialog, setDialog] = useState<DialogState>(closedDialog);
+  const dialogRef = useRef<DialogState>(closedDialog);
   const dialogActionRef = useRef<(() => void) | null>(null);
-  const putDialog = useCallback((next: ConfirmSheetOptions | null) => {
+  const putDialog = useCallback((next: DialogState) => {
     dialogRef.current = next;
-    if (next) setDialog(next);
-    setDialogOpen(next !== null);
+    setDialog(next);
   }, []);
   const onDialogPresentedChange = useCallback(
-    (presented: boolean) => {
-      if (presented) return;
-      const left = dialogRef.current;
+    (presenter: string | null, presented: boolean) => {
+      const current = dialogRef.current;
+      // A late report from a dialog already replaced, or already closed.
+      if (presented || !current.open || current.presenter !== presenter) return;
       const action = dialogActionRef.current;
       dialogActionRef.current = null;
-      putDialog(null);
+      putDialog({ ...current, open: false });
       if (action) setTimeout(action, DIALOG_EXIT_MS);
-      else left?.onDismiss?.();
+      else current.options?.onDismiss?.();
     },
     [putDialog],
+  );
+  const onDialogChoose = useCallback((action: ConfirmSheetAction) => {
+    dialogActionRef.current = action.onPress ?? null;
+  }, []);
+
+  // The anchors mounted under this provider (confirm-anchor.ts). Read only
+  // when a confirmation shows, so registering re-renders nothing.
+  const anchorsRef = useRef<AnchorRegistry>(noAnchors);
+  const registerAnchor = useCallback(
+    (id: string, token: string) => {
+      anchorsRef.current = withAnchor(anchorsRef.current, id, token);
+      return () => {
+        anchorsRef.current = withoutAnchor(anchorsRef.current, id, token);
+        // Its button went away with the dialog open: iOS takes the dialog
+        // down and reports nothing, so whoever asked hears it went away.
+        onDialogPresentedChange(token, false);
+      };
+    },
+    [onDialogPresentedChange],
   );
 
   const showAny = useCallback(
     (next: ConfirmSheetOptions) => {
       if (SYSTEM_DIALOG && next.presentation !== 'menu') {
         dialogActionRef.current = null;
-        putDialog(next);
+        putDialog({ options: next, open: true, presenter: resolveAnchor(anchorsRef.current, next.anchor) });
         return;
       }
       show(next);
@@ -261,18 +310,21 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
     [putDialog, show],
   );
 
+  const anchorApi = useMemo<AnchorApi>(
+    () => ({ dialog, register: registerAnchor, onChoose: onDialogChoose, onPresentedChange: onDialogPresentedChange }),
+    [dialog, registerAnchor, onDialogChoose, onDialogPresentedChange],
+  );
+
   const api = useMemo<ConfirmSheetApi>(() => ({ show: showAny }), [showAny]);
 
   return (
     <ConfirmSheetContext.Provider value={api}>
-      {children}
+      <ConfirmAnchorContext.Provider value={SYSTEM_DIALOG ? anchorApi : null}>{children}</ConfirmAnchorContext.Provider>
       {SYSTEM_DIALOG ? (
-        <SystemConfirmDialog
-          options={dialog}
-          open={dialogOpen}
-          onChoose={(action) => {
-            dialogActionRef.current = action.onPress ?? null;
-          }}
+        <BottomCentreDialog
+          options={dialog.presenter === null ? dialog.options : null}
+          open={dialog.open && dialog.presenter === null}
+          onChoose={onDialogChoose}
           onPresentedChange={onDialogPresentedChange}
         />
       ) : null}
@@ -387,15 +439,64 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * The system confirmation dialog, attached to a one-point anchor at the
- * bottom centre of the screen so it rises from there. On iOS 26 it shows as
- * a popover with no Cancel row (a tap outside cancels, and fires onDismiss);
- * earlier iOS shows the action sheet with Cancel. The strip draws nothing and takes
- * no touches. An action's press is recorded and runs once the dialog has
- * gone (onPresentedChange), the same order as the sheet's.
+ * The system confirmation dialog, attached to its trigger: iOS 26 shows it as
+ * a popover growing from the trigger, with no Cancel row (a tap outside
+ * cancels, and fires onDismiss); earlier iOS shows the action sheet with
+ * Cancel. An action's press is recorded and runs once the dialog has gone
+ * (onPresentedChange), the same order as the sheet's. Drawn by a
+ * ConfirmAnchor around the button that asks, or by the bottom-centre anchor.
  */
 function SystemConfirmDialog({
   options: shown,
+  open,
+  presenter,
+  onChoose,
+  onPresentedChange,
+  trigger,
+}: {
+  options: ConfirmSheetOptions | null;
+  open: boolean;
+  presenter: string | null;
+  onChoose: (action: ConfirmSheetAction) => void;
+  onPresentedChange: (presenter: string | null, presented: boolean) => void;
+  trigger: ReactNode;
+}) {
+  return (
+    <ConfirmationDialog
+      title={shown?.title ?? ''}
+      titleVisibility="visible"
+      isPresented={open}
+      onIsPresentedChange={(presented) => onPresentedChange(presenter, presented)}
+    >
+      <ConfirmationDialog.Trigger>{trigger}</ConfirmationDialog.Trigger>
+      <ConfirmationDialog.Actions>
+        {(shown?.actions ?? []).map((action, index) => (
+          <SwiftButton
+            key={`${index}-${action.label}`}
+            label={action.label}
+            role={action.variant === 'destructive' ? 'destructive' : undefined}
+            onPress={() => onChoose(action)}
+          />
+        ))}
+        {shown?.cancelLabel ? <SwiftButton label={shown.cancelLabel} role="cancel" /> : null}
+      </ConfirmationDialog.Actions>
+      {shown?.message ? (
+        <ConfirmationDialog.Message>
+          <SwiftText>{shown.message}</SwiftText>
+        </ConfirmationDialog.Message>
+      ) : null}
+    </ConfirmationDialog>
+  );
+}
+
+/**
+ * Where a confirmation has no button to grow from (it follows a network
+ * answer, a toast, a gesture, another sheet): a one-point anchor at the bottom
+ * centre of the screen, so it rises from there. The strip draws nothing and
+ * takes no touches.
+ */
+function BottomCentreDialog({
+  options,
   open,
   onChoose,
   onPresentedChange,
@@ -403,37 +504,19 @@ function SystemConfirmDialog({
   options: ConfirmSheetOptions | null;
   open: boolean;
   onChoose: (action: ConfirmSheetAction) => void;
-  onPresentedChange: (presented: boolean) => void;
+  onPresentedChange: (presenter: string | null, presented: boolean) => void;
 }) {
   return (
     <View pointerEvents="none" style={dialogStrip}>
       <SwiftHost style={dialogAnchor} ignoreSafeArea="all">
-        <ConfirmationDialog
-          title={shown?.title ?? ''}
-          titleVisibility="visible"
-          isPresented={open}
-          onIsPresentedChange={onPresentedChange}
-        >
-          <ConfirmationDialog.Trigger>
-            <SwiftText> </SwiftText>
-          </ConfirmationDialog.Trigger>
-          <ConfirmationDialog.Actions>
-            {(shown?.actions ?? []).map((action, index) => (
-              <SwiftButton
-                key={`${index}-${action.label}`}
-                label={action.label}
-                role={action.variant === 'destructive' ? 'destructive' : undefined}
-                onPress={() => onChoose(action)}
-              />
-            ))}
-            {shown?.cancelLabel ? <SwiftButton label={shown.cancelLabel} role="cancel" /> : null}
-          </ConfirmationDialog.Actions>
-          {shown?.message ? (
-            <ConfirmationDialog.Message>
-              <SwiftText>{shown.message}</SwiftText>
-            </ConfirmationDialog.Message>
-          ) : null}
-        </ConfirmationDialog>
+        <SystemConfirmDialog
+          options={options}
+          open={open}
+          presenter={null}
+          onChoose={onChoose}
+          onPresentedChange={onPresentedChange}
+          trigger={<SwiftText> </SwiftText>}
+        />
       </SwiftHost>
     </View>
   );
@@ -442,6 +525,54 @@ function SystemConfirmDialog({
 const dialogStrip = { position: 'absolute', start: 0, end: 0, bottom: 0, height: 1, alignItems: 'center' } as const;
 /** A one-point anchor in the middle of the strip: where iOS 26 shows the dialog as a popover, it rises from the bottom centre. */
 const dialogAnchor = { width: 1, height: 1 } as const;
+
+/**
+ * The button that asks for a confirmation, so the confirmation grows from it
+ * (DESIGN.md, Materials). Wrap the button and pass the same id as `anchor`:
+ *
+ *   <ConfirmAnchor id="delete-account">
+ *     <Button label={t('settings.deleteAccount')} onPress={askToDelete} />
+ *   </ConfirmAnchor>
+ *   confirmSheet.show({ anchor: 'delete-account', title, actions, cancelLabel });
+ *
+ * The button keeps its own press: React Native still dispatches touches to
+ * content hosted in the normal tree (RNHostView). On iOS the button is the
+ * trigger of the system dialog, inside a SwiftUI host sized like a View
+ * (`style`); on Android and web it is drawn as it is. Ids are per screen;
+ * where a list repeats the button, give each row its own id.
+ */
+export function ConfirmAnchor({
+  id,
+  style,
+  children,
+}: {
+  id: string;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const anchors = useContext(ConfirmAnchorContext);
+  const token = useId();
+  const register = anchors?.register;
+  useEffect(() => register?.(id, token), [register, id, token]);
+  if (!anchors) return style ? <View style={style}>{children}</View> : <>{children}</>;
+  const mine = anchors.dialog.presenter === token;
+  return (
+    <SwiftHost style={style} ignoreSafeArea="all">
+      <SystemConfirmDialog
+        options={mine ? anchors.dialog.options : null}
+        open={mine && anchors.dialog.open}
+        presenter={token}
+        onChoose={anchors.onChoose}
+        onPresentedChange={anchors.onPresentedChange}
+        trigger={
+          <RNHostView matchContents boundedByHost>
+            <>{children}</>
+          </RNHostView>
+        }
+      />
+    </SwiftHost>
+  );
+}
 
 /**
  * A modal route's own sheet host. The app-wide provider's Modal lives in the

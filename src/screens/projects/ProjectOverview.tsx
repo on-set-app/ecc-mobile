@@ -6,6 +6,7 @@ import { ScrollView } from 'react-native';
 import {
   ActionMenu,
   Button,
+  ConfirmAnchor,
   Hero,
   ListGroup,
   ListRow,
@@ -46,7 +47,7 @@ import { funnelSentence } from '@/src/screens/projects/funnel';
 import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { ReopenApplicationsCard } from '@/src/screens/projects/ReopenApplicationsCard';
 import { useProjectActions } from '@/src/screens/projects/useProjectActions';
-import { useRoleRemoval } from '@/src/screens/projects/useRoleRemoval';
+import { roleRemovalAnchor, useRoleRemoval } from '@/src/screens/projects/useRoleRemoval';
 import type { ClientLinkView } from '@/src/shared/dto/client-link';
 import type { ProjectStats, ProjectView, RoleView } from '@/src/shared/dto/project';
 import { ProjectStatuses } from '@/src/shared/enums';
@@ -378,13 +379,15 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
                       }
                       trailingAction={
                         removal === 'none' ? undefined : (
-                          <BarGlyphButton
-                            accessibilityLabel={`${removeLabel}: ${role.title}`}
-                            onPress={() => roleRemoval.request(project, role)}
-                            disabled={roleRemoval.busy}
-                          >
-                            <MoreIcon size={20} color={theme.text.secondary} />
-                          </BarGlyphButton>
+                          <ConfirmAnchor id={roleRemovalAnchor(role)}>
+                            <BarGlyphButton
+                              accessibilityLabel={`${removeLabel}: ${role.title}`}
+                              onPress={() => roleRemoval.request(project, role)}
+                              disabled={roleRemoval.busy}
+                            >
+                              <MoreIcon size={20} color={theme.text.secondary} />
+                            </BarGlyphButton>
+                          </ConfirmAnchor>
                         )
                       }
                     />

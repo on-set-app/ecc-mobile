@@ -15,7 +15,7 @@ import { PROFILE_GALLERY_ROUTE } from '@/src/lib/profile-edit-routes';
 import type { MediaAssetView } from '@/src/shared/dto/media';
 import { formatDuration } from '@/src/screens/talent-profile/MediaBadges';
 
-import { ProfileFieldEditorFrame, useProfileFieldEditor } from './ProfileFieldEditor';
+import { PROFILE_SAVE_ANCHOR, ProfileFieldEditorFrame, useProfileFieldEditor } from './ProfileFieldEditor';
 
 // =============================================================================
 // Introduction video (Overview tab): pick one of the talent's own library
@@ -65,6 +65,7 @@ export function IntroVideoEditor() {
       return;
     }
     confirmSheet.show({
+      anchor: PROFILE_SAVE_ANCHOR,
       title: t('profile.editors.introVideo.fromShowreelTitle'),
       message: t('profile.editors.introVideo.fromShowreelBody'),
       cancelLabel: t('common.cancel'),

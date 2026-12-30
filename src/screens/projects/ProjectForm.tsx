@@ -6,6 +6,7 @@ import { ActivityIndicator, View, type ScrollViewInstance } from 'react-native';
 import {
   BottomBar,
   Button,
+  ConfirmAnchor,
   DateRangeField,
   FormMessage,
   Input,
@@ -221,6 +222,7 @@ export function ProjectForm({ projectId }: ProjectFormProps) {
     // talent until a moderator approves it again. Say so first.
     if (projectSaveNeedsReview(project, form, body, initialType?.key ?? null)) {
       confirmSheet.show({
+        anchor: `project-save-${after}`,
         title: t('projects.new.liveEditConfirmTitle'),
         message: t('projects.new.liveEditConfirmBody'),
         actions: [
@@ -336,25 +338,29 @@ export function ProjectForm({ projectId }: ProjectFormProps) {
       bottomBar={
         <BottomBar>
           <FormMessage ref={formErrors.messageRef()} message={formErrors.message} />
-          <Button
-            label={isNew ? t('projects.new.saveAndContinue') : t('projects.new.saveChanges')}
-            variant="primary"
-            size="lg"
-            fullWidth
-            loading={submitting === 'role'}
-            disabled={load.status !== 'ready' || submitting === 'draft'}
-            onPress={() => void onSubmit('role')}
-          />
-          {isNew ? (
+          <ConfirmAnchor id="project-save-role">
             <Button
-              label={t('projects.new.saveDraft')}
-              variant="ghost"
-              size="md"
+              label={isNew ? t('projects.new.saveAndContinue') : t('projects.new.saveChanges')}
+              variant="primary"
+              size="lg"
               fullWidth
-              loading={submitting === 'draft'}
-              disabled={submitting === 'role'}
-              onPress={() => void onSubmit('draft')}
+              loading={submitting === 'role'}
+              disabled={load.status !== 'ready' || submitting === 'draft'}
+              onPress={() => void onSubmit('role')}
             />
+          </ConfirmAnchor>
+          {isNew ? (
+            <ConfirmAnchor id="project-save-draft">
+              <Button
+                label={t('projects.new.saveDraft')}
+                variant="ghost"
+                size="md"
+                fullWidth
+                loading={submitting === 'draft'}
+                disabled={submitting === 'role'}
+                onPress={() => void onSubmit('draft')}
+              />
+            </ConfirmAnchor>
           ) : null}
         </BottomBar>
       }

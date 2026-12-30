@@ -7,6 +7,7 @@ import {
   ActionMenu,
   Avatar,
   Button,
+  ConfirmAnchor,
   ListGroup,
   ListRow,
   KeyboardScrollView,
@@ -276,6 +277,7 @@ export function ProjectTeamScreen() {
 
   const confirmLeave = () => {
     confirmSheet.show({
+      anchor: 'project-leave',
       title: t('projectTeam.leaveTitle'),
       message: t('projectTeam.leaveBody'),
       actions: [
@@ -430,14 +432,16 @@ export function ProjectTeamScreen() {
         />
 
         {canLeave ? (
-          <Button
-            label={t('projectTeam.leaveCta')}
-            variant="destructive"
-            size="md"
-            fullWidth
-            disabled={busy}
-            onPress={confirmLeave}
-          />
+          <ConfirmAnchor id="project-leave">
+            <Button
+              label={t('projectTeam.leaveCta')}
+              variant="destructive"
+              size="md"
+              fullWidth
+              disabled={busy}
+              onPress={confirmLeave}
+            />
+          </ConfirmAnchor>
         ) : null}
       </KeyboardScrollView>
 

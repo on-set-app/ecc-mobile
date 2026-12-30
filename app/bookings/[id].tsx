@@ -5,6 +5,7 @@ import { ScrollView } from 'react-native';
 
 import {
   Button,
+  ConfirmAnchor,
   Input,
   KeyboardScrollView,
   ListGroup,
@@ -403,6 +404,7 @@ function BookingDetailScreen() {
   const onMarkDone = () => {
     if (busy || !id) return;
     confirmSheet.show({
+      anchor: 'mark-done',
       title: t('bookings.talentSteps.markDoneConfirm.title'),
       message: t('bookings.talentSteps.markDoneConfirm.message'),
       actions: [
@@ -534,6 +536,7 @@ function BookingDetailScreen() {
   const onComplete = () => {
     if (busy || !id) return;
     confirmSheet.show({
+      anchor: 'booking-primary',
       title: t('bookings.completeConfirm.title'),
       message: t('bookings.completeConfirm.message'),
       actions: [
@@ -783,15 +786,17 @@ function BookingDetailScreen() {
             ))}
           </FactsCard>
           {primary ? (
-            <Button
-              label={primary.label}
-              variant="primary"
-              size="lg"
-              fullWidth
-              loading={primary.loading}
-              disabled={primary.disabled}
-              onPress={primary.onPress}
-            />
+            <ConfirmAnchor id="booking-primary">
+              <Button
+                label={primary.label}
+                variant="primary"
+                size="lg"
+                fullWidth
+                loading={primary.loading}
+                disabled={primary.disabled}
+                onPress={primary.onPress}
+              />
+            </ConfirmAnchor>
           ) : null}
           {completeAfter ? (
             <Text variant="footnote" tone="secondary" style={{ paddingHorizontal: space[4] }}>

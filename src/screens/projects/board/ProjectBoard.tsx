@@ -92,7 +92,7 @@ import { talentCategoryLabel } from '@/src/lib/talent-types';
 import type { TFunction } from 'i18next';
 import { useGuardianMinors } from '@/src/store/public-features';
 
-import { metaLine, PersonRow, SelectToolbar, type RowStatus } from './BoardRows';
+import { BULK_REJECT_ANCHOR, metaLine, PersonRow, SelectToolbar, type RowStatus } from './BoardRows';
 
 // =============================================================================
 // Project board (simplification step 4).
@@ -660,6 +660,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     const ids = rejectableIds ?? [];
     if (ids.length === 0 || bulkBusy) return;
     confirmSheet.show({
+      anchor: BULK_REJECT_ANCHOR,
       title: t('applications.producer.select.bulkTitle'),
       message: t('applications.producer.select.bulkBody', { count: ids.length }),
       actions: [

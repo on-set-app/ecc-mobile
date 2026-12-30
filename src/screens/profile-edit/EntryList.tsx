@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
-import { Button, ListGroup, ListRow, Text } from '@/src/design/components';
+import { Button, ConfirmAnchor, ListGroup, ListRow, Text } from '@/src/design/components';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 
 // =============================================================================
@@ -12,6 +12,11 @@ import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 // =============================================================================
 
 const PRESSED_OPACITY = 0.5;
+
+/** The ConfirmAnchor around entry `index`'s row: a question its tap asks grows from it. */
+export function entryAnchor(index: number): string {
+  return `entry-${index}`;
+}
 
 export interface EntryRow {
   readonly key: string;
@@ -33,34 +38,35 @@ export function EntryList({
   return (
     <ListGroup>
       {rows.map((row, index) => (
-        <ListRow
-          key={row.key}
-          title={row.title}
-          subtitle={row.subtitle}
-          onPress={() => onEdit(index)}
-          accessibilityLabel={[row.title, row.subtitle].filter(Boolean).join(', ')}
-          accessibilityHint={t('profile.editors.entry.editHint')}
-          trailingAction={
-            <Pressable
-              onPress={() => onRemove(index)}
-              accessibilityRole="button"
-              accessibilityLabel={t('profile.editors.entry.removeA11y', { title: row.title })}
-              hitSlop={space[1]}
-              style={({ pressed }) => ({
-                minHeight: MIN_TOUCH_TARGET,
-                minWidth: MIN_TOUCH_TARGET,
-                paddingHorizontal: space[2],
-                alignItems: 'center',
-                justifyContent: 'center',
-                opacity: pressed ? PRESSED_OPACITY : 1,
-              })}
-            >
-              <Text variant="label" tone="danger">
-                {t('profile.editors.entry.remove')}
-              </Text>
-            </Pressable>
-          }
-        />
+        <ConfirmAnchor key={row.key} id={entryAnchor(index)}>
+          <ListRow
+            title={row.title}
+            subtitle={row.subtitle}
+            onPress={() => onEdit(index)}
+            accessibilityLabel={[row.title, row.subtitle].filter(Boolean).join(', ')}
+            accessibilityHint={t('profile.editors.entry.editHint')}
+            trailingAction={
+              <Pressable
+                onPress={() => onRemove(index)}
+                accessibilityRole="button"
+                accessibilityLabel={t('profile.editors.entry.removeA11y', { title: row.title })}
+                hitSlop={space[1]}
+                style={({ pressed }) => ({
+                  minHeight: MIN_TOUCH_TARGET,
+                  minWidth: MIN_TOUCH_TARGET,
+                  paddingHorizontal: space[2],
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: pressed ? PRESSED_OPACITY : 1,
+                })}
+              >
+                <Text variant="label" tone="danger">
+                  {t('profile.editors.entry.remove')}
+                </Text>
+              </Pressable>
+            }
+          />
+        </ConfirmAnchor>
       ))}
     </ListGroup>
   );
