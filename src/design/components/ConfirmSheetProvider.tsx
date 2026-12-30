@@ -1,6 +1,12 @@
 import { MaterialSurface, useRimWidth } from '@/components/ui/chrome-material';
 import type { IconSymbolName } from '@/components/ui/icon-symbol';
 import {
+  Button as SwiftButton,
+  ConfirmationDialog,
+  Host as SwiftHost,
+  Text as SwiftText,
+} from '@expo/ui/swift-ui';
+import {
   createContext,
   useCallback,
   useContext,
@@ -94,6 +100,17 @@ export interface ConfirmSheetApi {
 
 /** iOS reports the Modal's show and dismissal; Android's Dialog has no onDismiss. */
 const WAITS_FOR_NATIVE = Platform.OS === 'ios';
+
+/**
+ * On iOS a decision (`presentation: 'confirm'`) is the system confirmation
+ * dialog (DESIGN.md, Materials): Liquid Glass on iOS 26+, rising from the
+ * bottom of the screen, a destructive action red and Cancel apart. Android
+ * and web keep the solid bottom sheet below, as do the menus that stay on it.
+ */
+const SYSTEM_DIALOG = Platform.OS === 'ios';
+
+/** How long the system dialog takes to leave before an action runs, so one that shows another can. */
+const DIALOG_EXIT_MS = 350;
 
 const ConfirmSheetContext = createContext<ConfirmSheetApi | null>(null);
 
@@ -207,11 +224,58 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
   // the pending action then), or a late one from a sheet already replaced.
   const onModalHidden = useCallback(() => step('dismissed'), [step]);
 
-  const api = useMemo<ConfirmSheetApi>(() => ({ show }), [show]);
+  // --- The system dialog (iOS decisions) ---------------------------------
+  // The content stays after the dialog closes, so it is still drawn while
+  // the dialog animates away; `dialogOpen` presents and dismisses it.
+  const [dialog, setDialog] = useState<ConfirmSheetOptions | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const dialogRef = useRef<ConfirmSheetOptions | null>(null);
+  const dialogActionRef = useRef<(() => void) | null>(null);
+  const putDialog = useCallback((next: ConfirmSheetOptions | null) => {
+    dialogRef.current = next;
+    if (next) setDialog(next);
+    setDialogOpen(next !== null);
+  }, []);
+  const onDialogPresentedChange = useCallback(
+    (presented: boolean) => {
+      if (presented) return;
+      const left = dialogRef.current;
+      const action = dialogActionRef.current;
+      dialogActionRef.current = null;
+      putDialog(null);
+      if (action) setTimeout(action, DIALOG_EXIT_MS);
+      else left?.onDismiss?.();
+    },
+    [putDialog],
+  );
+
+  const showAny = useCallback(
+    (next: ConfirmSheetOptions) => {
+      if (SYSTEM_DIALOG && next.presentation !== 'menu') {
+        dialogActionRef.current = null;
+        putDialog(next);
+        return;
+      }
+      show(next);
+    },
+    [putDialog, show],
+  );
+
+  const api = useMemo<ConfirmSheetApi>(() => ({ show: showAny }), [showAny]);
 
   return (
     <ConfirmSheetContext.Provider value={api}>
       {children}
+      {SYSTEM_DIALOG ? (
+        <SystemConfirmDialog
+          options={dialog}
+          open={dialogOpen}
+          onChoose={(action) => {
+            dialogActionRef.current = action.onPress ?? null;
+          }}
+          onPresentedChange={onDialogPresentedChange}
+        />
+      ) : null}
       <Modal
         key={sheet.generation}
         visible={options !== null}
@@ -321,6 +385,59 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
     </ConfirmSheetContext.Provider>
   );
 }
+
+/**
+ * The system confirmation dialog, attached to a thin strip along the bottom
+ * of the screen so it rises from there. The strip draws nothing and takes
+ * no touches. An action's press is recorded and runs once the dialog has
+ * gone (onPresentedChange), the same order as the sheet's.
+ */
+function SystemConfirmDialog({
+  options: shown,
+  open,
+  onChoose,
+  onPresentedChange,
+}: {
+  options: ConfirmSheetOptions | null;
+  open: boolean;
+  onChoose: (action: ConfirmSheetAction) => void;
+  onPresentedChange: (presented: boolean) => void;
+}) {
+  return (
+    <View pointerEvents="none" style={dialogStrip}>
+      <SwiftHost style={StyleSheet.absoluteFill} ignoreSafeArea="all">
+        <ConfirmationDialog
+          title={shown?.title ?? ''}
+          titleVisibility="visible"
+          isPresented={open}
+          onIsPresentedChange={onPresentedChange}
+        >
+          <ConfirmationDialog.Trigger>
+            <SwiftText> </SwiftText>
+          </ConfirmationDialog.Trigger>
+          <ConfirmationDialog.Actions>
+            {(shown?.actions ?? []).map((action, index) => (
+              <SwiftButton
+                key={`${index}-${action.label}`}
+                label={action.label}
+                role={action.variant === 'destructive' ? 'destructive' : undefined}
+                onPress={() => onChoose(action)}
+              />
+            ))}
+            {shown?.cancelLabel ? <SwiftButton label={shown.cancelLabel} role="cancel" /> : null}
+          </ConfirmationDialog.Actions>
+          {shown?.message ? (
+            <ConfirmationDialog.Message>
+              <SwiftText>{shown.message}</SwiftText>
+            </ConfirmationDialog.Message>
+          ) : null}
+        </ConfirmationDialog>
+      </SwiftHost>
+    </View>
+  );
+}
+
+const dialogStrip = { position: 'absolute', start: 0, end: 0, bottom: 0, height: 1 } as const;
 
 /**
  * A modal route's own sheet host. The app-wide provider's Modal lives in the
