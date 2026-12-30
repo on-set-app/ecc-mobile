@@ -1,4 +1,4 @@
-import { segmentLayout, SegmentWidthModes, systemSegmentFits } from './segment-layout';
+import { segmentLayout, SegmentWidthModes, systemSegmentFits, usesSystemSegment } from './segment-layout';
 
 // The Segment's own numbers: a 3 pt track padding, 2 pt gaps, 12 pt inset
 // (8 when tight) and a 48 pt least option.
@@ -64,5 +64,15 @@ describe('systemSegmentFits', () => {
     // All / Actor / Model / Commercial on a 320 pt phone: 71 pt shares, and
     // "Commercial" needs 76 + 24.
     expect(systemSegmentFits(track(320), [20, 38, 42, 76])).toBe(false);
+  });
+});
+
+describe('usesSystemSegment', () => {
+  it('is the system control on iOS in English only', () => {
+    expect(usesSystemSegment('ios', 'en')).toBe(true);
+    expect(usesSystemSegment('ios', 'ar')).toBe(false);
+    expect(usesSystemSegment('ios', undefined)).toBe(false);
+    expect(usesSystemSegment('android', 'en')).toBe(false);
+    expect(usesSystemSegment('web', 'en')).toBe(false);
   });
 });
