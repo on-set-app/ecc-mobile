@@ -43,7 +43,7 @@ import { safeBack } from '@/src/lib/safe-back';
 import { talentCategoryLabel } from '@/src/lib/talent-types';
 import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
 import { formatProjectDate, formatProjectWhen } from '@/src/screens/projects/format-date';
-import { funnelSentence } from '@/src/screens/projects/funnel';
+import { funnelSentence, roleApplicantsLabel, type FunnelLike } from '@/src/screens/projects/funnel';
 import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { ReopenApplicationsCard } from '@/src/screens/projects/ReopenApplicationsCard';
 import { useProjectActions } from '@/src/screens/projects/useProjectActions';
@@ -370,6 +370,7 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
                     <RoleRow
                       key={role.id}
                       role={role}
+                      counts={stats?.roles.find((row) => row.roleId === role.id)}
                       onPress={
                         rolesEditable
                           ? () => go('/projects/[id]/role-builder', { roleId: role.id })
@@ -481,10 +482,13 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
 /** One role: an icon row, "talent type · playing age", and its "…" when it can be removed. */
 function RoleRow({
   role,
+  counts,
   onPress,
   trailingAction,
 }: {
   role: RoleView;
+  /** The role's applicant folders; absent while the counts load or if they failed. */
+  counts?: FunnelLike;
   onPress?: () => void;
   trailingAction?: ReactNode;
 }) {
@@ -494,6 +498,7 @@ function RoleRow({
     talentCategoryLabel(t, role.category),
     playingAge(role.ageMin, role.ageMax),
     role.closedAt ? t('projects.roles.close.closedLabel') : null,
+    roleApplicantsLabel(t, counts),
   ]
     .filter(Boolean)
     .join(' · ');
