@@ -7,7 +7,7 @@ import {
   type Href,
   type NativeStackNavigationOptions,
 } from 'expo-router';
-import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BackHandler, Platform, Pressable, View } from 'react-native';
 
@@ -66,6 +66,12 @@ export interface NativeHeaderProps {
   leading?: HeaderButtonItem;
   /** The title opens a menu of what the screen shows (the board's role switcher). */
   titleMenu?: HeaderTitleMenu;
+  /**
+   * A view in the title's place (the chat thread: the other person's photo
+   * and name). `key` says when it changed: the bar keeps the element it was
+   * given until then. `title` stays the screen's name for screen readers.
+   */
+  titleView?: { key: string; element: ReactElement };
 }
 
 const GLYPH_BOX = MIN_TOUCH_TARGET;
@@ -113,7 +119,7 @@ class LatestItems {
   }
 }
 
-export function NativeHeader({ title, items, backFallback, leading, titleMenu }: NativeHeaderProps) {
+export function NativeHeader({ title, items, backFallback, leading, titleMenu, titleView }: NativeHeaderProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
@@ -189,20 +195,23 @@ export function NativeHeader({ title, items, backFallback, leading, titleMenu }:
       return { ...item, onPress: () => latest.press('lead', index) };
     });
     const menu = titleMenu;
-    const headerTitle: NativeStackNavigationOptions['headerTitle'] = menu
-      ? () => (
-          <HeaderTitleMenuButton
-            title={title}
-            menu={{
-              ...menu,
-              actions: menu.actions.map((action, index) => ({
-                ...action,
-                onPress: () => latest.pressTitleMenu(index),
-              })),
-            }}
-          />
-        )
-      : undefined;
+    const custom = titleView?.element;
+    const headerTitle: NativeStackNavigationOptions['headerTitle'] = custom
+      ? () => custom
+      : menu
+        ? () => (
+            <HeaderTitleMenuButton
+              title={title}
+              menu={{
+                ...menu,
+                actions: menu.actions.map((action, index) => ({
+                  ...action,
+                  onPress: () => latest.pressTitleMenu(index),
+                })),
+              }}
+            />
+          )
+        : undefined;
     const shared: NativeStackNavigationOptions = {
       title,
       headerTitle,
@@ -222,7 +231,7 @@ export function NativeHeader({ title, items, backFallback, leading, titleMenu }:
     };
     // The keys say when the items changed; callbacks are read when pressed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, trailingKey, leadKey, titleMenuKey, theme]);
+  }, [title, trailingKey, leadKey, titleMenuKey, titleView?.key, theme]);
 
   return <RouterStack.Screen options={options} />;
 }

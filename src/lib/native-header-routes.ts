@@ -10,8 +10,9 @@
 // listed: those keep SheetHeader.
 //
 // Not listed, on purpose: the signed-out and setup flows (their own back row
-// on the photo or the form), the success screens, the chat thread (its bar
-// carries the other person's photo), redirects, and modal sheets.
+// on the photo or the form), the success screens, redirects, and modal
+// sheets. The chat thread is listed: its bar's title is the other person's
+// photo and name (NativeHeader `titleView`).
 // =============================================================================
 
 export const NATIVE_HEADER_ROUTES: ReadonlySet<string> = new Set([
@@ -74,6 +75,7 @@ export const NATIVE_HEADER_ROUTES: ReadonlySet<string> = new Set([
   'settings',
   'sign-out',
   'support',
+  'threads/[id]',
   'verify-identity/index',
   'verify-identity/start',
   'verify-producer/identity',

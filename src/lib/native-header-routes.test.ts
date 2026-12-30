@@ -101,8 +101,9 @@ describe('native header routes', () => {
   });
 
   test('unlisted routes keep the bar hidden', () => {
-    expect(showsNativeHeader('threads/[id]')).toBe(false);
+    expect(showsNativeHeader('setup-done')).toBe(false);
     expect(showsNativeHeader('welcome')).toBe(false);
+    expect(showsNativeHeader('threads/[id]')).toBe(true);
     expect(showsNativeHeader('settings')).toBe(true);
   });
 });

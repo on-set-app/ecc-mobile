@@ -10,6 +10,7 @@ import {
   TextInput,
   type LayoutChangeEvent,
   type TextInputInstance,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
@@ -24,7 +25,6 @@ import Svg, { Path, Rect } from 'react-native-svg';
 
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
-  ActionMenu,
   Avatar,
   BookingOfferCard,
   Button,
@@ -33,9 +33,9 @@ import {
   EmptyState,
   Input,
   KeyboardAvoider,
+  NativeHeader,
   Notice,
   OFFER_COMPLETE_ANCHOR,
-  RoundButton,
   SendButton,
   Stack,
   Surface,
@@ -45,7 +45,7 @@ import {
   VerifiedMark,
   type ConfirmSheetAction,
 } from '@/src/design/components';
-import { BackGlyph, ReplyGlyph } from '@/src/design/icons/glyphs';
+import { ReplyGlyph } from '@/src/design/icons/glyphs';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { useMotionAllowed } from '@/hooks/use-motion-allowed';
 import { useTheme } from '@/src/design/theme';
@@ -649,8 +649,8 @@ function ThreadDetailScreen() {
 
   if (threadLoad.status === 'loading') {
     return (
-      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: theme.bg }}>
-        <ChatHeader onBack={goBack} />
+      <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: theme.bg }}>
+        <ChatHeader />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.text.secondary} />
         </View>
@@ -660,8 +660,8 @@ function ThreadDetailScreen() {
 
   if (threadLoad.status === 'error') {
     return (
-      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: theme.bg }}>
-        <ChatHeader onBack={goBack} />
+      <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: theme.bg }}>
+        <ChatHeader />
         <View
           style={{
             flex: 1,
@@ -996,11 +996,10 @@ function ThreadDetailScreen() {
   };
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* Drawn in the page: Back leading (the edge swipe stays), the other
-          side's avatar and name, the options button trailing. */}
+    <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: theme.bg }}>
+      {/* The native bar: the system Back (the edge swipe stays), the other
+          side's photo and name as its title, the options menu trailing. */}
       <ChatHeader
-        onBack={goBack}
         thread={thread}
         viewerRole={viewerRole}
         onOpenCounterparty={openCounterparty}
@@ -1211,65 +1210,110 @@ function ThreadDetailScreen() {
 }
 
 // =============================================================================
-// ChatHeader — drawn in the page (DESIGN.md, Navigation rules).
-// -----------------------------------------------------------------------------
-// The round Back button leading (read first), the other side's avatar, their
-// name (the screen's header, never inside a button, so screen readers find
-// it by heading) and the round options button trailing. When their page can
-// be opened, the avatar is that button (a 48 pt box, announced on its own).
+// ChatHeader — the native bar (DESIGN.md, Navigation rules), as every pushed
+// screen has: the system Back (Liquid Glass on iOS 26+, the solid Material
+// header on Android), the "…" options menu trailing, and in the title's
+// place the other side's photo and name. When their page can be opened the
+// photo is that button (announced on its own); the name is the screen's
+// header, never inside a button, so screen readers find it by heading.
 // While the thread loads only Back shows. B7 (guardian switch on): with a
 // guardian-managed child, the producer reads under the name who they are
 // writing to: "Guardian-managed · via Mona". The child is never contacted.
 // =============================================================================
 
-const HEADER_AVATAR_SIZE = 40;
+const HEADER_AVATAR_SIZE = 32;
+/** The photo's button fits the bar's height, still a full touch target. */
+const HEADER_AVATAR_BOX = 44;
+/** Room the title leaves for Back and the menu on each side of the bar. */
+const HEADER_SIDE_ROOM = 96;
+const HEADER_GLYPH_SIZE = 22;
 
 function ChatHeader({
-  onBack,
   thread,
   viewerRole,
   onOpenCounterparty,
   menu,
 }: {
-  onBack: () => void;
   thread?: ThreadDetailView;
   viewerRole?: 'TALENT' | 'PRODUCER';
   onOpenCounterparty?: () => void;
   menu?: { title: string; actions: ConfirmSheetAction[] };
 }) {
   const { t } = useTranslation();
-  const theme = useTheme();
-  const name = thread ? isolate(thread.counterparty.displayName) : '';
   const guardianMinors = useGuardianMinors();
   const guardianName =
     thread && viewerRole === 'PRODUCER' ? counterpartyGuardianName(thread.counterparty, guardianMinors) : null;
   const guardianLine = guardianName
     ? `${t('guardian.mark')} · ${t('guardian.via', { name: isolate(guardianName) })}`
     : null;
-  const avatar = thread ? (
-    <Avatar
-      photoUrl={thread.counterparty.avatarUrl}
-      name={thread.counterparty.displayName}
-      size={HEADER_AVATAR_SIZE}
+  const name = thread ? isolate(thread.counterparty.displayName) : '';
+  const titleView = thread
+    ? {
+        key: [
+          thread.id,
+          name,
+          thread.counterparty.avatarUrl ?? '',
+          thread.counterparty.verified ? 1 : 0,
+          guardianLine ?? '',
+          onOpenCounterparty ? 1 : 0,
+        ].join('§'),
+        element: (
+          <ChatTitle
+            thread={thread}
+            name={name}
+            guardianLine={guardianLine}
+            onOpenCounterparty={onOpenCounterparty}
+          />
+        ),
+      }
+    : undefined;
+  return (
+    <NativeHeader
+      title={name}
+      backFallback="/(tabs)/messages"
+      titleView={titleView}
+      items={[
+        menu && {
+          type: 'menu',
+          label: t('block.moreA11y'),
+          sf: 'ellipsis',
+          glyph: (color) => <MoreIcon size={HEADER_GLYPH_SIZE} color={color} />,
+          title: menu.title,
+          actions: menu.actions,
+        },
+      ]}
     />
-  ) : null;
+  );
+}
 
+/** The bar's title: the other side's photo (their page's button) and name. */
+function ChatTitle({
+  thread,
+  name,
+  guardianLine,
+  onOpenCounterparty,
+}: {
+  thread: ThreadDetailView;
+  name: string;
+  guardianLine: string | null;
+  onOpenCounterparty?: () => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const window = useWindowDimensions();
+  const avatar = (
+    <Avatar photoUrl={thread.counterparty.avatarUrl} name={thread.counterparty.displayName} size={HEADER_AVATAR_SIZE} />
+  );
   return (
     <View
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: space[2],
-        minHeight: MIN_TOUCH_TARGET,
-        paddingHorizontal: space[3],
-        paddingTop: space[1],
-        paddingBottom: space[2],
+        gap: space[1],
+        maxWidth: Math.max(0, window.width - 2 * HEADER_SIDE_ROOM),
       }}
     >
-      <RoundButton accessibilityLabel={t('common.back')} onPress={onBack} mirrored>
-        {({ color: ink }) => <BackGlyph color={ink} />}
-      </RoundButton>
-      {thread && onOpenCounterparty ? (
+      {onOpenCounterparty ? (
         <Pressable
           onPress={onOpenCounterparty}
           accessibilityRole="button"
@@ -1279,11 +1323,11 @@ function ChatHeader({
               : t('messaging.openProducerA11y', { name })
           }
           style={({ pressed }) => ({
-            width: MIN_TOUCH_TARGET,
-            height: MIN_TOUCH_TARGET,
+            width: HEADER_AVATAR_BOX,
+            height: HEADER_AVATAR_BOX,
             alignItems: 'center',
             justifyContent: 'center',
-            borderRadius: MIN_TOUCH_TARGET / 2,
+            borderRadius: HEADER_AVATAR_BOX / 2,
             backgroundColor: pressed ? theme.pressedFill : undefined,
           })}
         >
@@ -1294,30 +1338,19 @@ function ChatHeader({
           {avatar}
         </View>
       )}
-      <View style={{ flex: 1 }}>
+      <View style={{ flexShrink: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-          {thread ? (
-            <>
-              <Text variant="headline" numberOfLines={1} accessibilityRole="header" style={{ flexShrink: 1 }}>
-                {name}
-              </Text>
-              {thread.counterparty.verified ? <VerifiedMark label={t('explore.verified')} /> : null}
-            </>
-          ) : null}
+          <Text variant="headline" numberOfLines={1} accessibilityRole="header" style={{ flexShrink: 1 }}>
+            {name}
+          </Text>
+          {thread.counterparty.verified ? <VerifiedMark label={t('explore.verified')} /> : null}
         </View>
         {guardianLine ? (
-          <Text variant="footnote" tone="secondary" numberOfLines={1}>
+          <Text variant="footnote" tone="secondary" compact numberOfLines={1}>
             {guardianLine}
           </Text>
         ) : null}
       </View>
-      {menu ? (
-        <ActionMenu title={menu.title} actions={menu.actions}>
-          <RoundButton accessibilityLabel={t('block.moreA11y')}>
-            {({ color: ink }) => <MoreIcon color={ink} />}
-          </RoundButton>
-        </ActionMenu>
-      ) : null}
     </View>
   );
 }
