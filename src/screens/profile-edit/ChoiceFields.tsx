@@ -25,7 +25,7 @@ export function EnumChipRow<T extends string>({
   ltrLabels = false,
 }: {
   label: string;
-  values: ReadonlyArray<T>;
+  values: readonly T[];
   value: T | null;
   onSelect: (v: T) => void;
   labelFor: (v: T) => string;
@@ -63,7 +63,7 @@ export function EnumSegmentRow<T extends string>({
   labelFor,
 }: {
   label: string;
-  values: ReadonlyArray<T>;
+  values: readonly T[];
   value: T | null;
   onChange: (v: T) => void;
   labelFor: (v: T) => string;
@@ -104,7 +104,7 @@ export function ToggleRow({
   yesLabel: string;
   noLabel: string;
 }) {
-  const options: ReadonlyArray<[boolean, string]> = [
+  const options: readonly [boolean, string][] = [
     [true, yesLabel],
     [false, noLabel],
   ];
@@ -151,8 +151,8 @@ export function MultiChipRow<T extends string>({
 }: {
   label: string;
   helper?: string;
-  values: ReadonlyArray<T>;
-  selected: ReadonlyArray<T>;
+  values: readonly T[];
+  selected: readonly T[];
   onToggle: (v: T) => void;
   labelFor: (v: T) => string;
 }) {

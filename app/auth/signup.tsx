@@ -95,8 +95,6 @@ export default function CreateAccountScreen() {
     scrollRef,
   });
 
-  const busy = submitting || social.busy !== null;
-
   const openLegal = (tab: ConsentLink) =>
     router.push({ pathname: AUTH_ROUTES.Legal, params: { tab, from: SIGNED_OUT_ENTRY_ROUTE } } as never);
 
