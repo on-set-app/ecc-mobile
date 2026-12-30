@@ -35,7 +35,6 @@ import {
 import { BookmarkGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
-import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { ApiError } from '@/src/lib/api';
 import { formatCalendarDay } from '@/src/lib/calendar-days';
 import { joinList } from '@/src/lib/date-format';
@@ -160,7 +159,6 @@ export default function DiscoverScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
-  const tabBar = useTabBarInset();
   const { width: windowWidth, fontScale } = useWindowDimensions();
   const columns = talentGridColumns(fontScale);
   const cardWidth = talentGridCardWidth({
@@ -534,10 +532,9 @@ export default function DiscoverScreen() {
         keyboardShouldPersistTaps="handled"
         numColumns={columns}
         columnWrapperStyle={columns > 1 ? { gap: GRID_GAP } : undefined}
-        scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
         contentContainerStyle={{
           paddingHorizontal: GRID_GUTTER,
-          paddingBottom: space[16] + tabBar.overlap,
+          paddingBottom: space[16],
         }}
         refreshControl={
           <RefreshControl

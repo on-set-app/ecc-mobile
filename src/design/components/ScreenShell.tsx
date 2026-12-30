@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { screenShellKeepsBottomEdge } from '../../lib/tab-bar-layout';
 import { useTheme } from '../theme';
-import { useInNativeTab } from '../use-tab-bar-inset';
+import { useInNativeTab } from '../use-in-native-tab';
 import { EnterView } from './EnterView';
 
 // =============================================================================

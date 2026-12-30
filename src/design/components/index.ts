@@ -9,7 +9,6 @@
 export { AnimatedIcon, useSelectIconTrigger } from './AnimatedIcon';
 export { Avatar, CompletenessAvatar, pickInitials } from './Avatar';
 export { AvatarPicker } from './AvatarPicker';
-export { BackLink, type BackLinkProps } from './BackLink';
 export { BookingOfferCard, OFFER_COMPLETE_ANCHOR, type BookingOfferCardProps } from './BookingOfferCard';
 export { BottomBar, SCREEN_EDGES_ABOVE_BOTTOM_BAR } from './BottomBar';
 export { BookingStatusBadge, type BookingStatusBadgeProps } from './BookingStatusBadge';
@@ -24,7 +23,6 @@ export {
   type DateRangeFieldProps,
 } from './DateField';
 export { TimeField, type TimeFieldProps } from './TimeField';
-export { GlassGroup, useGlassAllowed } from '@/components/ui/chrome-material';
 export { Disclosure, type DisclosureProps } from './Disclosure';
 export { DrillInIcon, type DrillInIconProps } from './DrillInIcon';
 export { EmptyState, type EmptyStateAction } from './EmptyState';
@@ -40,7 +38,7 @@ export {
 } from './FloatingActionBar';
 export { FieldError, FieldFootnote, FormMessage } from './FormErrors';
 export { FormCard, FormCardInput } from './FormCard';
-export { FormSheet, SheetSectionLabel, type FormSheetProps, type FormSheetVerb } from './FormSheet';
+export { FormSheet, type FormSheetProps, type FormSheetVerb } from './FormSheet';
 export { HeaderTextButton } from './HeaderTextButton';
 export { Hero, type HeroProps } from './Hero';
 export { Input } from './Input';
@@ -86,9 +84,7 @@ export { RatingInput } from './RatingInput';
 export { RatingStars } from './RatingStars';
 export { usePressFeedback, type PressFeedback } from './Ripple';
 export { RoundButton, type ChromeIconState, type RoundButtonProps } from './RoundButton';
-/** zIndex and elevation for chrome floating above scroll content (top rows, StatusBarBackdrop). */
-export { FLOATING_CHROME_LAYER } from '../../lib/floating-chrome';
-export { ScreenShell, useNativeHeaderShown, useShellEdges } from './ScreenShell';
+export { ScreenShell, useShellEdges } from './ScreenShell';
 export { Section, type SectionProps } from './Section';
 export { SheetHeader, type HeaderAction } from './SheetHeader';
 export { SheetPanel } from './SheetPanel';
@@ -100,7 +96,6 @@ export {
   SkillProficiencyChipDisplay,
   type SkillProficiencyLevel,
 } from './SkillProficiencyChip';
-export { StatusBarBackdrop } from './StatusBarBackdrop';
 export { QuietFadeIn } from './QuietFadeIn';
 export { SuccessMark } from './SuccessMark';
 export { Stack } from './Stack';

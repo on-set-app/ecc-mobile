@@ -60,9 +60,9 @@ export function tabsForRole(role: TabBarRole): readonly { route: TabRoute; label
 /**
  * Each tab's symbol: an SF Symbol on iOS (outline, filled when selected, as
  * Apple's own apps do) and a Material Symbol on Android (expo-symbols draws
- * it). The same pictures the old bar drew: a house for Today, a magnifying
- * glass for Roles and Talent, a folder for Projects, a speech bubble with
- * three dots for Messages, a person for Profile and Account.
+ * it): a house for Today, a magnifying glass for Roles and Talent, a
+ * folder for Projects, a speech bubble with three dots for Messages, a
+ * person for Profile and Account.
  */
 export const TAB_SYMBOLS = {
   hub: { sf: { default: 'house', selected: 'house.fill' }, md: 'home' },
@@ -103,32 +103,11 @@ export function nativeTabBarClearance(platform: string, safeAreaBottom: number):
 }
 
 /**
- * The bottom space a tab screen's scroll content pads for (useTabBarInset).
- *
- * iOS: nothing. A tab root's list runs beneath both the tab's navigation bar
- * and the tab bar, and takes contentInsetAdjustmentBehavior="automatic":
- * UIKit insets it for both (the tab's safe area includes the bar), and the
- * large title collapses as it scrolls. Padding as well would count the bar
- * twice.
- *
- * Android: NativeTabs wraps every tab screen in a safe-area view that stops
- * above the Material bar and the system bar, so there is nothing to add.
- *
- * Outside a tab (a pushed screen) and on web: 0.
- */
-export function nativeTabContentInset(_input: {
-  platform: string;
-  inNativeTab: boolean;
-  safeAreaBottom: number;
-}): number {
-  return 0;
-}
-
-/**
  * Whether ScreenShell keeps its own bottom safe-area edge. Inside a tab on
  * Android the NativeTabs wrapper has already inset the screen (a second edge
  * would leave a gap above the bar); on iOS a screen that runs beneath the
- * glass drops it and its list insets itself (nativeTabContentInset).
+ * glass drops it, and its list (contentInsetAdjustmentBehavior="automatic")
+ * is inset by UIKit for both bars.
  */
 export function screenShellKeepsBottomEdge(input: {
   platform: string;

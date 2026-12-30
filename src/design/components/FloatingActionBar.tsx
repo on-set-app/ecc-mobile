@@ -17,7 +17,6 @@ import {
 } from '../../lib/floating-chrome';
 import { space } from '../tokens';
 import { useTheme } from '../theme';
-import { useTabBarInset } from '../use-tab-bar-inset';
 import type { ChromeIconState } from './RoundButton';
 import { useKeyboardVisible } from './KeyboardAvoider';
 import { usePressFeedback } from './Ripple';
@@ -25,10 +24,10 @@ import { Text } from './Text';
 import { useToastBottomBar } from './ToastProvider';
 
 // =============================================================================
-// FloatingActionBar — the floating dock: the pill at the bottom of a detail screen
-// with its one committing action (ProducerHero, RoleDetail boards): up to two
-// round secondaries (Save, Share) and the amber primary (Invite to project,
-// Apply for this role). With no primary it is a compact capsule of the
+// FloatingActionBar — the floating dock at the bottom of the talent profile
+// and the applicant screen (DESIGN.md, Navigation): up to two round
+// secondaries (Save, Share; Message, Reject) and the amber primary (Invite
+// to project, Shortlist). With no primary it is a compact capsule of the
 // secondaries only, against the trailing edge.
 //
 // Material (DESIGN.md, Materials): no bar behind the buttons. Each is its
@@ -40,8 +39,7 @@ import { useToastBottomBar } from './ToastProvider';
 // allowed.
 //
 // Place it as the last child of the screen's root view (it positions itself,
-// absolutely, above the home indicator, or above the tab bar on a tab
-// screen), and pad the scroll content with useFloatingActionBarInset() so
+// absolutely, above the home indicator), and pad the scroll content with useFloatingActionBarInset() so
 // nothing ends under it. It reports its height to the toast host while its
 // screen is focused, like BottomBar, so a toast never covers the primary.
 // While the keyboard is up it steps aside instead of riding on it.
@@ -101,9 +99,8 @@ export interface FloatingActionBarProps {
   secondary?: readonly FloatingActionSecondary[];
 }
 
-/** The frame the bar is drawn in on this screen (tab bar and safe area included). */
+/** The frame the bar is drawn in on this screen (safe area included). */
 function useFloatingActionBarFrame(): FloatingActionBarFrame {
-  const { overlap: tabBarOverlap } = useTabBarInset();
   const { bottom: safeAreaBottom, left: safeAreaLeft, right: safeAreaRight } = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   return useMemo(
@@ -113,9 +110,8 @@ function useFloatingActionBarFrame(): FloatingActionBarFrame {
         safeAreaBottom,
         safeAreaLeft,
         safeAreaRight,
-        tabBarOverlap,
       }),
-    [windowWidth, safeAreaBottom, safeAreaLeft, safeAreaRight, tabBarOverlap],
+    [windowWidth, safeAreaBottom, safeAreaLeft, safeAreaRight],
   );
 }
 

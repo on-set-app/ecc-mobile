@@ -211,12 +211,3 @@ export function FormSheet({
     </Modal>
   );
 }
-
-/** A plain footnote section label above a field group (sentence case, never caps). */
-export function SheetSectionLabel({ label }: { label: string }) {
-  return (
-    <Text variant="footnote" tone="secondary" accessibilityRole="header" style={{ paddingHorizontal: space[4] }}>
-      {label}
-    </Text>
-  );
-}

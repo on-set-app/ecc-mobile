@@ -18,7 +18,6 @@ import {
   Text,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { space } from '@/src/design/tokens';
 
 // The bottom inset belongs to the BottomBar, which pads it itself.
@@ -76,7 +75,6 @@ export function SettingsPage({
   // On a tab screen the scrolling body runs beneath the tab bar's glass; a
   // state that does not scroll stays above it. Off the tabs (every page
   // using this today) the bar covers nothing and this changes nothing.
-  const tabBar = useTabBarInset();
   const page = (
     <ScreenShell
       underTabBar={!state}
@@ -88,12 +86,11 @@ export function SettingsPage({
         <KeyboardAvoider>
           <KeyboardScrollView
             ref={scrollRef}
-            scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
             {...scrollProps}
             contentContainerStyle={{
               paddingHorizontal: space[4],
               paddingTop: space[3],
-              paddingBottom: (bottomBar ? space[4] : space[16]) + tabBar.overlap,
+              paddingBottom: bottomBar ? space[4] : space[16],
               gap: space[6],
             }}
           >

@@ -7,7 +7,6 @@ import {
   floatingActionBarFrame,
   floatingActionBarInset,
   floatingActionPrimaryLayout,
-  floatingTopBarFrame,
   floatingActionSecondaryCount,
   floatingActionSecondaryOnlyWidth,
   NO_FLOATING_ACTION_BAR_INSET,
@@ -17,7 +16,7 @@ import {
 } from './floating-chrome';
 
 describe('floatingActionBarFrame', () => {
-  const PHONE = { windowWidth: 393, safeAreaBottom: 34, safeAreaLeft: 0, safeAreaRight: 0, tabBarOverlap: 0 };
+  const PHONE = { windowWidth: 393, safeAreaBottom: 34, safeAreaLeft: 0, safeAreaRight: 0 };
 
   it('is the floating dock: a 64 capsule holding 50 buttons with 7 padding, 16 from the sides', () => {
     const frame = floatingActionBarFrame(PHONE);
@@ -41,11 +40,6 @@ describe('floatingActionBarFrame', () => {
     expect(floatingActionBarFrame({ ...PHONE, safeAreaBottom: 0 }).bottom).toBe(12);
   });
 
-  it('sits above the tab bar on a tab screen, with a gap', () => {
-    const tabBarOverlap = 34 + 60;
-    expect(floatingActionBarFrame({ ...PHONE, tabBarOverlap }).bottom).toBe(tabBarOverlap + 12);
-  });
-
   it('clears a landscape notch with the same inset on both sides (LTR and RTL alike)', () => {
     const frame = floatingActionBarFrame({ ...PHONE, windowWidth: 500, safeAreaLeft: 59, safeAreaRight: 0 });
     expect(frame.sideInset).toBe(59 + 16);
@@ -63,7 +57,6 @@ describe('floatingActionBarFrame', () => {
       safeAreaBottom: Number.NaN,
       safeAreaLeft: -5,
       safeAreaRight: Number.POSITIVE_INFINITY,
-      tabBarOverlap: Number.NaN,
     });
     expect(frame.bottom).toBe(12);
     expect(frame.sideInset).toBe(16);
@@ -77,7 +70,6 @@ describe('floatingActionBarInset', () => {
       safeAreaBottom: 34,
       safeAreaLeft: 0,
       safeAreaRight: 0,
-      tabBarOverlap: 0,
     });
     const inset = floatingActionBarInset({ frame, safeAreaBottom: 34 });
     expect(inset.contentPadding).toBe(34 + FLOATING_ACTION_BAR_HEIGHT + 16);
@@ -85,18 +77,6 @@ describe('floatingActionBarInset', () => {
     expect(inset.scrollIndicatorBottom).toBe(FLOATING_ACTION_BAR_HEIGHT);
   });
 
-  it('includes the tab bar under the bar on a tab screen', () => {
-    const tabBarOverlap = 94;
-    const frame = floatingActionBarFrame({
-      windowWidth: 393,
-      safeAreaBottom: 34,
-      safeAreaLeft: 0,
-      safeAreaRight: 0,
-      tabBarOverlap,
-    });
-    const inset = floatingActionBarInset({ frame, safeAreaBottom: 34 });
-    expect(inset.contentPadding).toBe(tabBarOverlap + 12 + FLOATING_ACTION_BAR_HEIGHT + 16);
-  });
 });
 
 describe('roundButtonMetrics', () => {
@@ -115,7 +95,6 @@ describe('floatingActionPrimaryLayout', () => {
       safeAreaBottom: 34,
       safeAreaLeft: 0,
       safeAreaRight: 0,
-      tabBarOverlap: 0,
     });
   // The label's tallest line at scale 1 (compact Arabic headline).
   const LINE = Math.max(
@@ -175,32 +154,12 @@ describe('floatingActionPrimaryLayout', () => {
   });
 });
 
-describe('floatingTopBarFrame', () => {
-  it('sits just under the status bar and starts content below the buttons', () => {
-    const frame = floatingTopBarFrame({ safeAreaTop: 59, safeAreaLeft: 0, safeAreaRight: 0 });
-    expect(frame.top).toBe(59 + 8);
-    expect(frame.height).toBe(roundButtonMetrics(RoundButtonSizes.Regular).hitBox);
-    expect(frame.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
-    expect(frame.contentPaddingTop).toBe(frame.top + frame.height + 8);
-    expect(frame.sideInset).toBe(16);
-  });
-
-  it('clears a landscape notch on either side, and treats broken insets as zero', () => {
-    expect(floatingTopBarFrame({ safeAreaTop: 0, safeAreaLeft: 47, safeAreaRight: 0 }).sideInset).toBe(63);
-    expect(floatingTopBarFrame({ safeAreaTop: 0, safeAreaLeft: 0, safeAreaRight: 47 }).sideInset).toBe(63);
-    const broken = floatingTopBarFrame({ safeAreaTop: Number.NaN, safeAreaLeft: -4, safeAreaRight: Infinity });
-    expect(broken.top).toBe(8);
-    expect(broken.sideInset).toBe(16);
-  });
-});
-
 describe('a bar with no primary', () => {
   const frame = floatingActionBarFrame({
     windowWidth: 393,
     safeAreaBottom: 34,
     safeAreaLeft: 0,
     safeAreaRight: 0,
-    tabBarOverlap: 0,
   });
 
   it('is a round 64 capsule around one secondary', () => {
@@ -226,7 +185,6 @@ describe('a bar with no primary', () => {
       safeAreaBottom: 0,
       safeAreaLeft: 0,
       safeAreaRight: 0,
-      tabBarOverlap: 0,
     });
     expect(floatingActionSecondaryOnlyWidth({ frame: narrow, secondaryCount: 2 })).toBeLessThanOrEqual(
       320 - 2 * narrow.sideInset,

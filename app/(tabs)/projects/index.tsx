@@ -18,7 +18,6 @@ import {
 import { PlusGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
-import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { ApiError } from '@/src/lib/api';
 import { loadNeedsYou } from '@/src/screens/producer/load-producer-today';
 import { NeedsYou, type NeedsYouTarget } from '@/src/screens/producer/ProducerToday';
@@ -118,7 +117,6 @@ function ProjectsTab() {
 function ProjectsList() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const tabBar = useTabBarInset();
   const bell = useNotificationBell();
   const router = useRouter();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
@@ -298,8 +296,6 @@ function ProjectsList() {
     />
   );
 
-  // The shell lets this list run under the floating tab bar, so the two
-  // states that do not scroll keep themselves above it.
   if (load.status === 'loading') {
     return (
       <View
@@ -307,7 +303,6 @@ function ProjectsList() {
           flex: 1,
           alignItems: 'center',
           justifyContent: 'center',
-          paddingBottom: tabBar.overlap,
         }}
       >
         {titleBar}
@@ -323,7 +318,6 @@ function ProjectsList() {
           alignItems: 'center',
           justifyContent: 'center',
           paddingHorizontal: space[6],
-          paddingBottom: tabBar.overlap,
         }}
       >
         {titleBar}
@@ -344,11 +338,10 @@ function ProjectsList() {
     <ScrollView
       // The large title collapses into the bar as the list scrolls.
       contentInsetAdjustmentBehavior="automatic"
-      scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
       contentContainerStyle={{
         paddingHorizontal: space[4],
         paddingTop: space[2],
-        paddingBottom: space[16] + tabBar.overlap,
+        paddingBottom: space[16],
         gap: space[6],
       }}
       refreshControl={
