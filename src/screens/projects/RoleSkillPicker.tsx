@@ -1,13 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import {
   AnimatedIcon,
-  HeaderTextButton,
-  KeyboardAvoider,
+  FormSheet,
   SearchField,
   Text,
   useSelectIconTrigger,
@@ -75,7 +73,6 @@ export interface RoleSkillPickerProps {
 }
 
 const CHECKBOX_SIZE = 22;
-const HEADER_HEIGHT = 56;
 
 export function RoleSkillPicker({
   visible,
@@ -121,170 +118,137 @@ export function RoleSkillPicker({
   };
 
   return (
-    <Modal
+    // Sheet grammar: Cancel leading, the title, Done trailing. The edits are
+    // staged, so Cancel is a real cancel. Search and the count stay put
+    // while the list scrolls; the list shrinks above the keyboard, so its
+    // last rows stay reachable (DESIGN.md, Keyboard).
+    <FormSheet
       visible={visible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={onClose}
+      title={
+        slot === 'required' ? t('projects.role.skills.requiredLabel') : t('projects.role.skills.preferredLabel')
+      }
+      onCancel={onClose}
+      verb={{ label: t('common.done'), onPress: () => onDone(draft) }}
+      fill
+      gap={3}
+      header={
+        <View style={{ gap: space[2] }}>
+          <SearchField
+            value={query}
+            onChangeText={setQuery}
+            placeholder={t('skillPicker.searchPlaceholder')}
+            clearLabel={t('skillPicker.searchClear')}
+            returnKeyType="search"
+            autoCorrect={false}
+          />
+          <Text
+            variant="footnote"
+            tone="secondary"
+            tabular
+            accessibilityLiveRegion="polite"
+            style={{ paddingHorizontal: space[4] }}
+          >
+            {/* Deliberately NOT named `count` — i18next reads that name as a
+                plural selector and would want the full Arabic CLDR set for
+                a string that needs no plural agreement in either language. */}
+            {t('projects.role.skills.selectedCount', {
+              picked: draft.length,
+              max: ROLE_SKILLS_MAX,
+            })}
+          </Text>
+        </View>
+      }
     >
-      <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <SafeAreaView style={{ flex: 1 }}>
-          {/* Sheet grammar: Cancel leading, the title, Done trailing. The
-              edits are staged, so Cancel is a real cancel. */}
+      {searching ? (
+        hits.length > 0 ? (
           <View
             style={{
-              minHeight: HEADER_HEIGHT,
-              flexDirection: 'row',
-              alignItems: 'center',
-              paddingHorizontal: space[3],
-            }}
-          >
-            <View style={{ flex: 1, alignItems: 'flex-start' }}>
-              <HeaderTextButton label={t('common.cancel')} onPress={onClose} />
-            </View>
-            <Text variant="headline" numberOfLines={1} accessibilityRole="header" style={{ flexShrink: 1 }}>
-              {slot === 'required'
-                ? t('projects.role.skills.requiredLabel')
-                : t('projects.role.skills.preferredLabel')}
-            </Text>
-            <View style={{ flex: 1, alignItems: 'flex-end' }}>
-              <HeaderTextButton label={t('common.done')} prominent onPress={() => onDone(draft)} />
-            </View>
-          </View>
-
-          {/* Search and the count stay put while the list scrolls. */}
-          <View style={{ paddingHorizontal: space[4], paddingBottom: space[2], gap: space[2] }}>
-            <SearchField
-              value={query}
-              onChangeText={setQuery}
-              placeholder={t('skillPicker.searchPlaceholder')}
-              clearLabel={t('skillPicker.searchClear')}
-              returnKeyType="search"
-              autoCorrect={false}
-            />
-            <Text
-              variant="footnote"
-              tone="secondary"
-              tabular
-              accessibilityLiveRegion="polite"
-              style={{ paddingHorizontal: space[4] }}
-            >
-              {/* Deliberately NOT named `count` — i18next reads that name as a
-                  plural selector and would want the full Arabic CLDR set for
-                  a string that needs no plural agreement in either language. */}
-              {t('projects.role.skills.selectedCount', {
-                picked: draft.length,
-                max: ROLE_SKILLS_MAX,
-              })}
-            </Text>
-          </View>
-
-          {/* The keyboard rule: the list shrinks above the keyboard, so its
-              last rows stay reachable (DESIGN.md, Keyboard). */}
-          <KeyboardAvoider>
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{
+              borderRadius: radius.lg,
+              backgroundColor: theme.surface,
               paddingHorizontal: space[4],
-              paddingTop: space[2],
-              paddingBottom: space[8],
-              gap: space[3],
+              paddingVertical: space[2],
             }}
           >
-            {searching ? (
-              hits.length > 0 ? (
-                <View
-                  style={{
-                    borderRadius: radius.lg,
-                    backgroundColor: theme.surface,
-                    paddingHorizontal: space[4],
-                    paddingVertical: space[2],
-                  }}
-                >
-                  {hits.map((hit) => (
-                    <PickerRow
-                      key={hit.value}
-                      label={hit.label[lang]}
-                      context={
-                        hit.sectionTitle
-                          ? `${hit.groupName[lang]} · ${hit.sectionTitle[lang]}`
-                          : hit.groupName[lang]
-                      }
-                      lang={lang}
-                      checked={picked.has(hit.value)}
-                      disabled={roleSkillBlock(hit.value, draft, otherList) !== null}
-                      hint={locked.has(hit.value) ? t('projects.role.skills.lockedHint') : undefined}
-                      onPress={() => toggle(hit.value)}
-                    />
-                  ))}
-                </View>
-              ) : (
-                <Text variant="callout" tone="secondary" style={{ paddingHorizontal: space[4] }}>
-                  {t('skillPicker.noMatches')}
-                </Text>
-              )
-            ) : (
-              <>
-                {groups.map((group) => (
-                  <SkillGroupCard
-                    key={group.id}
-                    group={group}
+            {hits.map((hit) => (
+              <PickerRow
+                key={hit.value}
+                label={hit.label[lang]}
+                context={
+                  hit.sectionTitle
+                    ? `${hit.groupName[lang]} · ${hit.sectionTitle[lang]}`
+                    : hit.groupName[lang]
+                }
+                lang={lang}
+                checked={picked.has(hit.value)}
+                disabled={roleSkillBlock(hit.value, draft, otherList) !== null}
+                hint={locked.has(hit.value) ? t('projects.role.skills.lockedHint') : undefined}
+                onPress={() => toggle(hit.value)}
+              />
+            ))}
+          </View>
+        ) : (
+          <Text variant="callout" tone="secondary" style={{ paddingHorizontal: space[4] }}>
+            {t('skillPicker.noMatches')}
+          </Text>
+        )
+      ) : (
+        <>
+          {groups.map((group) => (
+            <SkillGroupCard
+              key={group.id}
+              group={group}
+              lang={lang}
+              picked={picked}
+              locked={locked}
+              draft={draft}
+              otherList={otherList}
+              onToggle={toggle}
+              lockedHint={t('projects.role.skills.lockedHint')}
+            />
+          ))}
+          {unlisted.length > 0 ? (
+            <View style={{ gap: space[2] }}>
+              <Text
+                variant="footnote"
+                tone="secondary"
+                accessibilityRole="header"
+                style={{ paddingHorizontal: space[4] }}
+              >
+                {t('skillPicker.unlistedTitle')}
+              </Text>
+              <View
+                style={{
+                  borderRadius: radius.lg,
+                  backgroundColor: theme.surface,
+                  paddingHorizontal: space[4],
+                  paddingVertical: space[2],
+                }}
+              >
+                {unlisted.map((skill) => (
+                  <PickerRow
+                    key={skill}
+                    // Archived skills keep their taxonomy label; free
+                    // text renders as stored.
+                    label={skillLabelFromIndex(index, skill, lang)}
                     lang={lang}
-                    picked={picked}
-                    locked={locked}
-                    draft={draft}
-                    otherList={otherList}
-                    onToggle={toggle}
-                    lockedHint={t('projects.role.skills.lockedHint')}
+                    checked={picked.has(skill)}
+                    disabled={roleSkillBlock(skill, draft, otherList) !== null}
+                    onPress={() => toggle(skill)}
                   />
                 ))}
-                {unlisted.length > 0 ? (
-                  <View style={{ gap: space[2] }}>
-                    <Text
-                      variant="footnote"
-                      tone="secondary"
-                      accessibilityRole="header"
-                      style={{ paddingHorizontal: space[4] }}
-                    >
-                      {t('skillPicker.unlistedTitle')}
-                    </Text>
-                    <View
-                      style={{
-                        borderRadius: radius.lg,
-                        backgroundColor: theme.surface,
-                        paddingHorizontal: space[4],
-                        paddingVertical: space[2],
-                      }}
-                    >
-                      {unlisted.map((skill) => (
-                        <PickerRow
-                          key={skill}
-                          // Archived skills keep their taxonomy label; free
-                          // text renders as stored.
-                          label={skillLabelFromIndex(index, skill, lang)}
-                          lang={lang}
-                          checked={picked.has(skill)}
-                          disabled={roleSkillBlock(skill, draft, otherList) !== null}
-                          onPress={() => toggle(skill)}
-                        />
-                      ))}
-                    </View>
-                    <Text
-                      variant="footnote"
-                      tone="secondary"
-                      style={{ paddingHorizontal: space[4] }}
-                    >
-                      {t('skillPicker.unlistedNote')}
-                    </Text>
-                  </View>
-                ) : null}
-              </>
-            )}
-          </ScrollView>
-          </KeyboardAvoider>
-        </SafeAreaView>
-      </View>
-    </Modal>
+              </View>
+              <Text
+                variant="footnote"
+                tone="secondary"
+                style={{ paddingHorizontal: space[4] }}
+              >
+                {t('skillPicker.unlistedNote')}
+              </Text>
+            </View>
+          ) : null}
+        </>
+      )}
+    </FormSheet>
   );
 }
 

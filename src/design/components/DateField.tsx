@@ -39,8 +39,6 @@
 import { useTranslation } from 'react-i18next';
 import { useImperativeHandle, useMemo, useState, type RefObject } from 'react';
 import {
-  Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -53,8 +51,8 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { useIsRtl } from '../../i18n/layout-direction-context';
 import { useTheme } from '../theme';
 import { MIN_TOUCH_TARGET, radius, size, space, typography } from '../tokens';
+import { FormSheet } from './FormSheet';
 import { HeaderTextButton } from './HeaderTextButton';
-import { Stack } from './Stack';
 import { FieldFootnote } from './FormErrors';
 import { Text } from './Text';
 import { formatDateRange } from '@/src/lib/date-format';
@@ -232,17 +230,12 @@ export function Trigger({
 }
 
 // =============================================================================
-// Sheet shell — the bottom-anchored Modal that contains the calendar. Reused
-// by DateField, DateRangeField and MultiDateField so the chrome stays one.
-//
-// ON-SET 2 sheet: opaque surface, 24 pt top corners, a grabber, the sheet
-// scrim. Form-sheet grammar in the header: Cancel leading (regular), title,
-// Done trailing (semibold, tertiary until there is something to confirm).
+// Sheet — the picker sheet that holds the calendar. Reused by DateField,
+// DateRangeField, MultiDateField and TimeField so the chrome stays one: it
+// is the app's FormSheet (DESIGN.md, Sheets), Cancel leading, the title,
+// Done trailing (muted until there is something to confirm).
 // =============================================================================
 
-const GRABBER_WIDTH = 36;
-const GRABBER_HEIGHT = 5;
-const SHEET_HEADER_HEIGHT = 52;
 interface SheetProps {
   visible: boolean;
   onClose: () => void;
@@ -254,82 +247,17 @@ interface SheetProps {
 }
 
 export function Sheet({ visible, onClose, title, canConfirm, onConfirm, children }: SheetProps) {
-  const { t, i18n } = useTranslation();
-  const theme = useTheme(i18n.language === 'en' ? 'en' : 'ar');
-
+  const { t } = useTranslation();
   return (
-    <Modal
+    <FormSheet
       visible={visible}
-      animationType="slide"
-      transparent
-      onRequestClose={onClose}
-      statusBarTranslucent
+      title={title}
+      onCancel={onClose}
+      verb={{ label: t('common.done'), onPress: onConfirm, disabled: !canConfirm }}
+      gap={3}
     >
-      {/* Tap-on-scrim closes. The scrim is a sibling behind the sheet, not
-          its parent: a pressable wrapping the sheet grouped the whole
-          calendar into one VoiceOver element. */}
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-        <Pressable
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.cancel')}
-          style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrimSheet }]}
-        />
-        <View>
-          <View
-            accessibilityViewIsModal
-            style={{
-              backgroundColor: theme.surface,
-              borderTopLeftRadius: radius.xl,
-              borderTopRightRadius: radius.xl,
-              paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
-            }}
-          >
-            <View
-              style={{
-                alignSelf: 'center',
-                width: GRABBER_WIDTH,
-                height: GRABBER_HEIGHT,
-                borderRadius: GRABBER_HEIGHT / 2,
-                backgroundColor: theme.border,
-                marginTop: space[2],
-              }}
-            />
-            <View
-              style={{
-                minHeight: SHEET_HEADER_HEIGHT,
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingHorizontal: space[3],
-              }}
-            >
-              <View style={{ flex: 1, alignItems: 'flex-start' }}>
-                <HeaderTextButton label={t('common.cancel')} onPress={onClose} />
-              </View>
-              <Text
-                variant="headline"
-                numberOfLines={1}
-                accessibilityRole="header"
-                style={{ flexShrink: 1, textAlign: 'center' }}
-              >
-                {title}
-              </Text>
-              <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                <HeaderTextButton
-                  label={t('common.done')}
-                  prominent
-                  disabled={!canConfirm}
-                  onPress={onConfirm}
-                />
-              </View>
-            </View>
-            <View style={{ paddingHorizontal: space[4] }}>
-              <Stack gap={3}>{children}</Stack>
-            </View>
-          </View>
-        </View>
-      </View>
-    </Modal>
+      {children}
+    </FormSheet>
   );
 }
 
