@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ListGroup, ListRow, useConfirmSheet, useToast } from '@/src/design/components';
+import { ConfirmAnchor, ListGroup, ListRow, useConfirmSheet, useToast } from '@/src/design/components';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { useTheme } from '@/src/design/theme';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -61,6 +61,11 @@ export function ApplicationRows({
   );
 }
 
+/** The ConfirmAnchor around a row's decline button: the confirmation grows from it. */
+function declineAnchor(invite: InvitationView): string {
+  return `decline-${invite.id}`;
+}
+
 /** Decline with a confirm sheet; `onDeclined` drops the row on success. */
 export function useDeclineInvitation(onDeclined: (invite: InvitationView) => void) {
   const { t } = useTranslation();
@@ -69,6 +74,7 @@ export function useDeclineInvitation(onDeclined: (invite: InvitationView) => voi
   return useCallback(
     (invite: InvitationView) => {
       confirmSheet.show({
+        anchor: declineAnchor(invite),
         title: t('invitations.declineConfirmTitle'),
         message: t('invitations.declineConfirmBody'),
         cancelLabel: t('common.cancel'),
@@ -160,12 +166,14 @@ export function InvitationRows({
             accessibilityHint={t('invitations.viewRoleA11y')}
             onPress={() => onViewRole(invite)}
             trailingAction={
-              <BarGlyphButton
-                accessibilityLabel={`${t('invitations.declineCta')}: ${role.title}`}
-                onPress={() => onDecline(invite)}
-              >
-                <MoreIcon size={20} color={theme.text.secondary} />
-              </BarGlyphButton>
+              <ConfirmAnchor id={declineAnchor(invite)}>
+                <BarGlyphButton
+                  accessibilityLabel={`${t('invitations.declineCta')}: ${role.title}`}
+                  onPress={() => onDecline(invite)}
+                >
+                  <MoreIcon size={20} color={theme.text.secondary} />
+                </BarGlyphButton>
+              </ConfirmAnchor>
             }
           />
         );

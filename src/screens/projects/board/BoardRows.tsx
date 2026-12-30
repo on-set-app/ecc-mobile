@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
-import { Avatar, DisclosureChevron, HeaderTextButton, Text } from '@/src/design/components';
+import { Avatar, ConfirmAnchor, DisclosureChevron, HeaderTextButton, Text } from '@/src/design/components';
 import { CheckGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { motion, space } from '@/src/design/tokens';
@@ -382,6 +382,9 @@ function SwipeRow({
 // only for those who may decide (no onReject: Compare alone).
 // -----------------------------------------------------------------------------
 
+/** The ConfirmAnchor around the toolbar's Not this time: its question grows from it. */
+export const BULK_REJECT_ANCHOR = 'bulk-reject';
+
 export function SelectToolbar({
   bottomInset,
   busy,
@@ -441,12 +444,14 @@ export function SelectToolbar({
             />
           ) : null}
           {onReject ? (
-            <HeaderTextButton
-              label={t('applications.rejectCta')}
-              onPress={onReject}
-              disabled={!rejectEnabled}
-              tone="danger"
-            />
+            <ConfirmAnchor id={BULK_REJECT_ANCHOR}>
+              <HeaderTextButton
+                label={t('applications.rejectCta')}
+                onPress={onReject}
+                disabled={!rejectEnabled}
+                tone="danger"
+              />
+            </ConfirmAnchor>
           ) : null}
         </>
       )}

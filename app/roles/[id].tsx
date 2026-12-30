@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 
 import {
   Button,
+  ConfirmAnchor,
   DisclosureChevron,
   EmptyState,
   Hero,
@@ -310,12 +311,15 @@ function RoleDetailScreen() {
     router.push({ pathname: '/roles/[id]/apply', params: { id: id as string } } as never);
   };
 
-  const onApplyPressed = () => {
+  // `anchor`: the Apply button when it was tapped; an apply queued by the
+  // project page has none, and asks from the bottom centre.
+  const onApplyPressed = (anchor?: string) => {
     if (mismatches.length === 0) {
       openApply();
       return;
     }
     confirmSheet.show({
+      anchor,
       title: t('applications.fit.title'),
       message: mismatches.map(describeMismatch).join('\n'),
       actions: [
@@ -619,13 +623,15 @@ function RoleDetailScreen() {
         <Stack gap={3}>
           <Notice message={t('roles.detail.payNote')} />
           {actions.primary === 'apply' ? (
-            <Button
-              label={t('roles.detail.applyCta')}
-              accessibilityHint={t('roles.detail.freeToApply')}
-              variant="primary"
-              fullWidth
-              onPress={onApplyPressed}
-            />
+            <ConfirmAnchor id="apply">
+              <Button
+                label={t('roles.detail.applyCta')}
+                accessibilityHint={t('roles.detail.freeToApply')}
+                variant="primary"
+                fullWidth
+                onPress={() => onApplyPressed('apply')}
+              />
+            </ConfirmAnchor>
           ) : actions.primary === 'applied' ? (
             <Button
               label={t('roles.detail.viewApplication')}

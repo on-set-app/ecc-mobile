@@ -10,7 +10,7 @@ export { AnimatedIcon, useSelectIconTrigger } from './AnimatedIcon';
 export { Avatar, CompletenessAvatar, pickInitials } from './Avatar';
 export { AvatarPicker } from './AvatarPicker';
 export { BackLink, type BackLinkProps } from './BackLink';
-export { BookingOfferCard, type BookingOfferCardProps } from './BookingOfferCard';
+export { BookingOfferCard, OFFER_COMPLETE_ANCHOR, type BookingOfferCardProps } from './BookingOfferCard';
 export { BottomBar, SCREEN_EDGES_ABOVE_BOTTOM_BAR } from './BottomBar';
 export { BookingStatusBadge, type BookingStatusBadgeProps } from './BookingStatusBadge';
 export { Button } from './Button';
@@ -111,6 +111,7 @@ export { ActionMenu, menuActionsOf, type ActionMenuProps } from './ActionMenu';
 export { Tile, type TileProps } from './Tile';
 export { Toast, type ToastAction, type ToastSeverity } from './Toast';
 export {
+  ConfirmAnchor,
   ConfirmSheetProvider,
   useConfirmSheet,
   withScreenConfirmSheet,

@@ -71,7 +71,20 @@ name: 31-edit-profile
     visible: "${DISCARD_TITLE}"
     timeout: 10000
 - takeScreenshot: ${LANG}-31-unsaved-warning
-- tapOn: "${KEEP_EDITING}"
+# Keep editing: the warning's own button where it has one (the bottom sheet, iOS before 26).
+# iOS 26 shows the system dialog as a popover with no Cancel row: a tap outside it keeps editing.
+- runFlow:
+    when:
+      visible: "${KEEP_EDITING}"
+    commands:
+      - tapOn: "${KEEP_EDITING}"
+- runFlow:
+    when:
+      visible:
+        id: "PopoverDismissRegion"
+    commands:
+      - tapOn:
+          point: "50%,15%"
 - extendedWaitUntil:
     notVisible: "${DISCARD_TITLE}"
     timeout: 10000

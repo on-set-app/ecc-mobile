@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, Input, Stack, Text, useConfirmSheet, useToast } from '@/src/design/components';
+import { Button, ConfirmAnchor, Input, Stack, Text, useConfirmSheet, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, size, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -149,6 +149,7 @@ export function ExternalCreditsEditor({ credits, onChanged, designFields = false
 
   const onDeletePress = (credit: ExternalCreditView) => {
     confirmSheet.show({
+      anchor: `credit-delete-${credit.id}`,
       title: t('profile.external.deleteTitle'),
       message: t('profile.external.deleteBody'),
       cancelLabel: t('common.cancel'),
@@ -212,21 +213,23 @@ export function ExternalCreditsEditor({ credits, onChanged, designFields = false
                 </Text>
               ) : null}
             </View>
-            <Pressable
-              onPress={() => onDeletePress(credit)}
-              disabled={deletingId !== null}
-              accessibilityRole="button"
-              accessibilityLabel={t('profile.external.delete')}
-              style={({ pressed }) => ({
-                minHeight: MIN_TOUCH_TARGET,
-                justifyContent: 'center',
-                opacity: pressed || deletingId === credit.id ? 0.5 : 1,
-              })}
-            >
-              <Text variant="label" tone="danger">
-                {t('profile.external.delete')}
-              </Text>
-            </Pressable>
+            <ConfirmAnchor id={`credit-delete-${credit.id}`}>
+              <Pressable
+                onPress={() => onDeletePress(credit)}
+                disabled={deletingId !== null}
+                accessibilityRole="button"
+                accessibilityLabel={t('profile.external.delete')}
+                style={({ pressed }) => ({
+                  minHeight: MIN_TOUCH_TARGET,
+                  justifyContent: 'center',
+                  opacity: pressed || deletingId === credit.id ? 0.5 : 1,
+                })}
+              >
+                <Text variant="label" tone="danger">
+                  {t('profile.external.delete')}
+                </Text>
+              </Pressable>
+            </ConfirmAnchor>
           </View>
         );
       })}

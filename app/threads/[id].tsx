@@ -33,6 +33,7 @@ import {
   Input,
   KeyboardAvoider,
   Notice,
+  OFFER_COMPLETE_ANCHOR,
   RoundButton,
   SendButton,
   Stack,
@@ -762,6 +763,7 @@ function ThreadDetailScreen() {
   // the two mis-taps, and it unlocks ratings and paid-on-time either way.
   const handleComplete = () =>
     confirmSheet.show({
+      anchor: OFFER_COMPLETE_ANCHOR,
       title: t('bookings.completeConfirm.title'),
       message: t('bookings.completeConfirm.message'),
       actions: [
