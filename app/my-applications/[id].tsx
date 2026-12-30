@@ -16,6 +16,7 @@ import {
   Text,
   useConfirmSheet,
   useToast,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { applicationStatusTone } from '@/src/design/status-tones';
 import { useTheme } from '@/src/design/theme';
@@ -114,6 +115,7 @@ function MyApplicationScreen() {
 
   const goBack = () => safeBack(router, '/my-applications');
 
+  const underNavBar = useScrollUnderNavBar();
   const header = <NativeHeader title={t('myApplication.title')} backFallback="/my-applications" />;
 
   if (load.status !== 'ready') {
@@ -189,8 +191,8 @@ function MyApplicationScreen() {
       : t(`applications.status.${app.status}`, { defaultValue: app.status });
 
   return (
-    <DetailShell>
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: space[8] + safeBottom }]}>
+    <DetailShell underNavBar>
+      <ScrollView {...underNavBar} contentContainerStyle={[styles.content, { paddingBottom: space[8] + safeBottom }]}>
         {header}
 
         {/* The role and project, then the one status chip. */}

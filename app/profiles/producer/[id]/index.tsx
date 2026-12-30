@@ -15,6 +15,7 @@ import {
   Text,
   VerifiedMark,
   pickInitials,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { useTheme } from '@/src/design/theme';
@@ -126,8 +127,9 @@ function ProducerPublicProfileScreen() {
 
   const goBack = () => safeBack(router, '/(tabs)/explore');
 
+  const underNavBar = useScrollUnderNavBar();
   return (
-    <ScreenShell>
+    <ScreenShell underNavBar>
       {id ? (
         <ReportSheet
           visible={reportOpen}
@@ -141,6 +143,7 @@ function ProducerPublicProfileScreen() {
       {isTalent ? <BlockProducerSheet {...block.sheetProps} /> : null}
 
       <ScrollView
+        {...underNavBar}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],

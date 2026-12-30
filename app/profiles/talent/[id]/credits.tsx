@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
-import { EmptyState, ListGroup, NativeHeader, ScreenShell } from '@/src/design/components';
+import { EmptyState, ListGroup, NativeHeader, ScreenShell, useScrollUnderNavBar } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -124,9 +124,11 @@ function TalentCreditsScreen() {
   // names (verify, publish), else Try again, else Back.
   const errorView = load.status === 'error' ? profileLoadErrorView(load.kind) : null;
 
+  const underNavBar = useScrollUnderNavBar();
   return (
-    <ScreenShell>
+    <ScreenShell underNavBar>
       <ScrollView
+        {...underNavBar}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],

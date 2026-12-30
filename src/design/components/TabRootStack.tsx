@@ -15,13 +15,14 @@ import { useNativeHeaderStyle } from './native-header-style';
 //     as the list scrolls. The screen's first view is its scroll view, with
 //     contentInsetAdjustmentBehavior="automatic", so the list runs beneath
 //     the bar and the tab bar and UIKit insets it for both.
-//   - `compact`: the bar of a pushed screen, for a tab whose search field and
-//     filters stay pinned above the list (Messages).
+//   - `compact`: the compact title in a bar that stays opaque in the canvas
+//     colour (the `pinned` look), for a tab whose search field and filters
+//     stay pinned above the list (Messages).
 // Android: the solid Material header with the compact title either way.
 // =============================================================================
 
 export function TabRootStack({ title = 'largeTitle' }: { title?: 'largeTitle' | 'compact' }) {
   const theme = useTheme();
-  const style = useNativeHeaderStyle(title === 'largeTitle' ? 'tabRoot' : 'pushed');
+  const style = useNativeHeaderStyle(title === 'largeTitle' ? 'tabRoot' : 'pinned');
   return <Stack screenOptions={{ ...style, contentStyle: { backgroundColor: theme.bg } }} />;
 }

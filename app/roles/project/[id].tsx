@@ -13,6 +13,7 @@ import {
   Stack,
   Tag,
   Text,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -123,6 +124,7 @@ function ProjectPageScreen() {
     }, [refresh]),
   );
 
+  const underNavBar = useScrollUnderNavBar();
   const header = <NativeHeader title={t('roles.project.title')} backFallback="/(tabs)/explore" />;
 
   if (load.status !== 'ready') {
@@ -179,8 +181,9 @@ function ProjectPageScreen() {
   };
 
   return (
-    <DetailShell>
+    <DetailShell underNavBar>
       <ScrollView
+        {...underNavBar}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],

@@ -3,7 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 
-import { Button, EmptyState, Notice, Section, Text, useConfirmSheet, useToast } from '@/src/design/components';
+import { Button, EmptyState, Notice, Section, Text, useConfirmSheet, useToast, useScrollUnderNavBar } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
 import {
@@ -80,6 +80,7 @@ async function loadSource(applicationId: string): Promise<CompareSource | null> 
 }
 
 function ApplicantCompareScreen() {
+  const underNavBar = useScrollUnderNavBar();
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const router = useRouter();
@@ -255,8 +256,9 @@ function ApplicantCompareScreen() {
   const requirements = compareRequirements(load.role, load.project.governorate);
 
   return (
-    <ProjectPage title={title} backFallback={backHref}>
+    <ProjectPage title={title} backFallback={backHref} underNavBar>
       <ScrollView
+        {...underNavBar}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],

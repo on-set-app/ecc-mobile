@@ -16,6 +16,7 @@ import {
   Text,
   useConfirmSheet,
   useToast,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { useTheme } from '@/src/design/theme';
@@ -174,6 +175,7 @@ const SEGMENT_LABEL_KEYS: Record<BoardSegment, string> = {
 };
 
 export function ProjectBoard({ initialProject }: { initialProject: ProjectView }) {
+  const underNavBar = useScrollUnderNavBar();
   const { t, i18n } = useTranslation();
   const guardianMinors = useGuardianMinors();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -1044,6 +1046,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
       // Select mode: its title and Done take the header's place; Back stays.
       title={selectMode ? selectTitle : roleTitle}
       backFallback="/(tabs)/projects"
+      underNavBar
       titleMenu={
         project.roles.length > 1 && !selectMode
           ? {
@@ -1084,6 +1087,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
       }
     >
       <ScrollView
+        {...underNavBar}
         scrollEnabled={!swipeActive}
         contentContainerStyle={{
           paddingHorizontal: space[4],
