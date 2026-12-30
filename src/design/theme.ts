@@ -54,14 +54,6 @@ export interface MaterialToneTheme {
   tint?: string;
 }
 
-export interface LensTheme {
-  start: string;
-  end: string;
-  edge: string;
-  solid: string;
-  ink: string;
-}
-
 export interface ShadowTheme {
   sm: string;
   md: string;
@@ -91,8 +83,6 @@ export interface Theme {
   scrimSheet: string;
   /** Material tones: fill, rim and (glass tones) veil per kind of surface. */
   material: Record<MaterialTone, MaterialToneTheme>;
-  /** The tab bar's sliding highlight. */
-  lens: LensTheme;
   /** The press ripple. */
   ripple: string;
 
@@ -259,13 +249,6 @@ export function useTheme(localeFontKey: 'ar' | 'en' = 'ar'): Theme {
         MATERIAL_TONES.map((tone) => [tone, materialTone(tone, scheme)]),
       ) as Record<MaterialTone, MaterialToneTheme>,
       ripple: color.ripple[scheme],
-      lens: {
-        start: color.lens.start[scheme],
-        end: color.lens.end[scheme],
-        edge: color.lens.edge[scheme],
-        solid: color.lens.solid[scheme],
-        ink: color.lens.ink[scheme],
-      },
 
       accent: color.accent[scheme],
       accentPressed: color.accentPressed[scheme],

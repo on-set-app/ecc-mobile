@@ -30,7 +30,6 @@ import {
   type ShadowName,
 } from '@/src/design/tokens';
 import {
-  glassAllowed,
   materialKind,
   MaterialKinds,
   putsChildrenOnGlass,
@@ -42,8 +41,8 @@ import {
 // =============================================================================
 // Material — the one place the app draws glass (DESIGN.md, Materials).
 //
-// What you tap is glass where it sits on the page or floats: the tab bar,
-// the dock's pieces, round buttons, sheets, the controls laid over a photo,
+// What you tap is glass where it sits on the page or floats: the dock's
+// pieces, round buttons, sheets, the controls laid over a photo,
 // the gold primary and the toast, each a glass tone (`color.material`,
 // src/design/tokens.ts). The page controls (secondary buttons, chips, the
 // search field) are glass on the page and their solid twin inside content
@@ -144,11 +143,6 @@ export function useMaterialSettings(): MaterialSettings {
     reduceTransparency,
     increaseContrast,
   };
-}
-
-/** Whether glass is drawn at all here and now (a label that names it says so only then). */
-export function useGlassAllowed(): boolean {
-  return glassAllowed(useMaterialSettings());
 }
 
 /** Glass, veil or solid for a surface of this tone drawn here, live. */
@@ -268,11 +262,11 @@ export function useRimWidth(): number {
  * The rim of an opaque surface. A card keeps its own edge, white in light,
  * as the design draws it: the white fill and the faint lift set it off the
  * canvas, and a grey hairline round every card reads as a grey frame. The
- * control, bar and sheet tones, whose light edge would vanish where they
+ * control and sheet tones, whose light edge would vanish where they
  * meet the canvas, take the `border` hairline.
  */
 function restingEdge(theme: Theme, tone: MaterialTone): string {
-  return tone === 'control' || tone === 'bar' || tone === 'sheet' ? theme.border : theme.material[tone].edge;
+  return tone === 'control' || tone === 'sheet' ? theme.border : theme.material[tone].edge;
 }
 
 /**

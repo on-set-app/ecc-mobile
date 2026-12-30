@@ -15,7 +15,7 @@ import { radius } from '../tokens';
 
 export function MediaPanel({ style, children }: { style?: StyleProp<ViewStyle>; children: ReactNode }) {
   return (
-    <MaterialSurface tone="mediaPanel" cornerRadius={radius.panel} shadow="bar" style={style}>
+    <MaterialSurface tone="mediaPanel" cornerRadius={radius.panel} shadow="panel" style={style}>
       {children}
     </MaterialSurface>
   );

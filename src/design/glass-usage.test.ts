@@ -98,7 +98,6 @@ const CHROME_PARTS: [path: string, tone: string, interactive: boolean][] = [
 /** The glass tones, by name (src/design/tokens.ts GLASS_TONES). */
 const GLASS_TONE_NAMES = [
   'roundButton',
-  'bar',
   'sheet',
   'overlay',
   'mediaPanel',
