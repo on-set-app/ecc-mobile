@@ -2,7 +2,7 @@ import { Stack as RouterStack, useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { Button, HeaderTextButton, Text, useToast } from '@/src/design/components';
@@ -46,6 +46,13 @@ export default function NotificationPrimerScreen() {
   const role = session.status === 'signed-in' ? session.pair.user.role : null;
   const producer = role === Roles.PRODUCER;
   const [busy, setBusy] = useState(false);
+  // The window's own insets, not the modal view's: inside this full-screen
+  // modal the view's safe area can read 0 on iOS 26 (under the system's clear
+  // bars), which put "Not now" beneath the status bar where a tap misses it.
+  // The app is portrait only, so the window's insets at launch stay right.
+  const insets = useSafeAreaInsets();
+  const topInset = Math.max(insets.top, initialWindowMetrics?.insets.top ?? 0);
+  const bottomInset = Math.max(insets.bottom, initialWindowMetrics?.insets.bottom ?? 0);
 
   const lines: { glyph: Glyph; text: string }[] = producer
     ? [
@@ -85,7 +92,7 @@ export default function NotificationPrimerScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <RouterStack.Screen options={{ headerShown: false, gestureEnabled: true }} />
-      <SafeAreaView style={{ flex: 1 }}>
+      <View style={{ flex: 1, paddingTop: topInset, paddingBottom: bottomInset }}>
         <View
           style={{
             flexDirection: 'row',
@@ -148,7 +155,7 @@ export default function NotificationPrimerScreen() {
             {t('notifPrimer.footnote')}
           </Text>
         </View>
-      </SafeAreaView>
+      </View>
     </View>
   );
 }
