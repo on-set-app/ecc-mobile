@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useToastBottomBar } from '@/src/design/components/ToastProvider';
 import { useTheme } from '@/src/design/theme';
+import { fontFamilyFor } from '@/src/design/tokens';
 import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
 import { useRouteGuard } from '@/src/lib/route-guard';
 import { nativeTabBarClearance, TAB_SYMBOLS, tabsForRole } from '@/src/lib/tab-bar-layout';
@@ -45,8 +46,11 @@ import { useSession } from '@/src/store/session';
 // =============================================================================
 
 export default function TabLayout() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const theme = useTheme();
+  // The app's own faces on the labels: Inter in English, Plex Sans Arabic in
+  // Arabic (fontFamily only: each weight is its own face).
+  const labelFont = fontFamilyFor(i18n.language === 'en' ? 'en' : 'ar', '500');
   const insets = useSafeAreaInsets();
   const direction = useLayoutDirection();
   const session = useSession();
@@ -73,7 +77,10 @@ export default function TabLayout() {
     <NativeTabs
       tintColor={theme.accentText}
       iconColor={{ default: theme.text.secondary, selected: theme.accentText }}
-      labelStyle={{ default: { color: theme.text.secondary }, selected: { color: theme.accentText } }}
+      labelStyle={{
+        default: { color: theme.text.secondary, fontFamily: labelFont },
+        selected: { color: theme.accentText, fontFamily: labelFont },
+      }}
       // Android and iOS before 26; iOS 26 draws its own glass.
       backgroundColor={theme.surface}
       indicatorColor={theme.accentSoft}
