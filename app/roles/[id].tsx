@@ -60,9 +60,9 @@ import { useProjectTypeDisplay } from '@/src/store/project-types';
 // GET /v1/discover/roles/:id returns the role with its project joined.
 // `projectId` in the route is accepted for old links and ignored.
 //
-// The design's page: Back, "Role details" and the round Save bookmark; the
-// project's cover as a banner; the talent type chip, the role as the large
-// title, the project (a link to its page) and "type · city · dates"; then
+// The design's page: the native bar with Back, "Role details" and the Save
+// bookmark item; the project's cover as a banner; the talent type chip, the
+// role as the large title, the project (a link to its page) and "type · city · dates"; then
 // opened from an invitation (`invitationId`), "Invited by {producer}" with
 // the producer's note, whole (src/lib/invitation-note.ts); then
 // "Casting brief" (one card: the description and the deciding facts:

@@ -10,7 +10,7 @@ Company identity + about + Productions panel (verified work history). Replaced t
 - Producer name/credit taps (e.g. credit cards on `/profiles/talent/[id]/credits`); booking/thread surfaces.
 
 ## UI structure
-- Header row: back ("Back", `safeBack` → `/(tabs)/explore`) + "⋯" report button (a11y "Report this profile").
+- The native navigation bar: title "Producer profile", the system Back (with nothing under it, Back goes to `/(tabs)/explore`), and the "…" bar item ("More options"), the system menu with Report and Block.
 - Identity block: 120pt Avatar (initials — no photo field), company name (display) + "Verified" success Tag, `RatingStars` (avg + count, sm) only when `ratingCount > 0`, meta line "City · Member since {{year}}".
 - "ABOUT" card: localized company type ("Production studio" / "Casting agency" / "Freelance producer" / "Brand / advertiser") + accent website line if set.
 - UX phase B3b: the governorate of a producer outside Egypt is free text and shows as stored (`governorateLabel` keeps an unlisted value as it is). A Country fact row (an unknown code shows as the code) and the portfolio links when the server sends them. Only an https link opens; anything else shows as plain text.

@@ -170,9 +170,9 @@ export default function DiscoverScreen() {
   const router = useRouter();
   const session = useSession();
   const toast = useToast();
-  // Producer-only screen. The Discover tab is hidden for talents via
-  // tabBarItemStyle, but a deep-link (push notification, external URL,
-  // dev menu) could still land a talent here. Bounce them home rather
+  // Producer-only screen. A talent's bar has no Talent tab, but a deep link
+  // (push notification, external URL, dev menu) could still land a talent
+  // here. Bounce them home rather
   // than burning a backend round-trip and showing a generic 403 error.
   const isProducer =
     session.status === 'signed-in' && session.pair.user.role === Roles.PRODUCER;

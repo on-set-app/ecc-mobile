@@ -21,7 +21,7 @@ import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 // Side effect: asks the system for Reduce Transparency at app start, so the
-// tab bar's first frame already knows whether to draw glass or the canvas.
+// first glass surface already knows whether to draw glass or its solid twin.
 import '@/hooks/use-reduce-transparency';
 import { AccessibilitySettingsProvider } from '@/hooks/use-accessibility-settings';
 import { ConfirmSheetProvider, ToastProvider, useNativeHeaderStyle } from '@/src/design/components';

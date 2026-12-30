@@ -67,8 +67,8 @@ export function AlertGlyph({ size = 14, color }: GlyphProps) {
 }
 
 /**
- * The back chevron of a round back button drawn in the page (the chat
- * thread, a photo header, the sign-in and setup steps). Points to the
+ * The back chevron of a round button drawn in the page (the sign-in and
+ * setup steps' Back, a photo's previous arrow). Points to the
  * leading edge in a left-to-right layout; the button mirrors it in
  * right-to-left. Screens with the native bar use the system's Back.
  */

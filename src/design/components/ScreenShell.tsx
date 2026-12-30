@@ -11,10 +11,6 @@ import { EnterView } from './EnterView';
 // =============================================================================
 // ScreenShell — the ON-SET screen canvas: theme.bg + safe area + enter.
 // -----------------------------------------------------------------------------
-// Replaces the glass-era GlassBackdrop, which carried an ambient gradient
-// wash that ON-SET does not have. Six tab screens had grown byte-identical
-// private copies of this; they now share this one.
-//
 // `react-native-safe-area-context`'s SafeAreaView is the cross-platform
 // canonical — RN's built-in is iOS-only (a no-op on Android), which is what
 // let the chat header overlap the Android status bar.

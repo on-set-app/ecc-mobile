@@ -20,8 +20,8 @@ Submit a verification request: pick a verification type, paste a reviewable publ
 - The status page's actions (above).
 
 ## UI structure
-- Top bar: "Cancel" left, centered title "Verify".
-- Header: "Verify your account" + "Verified producers reach talent directly. Pick what fits, then paste a link we can review."
+- The native navigation bar (`SettingsPage`): title "Verify your account" and the system Back.
+- Lead: "Verified producers reach talent directly. Pick what fits, then paste a link we can review."
 - "Verification type" — OptionRows for the 4 kinds: "Film Syndicate license" (strongest signal), "Commercial Registry", "Portfolio" (IMDb/company site/Behance), "Industry reference".
 - Once a kind is picked: "Document or profile URL" input (placeholder varies per kind; helper "Paste a public link we can open…") + optional note input ("Anything we should know?", 500-char cap).
 - "Submit for review" primary button (disabled until kind picked and URL non-empty).

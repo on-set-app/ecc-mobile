@@ -7,7 +7,7 @@
 Read-only confirmation of the whole project, then Submit for review (UI/UX step 4a).
 
 ## Entry points
-- Continue on `/projects/[id]/roles`; the floating dock on a complete draft's page.
+- Continue on `/projects/[id]/roles`; the committing button on a complete draft's page.
 
 ## UI structure
 - Navigation bar: system Back, "Review project"; the step bar.

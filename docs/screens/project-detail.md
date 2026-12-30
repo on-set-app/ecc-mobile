@@ -24,7 +24,7 @@ Read view and DRAFT re-entry hub for one project (UI/UX step 4a).
 - **Project brief** section: the description in a card.
 - Details: application deadline and the private address.
 - **Manage project**: Project team (B6, when the server has teams), Project settings (when it has something to offer), client links (live or closed). Hidden when it would be empty.
-- A draft's one committing action is the floating dock: the next missing step, or "Submit for review".
+- A draft's one committing action is a button in the page, under the status: the next missing step, or "Submit for review".
 
 ## States
 - Loading spinner; error (first load only) with Back; focus refreshes keep the data.

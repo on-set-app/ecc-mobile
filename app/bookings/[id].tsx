@@ -121,10 +121,6 @@ import { useSession } from '@/src/store/session';
 // marks ("Talent confirmed attendance", "Talent marked the shoot done") as
 // dated steps. Each only when set.
 //
-// The producer's layout: system Back and the "…" bar item (Cancel) float on
-// top; the ticket is the lead card with the facts; Mark complete is an
-// amber button in the page (bookingDetailActions in src/lib/detail-layout.ts).
-//
 // The talent's side is drawn by TalentBookingBody under "Offer details" or
 // "Shoot details" in the page. Accepting confirms in a sheet, then shows
 // the booked screen (bookings/[id]/accepted); coming back re-reads the
