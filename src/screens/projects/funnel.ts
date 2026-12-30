@@ -29,3 +29,17 @@ export function funnelSentence(t: TFunction, c: FunnelLike): string {
     ? parts.join(' · ')
     : t('projects.dashboard.roleApplied', { count: 0 });
 }
+
+/**
+ * A role's applicants as one number, for its row on the project screen: the
+ * same three folders as funnelSentence (to review, shortlist, booked), so the
+ * roles' numbers add up to the project's. The "No" folder is not counted.
+ */
+export function funnelTotal(c: FunnelLike): number {
+  return c.submitted + c.shortlisted + c.booked;
+}
+
+/** "3 applicants" for a role row ("No applicants" at zero), or null while the counts are not in. */
+export function roleApplicantsLabel(t: TFunction, c: FunnelLike | undefined): string | null {
+  return c ? t('projects.dashboard.roleApplied', { count: funnelTotal(c) }) : null;
+}
