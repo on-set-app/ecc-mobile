@@ -43,7 +43,7 @@ import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 // application read and the talent's public comp card (height, dialects,
 // languages), calls the applicant screen makes.
 //
-// UI/UX step 4b: the header is drawn in the page (round Back, "Compare
+// UI/UX step 4b: the native navigation bar (system Back, "Compare
 // talent"); the role and project the columns are measured against lead, and
 // a line under the table says the comparison uses only professional
 // profile information.

@@ -7,7 +7,7 @@ import { SettingsPage } from '@/src/screens/settings/SettingsPage';
 // =============================================================================
 // Unknown route (N-08). Replaces Expo Router's English "Unmatched Route"
 // page with ON-SET copy in the user's language, in the app's own frame: the
-// round Back and the compact title drawn in the page, then one card with
+// system Back and the compact title in the native bar, then one card with
 // what happened and the way home. Back falls back to home when there is no
 // history (a link opened cold). Home is `/`, which routes by session and role.
 // =============================================================================

@@ -10,7 +10,7 @@ List/add/edit/delete the project's roles, then continue to Review & submit.
 - "Save & continue" from `/projects/[id]/logistics`; "Manage roles" checklist row / empty-state CTA on `/projects/[id]`.
 
 ## UI structure
-- Page header (`ProjectPage`, UI/UX step 4a): round Back (`safeBack` → `/(tabs)/projects`) and "Roles"; the step bar (`WizardSteps`) only on a draft.
+- Navigation bar (`ProjectPage`, UI/UX step 4a): system Back (`safeBack` → `/(tabs)/projects`) and "Roles"; the step bar (`WizardSteps`) only on a draft.
 - Title "Who are you casting?" + subtitle.
 - When roles exist: eyebrow "ROLES ({{count}})" + inline "+ Add role" accent link (editable drafts only).
 - Role rows (Surface): title + **PayPill** (dot-colored pill: "Paid pill w/ amount" gold, deferred amber, unpaid neutral), meta line (category · gender · age range · headcount), 2-line description. Tap → edit in role-builder; long-press (350ms) → delete confirm (editable drafts only).

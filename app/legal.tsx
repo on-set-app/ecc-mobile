@@ -41,7 +41,7 @@ import {
 // language and its direction; the chrome goes through i18n as usual.
 //
 // The design's Terms & privacy: a pushed page with the header drawn in it
-// (round Back, "Terms & privacy"), the platform principles in one card (the
+// (system Back, "Terms & privacy"), the platform principles in one card (the
 // short version of the rules), then the full documents under a sticky
 // Terms / Privacy segment, and a Back button at the end.
 // Params: { tab?: 'terms' | 'privacy', from?: string }. Back pops the stack;

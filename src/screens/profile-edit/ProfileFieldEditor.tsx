@@ -20,7 +20,7 @@ import type { TalentPublicView } from '@/src/shared/dto/talent';
 // training, recent brands, "not open to", chest / waist / hips, the intro
 // video, availability and the design fields. Each is a page pushed from the
 // Edit profile page it belongs to (or from the profile):
-// the round Back (asks before throwing edits away), the fields, then the one
+// the system Back (asks before throwing edits away), the fields, then the one
 // gold Save at the end of the form. The editor loads GET /talents/me, keeps a draft, and Save
 // sends only its own keys with PATCH /talents/me, then goes back.
 // Save stays tappable on an untouched draft: writing a section, even
@@ -207,7 +207,7 @@ interface FrameProps<D, S> {
 
 /**
  * The page around an editor, as the design draws Availability and the other
- * profile editors: the round Back and the compact title (SettingsPage), the
+ * profile editors: the system Back and the compact title (SettingsPage), the
  * fields, then the one gold Save at the end of the form. Back asks before
  * throwing edits away; loading and a failed read replace the body.
  */

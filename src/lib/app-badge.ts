@@ -17,11 +17,11 @@ import { getUnreadNotificationCount } from './notification-client';
 //   - return to foreground        → useAppBadgeSync
 //   - mark-read / mark-all-read   → app/notifications/index.tsx
 //   - opening a thread            → app/threads/[id].tsx, after markThreadRead
-//   - mark all threads as read    → app/(tabs)/messages.tsx, after
+//   - mark all threads as read    → app/(tabs)/messages/index.tsx, after
 //                                   markAllThreadsRead (drops the thread half)
 //     (both through afterThreadRead in ./notification-sync)
 //   - a tapped push's read mark   → ./notification-sync
-//   - the header bell's own poll  → NotificationBell
+//   - the header bell's own poll  → useNotificationBell
 // Sign-out (the button, a failed token refresh, account deletion: all of them
 // end in `clearSession`) clears it to 0 through `onSessionStatusForBadge`.
 //

@@ -81,7 +81,7 @@ import { isVerificationTalentKind, type VerificationKind } from '@/src/shared/en
 // under its field, or above Submit when it is about the whole request;
 // nothing is a toast but the success line.
 //
-// A page pushed over the status page, in the Settings frame (round Back,
+// A page pushed over the status page, in the Settings frame (system Back,
 // compact title); Submit stays the one big button at the end of the form
 // because it uploads a document (a consequential, multi-field commit), and
 // the review time is the closing amber note.

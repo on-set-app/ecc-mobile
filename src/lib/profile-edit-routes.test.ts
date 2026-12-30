@@ -193,7 +193,7 @@ describe('?section= on Edit profile', () => {
 
 describe('the entry point', () => {
   test('My profile opens Edit profile directly; Settings keeps a link', () => {
-    const me = readFileSync(join(ROOT, 'app', '(tabs)', 'me.tsx'), 'utf8');
+    const me = readFileSync(join(ROOT, 'app', '(tabs)', 'me', 'index.tsx'), 'utf8');
     expect(me).toContain('onEditProfile={() => router.push(PROFILE_EDIT_ROUTE as never)}');
     const settings = readFileSync(join(ROOT, 'app', 'settings.tsx'), 'utf8');
     expect(settings).toContain("'/profile-edit'");

@@ -77,8 +77,8 @@ describe('nativeTabBarClearance', () => {
 });
 
 describe('nativeTabContentInset', () => {
-  it('is the tab’s own bottom inset on iOS (it includes the bar)', () => {
-    expect(nativeTabContentInset({ platform: 'ios', inNativeTab: true, safeAreaBottom: 83 })).toBe(83);
+  it('is 0 on iOS: the tab root’s list insets itself for both bars (automatic)', () => {
+    expect(nativeTabContentInset({ platform: 'ios', inNativeTab: true, safeAreaBottom: 83 })).toBe(0);
   });
 
   it('is 0 on Android, where NativeTabs insets the screen itself', () => {
@@ -88,10 +88,6 @@ describe('nativeTabContentInset', () => {
   it('is 0 outside the tabs and on web', () => {
     expect(nativeTabContentInset({ platform: 'ios', inNativeTab: false, safeAreaBottom: 34 })).toBe(0);
     expect(nativeTabContentInset({ platform: 'web', inNativeTab: true, safeAreaBottom: 0 })).toBe(0);
-  });
-
-  it('ignores a non-finite inset', () => {
-    expect(nativeTabContentInset({ platform: 'ios', inNativeTab: true, safeAreaBottom: Number.NaN })).toBe(0);
   });
 });
 

@@ -11,7 +11,7 @@ The producers' invitations to apply that are still waiting for an answer.
 - Old links to My applications' Invitations segment (`/my-applications?segment=invitations`).
 
 ## UI structure
-- **Header in the page**: round Back and "Invitations".
+- **Navigation bar** (`NativeHeader`): system Back and "Invitations".
 - One card per pending invitation (`InvitationCard`): the role and project, the producer (with the verified mark), how long ago, the producer's note, a clash with the talent's calendar, then View role (tinted) and Decline (ghost).
 
 ## States

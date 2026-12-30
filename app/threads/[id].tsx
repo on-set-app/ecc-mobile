@@ -25,7 +25,6 @@ import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
   ActionMenu,
   Avatar,
-  BackGlyph,
   BookingOfferCard,
   Button,
   DisclosureChevron,
@@ -44,7 +43,7 @@ import {
   VerifiedMark,
   type ConfirmSheetAction,
 } from '@/src/design/components';
-import { ReplyGlyph } from '@/src/design/icons/glyphs';
+import { BackGlyph, ReplyGlyph } from '@/src/design/icons/glyphs';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { useMotionAllowed } from '@/hooks/use-motion-allowed';
 import { useTheme } from '@/src/design/theme';

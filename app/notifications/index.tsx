@@ -50,7 +50,7 @@ import { useSession } from '@/src/store/session';
 // flip is optimistic, so the unread dot disappears immediately, and a failed
 // mark only brings the dot back.
 //
-// The design's Notifications: the header drawn in the page (round Back
+// The design's Notifications: the native navigation bar (system Back
 // leading, the round "Mark all as read" check trailing), one flush card of
 // rows, newest first, each with the icon box of what it is about
 // (src/lib/notice-icon.ts), a gold dot while unread and the chevron, then

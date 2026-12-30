@@ -4,7 +4,7 @@
 
 **File:** `src/screens/verification/VerificationStatusScreen.tsx` (routes `app/verify-producer/index.tsx`, `app/verify-identity/index.tsx`).
 
-- Frame: `SettingsPage` — the header drawn in the page, round Back leading (`safeBack` → `/(tabs)`), title "Verification"; loading and error-with-retry states in the body; pull to refresh; refetched on every focus.
+- Frame: `SettingsPage` — the native navigation bar, system Back leading (`safeBack` → `/(tabs)`), title "Verification"; loading and error-with-retry states in the body; pull to refresh; refetched on every focus.
 - Body: the producer checklist (server with the verification summary) or the list of checks with one action (Start / Resubmit / …). Approved and rejected notices land here.
 - Entry points: Settings → Identity verification (its second line is the account's state), the producer Account tab's verification row, notice routes.
 

@@ -1,6 +1,6 @@
 # Messages (inbox)
 
-**Route:** `/(tabs)/messages` · **File:** `app/(tabs)/messages.tsx`
+**Route:** `/(tabs)/messages` · **File:** `app/(tabs)/messages/index.tsx`
 **Who sees it:** both roles (talent + producer), signed in
 
 ## Purpose
@@ -10,7 +10,7 @@ One inbox for every conversation the person can see: find one by name, project o
 - "Messages" tab (both tab bars)
 
 ## UI structure
-- `ScreenHeader` (tab root): large title "Messages", one round button "Mark all as read" (two ticks). "{{count}} unread" under the title while `totalUnreadCount > 0`. That count covers open threads only (the contract); a closed row in All still shows its own unread count.
+- `NativeHeader` (tab root): the compact title "Messages" (the search field and filter stay pinned under it), one bar item "Mark all as read". "{{count}} unread" under the title while `totalUnreadCount > 0`. That count covers open threads only (the contract); a closed row in All still shows its own unread count.
 - `SearchField`: "Search people, projects or messages" (max 100 characters, a clear button). Debounced 300 ms, sent as the server's `q` as typed (trimmed and capped only): the server folds Arabic letter forms (alef forms, ى/ي, ة/ه), so the client must not.
 - `Segment`: All / Unread / Pinned.
 - `NotificationsOffTip` (C2) while notifications are off.

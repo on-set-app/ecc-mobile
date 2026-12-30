@@ -55,8 +55,8 @@ import { SAVED_TALENT_PAGE_DEFAULT, type SavedTalentRow } from '@/src/shared/dto
 // Saved talent (talent profile phase, M4) — the talent a producer bookmarked.
 // -----------------------------------------------------------------------------
 // Pushed from the round bookmark in the Talent tab's header and from the
-// producer account's Saved talent row. The header is drawn in the page
-// (round Back, "Saved talent"). Newest save first, 20 at a time, more as
+// producer account's Saved talent row. The native navigation bar
+// (system Back, "Saved talent"). Newest save first, 20 at a time, more as
 // the list nears its end.
 //
 // Reloads replace the list. Pull to refresh reads page one again. Every

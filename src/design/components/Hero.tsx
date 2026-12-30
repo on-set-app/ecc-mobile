@@ -8,7 +8,7 @@ import { color, radius, space } from '../tokens';
 import { useTheme } from '../theme';
 import { OverlayChip } from './OverlayChip';
 import { RoundButton } from './RoundButton';
-import { BackGlyph } from './ScreenHeader';
+import { BackGlyph } from '../icons/glyphs';
 
 // =============================================================================
 // Hero — the big photo at the top of a role, a project or a profile

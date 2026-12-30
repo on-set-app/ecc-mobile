@@ -11,7 +11,7 @@ One list for the whole talent profile: the photo, what is still missing, and sev
 - The profile reminders (`MISSING_ITEM_ROUTES`) open the page itself; `?section=` on this route opens the list with that page pushed over it (`PROFILE_EDIT_SECTION_ROUTES`: the page keys, and the older `skills`, `identity`, `gallery`).
 
 ## UI structure
-- `SettingsPage`: round Back and the title "Edit profile".
+- `SettingsPage`: system Back and the title "Edit profile".
 - The photo (`AvatarPicker`, saved as it uploads) with "Change photo".
 - The missing card (hidden when nothing is missing): "N things left", the percentage and bar, one row per missing item (`missingCardItems`, `src/lib/profile-edit-pages.ts`), each opening the page that adds it.
 - Seven rows (`PROFILE_EDIT_PAGES`), each with its icon and what is filled in:
@@ -33,7 +33,7 @@ One list for the whole talent profile: the photo, what is still missing, and sev
 - Save success: toast "Profile saved.", or the redaction notice when the server hid contact details in the name or bio; then back to the list.
 
 ## Skills page (`/profile-skills`, `src/screens/profile-edit/SkillsPage.tsx`)
-- `SettingsPage` with Back and a round check (Done). In the page's one scroll: the shared `SearchField`, "Your skills" as removable chips with "n of 40" (hidden while a query is typed), then the groups (`src/screens/skills/SkillsAccordion.tsx`) or the matches.
+- `SettingsPage` with Back and a check bar item (Done). In the page's one scroll: the shared `SearchField`, "Your skills" as removable chips with "n of 40" (hidden while a query is typed), then the groups (`src/screens/skills/SkillsAccordion.tsx`) or the matches.
 - The picks are the skills draft of Skills & languages (`src/lib/skills-draft.ts`): started when that page loads, cleared when it closes. Nothing is written until its Save, which keeps the 40 cap and the level checks; the 41st tick warns as before. Opened without Skills & languages under it, it opens Skills & languages with the Skills page over it.
 
 ## Manage media (`/profile-media`, `src/screens/profile-edit/ManageMedia.tsx`)

@@ -16,8 +16,7 @@ import {
   EmptyState,
   KeyboardAvoider,
   ListGroupCell,
-  RoundButton,
-  ScreenHeader,
+  NativeHeader,
   ScreenShell,
   SearchField,
   Segment,
@@ -71,7 +70,7 @@ import { useSession } from '@/src/store/session';
 // =============================================================================
 // Messages inbox tab — both roles.
 // -----------------------------------------------------------------------------
-// UX B2: the large title with a round "Mark all as read" button, a search over people, projects and messages (debounced,
+// UX B2: the compact native bar with a "Mark all as read" item, a search over people, projects and messages (debounced,
 // sent as the server's `q`), the tabs All / Unread / Pinned, then the threads
 // as one grouped card drawn a row at a time (ListGroupCell: the plain card,
 // split across the rows), so the list stays virtualized. Pinned threads lead (the
@@ -427,31 +426,34 @@ export default function MessagesTab() {
     [itemCount, lang, openRowMenu, openThread, togglePin, viewer],
   );
 
+  // Tab root: the title and the one bar item. The unread counts are on the
+  // rows, said once. The bar is the compact one: the search field and the
+  // filter stay pinned above the list.
+  const bar = (
+    <NativeHeader
+      title={t('messaging.title')}
+      items={[
+        {
+          type: 'button',
+          label: t('messaging.markAllRead.cta'),
+          sf: 'checkmark.circle',
+          glyph: (ink) => <ReadAllGlyph size={HEADER_GLYPH_SIZE} color={ink} />,
+          disabled: markingAll,
+          onPress: () => void onMarkAllRead(),
+        },
+      ]}
+    />
+  );
+
   const header = (
     <View
       style={{
         paddingHorizontal: space[4],
-        paddingTop: space[4],
+        paddingTop: space[2],
         paddingBottom: space[4],
         gap: space[3],
       }}
     >
-      {/* Tab root: the large title and the one round button. The unread
-          counts are on the rows, said once. */}
-      <ScreenHeader
-        title={t('messaging.title')}
-        style={{ marginBottom: 0 }}
-        actions={
-          <RoundButton
-            accessibilityLabel={t('messaging.markAllRead.cta')}
-            accessibilityState={{ busy: markingAll }}
-            disabled={markingAll}
-            onPress={() => void onMarkAllRead()}
-          >
-            {({ color: ink }) => <ReadAllGlyph size={HEADER_GLYPH_SIZE} color={ink} />}
-          </RoundButton>
-        }
-      />
       <SearchField
         value={searchText}
         onChangeText={setSearchText}
@@ -472,6 +474,7 @@ export default function MessagesTab() {
   if (load.status === 'loading' || load.status === 'idle') {
     return (
       <ScreenShell>
+        {bar}
         {header}
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.text.secondary} />
@@ -483,6 +486,7 @@ export default function MessagesTab() {
   if (load.status === 'error') {
     return (
       <ScreenShell>
+        {bar}
         {header}
         <View style={{ paddingHorizontal: space[4] }}>
           <EmptyState
@@ -506,10 +510,13 @@ export default function MessagesTab() {
 
   return (
     <ScreenShell underTabBar>
+      {bar}
       {header}
       {/* The keyboard rule (DESIGN.md, Keyboard): the list stays scrollable above the keyboard. */}
       <KeyboardAvoider>
       <FlatList
+        // Insets itself above the tab bar, so the rows pass beneath it.
+        contentInsetAdjustmentBehavior="automatic"
         data={load.items}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}

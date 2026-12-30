@@ -1,6 +1,6 @@
 # Projects (producer home)
 
-**Route:** `/(tabs)/projects` (`?segment=live|drafts|finished` opens that shelf once) · **File:** `app/(tabs)/projects.tsx`
+**Route:** `/(tabs)/projects` (`?segment=live|drafts|finished` opens that shelf once) · **File:** `app/(tabs)/projects/index.tsx`
 **Who sees it:** signed-in producers (tab hidden for talent; talent deep-links see a placeholder)
 
 > **Project team (B6).** While the producer has pending project invitations, a row "N project invitations" above the list opens `/project-invites`; the count is read with the list (pull to refresh waits for it) and a failed read hides the row. Projects the producer joined are listed too; their card adds "Shared by {company} · {role}".
@@ -14,7 +14,7 @@ The producer's home: what needs them now, their projects on three shelves, and t
 - Deep-link as talent → `NotProducerView` placeholder (no redirect).
 
 ## UI structure
-- Page header (`ScreenHeader`): large title "Projects", the notification bell and a round "+" (`RoundButton`, hidden on the empty state).
+- Navigation bar (`NativeHeader`): large title "Projects" (collapsing on scroll), the notification bell and "+" as bar items ("+" hidden on the empty state).
 - Verification banner or pending note when the producer's account is not verified yet.
 - **Needs you** (`Section` + `ListGroup`, `src/screens/producer/ProducerToday.tsx`): up to three rows (new applicants, offers waiting, a shoot coming up or bookings to mark complete). A slot is held open on the first load.
 - `Segment` Live · Drafts · Finished with counts (`src/lib/project-segments.ts`).

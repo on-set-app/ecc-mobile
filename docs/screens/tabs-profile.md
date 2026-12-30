@@ -1,6 +1,6 @@
 # Profile tab
 
-**Route:** `/me` (`/(tabs)` redirects here) · **File:** `app/(tabs)/me.tsx`
+**Route:** `/me` (`/(tabs)` redirects here) · **File:** `app/(tabs)/me/index.tsx`
 **Who sees it:** all signed-in users — renders a completely different pane per role
 
 ## Purpose
@@ -11,13 +11,13 @@ The user's own profile. Talent gets `TalentProfileView` in owner mode (see `prof
 
 ## UI structure
 **Talent** (`TalentPane` → `TalentProfileView mode="owner"`, full layout in `profile-talent-public.md`):
-- "My profile" title with a round Settings button, the hero pager with "Edit photos", identity with the availability pill (tap to change), stats
+- Large title "My profile" with the Settings bar item, the hero pager with "Edit photos", identity with the availability pill (tap to change), stats
 - "Edit profile" (amber primary) · "Preview profile" (outline, opens `/profiles/talent/[id]?preview=1`)
 - One "Complete your profile" card (percentage, "Manage profile →" to `/profile-edit`)
 - Tabs; each work-type tab starts with its readiness card; Overview ends with the owner slot (account rows)
 
 **Producer** (`ProducerPane`, the Account tab, UI/UX step 4b):
-- Page header (`ScreenHeader`): large title "Account" and a round Settings button. The loading and error states keep the same header.
+- Navigation bar (`NativeHeader`): large title "Account" and the Settings bar item. The loading and error states keep the same header.
 - The company: logo (or initials), name with the verified check, "type · place · since year".
 - The verification row (`ProducerVerificationRow`) → `/verify-producer`.
 - **Your account** section: Company profile (logo, name, type and website) → `/producer-profile-edit`; View as talent → `/profiles/producer/[id]`; Saved talent → `/saved-talent`; Settings → `/settings`.

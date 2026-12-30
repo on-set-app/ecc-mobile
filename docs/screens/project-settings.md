@@ -10,7 +10,7 @@ Everything done *to* a project rather than with its applicants: edit it, its dat
 - The round "…" and the Manage project row on Project details; "Project settings" in the board's "…" menu. All three are hidden when nothing here applies (a project in review, or a finished one): `hasProjectSettings`.
 
 ## UI structure
-- Page header: round Back, "Project settings".
+- Navigation bar: system Back, "Project settings".
 - Facts card: Project (title) and Status (tag; Archived for a draft with `archivedAt`, Finished for a CLOSED project).
 - **Actions** (when editable: live, draft or needs changes): Edit project → `/projects/new?id=`; Dates and location → logistics (`mode=edit` when live); Add a role (when the add window is open); Edit roles (when roles are editable). The marked spot for **Project team** (UI/UX step 8) ends this list.
 - **Project status**: Finish project (live; or, from a server that sends the `archivedAt` key, a draft or needs-changes project that was ever published, `firstPublishedAt`, or is archived), Archive project (live, from a server that sends the `archivedAt` key); an archived draft's footer says it is hidden and how to publish again.

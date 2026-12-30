@@ -1,6 +1,6 @@
 # Roles (talent)
 
-**Route:** `/(tabs)/explore` · **File:** `app/(tabs)/explore.tsx`
+**Route:** `/(tabs)/explore` · **File:** `app/(tabs)/explore/index.tsx`
 **Who sees it:** signed-in talent (the "Roles" tab).
 
 ## Purpose
@@ -10,7 +10,7 @@ Find open roles, and keep an eye on the ones the talent was invited to or applie
 - The "Roles" tab; Today's "See all"; "Browse roles" on empty states.
 
 ## UI structure
-- **Tab root header** (`ScreenHeader`, large title "Roles"), with two round glass buttons: Saved roles (bookmark; the count is in its label) → `/saved`, and Filters (on All only; its slot stays empty elsewhere so Saved does not move; filters glyph; a count badge while filters are on, and the count in its label) → the filter sheet.
+- **Navigation bar** (`NativeHeader`, the tab's own stack): large title "Roles", collapsing on scroll, with two bar items: Saved roles (bookmark; the count is in its label) → `/saved`, and Filters (on All only; its slot stays empty elsewhere so Saved does not move; filters glyph; a count badge while filters are on, and the count in its label) → the filter sheet.
 - `SearchField`: "Search roles, projects…" (debounced; applied from 2 characters).
 - `Segment`: All / Invited / Applied.
 - Two quiet links: My applications → `/my-applications`, Invitations → `/invitations` ("Invitations · N" once the Invited segment has read them; no read of its own).

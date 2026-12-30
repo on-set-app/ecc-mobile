@@ -7,11 +7,11 @@
 The roles the talent bookmarked.
 
 ## Entry points
-- The Saved roles round button in the Roles tab's header.
+- The Saved roles bar item on the Roles tab.
 - Retired saved-search links and notices (`SAVED_SEARCH_MATCH`, `/saved?seg=searches`, `/saved-searches/*`) land here (`src/lib/notice-route.ts`, `app/saved-searches/*`).
 
 ## UI structure
-- **Header in the page**: round Back and "Saved roles".
+- **Navigation bar** (`NativeHeader`): system Back and "Saved roles".
 - **Roles**: newest save first, as tiles in two columns (`RoleTile`); then a "Closed" header with "Remove all" and the closed roles, labelled, never hidden. Unsaving (the tile's bookmark) turns the tile into an Undo line.
 
 ## States

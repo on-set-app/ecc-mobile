@@ -41,7 +41,7 @@ import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 // =============================================================================
 // Saved roles — the roles a talent bookmarked.
 // -----------------------------------------------------------------------------
-// Back and the title drawn in the page, then the roles. Saved searches were
+// Back and the title in the native bar, then the roles. Saved searches were
 // removed: an old `?seg=searches` link (the retired saved-search notice) is
 // ignored and lands here on the roles (src/lib/notice-route.ts).
 //

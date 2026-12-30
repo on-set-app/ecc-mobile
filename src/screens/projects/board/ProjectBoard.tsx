@@ -97,7 +97,7 @@ import { BULK_REJECT_ANCHOR, metaLine, PersonRow, SelectToolbar, type RowStatus 
 // -----------------------------------------------------------------------------
 // A project's applicants, one role at a time (UI/UX step 4b layout), opened
 // from the project page's Applicants, Bookings and role rows and from the
-// Needs you rows. The header is drawn in the page: the round Back, the role
+// Needs you rows. The native navigation bar: the system Back, the role
 // title as a menu to switch role (or all roles), Select (while there is a
 // list to pick from), and a round "…" holding sort, the cancelled and
 // declined offers, and the project's own
@@ -676,7 +676,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   // Menus
   // ---------------------------------------------------------------------------
 
-  // The role switcher grows from the title (ScreenHeader's titleMenu).
+  // The role switcher grows from the bar's title (NativeHeader titleMenu).
   const roleMenuActions = [
     ...project.roles.map((role) => ({
       label: role.title,

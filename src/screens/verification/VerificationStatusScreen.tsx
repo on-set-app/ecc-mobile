@@ -59,7 +59,7 @@ import { VerificationCheckRow } from './VerificationCheckRow';
 //
 // The model — which rows, which action — is src/lib/verification-checks.
 // The frame is the Settings page frame (Settings → Identity verification):
-// the header drawn in the page with the round Back.
+// the native navigation bar with the system Back.
 //
 // Round 4 set 2: a producer on a server with the verification summary gets
 // the CHECKLIST instead (./ProducerChecklist): the account's state, and the

@@ -44,7 +44,7 @@ describe('retiredTapeLanding', () => {
 
   it('lands on screens that exist', () => {
     expect(existsSync(join(APP, '(tabs)', 'applications.tsx'))).toBe(true);
-    expect(existsSync(join(APP, '(tabs)', 'projects.tsx'))).toBe(true);
+    expect(existsSync(join(APP, '(tabs)', 'projects', 'index.tsx'))).toBe(true);
   });
 });
 

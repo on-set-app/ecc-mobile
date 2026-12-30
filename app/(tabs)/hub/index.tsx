@@ -3,7 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView } from 'react-native';
 
-import { EmptyState, NotificationBell, ScreenHeader, ScreenShell } from '@/src/design/components';
+import { EmptyState, NativeHeader, ScreenShell, useNotificationBell } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
@@ -50,7 +50,7 @@ import { markProfileMissing, useSession } from '@/src/store/session';
 // =============================================================================
 // Today: the talent's landing screen.
 // -----------------------------------------------------------------------------
-// The tab root's header (large title, the round bell trailing), then one
+// The tab's native bar (large title, the bell bar item), then one
 // ordered list, in the order of what needs the talent first:
 //   1. the offer waiting longest for an answer: a card with the gold
 //      "View offer" button (the screen's one primary action),
@@ -88,6 +88,7 @@ function HubScreen() {
   const lang: 'en' | 'ar' = i18n.language.startsWith('ar') ? 'ar' : 'en';
   const theme = useTheme();
   const tabBar = useTabBarInset();
+  const bell = useNotificationBell();
   const router = useRouter();
   const session = useSession();
   const userId = session.status === 'signed-in' ? session.pair.user.id : null;
@@ -256,6 +257,8 @@ function HubScreen() {
   return (
     <ScreenShell underTabBar>
       <ScrollView
+        // The large title collapses into the bar as the list scrolls.
+        contentInsetAdjustmentBehavior="automatic"
         scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
         contentContainerStyle={{
           paddingHorizontal: space[4],
@@ -271,7 +274,6 @@ function HubScreen() {
           />
         }
       >
-        <ScreenHeader title={t('home.title')} actions={<NotificationBell />} />
 
         {load.status === 'loading' ? (
           <TodaySkeleton />
@@ -329,6 +331,7 @@ function HubScreen() {
           </>
         )}
       </ScrollView>
+      <NativeHeader title={t('home.title')} items={[bell]} />
     </ScreenShell>
   );
 }

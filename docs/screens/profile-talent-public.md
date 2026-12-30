@@ -1,10 +1,10 @@
 # Talent profile (owner and producer layout)
 
-**Routes:** `/me` (owner, `app/(tabs)/me.tsx`) · `/profiles/talent/[id]` (producer and preview, `app/profiles/talent/[id]/index.tsx`)
+**Routes:** `/me` (owner, `app/(tabs)/me/index.tsx`) · `/profiles/talent/[id]` (producer and preview, `app/profiles/talent/[id]/index.tsx`)
 **Layout:** `TalentProfileView` (`src/screens/talent-profile/`), one layout in three modes. What shows in each mode is decided in `src/lib/profile-view-model.ts`; the tabs come from `src/lib/profile-tabs.ts`. Both are pure and tested.
 
 ## Modes
-- **owner**: the talent's own Profile tab. Title "My profile" with a round Settings button.
+- **owner**: the talent's own Profile tab. Large title "My profile" with the Settings bar item.
 - **producer**: a pushed screen with a round back button (mirrored in RTL) and a round "more" button (Report, the ReportSheet with its good-faith tick that Send waits for) floating over the top. The route draws the `FloatingActionBar`.
 - **preview**: the owner's "Preview profile", `/profiles/talent/[id]?preview=1`. Same as producer, but with no actions (no more button, no action bar, no report sheet). The projection is done on the device with `asProducerSees` (age hidden when the talent hides it, using the age switches from the owner's own `/talents/me` profile; governorate-only city hidden; owner-only fields removed). Back falls back to `/(tabs)/me`.
 
@@ -40,7 +40,7 @@ The owner gets an empty state wherever the producer would get nothing. Its actio
 The producer layout never renders bloodType, maritalStatus, educationLevel or allergies: `withoutProducerHiddenFields` removes the keys, even if an older server sends them. `readiness`, `sectionsSavedAt`, `saved` and `shareable` are owner/viewer state: preview drops them and derives `tabReady` from readiness. Preview also applies the brand rule (`recentBrandsAsProducerSees`): months outside the window go, and the brand name shows only when `showBrand` is true (otherwise just the category). Preview keeps chest/waist/hips, as a verified producer would see them.
 
 ## States
-- Loading and error draw the page header (round Back, "Talent profile"). The ready state draws its own round buttons over the hero.
+- Every state has the native bar: system Back, "Talent profile", and the "…" bar item once loaded.
 - Pull to refresh. After the first load, a failed focus refresh keeps the rendered data.
 
 ## Data

@@ -25,7 +25,7 @@ import { ProducerCompanyTypeValues, type ProducerCompanyType } from '@/src/share
 
 // =============================================================================
 // N-07 Blocked accounts (talent; Settings → Blocked accounts), in the
-// Settings frame (SettingsPage: the header drawn in the page, round Back).
+// Settings frame (SettingsPage: the native navigation bar, system Back).
 // -----------------------------------------------------------------------------
 // The producers this talent blocked, newest first, straight from the server
 // (GET /v1/talents/me/blocks), refetched on focus so it matches a block made

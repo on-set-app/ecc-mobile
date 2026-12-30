@@ -292,7 +292,7 @@ interface FrameProps<F extends string> {
 
 /**
  * The frame of an Edit profile page, as the design draws its forms: the
- * round Back (asks before throwing edits away) and the compact title, the
+ * system Back (asks before throwing edits away) and the compact title, the
  * fields, then the one gold Save at the end, with a refusal no field owns
  * right under it.
  */

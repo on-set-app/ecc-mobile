@@ -10,7 +10,7 @@ Read-only confirmation of the whole project, then Submit for review (UI/UX step 
 - Continue on `/projects/[id]/roles`; the floating dock on a complete draft's page.
 
 ## UI structure
-- Page header: round Back, "Review project"; the step bar.
+- Navigation bar: system Back, "Review project"; the step bar.
 - The project as one card: type tile, title, type, brief.
 - **Dates & location** section: shoot dates, location, application deadline (a missing or invalid one is a danger row leading back to Dates & location), private address; blockers in words under it.
 - **Roles** section, or the missing-role line.

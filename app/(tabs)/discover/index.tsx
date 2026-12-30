@@ -24,8 +24,7 @@ import {
   ChipRow,
   EmptyState,
   KeyboardAvoider,
-  RoundButton,
-  ScreenHeader,
+  NativeHeader,
   ScreenShell,
   SearchField,
   Segment,
@@ -92,8 +91,8 @@ import { pickableGroups } from '@/src/shared/taxonomy/skill-taxonomy';
 // row (Filters + the applied filters), then a two-column headshot grid.
 // Round 4 E2: the grid uses "Talent card — A" (src/screens/search/
 // TalentCard.tsx) and drops to one column at accessibility text sizes.
-// UI/UX step 4b: the header is drawn in the page, with round Saved talent
-// and Filters buttons; the applied filters sit under the search field as
+// UI/UX step 4b: the tab's native bar, with Saved talent and Filters as bar
+// items; the applied filters sit under the search field as
 // chips that remove themselves when tapped.
 // -----------------------------------------------------------------------------
 // Producer-only tab. Calls GET /v1/talents (PRODUCER-gated) which returns a
@@ -455,7 +454,7 @@ export default function DiscoverScreen() {
   if (load.status === 'loading' || load.status === 'idle') {
     return (
       <ScreenShell>
-        <TalentHeader />
+        <TalentBar />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator color={theme.text.secondary} />
         </View>
@@ -469,15 +468,18 @@ export default function DiscoverScreen() {
     const gate = load.status === 'gated' ? load.route : null;
     return (
       <ScreenShell>
-        <TalentHeader />
-        <EmptyState
-          message={gate ? t('setup.gate.discoverBody') : t('discover.locked.body')}
-          action={{
-            label: gate ? t('setup.gate.cta') : t('discover.locked.cta'),
-            onPress: () => router.push((gate ?? '/projects/new') as never),
-          }}
-          style={{ marginHorizontal: space[4], marginTop: space[2] }}
-        />
+        <TalentBar />
+        {/* A scroll view, so the card starts below the large title. */}
+        <ScrollView contentInsetAdjustmentBehavior="automatic">
+          <EmptyState
+            message={gate ? t('setup.gate.discoverBody') : t('discover.locked.body')}
+            action={{
+              label: gate ? t('setup.gate.cta') : t('discover.locked.cta'),
+              onPress: () => router.push((gate ?? '/projects/new') as never),
+            }}
+            style={{ marginHorizontal: space[4], marginTop: space[2] }}
+          />
+        </ScrollView>
       </ScreenShell>
     );
   }
@@ -485,18 +487,20 @@ export default function DiscoverScreen() {
   if (load.status === 'error') {
     return (
       <ScreenShell>
-        <TalentHeader />
-        <EmptyState
-          message={load.message}
-          action={{
-            label: t('discover.errors.retry'),
-            onPress: () => {
-              setLoad({ status: 'loading' });
-              void refresh();
-            },
-          }}
-          style={{ marginHorizontal: space[4] }}
-        />
+        <TalentBar />
+        <ScrollView contentInsetAdjustmentBehavior="automatic">
+          <EmptyState
+            message={load.message}
+            action={{
+              label: t('discover.errors.retry'),
+              onPress: () => {
+                setLoad({ status: 'loading' });
+                void refresh();
+              },
+            }}
+            style={{ marginHorizontal: space[4] }}
+          />
+        </ScrollView>
       </ScreenShell>
     );
   }
@@ -506,9 +510,16 @@ export default function DiscoverScreen() {
 
   return (
     <ScreenShell underTabBar>
+      <TalentBar
+        filterCount={filterCount}
+        onFilters={() => setFilterSheetOpen(true)}
+        refreshing={refreshingResults}
+      />
       {/* The keyboard rule (DESIGN.md, Keyboard): the list stays scrollable above the keyboard. */}
       <KeyboardAvoider>
       <FlatList
+        // The large title collapses into the bar as the list scrolls.
+        contentInsetAdjustmentBehavior="automatic"
         // numColumns cannot change on a mounted list; the key remounts it
         // when the text size moves the grid between one and two columns.
         // Tradeoff: the remount drops the scroll position (back to the top)
@@ -542,12 +553,6 @@ export default function DiscoverScreen() {
         ItemSeparatorComponent={RowGap}
         ListHeaderComponent={
           <Stack gap={3} style={{ marginBottom: space[4] }}>
-            <TalentHeader
-              inset={false}
-              filterCount={filterCount}
-              onFilters={() => setFilterSheetOpen(true)}
-              refreshing={refreshingResults}
-            />
             <SearchField
               value={searchText}
               onChangeText={setSearchText}
@@ -776,18 +781,16 @@ function AlsoFit({
 // =============================================================================
 
 /**
- * The tab's header drawn in the page: the large title leading, then round
- * Saved talent and, once results can be filtered, round Filters. No bell: it
- * lives on Projects only. Saved shows in every state, since a producer can
- * save from any profile they open, not only from this grid.
+ * The tab's bar: the large title, then Saved talent and, once results can be
+ * filtered, Filters as bar items. No bell: it lives on Projects only. Saved
+ * shows in every state, since a producer can save from any profile they
+ * open, not only from this grid.
  */
-function TalentHeader({
-  inset = true,
+function TalentBar({
   filterCount = 0,
   onFilters,
   refreshing = false,
 }: {
-  inset?: boolean;
   filterCount?: number;
   onFilters?: () => void;
   /** New results are loading over the ones on screen. */
@@ -796,35 +799,34 @@ function TalentHeader({
   const { t } = useTranslation();
   const router = useRouter();
   return (
-    <ScreenHeader
+    <NativeHeader
       title={t('discover.title', { defaultValue: 'Talent' })}
-      style={{ paddingHorizontal: inset ? space[4] : 0, paddingTop: space[2] }}
-      actions={
-        <>
-          {refreshing ? <RefreshingMark label={t('common.loading')} /> : null}
-          {/* Opens a screen, not a toggle: no selected state. */}
-          <RoundButton
-            accessibilityLabel={t('talentSaved.list.title')}
-            onPress={() => router.push('/saved-talent' as never)}
-          >
-            {({ color }) => <BookmarkGlyph size={HEADER_GLYPH_SIZE} color={color} />}
-          </RoundButton>
-          {onFilters ? (
-            <RoundButton
-              accessibilityLabel={
-                filterCount > 0
-                  ? t('discover.filters.openCountA11y', { count: filterCount })
-                  : t('discover.filters.openA11y')
-              }
-              onPress={onFilters}
-            >
-              {({ color }) => (
-                <IconSymbol name="line.3.horizontal.decrease" size={HEADER_GLYPH_SIZE} color={color} />
-              )}
-            </RoundButton>
-          ) : null}
-        </>
-      }
+      items={[
+        refreshing && {
+          type: 'custom',
+          key: 'refreshing',
+          element: <RefreshingMark label={t('common.loading')} />,
+        },
+        // Opens a screen, not a toggle: no selected state.
+        {
+          type: 'button',
+          label: t('talentSaved.list.title'),
+          sf: 'bookmark',
+          glyph: (color) => <BookmarkGlyph size={HEADER_GLYPH_SIZE} color={color} />,
+          onPress: () => router.push('/saved-talent' as never),
+        },
+        onFilters && {
+          type: 'button',
+          label:
+            filterCount > 0
+              ? t('discover.filters.openCountA11y', { count: filterCount })
+              : t('discover.filters.openA11y'),
+          sf: 'line.3.horizontal.decrease.circle',
+          glyph: (color) => <IconSymbol name="line.3.horizontal.decrease" size={HEADER_GLYPH_SIZE} color={color} />,
+          badge: filterCount,
+          onPress: onFilters,
+        },
+      ]}
     />
   );
 }

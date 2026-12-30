@@ -22,8 +22,7 @@ import {
   ChipRow,
   EmptyState,
   KeyboardAvoider,
-  RoundButton,
-  ScreenHeader,
+  NativeHeader,
   ScreenShell,
   SearchField,
   Segment,
@@ -33,9 +32,8 @@ import {
 } from '@/src/design/components';
 import { BookmarkGlyph, FilterGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
-import { radius, size, space } from '@/src/design/tokens';
+import { size, space } from '@/src/design/tokens';
 import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
-import { roundButtonMetrics, RoundButtonSizes } from '@/src/lib/floating-chrome';
 import { isolate } from '@/src/lib/bidi';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import {
@@ -76,8 +74,8 @@ import { useProjectTypes } from '@/src/store/project-types';
 // =============================================================================
 // Talent Roles tab.
 // -----------------------------------------------------------------------------
-// The tab root's header (large title; Saved roles and Filters as round
-// glass buttons), the search field, then All / Invited / Applied:
+// The tab's native bar (large title; Saved roles and Filters as bar
+// items), the search field, then All / Invited / Applied:
 //   All      the open roles as tiles in two columns, ranked Best match or
 //            Newest (picked in the filter sheet), narrowed by the search
 //            text and the filter sheet. Saving a role happens on its page.
@@ -101,10 +99,6 @@ import { useProjectTypes } from '@/src/store/project-types';
 
 type RolesSegment = 'all' | RolesSegmentKind;
 
-/** The filter count badge on the round Filters button. */
-const COUNT_BADGE_SIZE = 18;
-/** A round button's hit box: the empty slot Filters leaves off All. */
-const ROUND_BUTTON_SLOT = roundButtonMetrics(RoundButtonSizes.Regular).hitBox;
 
 const PAGE_SIZE = 20;
 const END_REACHED_THRESHOLD = 0.4;
@@ -481,60 +475,41 @@ function SearchScreen() {
   const filtersLabel =
     filterCount > 0 ? t('search.filters.titleCount', { count: filterCount }) : t('search.filters.title');
 
+  // Tab root: the large title, then Saved roles and Filters as bar items.
+  // The bell lives on Today only. Filters narrow the All feed only, so the
+  // item is there only; active filters show as a count, not by colour alone.
+  const bar = (
+    <NativeHeader
+      title={t('search.title')}
+      items={[
+        reloading &&
+          segment === 'all' && {
+            type: 'custom',
+            key: 'refreshing',
+            element: <RefreshingMark label={t('common.loading')} />,
+          },
+        {
+          type: 'button',
+          label: savedLabel,
+          sf: 'bookmark',
+          glyph: (color) => <BookmarkGlyph size={size.icon} color={color} />,
+          onPress: () => router.push('/saved' as never),
+        },
+        segment === 'all' && {
+          type: 'button',
+          label: filtersLabel,
+          sf: 'line.3.horizontal.decrease.circle',
+          glyph: (color) => <FilterGlyph size={size.icon} color={color} />,
+          selected: filterCount > 0,
+          badge: filterCount,
+          onPress: () => setFiltersOpen(true),
+        },
+      ]}
+    />
+  );
+
   const header = (
     <Stack gap={3} style={{ marginBottom: space[4] }}>
-      {/* Tab root: the large title, then Saved roles and Filters as round
-          glass buttons. The bell lives on Today only. */}
-      <ScreenHeader
-        title={t('search.title')}
-        actions={
-          <>
-            {reloading && segment === 'all' ? <RefreshingMark label={t('common.loading')} /> : null}
-            <RoundButton accessibilityLabel={savedLabel} onPress={() => router.push('/saved' as never)}>
-              {({ color }) => <BookmarkGlyph size={size.icon} color={color} />}
-            </RoundButton>
-            {/* Filters narrow the All feed only, so the button is there only. */}
-            {/* The slot keeps its size off All, so Saved does not shift. */}
-            {segment === 'all' ? (
-              <View>
-                <RoundButton
-                  accessibilityLabel={filtersLabel}
-                  accessibilityState={{ selected: filterCount > 0 }}
-                  onPress={() => setFiltersOpen(true)}
-                >
-                  {({ color }) => <FilterGlyph size={size.icon} color={color} />}
-                </RoundButton>
-                {/* Active filters show as a count, not by colour alone. */}
-                {filterCount > 0 ? (
-                  <View
-                    pointerEvents="none"
-                    importantForAccessibility="no-hide-descendants"
-                    style={{
-                      position: 'absolute',
-                      top: 0,
-                      end: 0,
-                      minWidth: COUNT_BADGE_SIZE,
-                      height: COUNT_BADGE_SIZE,
-                      paddingHorizontal: space[1],
-                      borderRadius: radius.pill,
-                      backgroundColor: theme.accent,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Text variant="caption" compact tabular style={{ color: theme.accentContrast }}>
-                      {filterCount}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-            ) : (
-              <View style={{ width: ROUND_BUTTON_SLOT, height: ROUND_BUTTON_SLOT }} />
-            )}
-          </>
-        }
-      />
-
       <SearchField
         value={queryText}
         onChangeText={onChangeQuery}
@@ -630,6 +605,7 @@ function SearchScreen() {
   if (segment !== 'all') {
     return (
       <ScreenShell underTabBar>
+        {bar}
         <RolesSegmentList
           kind={segment}
           query={queryText}
@@ -647,9 +623,12 @@ function SearchScreen() {
 
   return (
     <ScreenShell underTabBar>
+      {bar}
       {/* The keyboard rule (DESIGN.md, Keyboard): the list stays scrollable above the keyboard. */}
       <KeyboardAvoider>
       <FlatList
+        // The large title collapses into the bar as the list scrolls.
+        contentInsetAdjustmentBehavior="automatic"
         data={pairs}
         keyExtractor={(pair) => pair[0].id}
         renderItem={renderRow}

@@ -109,8 +109,8 @@ import { useSession } from '@/src/store/session';
 // Reasons (for decline / cancel) are collected via a small modal sheet
 // matching the apply / book confirm sheet pattern.
 //
-// The producer's layout (UI/UX step 4b): the header is drawn in the page:
-// round Back, "Booking details" and the round "…" (Cancel). The ticket is
+// The producer's layout (UI/UX step 4b): the native navigation bar:
+// system Back, "Booking details" and the "…" bar item (Cancel). The ticket is
 // the lead card with the facts (the usage rights among them); Manage
 // booking opens the application; the payment line says the producer pays
 // directly; Mark complete is an amber button in the page
@@ -121,7 +121,7 @@ import { useSession } from '@/src/store/session';
 // marks ("Talent confirmed attendance", "Talent marked the shoot done") as
 // dated steps. Each only when set.
 //
-// The producer's layout: round Back and the round "…" (Cancel) float on
+// The producer's layout: system Back and the "…" bar item (Cancel) float on
 // top; the ticket is the lead card with the facts; Mark complete is an
 // amber button in the page (bookingDetailActions in src/lib/detail-layout.ts).
 //

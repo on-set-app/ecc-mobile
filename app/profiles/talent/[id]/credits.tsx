@@ -25,7 +25,7 @@ import type { CreditView } from '@/src/shared/dto/credits';
 // -----------------------------------------------------------------------------
 // Reached from CreditsPanel's "Show all N" when the embedded panel cap (5) is
 // exceeded. Cursor-based pagination via the public credits endpoint. Back
-// and the compact title "Credits" drawn in the page, then one card of the
+// and the compact title "Credits" in the native bar, then one card of the
 // same rows the panel uses; empty or failed reads are one EmptyState card.
 // =============================================================================
 

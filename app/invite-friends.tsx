@@ -21,7 +21,7 @@ import { useSession } from '@/src/store/session';
 // GET /v1/me/referrals on every focus; the first load of a visit compares the
 // seats with the last ones this account saw here, and a gain gets a small
 // "seat earned" note (and a success haptic). Drawn in the Settings frame
-// (round Back, compact title, the 16 margin), like the page it opens from.
+// (system Back, compact title, the 16 margin), like the page it opens from.
 // =============================================================================
 
 type Load =

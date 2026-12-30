@@ -15,7 +15,7 @@ The "contract" view for one booking: frozen terms, counterparty, lifecycle actio
 - The producer Bookings tab is retired ([tabs-bookings](tabs-bookings.md)).
 
 ## UI structure — talent
-The talent's side is drawn by `TalentBookingBody` (`src/screens/booking/TalentBookingBody.tsx`) under a header in the page: round Back (`safeBack`; with no history `/my-applications`) and "Offer details" (ISSUED, DECLINED, CANCELLED) or "Shoot details" (ACCEPTED, COMPLETED).
+The talent's side is drawn by `TalentBookingBody` (`src/screens/booking/TalentBookingBody.tsx`) under a header in the page: system Back (`safeBack`; with no history `/my-applications`) and "Offer details" (ISSUED, DECLINED, CANCELLED) or "Shoot details" (ACCEPTED, COMPLETED).
 - **Lead card**: the status `Tag` (the offer in accent), "role · project", the producer (with the verified mark), and the headline sentence saying where it stands.
 - The schedule check (`ConflictNotice`) on an open offer; a clash never blocks Accept.
 - **Fact rows**: Shoot / Date, Where (the street address once accepted), Role (booked), Proposed rate / Pay, **Reply by** on an open offer when the producer set a day (the Cairo calendar day, in the app's language; once `replyByPassed`, a quiet "The day has passed. You can still answer." under it: Accept and Decline still work), Contact (booked), Reference (the booking's short reference), and **Call the producer** with the producer's phone while the talent's own read carries `producerPhone` (ACCEPTED, no block). Tapping it opens `tel:` (a toast if the phone app cannot open); its label reads the name and the number digit by digit ("Call the producer" when there is no name), and Arabic-Indic digits are converted for the link.
@@ -30,8 +30,8 @@ The talent's side is drawn by `TalentBookingBody` (`src/screens/booking/TalentBo
 - `/bookings/[id]/review` (`app/bookings/[id]/review.tsx`): "Review your experience": the shoot, the stars ("Rating"), "Your review" (optional), the line that reviews are about professionalism and the experience, not appearance, and Submit review.
 
 ## UI structure — producer
-The header is drawn in the page (`ProjectPage`, UI/UX step 4b); the navigation bar is hidden, the edge swipe still goes back, and Android hardware back with no history takes the same fallback as the round Back.
-- **Page header**: round Back (`safeBack`; with no history `/(tabs)/projects`), "Booking details", and the **round "…"** while the booking is ISSUED or ACCEPTED: a menu with "Cancel booking", then the reason sheet.
+The native navigation bar (`ProjectPage`, UI/UX step 4b): the edge swipe goes back, and with no history Back and Android's back take the same fallback.
+- **Navigation bar**: system Back (`safeBack`; with no history `/(tabs)/projects`), "Booking details", and the **"…" bar item** while the booking is ISSUED or ACCEPTED: a menu with "Cancel booking", then the reason sheet.
 - The "booked" illustration (ACCEPTED), then the headline sentence saying where the booking stands.
 - **The ticket** (`BookingOfferCard`, static, no status pill): the lead card with the head word (Offer / Booking) and reference, the role title, project · producer, the facts (shoot dates, fee, where), the **Usage rights** when set (in full, each line in its own direction; the producer's only place for them on this screen), the producer's note and any decline / cancel / block reason.
 - "You can mark it complete after <date>" under the ticket while Mark complete waits for the shoot to end.

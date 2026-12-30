@@ -21,7 +21,7 @@ const read = (path: string) =>
 
 describe('project page actions → Projects shelf', () => {
   const actions = read('src/screens/projects/useProjectActions.ts');
-  const tab = read('app/(tabs)/projects.tsx');
+  const tab = read('app/(tabs)/projects/index.tsx');
 
   it('asks for the shelf right before going back to Projects', () => {
     expect(actions).toMatch(/requestProjectShelf\(segment\);\s*router\.dismissTo\(/);

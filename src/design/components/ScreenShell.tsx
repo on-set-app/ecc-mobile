@@ -25,8 +25,9 @@ import { EnterView } from './EnterView';
 // Tab bar: the system's own (NativeTabs). By default the shell keeps its
 // children ABOVE the bar — right for spinners, empty and error states. On
 // iOS a tab screen whose child is a scroll view passes `underTabBar`: the
-// shell drops its bottom edge and the scroll content pads itself
-// (useTabBarInset), so rows pass beneath the glass. On Android NativeTabs
+// shell drops its bottom edge and the list insets itself
+// (contentInsetAdjustmentBehavior="automatic"), so rows pass beneath the
+// glass. On Android NativeTabs
 // insets the tab screen above the Material bar itself, so the shell never
 // adds a bottom edge inside a tab there (src/lib/tab-bar-layout.ts,
 // screenShellKeepsBottomEdge). Outside the tabs `underTabBar` changes nothing.
