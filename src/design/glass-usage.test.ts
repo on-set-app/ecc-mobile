@@ -92,6 +92,7 @@ const CHROME_PARTS: [path: string, tone: string, interactive: boolean][] = [
   ['src/design/components/Toast.tsx', 'toast', false],
   ['src/design/components/SheetPanel.tsx', 'sheet', false],
   ['src/design/components/OverlayChip.tsx', 'overlay', true],
+  ['src/design/components/MediaRoundButton.tsx', 'mediaPill', true],
 ];
 /** The glass tones, by name (src/design/tokens.ts GLASS_TONES). */
 const GLASS_TONE_NAMES = [

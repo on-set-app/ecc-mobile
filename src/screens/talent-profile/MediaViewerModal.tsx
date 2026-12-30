@@ -15,10 +15,9 @@ import {
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Text } from '@/src/design/components';
+import { MediaRoundButton, Text } from '@/src/design/components';
 import { color, space } from '@/src/design/tokens';
 import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
-import { MediaChromeButton } from '@/src/screens/media/MediaChromeButton';
 import { CloseGlyph } from '@/src/screens/media/ReelGlyphs';
 import { ReelVideo } from '@/src/screens/media/ReelVideo';
 import { useReelGestures } from '@/src/screens/media/useReelGestures';
@@ -205,12 +204,9 @@ function MediaStage({ media, initialIndex, onClose }: Omit<Props, 'visible'>) {
             justifyContent: 'space-between',
           }}
         >
-          <MediaChromeButton
-            onPress={onClose}
-            accessibilityLabel={t('profile.gallery.closeViewerA11y')}
-          >
+          <MediaRoundButton onPress={onClose} accessibilityLabel={t('profile.gallery.closeViewerA11y')}>
             <CloseGlyph size={16} />
-          </MediaChromeButton>
+          </MediaRoundButton>
           <Text variant="label" compact tabular style={{ color: color.onMedia.secondary }}>
             {activeIndex + 1} / {media.length}
           </Text>
