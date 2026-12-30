@@ -3,13 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 
 import {
+  ActionMenu,
   Button,
   EmptyState,
   ListGroup,
   ListRow,
   Section,
   Stack,
-  useConfirmSheet,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -51,7 +51,6 @@ function PrivacyScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
-  const confirmSheet = useConfirmSheet();
   const session = useSession();
   const user = session.status === 'signed-in' ? session.pair.user : null;
   const isTalent = user?.role === Roles.TALENT;
@@ -62,17 +61,12 @@ function PrivacyScreen() {
   const visibilityTitle = visibility ? t(visibilityTitleKey(visibility)) : t('privacyPage.visibilityPick');
   const visibilityBody = visibility ? t(visibilityBodyKey(visibility, form.legacyHidden)) : undefined;
 
-  const pickVisibility = () =>
-    confirmSheet.show({
-      title: t('privacyPage.visibility'),
-      presentation: 'menu',
-      cancelLabel: t('common.cancel'),
-      actions: offeredValues('visibility', form.knowsNewLists).map((option) => ({
-        label: t(visibilityTitleKey(option)),
-        selected: option === visibility,
-        onPress: () => form.setVisibility(option),
-      })),
-    });
+  // The picker grows from its row (ActionMenu): the current choice ticked.
+  const visibilityActions = offeredValues('visibility', form.knowsNewLists).map((option) => ({
+    label: t(visibilityTitleKey(option)),
+    selected: option === visibility,
+    onPress: () => form.setVisibility(option),
+  }));
 
   const changePassword = () =>
     router.push({
@@ -92,15 +86,17 @@ function PrivacyScreen() {
         ) : (
           <Stack gap={4}>
             <ListGroup header={t('privacyPage.visibility')} footer={t('visibility.footer')}>
-              <ListRow
-                title={visibilityTitle}
-                subtitle={visibilityBody}
-                onPress={pickVisibility}
-                accessibilityLabel={[t('privacyPage.visibility'), visibilityTitle, visibilityBody]
-                  .filter(Boolean)
-                  .join(', ')}
-                accessibilityHint={t('privacyPage.visibilityHint')}
-              />
+              <ActionMenu title={t('privacyPage.visibility')} actions={visibilityActions}>
+                <ListRow
+                  title={visibilityTitle}
+                  subtitle={visibilityBody}
+                  menuTrigger
+                  accessibilityLabel={[t('privacyPage.visibility'), visibilityTitle, visibilityBody]
+                    .filter(Boolean)
+                    .join(', ')}
+                  accessibilityHint={t('privacyPage.visibilityHint')}
+                />
+              </ActionMenu>
             </ListGroup>
             {form.draft.prefs ? (
               <ListGroup header={t('visibility.seeGroupHeader')}>

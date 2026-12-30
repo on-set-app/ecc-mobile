@@ -1,13 +1,15 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { GlassGroup } from '@/components/ui/chrome-material';
 
 import { ChevronDownGlyph } from '../icons/glyphs';
-import { MIN_TOUCH_TARGET, radius, space } from '../tokens';
+import { MIN_TOUCH_TARGET, space } from '../tokens';
 import { useTheme } from '../theme';
+import { ActionMenu } from './ActionMenu';
+import type { ConfirmSheetAction } from './ConfirmSheetProvider';
 import { HeaderTextButton } from './HeaderTextButton';
 import { RoundButton } from './RoundButton';
 import { Text } from './Text';
@@ -26,9 +28,10 @@ import { Text } from './Text';
 //
 // `titleMenu` makes the title a button with a down chevron that opens a menu
 // of what the screen shows (the applicants board's role switcher), at least
-// 44 pt tall. A button cannot also be a header, so a visually hidden header
-// with the same title sits just before it: the screen reader's headings
-// rotor still finds the screen's title, then the button reads as one.
+// 44 pt tall: the system menu, grown from the title (ActionMenu). A button
+// cannot also be a header, so a visually hidden header with the same title
+// sits just before it: the screen reader's headings rotor still finds the
+// screen's title, then the button reads as one.
 // =============================================================================
 
 const BACK_GLYPH = 22;
@@ -44,8 +47,8 @@ export interface ScreenHeaderProps {
   backKind?: 'back' | 'cancel';
   /** Round buttons at the trailing end (RoundButton). */
   actions?: ReactNode;
-  /** The title opens a menu (a down chevron follows it). */
-  titleMenu?: { onPress: () => void; accessibilityHint: string };
+  /** The title opens a menu (a down chevron follows it), grown from the title. */
+  titleMenu?: { title?: string; actions: readonly ConfirmSheetAction[]; accessibilityHint: string };
   style?: StyleProp<ViewStyle>;
 }
 
@@ -107,31 +110,31 @@ export function ScreenHeader({
           <Text accessibilityRole="header" numberOfLines={1} style={HIDDEN_HEADER}>
             {title}
           </Text>
-          <Pressable
-            onPress={titleMenu.onPress}
-            accessibilityRole="button"
-            accessibilityLabel={title}
-            accessibilityHint={titleMenu.accessibilityHint}
-            style={({ pressed }) => ({
-              minHeight: MIN_TOUCH_TARGET,
-              maxWidth: '100%',
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: space[1],
-              backgroundColor: pressed ? theme.pressedFill : 'transparent',
-              borderRadius: radius.sm,
-            })}
-          >
-            <Text
-              variant={compact ? 'title3' : 'largeTitle'}
-              uiDirection
-              numberOfLines={2}
-              style={{ flexShrink: 1, color: theme.text.primary }}
+          <ActionMenu title={titleMenu.title} actions={titleMenu.actions} style={{ maxWidth: '100%' }}>
+            <View
+              accessible
+              accessibilityRole="button"
+              accessibilityLabel={title}
+              accessibilityHint={titleMenu.accessibilityHint}
+              style={{
+                minHeight: MIN_TOUCH_TARGET,
+                maxWidth: '100%',
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: space[1],
+              }}
             >
-              {title}
-            </Text>
-            <ChevronDownGlyph size={TITLE_CHEVRON} color={theme.text.primary} />
-          </Pressable>
+              <Text
+                variant={compact ? 'title3' : 'largeTitle'}
+                uiDirection
+                numberOfLines={2}
+                style={{ flexShrink: 1, color: theme.text.primary }}
+              >
+                {title}
+              </Text>
+              <ChevronDownGlyph size={TITLE_CHEVRON} color={theme.text.primary} />
+            </View>
+          </ActionMenu>
         </View>
       ) : (
         <Text

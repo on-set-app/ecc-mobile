@@ -1,8 +1,11 @@
-import { MenuView, type MenuAction } from '@expo/ui/community/menu';
+import { MenuView } from '@expo/ui/community/menu';
 import type { ReactNode } from 'react';
 import { Platform, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useConfirmSheet, type ConfirmSheetAction } from './ConfirmSheetProvider';
+import { menuActionsOf } from './menu-actions';
+
+export { menuActionsOf };
 
 // =============================================================================
 // ActionMenu — a "…" menu that grows from its own button (DESIGN.md,
@@ -21,7 +24,12 @@ export interface ActionMenuProps {
   /** Shown at the top of the menu (iOS). */
   title?: string;
   actions: readonly ConfirmSheetAction[];
-  /** Open on a long press (a context menu) instead of a tap. */
+  /**
+   * Open on a long press (a context menu) instead of a tap. The trigger takes
+   * no touch of its own, so a row that also opens on a tap cannot be one: on
+   * Android a pressable child takes the touch from the menu's own pressable.
+   * Such rows keep the bottom-sheet menu on their long press.
+   */
   longPress?: boolean;
   /** Called just before the menu opens on a tap where the platform says so (Android). */
   onOpen?: () => void;
@@ -29,17 +37,6 @@ export interface ActionMenuProps {
   testID?: string;
   /** The trigger, without an onPress: the menu answers the tap. */
   children: ReactNode;
-}
-
-/** The system menu's actions, keyed by position. Exported for tests. */
-export function menuActionsOf(actions: readonly ConfirmSheetAction[]): MenuAction[] {
-  return actions.map((action, index) => ({
-    id: String(index),
-    title: action.label,
-    ...(action.icon ? { image: action.icon } : null),
-    ...(action.selected ? { state: 'on' as const } : null),
-    ...(action.variant === 'destructive' ? { attributes: { destructive: true } } : null),
-  }));
 }
 
 const NATIVE_MENU = Platform.OS === 'ios' || Platform.OS === 'android';

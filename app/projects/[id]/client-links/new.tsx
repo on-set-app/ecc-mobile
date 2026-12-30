@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 
 import {
+  ActionMenu,
   BottomBar,
   Button,
   EmptyState,
@@ -20,7 +21,6 @@ import {
   Notice,
   Section,
   Segment,
-  useConfirmSheet,
   useToast,
   withScreenConfirmSheet,
 } from '@/src/design/components';
@@ -106,7 +106,6 @@ function NewClientLinkSheet() {
   const theme = useTheme(lang);
   const router = useRouter();
   const toast = useToast();
-  const confirmSheet = useConfirmSheet();
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [roleId, setRoleId] = useState<string | null>(null);
@@ -204,18 +203,12 @@ function NewClientLinkSheet() {
     setPeopleAttempt((n) => n + 1);
   };
 
-  const pickRole = () => {
-    confirmSheet.show({
-      presentation: 'menu',
-      title: t('clientLinks.new.pickRole'),
-      cancelLabel: t('common.cancel'),
-      actions: roles.map((r) => ({
-        label: r.title,
-        variant: 'secondary' as const,
-        onPress: () => setRoleId(r.id),
-      })),
-    });
-  };
+  // The role picker grows from its row (ActionMenu).
+  const roleActions = roles.map((r) => ({
+    label: r.title,
+    variant: 'secondary' as const,
+    onPress: () => setRoleId(r.id),
+  }));
 
   const onToggle = (applicationId: string) => {
     const result = togglePerson(people, applicationId);
@@ -339,12 +332,22 @@ function NewClientLinkSheet() {
 
             <ListGroup>
               {roles.length > 1 ? (
-                <ListRow
-                  title={t('clientLinks.new.role')}
-                  value={role?.title ?? t('clientLinks.new.pickRole')}
-                  disabled={busy}
-                  onPress={pickRole}
-                />
+                busy ? (
+                  <ListRow
+                    title={t('clientLinks.new.role')}
+                    value={role?.title ?? t('clientLinks.new.pickRole')}
+                    disabled
+                    menuTrigger
+                  />
+                ) : (
+                  <ActionMenu title={t('clientLinks.new.pickRole')} actions={roleActions}>
+                    <ListRow
+                      title={t('clientLinks.new.role')}
+                      value={role?.title ?? t('clientLinks.new.pickRole')}
+                      menuTrigger
+                    />
+                  </ActionMenu>
+                )
               ) : (
                 <ListRow kind="fact" title={t('clientLinks.new.role')} value={role?.title ?? ''} />
               )}

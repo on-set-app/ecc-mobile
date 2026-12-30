@@ -587,19 +587,13 @@ function BookingDetailScreen() {
     shootStart: booking.role?.shootStart ?? null,
     shootEnd: booking.role?.shootEnd ?? null,
   });
-  const openMore = () =>
-    confirmSheet.show({
-      presentation: 'menu',
-      title: t('bookings.moreTitle'),
-      cancelLabel: t('common.cancel'),
-      actions: [
-        {
-          label: t('bookings.cancelCta'),
-          variant: 'destructive',
-          onPress: () => setReasonMode('cancel'),
-        },
-      ],
-    });
+  const moreActions = [
+    {
+      label: t('bookings.cancelCta'),
+      variant: 'destructive' as const,
+      onPress: () => setReasonMode('cancel'),
+    },
+  ];
 
   // The one committing action, in the floating bar. QA 2026-11-02: Mark
   // complete waits for the shoot to end (the server refuses it before then);
@@ -727,7 +721,7 @@ function BookingDetailScreen() {
     <ProjectPage
       title={pageTitle}
       onBack={goBack}
-      actions={actions.more ? <DetailMoreButton onPress={openMore} disabled={busy} /> : undefined}
+      actions={actions.more ? <DetailMoreButton title={t('bookings.moreTitle')} actions={moreActions} disabled={busy} /> : undefined}
       overlays={
         <>
           <BookingReasonSheet

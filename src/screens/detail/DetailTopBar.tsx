@@ -4,7 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { BackHandler, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { FLOATING_CHROME_LAYER, GlassGroup, RoundButton, StatusBarBackdrop } from '@/src/design/components';
+import {
+  ActionMenu,
+  FLOATING_CHROME_LAYER,
+  GlassGroup,
+  RoundButton,
+  StatusBarBackdrop,
+  type ConfirmSheetAction,
+} from '@/src/design/components';
 import { BackChevronGlyph } from '@/src/design/icons/glyphs';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { size, space } from '@/src/design/tokens';
@@ -111,11 +118,26 @@ export function DetailTopBar({ onBack, trailing }: DetailTopBarProps) {
 }
 
 /** The round "…" opening a screen's overflow actions. */
-export function DetailMoreButton({ onPress, disabled }: { onPress: () => void; disabled?: boolean }) {
+export function DetailMoreButton({
+  title,
+  actions,
+  disabled,
+}: {
+  title: string;
+  actions: readonly ConfirmSheetAction[];
+  disabled?: boolean;
+}) {
   const { t } = useTranslation();
-  return (
-    <RoundButton accessibilityLabel={t('block.moreA11y')} onPress={onPress} disabled={disabled}>
+  const button = (
+    <RoundButton accessibilityLabel={t('block.moreA11y')} disabled={disabled}>
       {({ color }) => <MoreIcon size={size.iconLg} color={color} />}
     </RoundButton>
+  );
+  // The "…" menu grows from the button; a disabled button opens nothing.
+  if (disabled) return button;
+  return (
+    <ActionMenu title={title} actions={actions}>
+      {button}
+    </ActionMenu>
   );
 }

@@ -5,6 +5,7 @@ import { Image } from 'expo-image';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
 import {
+  ActionMenu,
   EmptyState,
   ListGroup,
   ListRow,
@@ -16,7 +17,6 @@ import {
   Text,
   VerifiedMark,
   pickInitials,
-  useConfirmSheet,
 } from '@/src/design/components';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { useTheme } from '@/src/design/theme';
@@ -69,7 +69,6 @@ function ProducerPublicProfileScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const hasLoadedRef = useRef(false);
-  const confirmSheet = useConfirmSheet();
   const session = useSession();
   const isTalent = session.status === 'signed-in' && session.pair.user.role === Roles.TALENT;
   const block = useProducerBlock(id, isTalent);
@@ -104,29 +103,22 @@ function ProducerPublicProfileScreen() {
   // Overflow menu: Report for everyone; Block/Unblock for a talent, the
   // only side the block applies to.
   const companyName = load.status === 'ready' ? load.data.companyName : undefined;
-  const openMenu = () => {
-    confirmSheet.show({
-      presentation: 'menu',
-      title: t('block.menuTitle'),
-      cancelLabel: t('common.cancel'),
-      actions: [
-        {
-          label: t('report.openA11y'),
-          variant: 'secondary',
-          onPress: () => setReportOpen(true),
-        },
-        ...(isTalent
-          ? [
-              {
-                label: block.blocked ? t('block.unblockCta') : t('block.blockCta'),
-                variant: 'destructive' as const,
-                onPress: () => block.requestToggle(companyName),
-              },
-            ]
-          : []),
-      ],
-    });
-  };
+  const menuActions = [
+    {
+      label: t('report.openA11y'),
+      variant: 'secondary' as const,
+      onPress: () => setReportOpen(true),
+    },
+    ...(isTalent
+      ? [
+          {
+            label: block.blocked ? t('block.unblockCta') : t('block.blockCta'),
+            variant: 'destructive' as const,
+            onPress: () => block.requestToggle(companyName),
+          },
+        ]
+      : []),
+  ];
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -169,9 +161,11 @@ function ProducerPublicProfileScreen() {
           onBack={goBack}
           actions={
             id ? (
-              <RoundButton accessibilityLabel={t('block.moreA11y')} onPress={openMenu}>
-                {({ color }) => <MoreIcon size={22} color={color} />}
-              </RoundButton>
+              <ActionMenu title={t('block.menuTitle')} actions={menuActions}>
+                <RoundButton accessibilityLabel={t('block.moreA11y')}>
+                  {({ color }) => <MoreIcon size={22} color={color} />}
+                </RoundButton>
+              </ActionMenu>
             ) : undefined
           }
         />

@@ -677,27 +677,21 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   // Menus
   // ---------------------------------------------------------------------------
 
-  const openRoleMenu = () => {
-    confirmSheet.show({
-      presentation: 'menu',
-      title: t('applications.producer.switchRoleTitle'),
-      actions: [
-        ...project.roles.map((role) => ({
-          label: role.title,
-          variant: 'secondary' as const,
-          selected: role.id === roleId,
-          onPress: () => router.setParams({ roleId: role.id }),
-        })),
-        {
-          label: t('applications.producer.allRoles'),
-          variant: 'secondary' as const,
-          selected: roleId === null,
-          onPress: () => router.setParams({ roleId: '' }),
-        },
-      ],
-      cancelLabel: t('common.cancel'),
-    });
-  };
+  // The role switcher grows from the title (ScreenHeader's titleMenu).
+  const roleMenuActions = [
+    ...project.roles.map((role) => ({
+      label: role.title,
+      variant: 'secondary' as const,
+      selected: role.id === roleId,
+      onPress: () => router.setParams({ roleId: role.id }),
+    })),
+    {
+      label: t('applications.producer.allRoles'),
+      variant: 'secondary' as const,
+      selected: roleId === null,
+      onPress: () => router.setParams({ roleId: '' }),
+    },
+  ];
 
   const go = (pathname: string, extra: Record<string, string> = {}) =>
     router.push({ pathname, params: { id, ...extra } } as never);
@@ -1053,7 +1047,11 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
       onBack={() => safeBack(router, '/(tabs)/projects')}
       titleMenu={
         project.roles.length > 1 && !selectMode
-          ? { onPress: openRoleMenu, accessibilityHint: t('applications.producer.switchRoleHint') }
+          ? {
+              title: t('applications.producer.switchRoleTitle'),
+              actions: roleMenuActions,
+              accessibilityHint: t('applications.producer.switchRoleHint'),
+            }
           : undefined
       }
       actions={

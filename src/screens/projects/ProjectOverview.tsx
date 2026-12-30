@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 
 import {
+  ActionMenu,
   Button,
   Hero,
   ListGroup,
@@ -14,7 +15,6 @@ import {
   Stack,
   Surface,
   Text,
-  useConfirmSheet,
   type ConfirmSheetAction,
 } from '@/src/design/components';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
@@ -113,7 +113,6 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
   const describeType = useProjectTypeDisplay();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const router = useRouter();
-  const confirmSheet = useConfirmSheet();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [load, setLoad] = useState<Load>(
     initialProject ? { status: 'ready', project: initialProject } : { status: 'loading' },
@@ -186,26 +185,19 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
     go('/projects/[id]', { board: BOARD_PARAM_ON, roleId, ...(segment ? { segment } : {}) });
 
   const menuItems = projectMenuItems(project);
-  const openMenu = () => {
-    const run: Record<ProjectMenuItem, () => void> = {
-      [PROJECT_MENU_ITEMS.EDIT]: openEdit,
-      [PROJECT_MENU_ITEMS.FINISH]: () => void actions.finish(project),
-      [PROJECT_MENU_ITEMS.ARCHIVE]: () => void actions.archive(project),
-      [PROJECT_MENU_ITEMS.DELETE]: () => actions.deleteDraft(project),
-    };
-    confirmSheet.show({
-      presentation: 'menu',
-      title: project.title,
-      actions: menuItems.map(
-        (item): ConfirmSheetAction => ({
-          label: t(MENU_LABELS[item]),
-          variant: isDestructiveMenuItem(item) ? 'destructive' : 'secondary',
-          onPress: run[item],
-        }),
-      ),
-      cancelLabel: t('common.cancel'),
-    });
+  const run: Record<ProjectMenuItem, () => void> = {
+    [PROJECT_MENU_ITEMS.EDIT]: openEdit,
+    [PROJECT_MENU_ITEMS.FINISH]: () => void actions.finish(project),
+    [PROJECT_MENU_ITEMS.ARCHIVE]: () => void actions.archive(project),
+    [PROJECT_MENU_ITEMS.DELETE]: () => actions.deleteDraft(project),
   };
+  const menuActions = menuItems.map(
+    (item): ConfirmSheetAction => ({
+      label: t(MENU_LABELS[item]),
+      variant: isDestructiveMenuItem(item) ? 'destructive' : 'secondary',
+      onPress: run[item],
+    }),
+  );
 
   // A draft may have no location yet; locationLabel takes either half as
   // null and renders what is there.
@@ -264,9 +256,17 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
       onBack={onBack}
       actions={
         menuItems.length > 0 ? (
-          <RoundButton accessibilityLabel={t('projects.menu.a11y')} onPress={openMenu} disabled={actions.busy}>
-            {({ color }) => <MoreIcon size={22} color={color} />}
-          </RoundButton>
+          actions.busy ? (
+            <RoundButton accessibilityLabel={t('projects.menu.a11y')} disabled>
+              {({ color }) => <MoreIcon size={22} color={color} />}
+            </RoundButton>
+          ) : (
+            <ActionMenu title={project.title} actions={menuActions}>
+              <RoundButton accessibilityLabel={t('projects.menu.a11y')}>
+                {({ color }) => <MoreIcon size={22} color={color} />}
+              </RoundButton>
+            </ActionMenu>
+          )
         ) : undefined
       }
     >
