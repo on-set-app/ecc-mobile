@@ -10,9 +10,7 @@ interface PathLike {
 declare const __dirname: string;
 declare function require(id: 'fs'): FsLike;
 declare function require(id: 'path'): PathLike;
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { existsSync, readFileSync } = require('fs');
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { join } = require('path');
 
 // Modal routes must draw their bar in content (SheetHeader). Switching the
