@@ -1,6 +1,8 @@
 import {
   FIELD_REVEAL_MARGIN,
+  floatingSheetBottomPadding,
   revealScrollOffset,
+  SHEET_FLOAT_INSET,
   sheetBottomPadding,
   SHEET_MIN_BOTTOM_GAP,
 } from './keyboard-layout';
@@ -20,6 +22,20 @@ describe('sheetBottomPadding', () => {
 
   it('honours a custom minimum gap', () => {
     expect(sheetBottomPadding(0, true, 4)).toBe(4);
+  });
+});
+
+describe('floatingSheetBottomPadding', () => {
+  it('pads only the part of the home-indicator inset the float does not already clear', () => {
+    expect(floatingSheetBottomPadding(34, false)).toBe(34 - SHEET_FLOAT_INSET);
+  });
+
+  it('keeps the minimum gap on devices without an inset', () => {
+    expect(floatingSheetBottomPadding(0, false)).toBe(SHEET_MIN_BOTTOM_GAP);
+  });
+
+  it('keeps the minimum gap while the sheet floats above the keyboard', () => {
+    expect(floatingSheetBottomPadding(34, true)).toBe(SHEET_MIN_BOTTOM_GAP);
   });
 });
 

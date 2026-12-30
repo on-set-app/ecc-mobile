@@ -23,8 +23,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   FIELD_REVEAL_MARGIN,
   FIELD_REVEAL_SETTLE_MS,
+  floatingSheetBottomPadding,
   revealScrollOffset,
-  sheetBottomPadding,
 } from '../../lib/keyboard-layout';
 
 // =============================================================================
@@ -229,9 +229,11 @@ export function useKeyboardVisible(): boolean {
 }
 
 /**
- * Bottom padding for a bottom sheet's footer: the safe-area inset while the
- * keyboard is closed, a small fixed gap while it is open (the keyboard
- * already covers the inset — padding by it again is the "double gap").
+ * Bottom padding inside a floating sheet (SheetPanel), under its footer or
+ * its last row: what is left of the safe-area inset once the sheet stands
+ * off the bottom edge while the keyboard is closed, a small fixed gap while
+ * it is open (the sheet then floats above the keys — padding by the inset
+ * again is the "double gap").
  *
  * Inside an RN Modal this reads the insets of the app-root SafeAreaProvider
  * through React context, which is correct because every sheet Modal here is
@@ -241,5 +243,5 @@ export function useKeyboardVisible(): boolean {
 export function useSheetBottomPadding(): number {
   const insets = useSafeAreaInsets();
   const keyboardVisible = useKeyboardVisible();
-  return sheetBottomPadding(insets.bottom, keyboardVisible);
+  return floatingSheetBottomPadding(insets.bottom, keyboardVisible);
 }

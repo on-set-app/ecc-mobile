@@ -35,6 +35,7 @@ import { radius, space } from '../tokens';
 import { noAnchors, resolveAnchor, withAnchor, withoutAnchor, type AnchorRegistry } from './confirm-anchor';
 import { useTheme } from '../theme';
 import { Button } from './Button';
+import { useSheetBottomPadding } from './KeyboardAvoider';
 import { ListRow } from './ListGroup';
 import { Stack } from './Stack';
 import { SheetPanel } from './SheetPanel';
@@ -44,8 +45,8 @@ import { Text } from './Text';
 // ConfirmSheet — the ON-SET replacement for Alert.alert and centered dialogs.
 // -----------------------------------------------------------------------------
 // The design language has no centered modal: every interruption rises from
-// the bottom as a sheet (scrim + grabber + top-rounded surface), matching
-// ReportSheet / the filter sheets. This provider gives
+// the bottom as a sheet (scrim, and the floating SheetPanel with its grabber
+// that every sheet is drawn on). This provider gives
 // screens an imperative Alert-shaped API so call sites stay one expression:
 //
 //   const confirmSheet = useConfirmSheet();
@@ -154,6 +155,7 @@ export function useConfirmSheet(): ConfirmSheetApi {
 export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
   const theme = useTheme();
   const rimWidth = useRimWidth();
+  const bottomPadding = useSheetBottomPadding();
   const [options, setOptions] = useState<ConfirmSheetOptions | null>(null);
   // An action's onPress must run after the sheet has left the tree —
   // Alert.alert semantics; some handlers immediately present another sheet.
@@ -345,10 +347,9 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
             accessibilityLabel={options?.cancelLabel ?? options?.title ?? ''}
           />
           <SheetPanel
-            style={{
-              paddingHorizontal: space[5],
-              paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
-            }}
+            style={{ maxHeight: '92%', flexShrink: 1 }}
+            contentStyle={{ paddingHorizontal: space[5], paddingTop: space[3], paddingBottom: bottomPadding }}
+            onDragDismiss={dismiss}
           >
             {options?.presentation === 'menu' ? (
               <Stack gap={3}>
