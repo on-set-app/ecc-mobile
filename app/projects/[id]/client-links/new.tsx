@@ -23,6 +23,7 @@ import {
   Segment,
   useToast,
   withScreenConfirmSheet,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -100,6 +101,7 @@ type PeopleState =
   | { roleId: string; status: 'ready'; people: PickPerson[] };
 
 function NewClientLinkSheet() {
+  const underNavBar = useScrollUnderNavBar();
   const { id: projectId, roleId: roleParam } = useLocalSearchParams<{ id: string; roleId?: string }>();
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -278,6 +280,7 @@ function NewClientLinkSheet() {
   return (
     <ProjectPage
       title={t('clientLinks.new.title')}
+      underNavBar={load.status === 'ready' && roles.length > 0}
       onCancel={() => {
         if (!busy) close();
       }}
@@ -311,6 +314,7 @@ function NewClientLinkSheet() {
         <EmptyState message={t('clientLinks.new.noShortlist')} style={EMPTY_STYLE} />
       ) : (
           <KeyboardScrollView
+            {...underNavBar}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{
               paddingHorizontal: space[4],

@@ -26,6 +26,7 @@ import {
   Text,
   useConfirmSheet,
   useToast,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -95,6 +96,7 @@ type ReloadMode = 'reset' | 'keepLength';
 type Status = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready' };
 
 function SavedTalentScreen() {
+  const underNavBar = useScrollUnderNavBar();
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -295,8 +297,9 @@ function SavedTalentScreen() {
   }
 
   return (
-    <ProjectPage title={title} backFallback="/(tabs)/discover">
+    <ProjectPage title={title} backFallback="/(tabs)/discover" underNavBar>
       <FlatList
+        {...underNavBar}
         data={visible}
         keyExtractor={(item) => item.id}
         renderItem={renderRow}

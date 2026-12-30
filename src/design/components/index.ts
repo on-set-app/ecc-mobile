@@ -57,6 +57,7 @@ export { MediaPanel } from './MediaPanel';
 export { NativeHeader, type HeaderItem, type HeaderTitleMenu, type NativeHeaderProps } from './NativeHeader';
 export { TabRootStack } from './TabRootStack';
 export { useNativeHeaderStyle, type NativeHeaderLook } from './native-header-style';
+export { NavBarInset, useClearNavBar, useClearNavBarHeight, useScrollUnderNavBar } from './nav-bar-inset';
 export {
   KeyboardAvoider,
   KeyboardScrollView,

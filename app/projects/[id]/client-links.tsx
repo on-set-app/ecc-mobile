@@ -12,6 +12,7 @@ import {
   Section,
   useToast,
   type ConfirmSheetAction,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { PlusGlyph } from '@/src/design/icons/glyphs';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
@@ -63,6 +64,7 @@ type Load =
   | { status: 'ready'; links: ClientLinkView[] };
 
 function ClientLinksScreen() {
+  const underNavBar = useScrollUnderNavBar();
   const { id: projectId } = useLocalSearchParams<{ id: string }>();
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -178,6 +180,7 @@ function ClientLinksScreen() {
     <ProjectPage
       title={title}
       backFallback={backHref}
+      underNavBar
       items={[
         !empty && {
           type: 'button',
@@ -189,6 +192,7 @@ function ClientLinksScreen() {
       ]}
     >
       <ScrollView
+        {...underNavBar}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />}
         contentContainerStyle={{
           paddingHorizontal: space[4],

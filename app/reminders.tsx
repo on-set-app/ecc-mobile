@@ -13,6 +13,7 @@ import {
   ScreenShell,
   Section,
   Text,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -121,9 +122,11 @@ function RemindersScreen() {
 
   const openGallery = () => router.push(PROFILE_GALLERY_ROUTE as never);
 
+  const underNavBar = useScrollUnderNavBar();
   return (
-    <ScreenShell>
+    <ScreenShell underNavBar>
       <ScrollView
+        {...underNavBar}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],
