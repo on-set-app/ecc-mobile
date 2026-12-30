@@ -36,10 +36,25 @@ name: 37-delete-account
     timeout: 10000
 - assertVisible: "${DELETE_CONFIRM}"
 - takeScreenshot: ${LANG}-37-warning
-# The sheet's own Cancel, under its question (the dimmed backdrop is named Cancel too).
-- tapOn:
-    text: "${CANCEL}"
-    below: "${DELETE_QUESTION}"
+# Cancel: the warning's own Cancel, under its question, where it has one (the bottom sheet;
+# the dimmed backdrop is named Cancel too). iOS 26 shows the system dialog as a popover with no
+# Cancel row: a tap outside it cancels.
+- runFlow:
+    when:
+      visible:
+        text: "${CANCEL}"
+        below: "${DELETE_QUESTION}"
+    commands:
+      - tapOn:
+          text: "${CANCEL}"
+          below: "${DELETE_QUESTION}"
+- runFlow:
+    when:
+      visible:
+        id: "PopoverDismissRegion"
+    commands:
+      - tapOn:
+          point: "50%,15%"
 - extendedWaitUntil:
     notVisible: "${DELETE_QUESTION}"
     timeout: 10000

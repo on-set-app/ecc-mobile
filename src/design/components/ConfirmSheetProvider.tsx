@@ -387,8 +387,10 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * The system confirmation dialog, attached to a thin strip along the bottom
- * of the screen so it rises from there. The strip draws nothing and takes
+ * The system confirmation dialog, attached to a one-point anchor at the
+ * bottom centre of the screen so it rises from there. On iOS 26 it shows as
+ * a popover with no Cancel row (a tap outside cancels, and fires onDismiss);
+ * earlier iOS shows the action sheet with Cancel. The strip draws nothing and takes
  * no touches. An action's press is recorded and runs once the dialog has
  * gone (onPresentedChange), the same order as the sheet's.
  */
@@ -405,7 +407,7 @@ function SystemConfirmDialog({
 }) {
   return (
     <View pointerEvents="none" style={dialogStrip}>
-      <SwiftHost style={StyleSheet.absoluteFill} ignoreSafeArea="all">
+      <SwiftHost style={dialogAnchor} ignoreSafeArea="all">
         <ConfirmationDialog
           title={shown?.title ?? ''}
           titleVisibility="visible"
@@ -437,7 +439,9 @@ function SystemConfirmDialog({
   );
 }
 
-const dialogStrip = { position: 'absolute', start: 0, end: 0, bottom: 0, height: 1 } as const;
+const dialogStrip = { position: 'absolute', start: 0, end: 0, bottom: 0, height: 1, alignItems: 'center' } as const;
+/** A one-point anchor in the middle of the strip: where iOS 26 shows the dialog as a popover, it rises from the bottom centre. */
+const dialogAnchor = { width: 1, height: 1 } as const;
 
 /**
  * A modal route's own sheet host. The app-wide provider's Modal lives in the
