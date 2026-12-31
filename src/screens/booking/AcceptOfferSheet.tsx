@@ -30,6 +30,8 @@ interface AcceptOfferSheetProps {
   busy: boolean;
   onCancel: () => void;
   onAccept: () => void;
+  /** iOS: the sheet has finished closing (FormSheet onDismissed). */
+  onDismissed?: () => void;
   /** The producer's name when the booking payload does not embed it (the chat). */
   producerName?: string;
 }
@@ -40,6 +42,7 @@ export function AcceptOfferSheet({
   busy,
   onCancel,
   onAccept,
+  onDismissed,
   producerName,
 }: AcceptOfferSheetProps) {
   const { t, i18n } = useTranslation();
@@ -57,6 +60,7 @@ export function AcceptOfferSheet({
       title={t('acceptOffer.title')}
       cancelLabel={t('acceptOffer.notYet')}
       onCancel={onCancel}
+      onDismissed={onDismissed}
       busy={busy}
       gap={5}
       footer={

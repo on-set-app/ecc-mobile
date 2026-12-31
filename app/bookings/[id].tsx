@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView } from 'react-native';
+import { Platform, ScrollView } from 'react-native';
 
 import {
   Button,
@@ -209,6 +209,12 @@ function BookingDetailScreen() {
   const [reasonMode, setReasonMode] = useState<BookingReasonMode>(null);
   // T-21: Accept opens the confirmation sheet; the sheet's button accepts.
   const [acceptOpen, setAcceptOpen] = useState(false);
+  // iOS: the booked screen opens once the accept sheet has finished closing
+  // (FormSheet onDismissed); a push while its Modal is still going away is
+  // lost. The sheet stays mounted until then, though the booking is no longer
+  // ISSUED.
+  const afterAcceptRef = useRef<(() => void) | null>(null);
+  const [acceptClosing, setAcceptClosing] = useState(false);
   // B8: the talent's mark being saved, for its button's spinner.
   const [pendingStep, setPendingStep] = useState<TalentShootStep | null>(null);
   const [ratings, setRatings] = useState<BookingRatingsView | null>(null);
@@ -327,10 +333,15 @@ function BookingDetailScreen() {
     setBusy(true);
     try {
       const updated = await acceptBooking(id);
+      // The booked screen; coming back re-reads the booking on focus.
+      const openBooked = () => router.push({ pathname: '/bookings/[id]/accepted', params: { id } } as never);
+      if (Platform.OS === 'ios') {
+        afterAcceptRef.current = openBooked;
+        setAcceptClosing(true);
+      }
       setLoad({ status: 'ready', booking: updated });
       setAcceptOpen(false);
-      // The booked screen; coming back re-reads the booking on focus.
-      router.push({ pathname: '/bookings/[id]/accepted', params: { id } } as never);
+      if (Platform.OS !== 'ios') openBooked();
     } catch (err) {
       refreshIfClosed(err);
       toast.showServerError(
@@ -676,13 +687,19 @@ function BookingDetailScreen() {
             onMessage={(thread) => router.push({ pathname: '/threads/[id]', params: { id: thread } } as never)}
           />
         </ScrollView>
-        {!closed && booking.status === 'ISSUED' ? (
+        {!closed && (booking.status === 'ISSUED' || acceptClosing) ? (
           <AcceptOfferSheet
             visible={acceptOpen}
             booking={booking}
             busy={busy}
             onCancel={() => setAcceptOpen(false)}
             onAccept={() => void onAccept()}
+            onDismissed={() => {
+              const next = afterAcceptRef.current;
+              afterAcceptRef.current = null;
+              setAcceptClosing(false);
+              next?.();
+            }}
           />
         ) : null}
         <BookingReasonSheet
