@@ -2,7 +2,6 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   Button,
@@ -15,6 +14,7 @@ import {
   Stack,
   Text,
   useConfirmSheet,
+  useFloatingActionBarInset,
   useToast,
   useScrollUnderNavBar,
 } from '@/src/design/components';
@@ -161,8 +161,6 @@ const BOOKINGS_PAGE_SIZE = 50;
 const BOOKINGS_MAX_PAGES = 4;
 /** The most bookings one folder read lists (the capped footnote's number). */
 const BOOKINGS_CAP = BOOKINGS_PAGE_SIZE * BOOKINGS_MAX_PAGES;
-/** Scroll clearance for the Select-mode toolbar (48 action + 2×8 + hairline). */
-const TOOLBAR_CLEARANCE = 72;
 const MORE_ICON_SIZE = 22;
 /** The board's segments: the four stages, then Rejected (Not this time). */
 type BoardTab = BoardSegment | typeof NOT_THIS_TIME_VIEW;
@@ -182,7 +180,6 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   const router = useRouter();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
-  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id: string; roleId?: string; segment?: string }>();
   const id = initialProject.id;
 
@@ -219,6 +216,8 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
 
   // R-11 Select mode. Ids, not rows: the list refetches on every focus.
   const [selectMode, setSelectMode] = useState(false);
+  // Select mode's dock floats over the list: the list ends clear of it.
+  const dockInset = useFloatingActionBarInset({ shown: selectMode });
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   // A different view or role is a different list: nothing stays ticked.
@@ -1074,7 +1073,6 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
       bottomBar={
         selectMode ? (
           <SelectToolbar
-            bottomInset={insets.bottom}
             busy={bulkBusy}
             compareEnabled={compareEnabled}
             shortlistEnabled={(shortlistIds?.length ?? 0) > 0}
@@ -1089,10 +1087,11 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
       <ScrollView
         {...underNavBar}
         scrollEnabled={!swipeActive}
+        scrollIndicatorInsets={selectMode ? dockInset.scrollIndicatorInsets : undefined}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[1],
-          paddingBottom: selectMode ? TOOLBAR_CLEARANCE + insets.bottom : space[16],
+          paddingBottom: dockInset.contentPadding || space[16],
           gap: space[4],
         }}
       >

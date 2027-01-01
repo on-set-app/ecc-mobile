@@ -97,6 +97,8 @@ const MAPPING = {
   'number': 'tag',
   // Producer casting screens: invitations, bookings and notes.
   'checkmark': 'check',
+  // The project board's select dock: Compare.
+  'square.split.2x1': 'compare',
   'note.text': 'sticky-note-2',
 } satisfies IconMapping;
 
