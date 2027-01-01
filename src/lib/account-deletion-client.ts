@@ -25,7 +25,7 @@ import { ApiError, apiRequest, refreshSessionNow } from './api';
 
 const DELETION_PATH = '/me/deletion';
 const DELETION_CODE_PATH = '/me/deletion/code';
-/** Today's call: DELETE removes the signed-in user (with the same week's hold). */
+/** Today's call: DELETE removes the signed-in user (with the server's hold). */
 const ME_PATH = '/me';
 const HTTP_UNAUTHORIZED = 401;
 
@@ -73,7 +73,7 @@ export async function requestAccountDeletion(proof: DeletionProof): Promise<Dele
   return readDeletionResult(await postDeletion(proof));
 }
 
-/** An older server: today's DELETE /v1/me (no proof; the server holds the account for the week). */
+/** An older server: today's DELETE /v1/me (no proof; the server holds the account for its hold period). */
 export function deleteAccountLegacy(): Promise<void> {
   return apiRequest<void>(ME_PATH, { method: 'DELETE' });
 }

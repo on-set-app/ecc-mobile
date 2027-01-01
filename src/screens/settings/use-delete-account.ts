@@ -29,7 +29,7 @@ import { SUPPORT_EMAIL } from '@/src/lib/support-requests';
 //     password first, then Apple or Google, the platform's own first, then
 //     an emailed code); the account's other methods are a second choice.
 //     A server without the route (404) gets today's DELETE /v1/me, with the
-//     same explanation: it already holds the account for the week.
+//     same explanation: it already holds the account.
 //   * Delete: the confirmation dialog, then the proof (the typed password or
 //     code, or a fresh Apple / Google sign-in), then POST /v1/me/deletion.
 //   * Done: the server has signed the account out everywhere; the app signs

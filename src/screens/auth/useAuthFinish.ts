@@ -31,7 +31,7 @@ import { setSessionFullName } from '@/src/store/session';
 //     on the name step. If that fails the name step opens with it filled in.
 //   * A password sign-up that is not verified yet is offered Verify email
 //     once its type is chosen (src/store/email-verify-offer.ts).
-//   * A sign-in that brought back an account deleted within the week
+//   * A sign-in that brought back an account deleted within 30 days
 //     (TokenPair.accountRestored) says so once, in a toast over the first
 //     signed-in screen (src/lib/account-deletion.ts).
 // -----------------------------------------------------------------------------

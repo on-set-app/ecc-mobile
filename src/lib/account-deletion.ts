@@ -2,15 +2,17 @@ import { retryAfterSeconds } from './auth-error-codes';
 import { AR_INTL_LOCALE } from './intl-locale';
 
 // =============================================================================
-// Deleting an account with re-authentication and a one-week hold (server
-// draft 1, 2027-01). The pure rules behind the delete screen
+// Deleting an account with re-authentication and a 30-day hold (server
+// draft 1, 2027-01, with the 30-day window). The pure rules behind the delete screen
 // (app/delete-account.tsx); the calls are in account-deletion-client.ts.
 //   GET  /v1/me/deletion       → { methods }: how this account confirms
 //   POST /v1/me/deletion/code  → 204: emails a 6-digit code (EMAIL_CODE only)
 //   POST /v1/me/deletion       → { deletedAt, restorableUntil }
-// For 7 days the account is on hold (profile hidden, applications and offers
-// frozen); a sign-in brings it back (TokenPair.accountRestored), after that
-// the erase job removes it. A server without the routes answers 404: the app
+// The profile is hidden at once; for the first 7 days applications and offers
+// are frozen, then open ones are cancelled. A sign-in within 30 days brings the
+// account back (TokenPair.accountRestored: all of it in the first 7 days, after
+// that without the cancelled offers and applications); after 30 days the erase
+// job removes it. A server without the routes answers 404: the app
 // then sends today's DELETE /v1/me, which already applies the same hold.
 // Errors are matched structurally so Jest can run this without api.ts.
 // =============================================================================
@@ -26,7 +28,10 @@ export type DeletionMethod = (typeof DELETION_METHODS)[keyof typeof DELETION_MET
 const KNOWN_METHODS: readonly string[] = Object.values(DELETION_METHODS);
 
 /** How long the account can be brought back by signing in (server rule). */
-export const DELETION_HOLD_DAYS = 7;
+export const DELETION_HOLD_DAYS = 30;
+
+/** How long applications and offers stay on hold before open ones are cancelled (server rule). */
+export const DELETION_FREEZE_DAYS = 7;
 
 export const DELETION_ERROR_CODES = {
   /** 401: the password, code or Apple / Google token did not prove the account (rate-limited like sign-in). */

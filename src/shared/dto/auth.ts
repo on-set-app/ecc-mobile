@@ -251,7 +251,7 @@ export const TokenPair = z.object({
   // Google sign-up for an existing account signs it in and answers false.
   isNewAccount: z.boolean().optional(),
   // Account deletion (server draft 1, 2027-01): true when this sign-in
-  // brought back an account deleted within the last 7 days (an admin
+  // brought back an account deleted within the last 30 days (an admin
   // restore sets it too). Absent from older servers and stored sessions.
   accountRestored: z.boolean().optional(),
 });

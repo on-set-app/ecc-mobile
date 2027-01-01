@@ -34,7 +34,7 @@ describe('readDeletionMethods', () => {
 
 describe('readDeletionResult', () => {
   it('reads both dates', () => {
-    const result = { deletedAt: '2027-01-01T10:00:00.000Z', restorableUntil: '2027-01-08T10:00:00.000Z' };
+    const result = { deletedAt: '2027-01-01T10:00:00.000Z', restorableUntil: '2027-01-31T10:00:00.000Z' };
     expect(readDeletionResult(result)).toEqual(result);
   });
 

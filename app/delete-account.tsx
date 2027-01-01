@@ -48,9 +48,10 @@ import { useSession } from '@/src/store/session';
 // /delete-account — Delete my account (Privacy & security → Safety).
 // -----------------------------------------------------------------------------
 // What happens, in plain words, before anything is asked: applications and
-// offers (a producer's live projects) go on hold for 7 days and the profile
-// is hidden; a sign-in within the 7 days brings everything back; after that
-// the account is erased, except what the privacy policy keeps for legal
+// offers (a producer's live projects) go on hold for 7 days, then open ones are
+// cancelled, and the profile is hidden; a sign-in within 30 days brings the
+// account back (everything in the first 7 days); after 30 days it is erased,
+// except what the privacy policy keeps for legal
 // reasons (a link to it). Then "Confirm it's you", by the account's method
 // (src/screens/settings/use-delete-account.ts):
 //   PASSWORD   — the password field;

@@ -307,7 +307,7 @@
         "unavailable": "This account type isn't open yet. Choose Talent or Producer."
       }
     },
-    "restored": "Welcome back. Your account is restored, with everything as it was."
+    "restored": "Welcome back. Your account is restored."
   },
   "funnel": {
     "skills": {
@@ -3011,7 +3011,7 @@
     "signOut": "Sign out",
     "deleteAccount": "Delete my account",
     "deleteConfirmTitle": "Delete your account?",
-    "deleteConfirmBody": "You can still change your mind: sign in within 7 days to get everything back.",
+    "deleteConfirmBody": "You can still change your mind: sign in within 30 days to get your account back.",
     "deleteConfirmCta": "Delete account",
     "deleteDone": "Your account is deleted. Sign in before {{date}} to get it back.",
     "notifications": "Notifications",
@@ -3047,14 +3047,14 @@
     "termsPrivacyHint": "Platform rules",
     "agreementsHint": "Terms and ticks you agreed to",
     "signOutHint": "End session",
-    "deleteDoneNoDate": "Your account is deleted. Sign in within 7 days to get it back."
+    "deleteDoneNoDate": "Your account is deleted. Sign in within 30 days to get it back."
   },
   "accountDeletion": {
     "whatHappens": "What happens next",
-    "hold": "For 7 days, your applications and offers are on hold, and your profile is hidden from everyone.",
-    "holdProducer": "For 7 days, your live projects show as closed to talent, your offers are on hold, and your profile is hidden from everyone.",
-    "comeBack": "Changed your mind? Sign in within 7 days and everything comes back as it was.",
-    "erase": "After 7 days, your account and its data are erased for good, except what our privacy policy says we must keep for legal reasons.",
+    "hold": "Your profile is hidden from everyone straight away. For the first 7 days your applications and offers are on hold; after that, open applications and offers are cancelled.",
+    "holdProducer": "Your profile is hidden from everyone and your live projects show as closed to talent straight away. For the first 7 days your offers and applications are on hold; after that, open offers and applications are cancelled.",
+    "comeBack": "Changed your mind? Sign in within 30 days to get your account back. In the first 7 days everything comes back as it was; after that your profile, photos and chats come back, but cancelled offers and applications don't.",
+    "erase": "After 30 days, your account and its data are erased for good, except what our privacy policy says we must keep for legal reasons.",
     "privacyLink": "Read the privacy policy",
     "verifyTitle": "Confirm it's you",
     "appleLead": "After you confirm, Apple asks you to sign in. Use the Apple ID this account uses.",
