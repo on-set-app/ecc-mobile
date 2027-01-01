@@ -8,13 +8,14 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { useColorScheme } from 'react-native';
+import { Appearance, Platform, useColorScheme } from 'react-native';
 
 import {
   getThemePreference,
   setThemePreference,
   THEME_PREFERENCES,
   type ThemePreference,
+  nativeColorSchemeOverride,
 } from '../lib/theme-preference';
 import { color, fontFamilyFor, type MaterialTone } from './tokens';
 
@@ -184,6 +185,15 @@ export function ThemePreferenceProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, []);
+
+  // The system's own surfaces (tab bar, navigation bar, menus, confirmation
+  // dialogs, keyboard) follow the app's scheme, not the phone's:
+  // nativeColorSchemeOverride. Before the stored preference loads this is
+  // 'system', the phone's scheme, which is also what the app draws then.
+  useEffect(() => {
+    const override = nativeColorSchemeOverride(Platform.OS, preference);
+    if (override !== null) Appearance.setColorScheme(override);
+  }, [preference]);
 
   const setPreference = useCallback((next: ThemePreference) => {
     setPreferenceState(next);

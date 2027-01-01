@@ -50,3 +50,21 @@ export async function setThemePreference(preference: ThemePreference): Promise<v
     // Swallow: persistence is a nice-to-have; the provider state already updated.
   }
 }
+
+/**
+ * What the native windows are told (iOS, React Native's
+ * Appearance.setColorScheme → each window's overrideUserInterfaceStyle), so
+ * the system's own surfaces follow the app's choice: the Liquid Glass tab
+ * bar, the navigation bar, menus, confirmation dialogs and the keyboard.
+ * Without it they follow the phone's setting while the app draws the other
+ * scheme (a light app on a dark phone got a dark tab bar). 'system' clears
+ * the override. Android is left alone (null): its bars take the app's colours
+ * directly, and changing the night mode there can recreate the activity.
+ */
+export function nativeColorSchemeOverride(
+  platform: string,
+  preference: ThemePreference,
+): 'light' | 'dark' | 'unspecified' | null {
+  if (platform !== 'ios') return null;
+  return preference === THEME_PREFERENCES.SYSTEM ? 'unspecified' : preference;
+}
