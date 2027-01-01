@@ -7,7 +7,7 @@ import { AR_INTL_LOCALE } from './intl-locale';
 // (app/delete-account.tsx); the calls are in account-deletion-client.ts.
 //   GET  /v1/me/deletion       → { methods }: how this account confirms
 //   POST /v1/me/deletion/code  → 204: emails a 6-digit code (EMAIL_CODE only)
-//   POST /v1/me/deletion       → { deletedAt, restorableUntil }
+//   POST /v1/me/deletion       → { deletedAt, restorableUntil, releaseAt? }
 // The profile is hidden at once; for the first 7 days applications and offers
 // are frozen, then open ones are cancelled. A sign-in within 30 days brings the
 // account back (TokenPair.accountRestored: all of it in the first 7 days, after
@@ -54,6 +54,8 @@ export type DeletionProof =
 export interface DeletionResult {
   deletedAt: string;
   restorableUntil: string;
+  /** When open offers and applications are cancelled (deletedAt + 7 days); null from servers that don't send it. */
+  releaseAt: string | null;
 }
 
 interface StatusError {
@@ -94,9 +96,13 @@ function isDateText(value: unknown): value is string {
 
 /** The answer of POST /v1/me/deletion, or null when it is not readable. */
 export function readDeletionResult(payload: unknown): DeletionResult | null {
-  const p = payload as { deletedAt?: unknown; restorableUntil?: unknown } | null;
+  const p = payload as { deletedAt?: unknown; restorableUntil?: unknown; releaseAt?: unknown } | null;
   if (!p || !isDateText(p.deletedAt) || !isDateText(p.restorableUntil)) return null;
-  return { deletedAt: p.deletedAt, restorableUntil: p.restorableUntil };
+  return {
+    deletedAt: p.deletedAt,
+    restorableUntil: p.restorableUntil,
+    releaseAt: isDateText(p.releaseAt) ? p.releaseAt : null,
+  };
 }
 
 // -----------------------------------------------------------------------------
@@ -294,4 +300,15 @@ export function restorableUntilText(value: string, lang: 'en' | 'ar', timeZone?:
 /** A sign-in that brought a held account back (TokenPair.accountRestored): say so once. */
 export function isAccountRestored(pair: { accountRestored?: boolean | null } | null | undefined): boolean {
   return pair?.accountRestored === true;
+}
+
+/**
+ * A restore after the day-7 step had run (TokenPair.accountRestoredPartly):
+ * open offers were cancelled and applications withdrawn, so the welcome-back
+ * message says so.
+ */
+export function isAccountRestoredPartly(
+  pair: { accountRestored?: boolean | null; accountRestoredPartly?: boolean | null } | null | undefined,
+): boolean {
+  return isAccountRestored(pair) && pair?.accountRestoredPartly === true;
 }

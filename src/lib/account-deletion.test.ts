@@ -6,6 +6,7 @@ import {
   deletionFlow,
   deletionMethodOrder,
   isAccountRestored,
+  isAccountRestoredPartly,
   isDeletionRouteMissing,
   readDeletionMethods,
   readDeletionResult,
@@ -33,9 +34,12 @@ describe('readDeletionMethods', () => {
 });
 
 describe('readDeletionResult', () => {
-  it('reads both dates', () => {
+  it('reads both dates, and releaseAt when sent', () => {
     const result = { deletedAt: '2027-01-01T10:00:00.000Z', restorableUntil: '2027-01-31T10:00:00.000Z' };
-    expect(readDeletionResult(result)).toEqual(result);
+    expect(readDeletionResult(result)).toEqual({ ...result, releaseAt: null });
+    const withRelease = { ...result, releaseAt: '2027-01-08T10:00:00.000Z' };
+    expect(readDeletionResult(withRelease)).toEqual(withRelease);
+    expect(readDeletionResult({ ...result, releaseAt: 'soon' })).toEqual({ ...result, releaseAt: null });
   });
 
   it('is null when a date is missing or not a date', () => {
@@ -181,5 +185,12 @@ describe('isAccountRestored', () => {
     expect(isAccountRestored({ accountRestored: false })).toBe(false);
     expect(isAccountRestored({})).toBe(false);
     expect(isAccountRestored(null)).toBe(false);
+  });
+
+  it('tells a partial restore apart (after the day-7 step)', () => {
+    expect(isAccountRestoredPartly({ accountRestored: true, accountRestoredPartly: true })).toBe(true);
+    expect(isAccountRestoredPartly({ accountRestored: true })).toBe(false);
+    expect(isAccountRestoredPartly({ accountRestoredPartly: true })).toBe(false);
+    expect(isAccountRestoredPartly(null)).toBe(false);
   });
 });

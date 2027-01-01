@@ -307,7 +307,8 @@
         "unavailable": "This account type isn't open yet. Choose Talent or Producer."
       }
     },
-    "restored": "Welcome back. Your account is restored."
+    "restored": "Welcome back. Your account is restored.",
+    "restoredPartly": "Welcome back. Your account is restored. Your open offers were cancelled and your applications withdrawn while it was deleted."
   },
   "funnel": {
     "skills": {
@@ -1884,6 +1885,7 @@
     }
   },
   "applications": {
+    "deletedAccount": "Deleted account",
     "tabTitle": "Applications",
     "myTitle": "My applications",
     "subtitle": "Tap any to revisit the role.",

@@ -3,7 +3,7 @@ import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useToast } from '@/src/design/components';
-import { isAccountRestored } from '@/src/lib/account-deletion';
+import { isAccountRestored, isAccountRestoredPartly } from '@/src/lib/account-deletion';
 
 import { storeAuthSession, updateMyName } from '@/src/lib/auth-client';
 import { AUTH_ROUTES } from '@/src/lib/auth-routes';
@@ -98,7 +98,9 @@ export function useAuthFinish() {
     // Said once the session is stored, and once per answer (a retried completion keeps quiet).
     if (isAccountRestored(pair) && restoredSaid.current !== pair) {
       restoredSaid.current = pair;
-      toast.showSuccess(t('auth.restored'), { durationMs: RESTORED_TOAST_MS });
+      toast.showSuccess(t(isAccountRestoredPartly(pair) ? 'auth.restoredPartly' : 'auth.restored'), {
+        durationMs: RESTORED_TOAST_MS,
+      });
     }
     if (options.passwordSignUp && pair.user.emailVerified === false) await offerEmailVerify(pair.user.id);
     // A draft from an earlier attempt belongs to nobody once the type is

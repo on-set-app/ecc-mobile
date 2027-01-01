@@ -254,6 +254,9 @@ export const TokenPair = z.object({
   // brought back an account deleted within the last 30 days (an admin
   // restore sets it too). Absent from older servers and stored sessions.
   accountRestored: z.boolean().optional(),
+  // With accountRestored: the day-7 step had already run, so open offers were
+  // cancelled and applications withdrawn (ecc-backend #86). Optional.
+  accountRestoredPartly: z.boolean().optional(),
 });
 export type TokenPair = z.infer<typeof TokenPair>;
 
