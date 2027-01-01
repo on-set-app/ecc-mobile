@@ -35,7 +35,7 @@
 - **No illustrations.** A header leads with its title; an empty list says so in an `EmptyState`; a success is the `SuccessScreen`.
 - **No spec-sheet grids** of icon, label and value cells. **No hero-metric blocks**; counts go into a sentence. **No small label above a heading.**
 - Spacing: 16 screen margin, 12 inside a section, 24 between groups, 32 between sections.
-- Corners (`radius`): icon box 13, media inside a tile 14, field 16, search 18, tile 20, segmented track 22, card 23, button and hero 25, the producer's logo 30, sheet 38, the Welcome panel 32, pills for chips and tags.
+- Corners (`radius`): icon box 13, media inside a tile 14, field 16, search 18, tile 20, segmented track 22, card 23, hero 25, the producer's logo 30, sheet 38, the Welcome panel 32, capsules for buttons, chips and tags (half the laid-out height, `useCapsuleRadius`, so the ends stay round at any Dynamic Type size).
 
 ### Using the display parts
 

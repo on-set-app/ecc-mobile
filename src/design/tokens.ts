@@ -617,7 +617,7 @@ export const radius = {
   segment: 22,
   /** Cards and list groups. */
   lg: 23,
-  /** Buttons: a pill at their 50 pt height. */
+  /** A pill at the 50 pt button height (the shared Button measures its own capsule: useCapsuleRadius). */
   button: 25,
   /** Hero photos. */
   hero: 25,

@@ -1,12 +1,16 @@
 import { ActivityIndicator, Pressable, type PressableProps, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { AccentSurface, MaterialSurface, useSystemPressResponse } from '@/components/ui/chrome-material';
+import {
+  AccentSurface,
+  MaterialSurface,
+  useCapsuleRadius,
+  useSystemPressResponse,
+} from '@/components/ui/chrome-material';
 
 import {
   MIN_TOUCH_TARGET,
   color,
-  radius,
   size as controlSize,
   space,
   type MaterialTone,
@@ -40,7 +44,10 @@ import { Text } from './Text';
 // variants are glass over a photo: `mediaPill` on its own glass, `media` as
 // its veil on the media panel's glass.
 //
-// Pill radius (25), heights sm 40, md 50, lg 53. Pressed: the pressed fill
+// A capsule: the corner radius is half the laid-out height (the chips'
+// and the search field's `useCapsuleRadius`), so the ends stay round at
+// every height and Dynamic Type size, and the glass draws its edge from the
+// same radius. Heights sm 40, md 50, lg 53. Pressed: the pressed fill
 // (or the darker amber), a ripple and a slight scale; the last two only with
 // motion allowed. On its own glass the system's touch response replaces all
 // three. Disabled is a state swap (chip fill, muted label), never an
@@ -97,9 +104,10 @@ export function Button({
   ...rest
 }: Props) {
   const theme = useTheme();
-  const corner = radius.button;
-  const press = usePressFeedback(corner);
   const h = HEIGHTS[size];
+  const capsule = useCapsuleRadius(h);
+  const corner = capsule.cornerRadius;
+  const press = usePressFeedback(corner);
   const inactive = Boolean(disabled);
   // On its own glass the system answers the touch: no ripple, no scale.
   const systemPress = useSystemPressResponse(
@@ -162,6 +170,7 @@ export function Button({
           interactive
           shadow="float"
           cornerRadius={corner}
+          onLayout={capsule.onLayout}
           style={box}
         >
           {content}
@@ -178,6 +187,7 @@ export function Button({
           // `media` always sits on the media panel's glass: it draws its veil there.
           ownGlass={variant !== 'media'}
           cornerRadius={corner}
+          onLayout={capsule.onLayout}
           style={box}
         >
           {content}
@@ -197,7 +207,7 @@ export function Button({
             ? theme.pressedFill
             : 'transparent';
     return (
-      <View style={[box, { borderRadius: corner, backgroundColor: fill }]}>
+      <View onLayout={capsule.onLayout} style={[box, { borderRadius: corner, backgroundColor: fill }]}>
         {content}
         {press.layer}
       </View>
