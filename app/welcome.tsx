@@ -1,6 +1,6 @@
-import { Redirect, useFocusEffect, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect, useIsFocused, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMotionAllowed } from '@/hooks/use-motion-allowed';
 import { Wordmark } from '@/src/components/Wordmark';
 import { Button, MediaPanel, Text } from '@/src/design/components';
+import { useToastBottomBar } from '@/src/design/components/ToastProvider';
 import { WELCOME_MEDIA } from '@/src/design/intro-scrim';
 import { MIN_TOUCH_TARGET, color, motion, space } from '@/src/design/tokens';
 import { LAYOUT_DIRECTIONS } from '@/src/i18n/direction';
@@ -113,6 +114,26 @@ function WelcomeScreen() {
   // push throws, or after a moment, so a push that never happened cannot
   // leave the buttons dead (src/lib/leave-guard.ts).
   const [leaving] = useState(createLeaveGuard);
+  // Get started and Sign in sit where toasts appear (the done message after
+  // deleting an account lands here): report their top as this screen's
+  // bottom bar so a toast floats above them instead of covering Sign in.
+  const reportBottomBar = useToastBottomBar();
+  const focused = useIsFocused();
+  const [buttonsClearance, setButtonsClearance] = useState(0);
+  const measureButtons = useCallback(
+    (e: LayoutChangeEvent) => {
+      const view = e.currentTarget;
+      if (typeof view === 'number') return;
+      view.measureInWindow((_x: number, y: number) => {
+        setButtonsClearance(Math.max(0, Math.round(window.height - y)));
+      });
+    },
+    [window.height],
+  );
+  useEffect(() => {
+    reportBottomBar(focused && buttonsClearance > 0 ? buttonsClearance : null);
+    return () => reportBottomBar(null);
+  }, [focused, buttonsClearance, reportBottomBar]);
   useFocusEffect(
     useCallback(() => {
       leaving.release();
@@ -316,7 +337,7 @@ function WelcomeScreen() {
               </Text>
             </Animated.View>
 
-            <View style={{ marginTop: BODY_TO_BUTTONS, gap: BUTTON_GAP }}>
+            <View onLayout={measureButtons} style={{ marginTop: BODY_TO_BUTTONS, gap: BUTTON_GAP }}>
               <Button
                 label={primary === 'getStarted' ? t('auth.welcome.getStarted') : t('common.continue')}
                 fullWidth
