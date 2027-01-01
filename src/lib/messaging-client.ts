@@ -1,8 +1,10 @@
 import type {
+  EditMessageInput,
   ListMessagesQuery,
   ListThreadsQuery,
   MarkAllThreadsReadResult,
   MessageListResult,
+  MessageView,
   SendMessageInput,
   SendMessageResult,
   ThreadDetailView,
@@ -22,6 +24,13 @@ import { threadSearchParam } from './inbox';
 //   MESSAGE_BLOCKED      (422) — reserved for a future block-vs-sanitize
 //   NOT_FOUND            (404) — caller is not a thread participant
 //   REPLY_TARGET_INVALID (400) — the quoted message can't be replied to
+// Editing and deleting one's own message (server #84):
+//   MESSAGE_NOT_FOUND          (404) — not in this thread
+//   MESSAGE_NOT_YOURS          (403) — someone else's message
+//   MESSAGE_EDIT_WINDOW_CLOSED (409) — params.reason EXPIRED | MODERATED
+//   MESSAGE_DELETED            (409) — an edit of a deleted message
+// A server without the routes answers 404 / 405 with no such code
+// (src/lib/message-edit.ts, isEditRouteMissing).
 // =============================================================================
 
 export function listThreads(
@@ -62,6 +71,7 @@ export function listThreadMessages(
 ): Promise<MessageListResult> {
   const search = new URLSearchParams();
   if (query.cursor) search.set('cursor', query.cursor);
+  if (query.changedSince) search.set('changedSince', query.changedSince);
   search.set('limit', String(query.limit));
   return apiRequest<MessageListResult>(
     `/threads/${encodeURIComponent(threadId)}/messages?${search.toString()}`,
@@ -84,6 +94,43 @@ export function sendThreadMessage(
     `/threads/${encodeURIComponent(threadId)}/messages`,
     { method: 'POST', body },
   );
+}
+
+/** The most changed messages one refresh asks for. */
+export const CHANGED_MESSAGES_LIMIT = 100;
+
+/** The messages edited or deleted after `since` (an ISO time from the server). */
+export function listChangedMessages(threadId: string, since: string): Promise<MessageListResult> {
+  return listThreadMessages(threadId, { changedSince: since, limit: CHANGED_MESSAGES_LIMIT });
+}
+
+function messagePath(threadId: string, messageId: string): string {
+  return `/threads/${encodeURIComponent(threadId)}/messages/${encodeURIComponent(messageId)}`;
+}
+
+/**
+ * New text for the caller's own message, inside the edit window. Answers
+ * the edited MessageView. A proxy's non-JSON 404 / 405 (no route yet) is an
+ * ApiError with that status, so the screen can tell it apart.
+ */
+export function editThreadMessage(
+  threadId: string,
+  messageId: string,
+  input: EditMessageInput,
+): Promise<MessageView> {
+  return apiRequest<MessageView>(messagePath(threadId, messageId), {
+    method: 'PATCH',
+    body: { body: input.body },
+    nonJsonErrorAsApiError: true,
+  });
+}
+
+/** Delete the caller's own message (no time limit; a repeat answers the same). */
+export function deleteThreadMessage(threadId: string, messageId: string): Promise<MessageView> {
+  return apiRequest<MessageView>(messagePath(threadId, messageId), {
+    method: 'DELETE',
+    nonJsonErrorAsApiError: true,
+  });
 }
 
 export function markThreadRead(threadId: string): Promise<ThreadView> {

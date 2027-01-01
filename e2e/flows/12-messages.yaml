@@ -1,6 +1,7 @@
 # The talent was shortlisted (scripts/setup.mjs), which opened a conversation, and the producer
 # wrote PRODUCER_MESSAGE. The inbox marks it unread; the talent reads it, sends a message, replies
-# to the producer's with a quote; the unread mark is gone; the talent pins the conversation and
+# to the producer's with a quote, and (on a backend with edit and delete) edits their message and
+# deletes the reply; the unread mark is gone; the talent pins the conversation and
 # finds it under Pinned; a search for something that is not there says so.
 appId: ${APP_ID}
 name: 12-messages
@@ -58,6 +59,48 @@ name: 12-messages
     id: chat-send-failed
 - assertNotVisible: "${CANCEL_REPLY}"
 - takeScreenshot: ${LANG}-12-thread
+# Edit and delete your own message (server #84). Hold the talent's own message: the message menu
+# opens. Edit shows only when the server sends editableUntil, which a backend without #84 never
+# does, so these steps run only when Edit is there; otherwise the menu is closed and the flow goes
+# on as before.
+- longPressOn: ".*E2E hello from the talent.*"
+- runFlow:
+    when:
+      visible: "${MSG_EDIT}"
+    commands:
+      - tapOn: "${MSG_EDIT}"
+      - extendedWaitUntil:
+          visible:
+            id: chat-editing
+          timeout: 10000
+      # The text is in the composer with the caret at its end.
+      - inputText: " plus edit"
+      - takeScreenshot: ${LANG}-12-editing
+      - tapOn: "${MSG_SAVE_EDIT}"
+      - extendedWaitUntil:
+          visible: ".*E2E hello from the talent plus edit.*${MSG_EDITED}.*"
+          timeout: 15000
+      - assertNotVisible:
+          id: chat-editing
+      - takeScreenshot: ${LANG}-12-edited
+      # Delete the quoted reply: it asks first, then both sides read "This message was deleted".
+      - longPressOn: ".*E2E quoted reply.*"
+      - tapOn: "${MSG_DELETE}"
+      - extendedWaitUntil:
+          visible: "${MSG_DELETE_TITLE}"
+          timeout: 10000
+      - tapOn: "${MSG_DELETE_CTA}"
+      - extendedWaitUntil:
+          visible: ".*${MSG_DELETED}.*"
+          timeout: 15000
+      - assertNotVisible: ".*E2E quoted reply.*"
+      - takeScreenshot: ${LANG}-12-deleted
+# A backend without #84: the menu (Reply, Delete) is still open; close it.
+- runFlow:
+    when:
+      visible: "${CANCEL}"
+    commands:
+      - tapOn: "${CANCEL}"
 # Back sits above the keyboard and closes it with the thread (Maestro's hideKeyboard can't close
 # the multiline composer's keyboard).
 - tapOn: "${BACK}"
