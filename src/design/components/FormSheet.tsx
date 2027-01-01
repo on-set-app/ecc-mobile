@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formSheetVerbState } from '../sheet-action';
@@ -11,6 +11,7 @@ import { KeyboardAvoider, KeyboardScrollView, useSheetBottomPadding } from './Ke
 import { SheetBar } from './SheetBar';
 import { SheetCloseButton } from './SheetCloseButton';
 import { SheetPanel } from './SheetPanel';
+import { useSheetPresence } from './sheet-presence';
 import { Stack } from './Stack';
 import { Text } from './Text';
 
@@ -89,7 +90,7 @@ export interface FormSheetProps {
   fill?: boolean;
   /**
    * iOS only: called once the sheet has finished closing (the modal's own
-   * onDismiss). Navigate from here rather than in the same tick as hiding
+   * onDismiss, after the panel's slide out). Navigate from here rather than in the same tick as hiding
    * the sheet: a stack change while the modal is still leaving can leave
    * iOS showing an empty screen. Other platforms never call it.
    */
@@ -121,6 +122,8 @@ export function FormSheet({
   const bottomPadding = useSheetBottomPadding();
   const insets = useSafeAreaInsets();
   const verbState = formSheetVerbState(verb ?? {}, locked);
+  // The scrim fades, the panel slides; the Modal stays up until it has left.
+  const presence = useSheetPresence(visible);
   const cancel = () => {
     if (!locked) onCancel();
   };
@@ -132,21 +135,24 @@ export function FormSheet({
 
   return (
     <Modal
-      visible={visible}
-      animationType="slide"
+      visible={presence.mounted}
+      animationType="none"
       transparent
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={leading}
       onDismiss={Platform.OS === 'ios' ? onDismissed : undefined}
     >
-      <View style={{ flex: 1 }}>
-        <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrimSheet }]}
-          onPress={cancel}
-          accessibilityRole="button"
-          accessibilityLabel={scrimLabel ?? cancelText}
-        />
+      {/* Inert while it leaves: nothing in a sheet already closed answers. */}
+      <View style={{ flex: 1 }} pointerEvents={visible ? 'auto' : 'none'}>
+        <Animated.View style={[StyleSheet.absoluteFill, { opacity: presence.scrimOpacity }]}>
+          <Pressable
+            style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrimSheet }]}
+            onPress={cancel}
+            accessibilityRole="button"
+            accessibilityLabel={scrimLabel ?? cancelText}
+          />
+        </Animated.View>
         {/* The sheet floats above the keyboard and shrinks when it opens
             (its content scrolls); the top inset keeps its bar out from
             under the status bar while it does. */}
@@ -155,6 +161,7 @@ export function FormSheet({
             style={[fill ? { height: SHEET_MAX_HEIGHT } : { maxHeight: SHEET_MAX_HEIGHT }, { flexShrink: 1 }]}
             contentStyle={{ paddingBottom: footer ? 0 : bottomPadding }}
             onDragDismiss={locked ? undefined : onCancel}
+            presence={presence.panel}
           >
             {/* Header: close leading, title centred, verb trailing. */}
             <SheetBar
