@@ -429,5 +429,8 @@
   "TAB_ACCOUNT": "tabs.account",
   "ACCOUNT_TITLE": "profile.accountTitle",
   "COMPANY_PROFILE": "profile.producer.companyProfile",
-  "TODAY_TITLE": "home.title"
+  "TODAY_TITLE": "home.title",
+  "// 13 samples": "Flow 13: a new talent's empty Today shows a sample per empty section, tagged Example.",
+  "HOME_EXAMPLE": "home.samples.tag",
+  "SAMPLE_OFFER_CTA": "home.samples.offer.cta"
 }
