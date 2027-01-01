@@ -4490,5 +4490,20 @@
     "work": {
       "more": "تفاصيل أخرى عن عملك"
     }
+  },
+  "badges": {
+    "newA11y": "{{label}}، الجديد: {{count}}",
+    "unreadChatsA11y_zero": "{{label}}، لا توجد محادثات غير مقروءة",
+    "unreadChatsA11y_one": "{{label}}، محادثة واحدة غير مقروءة",
+    "unreadChatsA11y_two": "{{label}}، محادثتان غير مقروءتين",
+    "unreadChatsA11y_few": "{{label}}، {{count}} محادثات غير مقروءة",
+    "unreadChatsA11y_many": "{{label}}، {{count}} محادثة غير مقروءة",
+    "unreadChatsA11y_other": "{{label}}، {{count}} محادثة غير مقروءة",
+    "newApplicantsA11y_zero": "لا يوجد متقدمون جدد",
+    "newApplicantsA11y_one": "متقدم جديد واحد",
+    "newApplicantsA11y_two": "متقدمان جديدان",
+    "newApplicantsA11y_few": "{{count}} متقدمين جدد",
+    "newApplicantsA11y_many": "{{count}} متقدمًا جديدًا",
+    "newApplicantsA11y_other": "{{count}} متقدم جديد"
   }
 }

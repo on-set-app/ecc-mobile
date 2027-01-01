@@ -1,5 +1,5 @@
 import { Host, Picker, Text as SwiftText } from '@expo/ui/swift-ui';
-import { labelsHidden, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
+import { accessibilityLabel, labelsHidden, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, Pressable, Text as RNText, View, type LayoutChangeEvent } from 'react-native';
@@ -37,6 +37,10 @@ import { Text } from './Text';
 // (src/design/segment-layout.ts). The labels are measured, at the selected
 // weight, in a hidden copy laid out beside the track, so the choice follows
 // the language, the screen width and Dynamic Type.
+//
+// Neither can carry a badge, so a count goes into the label, the same way in
+// both ("Invited 3": src/lib/badges.ts labelWithCount), with the spoken
+// label naming it ("Invited, 3 new").
 // =============================================================================
 
 const TRACK_PADDING = 3;
@@ -50,6 +54,12 @@ const THUMB_RADIUS = radius.segment - TRACK_PADDING - 1;
 interface Option<T extends string> {
   value: T;
   label: string;
+  /**
+   * What the screen reader says, when the label alone would not: a count
+   * in the label ("Invited 3", src/lib/badges.ts labelWithCount) is said
+   * as "Invited, 3 new".
+   */
+  accessibilityLabel?: string;
 }
 
 interface Props<T extends string> {
@@ -116,7 +126,14 @@ function SystemSegment<T extends string>(props: Props<T>) {
             modifiers={[pickerStyle('segmented'), labelsHidden()]}
           >
             {options.map((opt) => (
-              <SwiftText key={opt.value} modifiers={[tag(opt.value)]}>
+              <SwiftText
+                key={opt.value}
+                modifiers={
+                  opt.accessibilityLabel
+                    ? [tag(opt.value), accessibilityLabel(opt.accessibilityLabel)]
+                    : [tag(opt.value)]
+                }
+              >
                 {opt.label}
               </SwiftText>
             ))}
@@ -210,6 +227,7 @@ function DrawnSegment<T extends string>({
         <SegmentOption
           key={opt.value}
           label={opt.label}
+          accessibilityLabel={opt.accessibilityLabel}
           active={opt.value === value}
           onPress={() => onChange(opt.value)}
           layout={layout}
@@ -256,12 +274,14 @@ function LabelMeasures({ labels, onMeasure }: { labels: string[]; onMeasure: (la
 
 function SegmentOption({
   label,
+  accessibilityLabel: spoken,
   active,
   onPress,
   layout,
   inset,
 }: {
   label: string;
+  accessibilityLabel?: string;
   active: boolean;
   onPress: () => void;
   layout: OptionLayout;
@@ -280,6 +300,7 @@ function SegmentOption({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={spoken}
       accessibilityState={{ selected: active }}
       onPress={onPress}
       onPressIn={press.onPressIn}

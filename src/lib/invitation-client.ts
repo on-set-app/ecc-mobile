@@ -7,6 +7,7 @@ import {
   type ListInvitationsQuery,
 } from '../shared/dto/invitation';
 import { apiRequest } from './api';
+import { thenBadgesChanged } from './badge-events';
 
 // =============================================================================
 // Invitation client SDK (Sprint 10 — invite-to-apply).
@@ -62,8 +63,7 @@ export function listMyInvitations(
 }
 
 export function declineInvitation(id: string): Promise<InvitationView> {
-  return apiRequest<InvitationView>(
-    `/invitations/${encodeURIComponent(id)}/decline`,
-    { method: 'POST' },
+  return thenBadgesChanged(
+    apiRequest<InvitationView>(`/invitations/${encodeURIComponent(id)}/decline`, { method: 'POST' }),
   );
 }

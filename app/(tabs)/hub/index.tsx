@@ -44,6 +44,7 @@ import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 import type { HubView } from '@/src/shared/dto/hub';
 import type { TalentPublicView } from '@/src/shared/dto/talent';
 import type { TalentPrompt } from '@/src/shared/enums';
+import { useBadges } from '@/src/store/badges';
 import { markProfileMissing, useSession } from '@/src/store/session';
 
 // =============================================================================
@@ -89,6 +90,7 @@ function HubScreen() {
   const bell = useNotificationBell();
   const router = useRouter();
   const session = useSession();
+  const badges = useBadges();
   const userId = session.status === 'signed-in' ? session.pair.user.id : null;
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
@@ -293,6 +295,7 @@ function HubScreen() {
             ) : null}
             <UpNextCard
               rows={layout.upNextError ? [] : upNext}
+              newInvitations={badges.roles}
               onPress={openUpNext}
               onOpenApplications={() => router.push('/my-applications' as never)}
             />

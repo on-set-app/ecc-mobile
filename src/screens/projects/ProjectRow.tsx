@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import {
+  CountBadge,
   DisclosureChevron,
   ProjectStatusBadge,
   ProjectTypeTile,
@@ -11,6 +12,7 @@ import {
   usePressFeedback,
 } from '@/src/design/components';
 import { radius, space } from '@/src/design/tokens';
+import { spokenCount } from '@/src/lib/badges';
 import { isolate } from '@/src/lib/bidi';
 import { locationLabel } from '@/src/lib/location-labels';
 import { projectStatusKey } from '@/src/lib/project-lifecycle';
@@ -24,8 +26,10 @@ import { useProjectTypeDisplay } from '@/src/store/project-types';
 // The project-type tile stands where a poster would (projects carry no media
 // yet), then the title, one meta line "Type · dates · place", the status
 // chip (always: Live, Draft, In review, Finished, Archived…) and the
-// drill-in chevron. No counts: what needs the producer is in Needs you, and
-// the project page has the applicants. A project the producer joined (UX
+// drill-in chevron. One count: the project's new applicants (its stats'
+// newCount, the same number the Projects tab's badge adds up), as the gold
+// pill before the chevron; everything else that needs the producer is in
+// Needs you, and the project page has the applicants. A project the producer joined (UX
 // phase B6) also says whose it is and their role on it. A card in a list: it
 // never owns glass.
 // =============================================================================
@@ -33,9 +37,11 @@ import { useProjectTypeDisplay } from '@/src/store/project-types';
 export interface ProjectRowProps {
   project: ProjectView;
   onPress: () => void;
+  /** Applicants the producer has not seen yet; nothing shows for 0 or null. */
+  newCount?: number | null;
 }
 
-export function ProjectRow({ project, onPress }: ProjectRowProps) {
+export function ProjectRow({ project, onPress, newCount }: ProjectRowProps) {
   const { t, i18n } = useTranslation();
   const describeType = useProjectTypeDisplay();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -66,6 +72,9 @@ export function ProjectRow({ project, onPress }: ProjectRowProps) {
         })
       : null;
 
+  const newApplicants = spokenCount(newCount);
+  const newLabel = newApplicants === null ? null : t('badges.newApplicantsA11y', { count: newApplicants });
+
   return (
     <Animated.View style={press.style}>
       <Pressable
@@ -73,7 +82,7 @@ export function ProjectRow({ project, onPress }: ProjectRowProps) {
         onPressIn={press.onPressIn}
         onPressOut={press.onPressOut}
         accessibilityRole="button"
-        accessibilityLabel={[project.title, statusLabel, meta, shared].filter(Boolean).join(', ')}
+        accessibilityLabel={[project.title, statusLabel, meta, shared, newLabel].filter(Boolean).join(', ')}
         // The e2e flows find a project's card by it ("Needs you" rows can name a project too).
         testID="project-card"
       >
@@ -101,6 +110,7 @@ export function ProjectRow({ project, onPress }: ProjectRowProps) {
                 <ProjectStatusBadge status={statusKey} />
               </View>
             </View>
+            <CountBadge count={newApplicants} testID="project-new-count" />
             <DisclosureChevron />
             {press.layer}
           </Surface>

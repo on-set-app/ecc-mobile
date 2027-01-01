@@ -1,7 +1,8 @@
 # A live project of this try with two open roles, APPLY_ROLE and DECLINE_ROLE (scripts/setup.mjs).
 # The producer finds a talent of this try by typing TALENT_SEARCH (a part of their Latin name) and,
 # from the profile, invites them to apply to each role.
-# The talent signs in, opens Invitations (on Roles), declines DECLINE_ROLE's and applies to
+# The talent signs in, sees the number on Roles' Invited segment when the backend has the counts
+# route, opens Invitations (on Roles), declines DECLINE_ROLE's and applies to
 # APPLY_ROLE from its invitation.
 appId: ${APP_ID}
 name: 23-invitations
@@ -44,6 +45,25 @@ name: 23-invitations
 - extendedWaitUntil:
     visible: "${INVITATIONS}"
     timeout: 20000
+# Notification counts (GET /v1/me/badges): the two new invitations put a number in Roles'
+# Invited segment ("Invited 2"; read aloud "Invited, 2 new"), and opening Invited marks them seen
+# (POST /v1/me/badges/seen), so the number goes. A backend without the route (an older
+# backend_ref) shows no number, and the check is skipped. The pattern ends at the number (or
+# "new"), so "Invited 12 Jan" on a row never passes for it.
+- extendedWaitUntil:
+    visible: "${ROLES_INVITED}\\W+[0-9]+\\+?\\W*(new)?"
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      visible: "${ROLES_INVITED}\\W+[0-9]+\\+?\\W*(new)?"
+    commands:
+      - takeScreenshot: ${LANG}-23-invited-count
+      - tapOn: "${ROLES_INVITED}\\W+[0-9]+\\+?\\W*(new)?"
+      - extendedWaitUntil:
+          notVisible: "${ROLES_INVITED}\\W+[0-9]+\\+?\\W*(new)?"
+          timeout: 15000
+      - tapOn: "${APPS_ALL}"
 - tapOn: "${INVITATIONS}"
 # A row reads "role · project, Invited to apply…"; its "…" is "Decline: role".
 - scrollUntilVisible:

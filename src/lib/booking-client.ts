@@ -11,6 +11,7 @@ import type {
   UpdateShootPlanInput,
 } from '../shared/dto/booking';
 import { apiRequest } from './api';
+import { thenBadgesChanged } from './badge-events';
 
 // =============================================================================
 // Booking client SDK (Sprint 5).
@@ -117,9 +118,9 @@ export function getMyBooking(bookingId: string): Promise<BookingView> {
 }
 
 export function acceptBooking(bookingId: string): Promise<BookingView> {
-  return apiRequest<BookingView>(
-    `/bookings/${encodeURIComponent(bookingId)}/accept`,
-    { method: 'POST', body: {} },
+  // An answered offer leaves Today's count.
+  return thenBadgesChanged(
+    apiRequest<BookingView>(`/bookings/${encodeURIComponent(bookingId)}/accept`, { method: 'POST', body: {} }),
   );
 }
 
@@ -127,9 +128,8 @@ export function declineBooking(
   bookingId: string,
   input: DeclineBookingInput = {},
 ): Promise<BookingView> {
-  return apiRequest<BookingView>(
-    `/bookings/${encodeURIComponent(bookingId)}/decline`,
-    { method: 'POST', body: input },
+  return thenBadgesChanged(
+    apiRequest<BookingView>(`/bookings/${encodeURIComponent(bookingId)}/decline`, { method: 'POST', body: input }),
   );
 }
 

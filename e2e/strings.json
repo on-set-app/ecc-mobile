@@ -238,6 +238,7 @@
   "SEND_INVITATION": "invitations.sendVerb",
   "INVITATION_SENT": "invitations.sendSuccess",
   "INVITATIONS": "invitations.title",
+  "ROLES_INVITED": "search.segment.invited",
   "DECLINE_INVITATION": "invitations.declineCta",
   "DECLINE_INVITATION_TITLE": "invitations.declineConfirmTitle",
   "INVITATION_DECLINED": "invitations.declineSuccess",

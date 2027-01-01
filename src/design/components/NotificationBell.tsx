@@ -10,6 +10,7 @@ import { useTheme } from '../theme';
 import { ApiError } from '@/src/lib/api';
 import { fetchUnreadCountAndSyncBadge } from '@/src/lib/app-badge';
 import { useNotificationsChanged } from '@/src/lib/use-notifications-changed';
+import { refreshBadges } from '@/src/store/badges';
 
 // =============================================================================
 // useNotificationBell — the bell of a tab root's navigation bar, linking to
@@ -20,7 +21,8 @@ import { useNotificationsChanged } from '@/src/lib/use-notifications-changed';
 // symbol; Android: the filled bell with the gold dot) and its label says so;
 // no number (the count lives on the notifications screen). While focused it
 // also reads again on a return to the app and when a read mark lands
-// elsewhere (a tapped push, a chat read).
+// elsewhere (a tapped push, a chat read). Each read also refreshes the
+// tab bar's notification counts (src/store/badges.ts).
 // =============================================================================
 
 const POLL_MS = 60_000;
@@ -36,6 +38,9 @@ export function useNotificationBell(): HeaderButtonItem {
   const [unread, setUnread] = useState(0);
 
   const refresh = useCallback(async () => {
+    // The tab bar's counts ride on the same minute (shared for a few
+    // seconds, so a focus right after a tab change asks once).
+    void refreshBadges();
     try {
       // The one unread-count fetch: it also re-sets the app-icon badge.
       const result = await fetchUnreadCountAndSyncBadge();
