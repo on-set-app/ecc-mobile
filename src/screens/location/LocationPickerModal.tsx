@@ -7,9 +7,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   Button,
-  HeaderTextButton,
   KeyboardAvoider,
   SearchField,
+  SheetCloseButton,
   Stack,
   Text,
   useKeyboardVisible,
@@ -196,7 +196,7 @@ function PickerBody({ initialPin, governorate, onCancel, onConfirm }: Omit<Props
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* Bar: Cancel leading, the title centred (R-05). Drawn because an RN
+      {/* Bar: the round close button (Cancel) leading, the title centred (R-05). Drawn because an RN
           Modal has no navigation bar of its own; it copies the native bar's
           anatomy rather than floating pills over the map. */}
       <View style={{ paddingTop: insets.top, backgroundColor: theme.bg }}>
@@ -209,7 +209,7 @@ function PickerBody({ initialPin, governorate, onCancel, onConfirm }: Omit<Props
           }}
         >
           <View style={{ flex: 1, alignItems: 'flex-start' }}>
-            <HeaderTextButton label={t('common.cancel')} onPress={cancel} />
+            <SheetCloseButton label={t('common.cancel')} onPress={cancel} />
           </View>
           <Text variant="headline" numberOfLines={1} accessibilityRole="header" style={{ flexShrink: 1 }}>
             {t('location.pickerTitle')}

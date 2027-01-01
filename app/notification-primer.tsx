@@ -5,7 +5,7 @@ import { ScrollView, View } from 'react-native';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { Button, HeaderTextButton, Text, useToast } from '@/src/design/components';
+import { Button, SheetCloseButton, Text, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 import {
@@ -101,7 +101,10 @@ export default function NotificationPrimerScreen() {
             paddingHorizontal: space[4],
           }}
         >
-          <HeaderTextButton label={t('notifPrimer.notNow')} onPress={() => void onNotNow()} disabled={busy} />
+          {/* Not now closes the primer: the round close button at the
+              leading edge, named "Not now" for screen readers (and the
+              e2e flows, which tap it by that name). */}
+          <SheetCloseButton label={t('notifPrimer.notNow')} onPress={() => void onNotNow()} disabled={busy} />
         </View>
 
         <ScrollView

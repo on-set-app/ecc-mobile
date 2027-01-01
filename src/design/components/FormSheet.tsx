@@ -9,6 +9,7 @@ import { space } from '../tokens';
 import { HeaderTextButton } from './HeaderTextButton';
 import { KeyboardAvoider, KeyboardScrollView, useSheetBottomPadding } from './KeyboardAvoider';
 import { SheetBar } from './SheetBar';
+import { SheetCloseButton } from './SheetCloseButton';
 import { SheetPanel } from './SheetPanel';
 import { Stack } from './Stack';
 import { Text } from './Text';
@@ -16,12 +17,14 @@ import { Text } from './Text';
 // =============================================================================
 // FormSheet — the form sheet (one implementation for every screen).
 // -----------------------------------------------------------------------------
-// DESIGN.md, Sheets: a grabber, Cancel leading and the verb trailing in the
-// sheet's own bar, scrim tap or Android back to dismiss. "Make an offer" and
+// DESIGN.md, Sheets: a grabber, the round close button leading and the verb
+// trailing in the sheet's own bar, scrim tap or Android back to dismiss. "Make an offer" and
 // other commitments keep one big footer button instead of a bar verb — pass
 // `footer` and omit `verb`. The bar verb is the sheet's primary action: a
-// filled pill (round 4, E4 — decision 10), red for `tone: 'danger'`, muted
-// when disabled, never hidden. Cancel stays plain text.
+// the shared gold primary (round 4, E4 — decision 10), red for
+// `tone: 'danger'`, muted when disabled, never hidden. Cancel is the round
+// xmark button (SheetCloseButton), labelled with the cancel label; a
+// stepping sheet's Back is the round back button.
 //
 // The sheet is SheetPanel: it floats off the screen's edges like the iOS 26
 // sheet, glass on iOS 26+ and solid elsewhere. It is our own sheet, not the
@@ -57,7 +60,7 @@ export interface FormSheetProps {
   title?: string;
   /** Cancel, scrim tap and hardware back. */
   onCancel: () => void;
-  /** Leading bar label. Defaults to "Cancel". */
+  /** The leading close button's accessibility label. Defaults to "Cancel". */
   cancelLabel?: string;
   /** Accessibility label of the scrim. Defaults to the cancel label. */
   scrimLabel?: string;
@@ -153,11 +156,12 @@ export function FormSheet({
             contentStyle={{ paddingBottom: footer ? 0 : bottomPadding }}
             onDragDismiss={locked ? undefined : onCancel}
           >
-            {/* Header: Cancel leading, title centred, verb trailing. */}
+            {/* Header: close leading, title centred, verb trailing. */}
             <SheetBar
               leading={
-                <HeaderTextButton
+                <SheetCloseButton
                   label={leadingAction?.label ?? cancelText}
+                  kind={leadingAction ? 'back' : 'close'}
                   onPress={leading}
                   disabled={locked}
                 />

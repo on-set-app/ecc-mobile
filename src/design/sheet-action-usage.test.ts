@@ -45,10 +45,17 @@ describe('sheet primary action usage', () => {
     expect(verb[0]).toMatch(/\bprominent\b/);
   });
 
-  test('SheetHeader draws an emphasized trailing verb as the pill, Cancel as text', () => {
+  test('SheetHeader draws an emphasized trailing verb as the pill, Cancel as the round close button', () => {
     const source = read('src/design/components/SheetHeader.tsx');
     expect(source).toMatch(/<HeaderTextButton \{\.\.\.rightAction\} prominent=\{rightAction\.emphasized\} \/>/);
-    expect(source).toMatch(/<HeaderTextButton \{\.\.\.leftAction\} \/>/);
+    expect(source).toMatch(/<SheetCloseButton label=\{leftAction\.label\}/);
+    expect(headerTextButtons(source)).toHaveLength(1);
+  });
+
+  test('FormSheet draws its leading Cancel or Back as the round close button, labelled', () => {
+    const source = read('src/design/components/FormSheet.tsx');
+    expect(source).toMatch(/<SheetCloseButton\s+label=\{leadingAction\?\.label \?\? cancelText\}/);
+    expect(headerTextButtons(source).filter((b) => /cancelText/.test(b))).toEqual([]);
   });
 
   test('the composer uses the shared SendButton', () => {
@@ -62,24 +69,17 @@ describe('sheet primary action usage', () => {
   );
 
   // What this covers: every <HeaderTextButton> in a file that renders a
-  // <Modal>. Each must be either a way out — its label is one of
-  // DISMISS_LABELS (Cancel, Back, or FormSheet's leading label) — or the
-  // verb, drawn `prominent`. So a verb left as text (with `emphasized` or
-  // with neither prop) fails. It does not see bars built from other
-  // components or a Modal rendered from another file.
-  const DISMISS_LABELS = [
-    "label={t('common.cancel')}",
-    "label={t('common.back')}",
-    'label={leadingAction?.label ?? cancelText}',
-  ];
-
+  // <Modal>. A way out (Cancel, Back) is the round SheetCloseButton, never
+  // text, so each text button left there must be the verb, drawn
+  // `prominent`. A verb left as text (with `emphasized` or with neither
+  // prop) fails, and so does a Cancel drawn as text. It does not see bars
+  // built from other components or a Modal rendered from another file.
   test.each(sheetFiles.map((file) => [file.slice(ROOT.length + 1), file]))(
-    '%s: every bar action in a drawn sheet is a way out or the prominent verb',
+    '%s: every bar action in a drawn sheet is the round close button or the prominent verb',
     (_name, file) => {
       for (const button of headerTextButtons(readFileSync(file, 'utf8'))) {
         expect(button).not.toMatch(/\bemphasized\b/);
-        const dismiss = DISMISS_LABELS.some((label) => button.includes(label));
-        if (!dismiss) expect(button).toMatch(/\bprominent\b/);
+        expect(button).toMatch(/\bprominent\b/);
       }
     },
   );

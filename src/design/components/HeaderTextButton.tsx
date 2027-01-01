@@ -2,6 +2,8 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-
 
 import { useReducedMotion } from 'react-native-reanimated';
 
+import { AccentSurface, useCapsuleRadius, useSystemPressResponse } from '@/components/ui/chrome-material';
+
 import { SHEET_PILL_HEIGHT, sheetActionLook, sheetFillColor, sheetInkColor } from '../sheet-action';
 import { useTheme } from '../theme';
 import { MIN_TOUCH_TARGET, radius, space } from '../tokens';
@@ -12,10 +14,12 @@ import { Text } from './Text';
 // Tint is ink; a disabled verb is tertiary.
 //
 // `prominent` (round 4, E4 — decision 10) draws a sheet's confirming verb as
-// a filled pill: the primary Button's accent fill and ink label, a red pill
-// when `tone="danger"`, a muted pill when disabled (never hidden), and a
-// spinner that keeps the pill's size while `busy`. The look comes from
-// src/design/sheet-action.ts. Cancel and every other bar action stay text.
+// the shared gold primary: the primary Button's gold glass (AccentSurface, a
+// capsule at the sheet pill's 44 pt height) and its dark label, a red pill
+// when `tone="danger"`, the muted chip fill when disabled (never hidden), and
+// a spinner that keeps the pill's size while `busy`. The look comes from
+// src/design/sheet-action.ts. A sheet's Cancel or Back is not text: it is the
+// round close or back button at the leading edge (SheetCloseButton).
 /** Same floor as Button's label. */
 const PILL_MIN_FONT_SCALE = 0.85;
 
@@ -49,6 +53,39 @@ export function HeaderTextButton({
   const look = sheetActionLook({ prominent, tone, disabled, busy });
   const ink = sheetInkColor(look.ink, theme.scheme);
   const weight = prominent || emphasized ? '600' : '400';
+  const gold = look.shape === 'pill' && (look.fill === 'accent' || look.fill === 'chip');
+  const capsule = useCapsuleRadius(SHEET_PILL_HEIGHT);
+  // On its own glass the system answers the touch: no press scale on top.
+  const systemPress = useSystemPressResponse(gold && look.fill === 'accent' ? 'goldButton' : undefined);
+  const labelView = (
+    <>
+      {/* The label stays laid out while busy so the pill keeps its width. */}
+      <Text
+        variant="headline"
+        weight={weight}
+        compact
+        numberOfLines={1}
+        // A long translation shrinks a little in a pill instead of clipping.
+        adjustsFontSizeToFit={look.shape === 'pill'}
+        minimumFontScale={PILL_MIN_FONT_SCALE}
+        style={{ color: ink, opacity: look.spinner ? 0 : 1 }}
+      >
+        {label}
+      </Text>
+      {look.spinner ? (
+        <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+          <ActivityIndicator size="small" color={ink} />
+        </View>
+      ) : null}
+    </>
+  );
+  const pillBox = {
+    minHeight: SHEET_PILL_HEIGHT,
+    minWidth: SHEET_PILL_HEIGHT,
+    paddingHorizontal: space[4],
+    alignItems: 'center',
+    justifyContent: 'center',
+  } as const;
   return (
     <Pressable
       onPress={onPress}
@@ -70,43 +107,43 @@ export function HeaderTextButton({
         marginHorizontal: Platform.OS === 'web' ? space[3] : 0,
       }}
     >
-      {({ pressed }) => (
-        <View
-          style={
-            look.fill && look.pressedFill
-              ? {
-                  minHeight: SHEET_PILL_HEIGHT,
-                  minWidth: SHEET_PILL_HEIGHT,
-                  paddingHorizontal: space[4],
-                  borderRadius: radius.pill,
-                  backgroundColor: sheetFillColor(pressed ? look.pressedFill : look.fill, theme.scheme),
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  transform: [{ scale: pressed && !reduceMotion ? look.pressedScale : 1 }],
-                }
-              : { justifyContent: 'center' }
-          }
-        >
-          {/* The label stays laid out while busy so the pill keeps its width. */}
-          <Text
-            variant="headline"
-            weight={weight}
-            compact
-            numberOfLines={1}
-            // A long translation shrinks a little in a pill instead of clipping.
-            adjustsFontSizeToFit={look.shape === 'pill'}
-            minimumFontScale={PILL_MIN_FONT_SCALE}
-            style={{ color: ink, opacity: look.spinner ? 0 : 1 }}
+      {({ pressed }) => {
+        const scale = pressed && !reduceMotion && !systemPress ? look.pressedScale : 1;
+        if (gold) {
+          // The shared gold primary (Button `primary`): gold glass on iOS 26+,
+          // the gold gradient elsewhere, the chip fill while disabled.
+          return (
+            <AccentSurface
+              cornerRadius={capsule.cornerRadius}
+              onLayout={capsule.onLayout}
+              pressed={pressed}
+              disabled={look.fill === 'chip'}
+              interactive={look.pressable}
+              style={[pillBox, { transform: [{ scale }] }]}
+            >
+              {labelView}
+            </AccentSurface>
+          );
+        }
+        return (
+          <View
+            style={
+              look.fill && look.pressedFill
+                ? [
+                    pillBox,
+                    {
+                      borderRadius: radius.pill,
+                      backgroundColor: sheetFillColor(pressed ? look.pressedFill : look.fill, theme.scheme),
+                      transform: [{ scale }],
+                    },
+                  ]
+                : { justifyContent: 'center' }
+            }
           >
-            {label}
-          </Text>
-          {look.spinner ? (
-            <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-              <ActivityIndicator size="small" color={ink} />
-            </View>
-          ) : null}
-        </View>
-      )}
+            {labelView}
+          </View>
+        );
+      }}
     </Pressable>
   );
 }

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BackHandler } from 'react-native';
 
-import { Button, FormCard, FormCardInput, FormMessage, HeaderTextButton } from '@/src/design/components';
+import { Button, FormCard, FormCardInput, FormMessage } from '@/src/design/components';
 import { updateMyName } from '@/src/lib/auth-client';
 import { SIGNED_OUT_ENTRY_ROUTE } from '@/src/lib/auth-routes';
 import { cleanFullName, fullNameIssue } from '@/src/lib/password-auth';
@@ -133,7 +133,14 @@ export default function NameStepScreen() {
     <AuthScreen
       title={t('auth.name.title')}
       lead={t('auth.name.lead')}
-      actions={<HeaderTextButton label={t('common.signOut')} onPress={() => void signOutToWelcome(router)} />}
+      actions={
+        <Button
+          variant="secondary"
+          size="sm"
+          label={t('common.signOut')}
+          onPress={() => void signOutToWelcome(router)}
+        />
+      }
     >
       <RouterStack.Screen options={{ gestureEnabled: false }} />
       <FormCard>
