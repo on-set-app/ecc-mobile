@@ -118,14 +118,21 @@ name: 37-delete-account
 - tapOn:
     text: "${DELETE_CONFIRM}"
     below: "${DELETE_QUESTION}"
+# Welcome, signed out, is the proof. The done message is an 8-second toast over it: Maestro can
+# spend most of that settling after the confirm tap (once it was gone before the check began), so
+# it is checked only while it is still up.
 - extendedWaitUntil:
-    visible: "${DELETE_DONE}|${DELETE_DONE_NO_DATE}"
+    visible: "${DELETE_DONE}|${DELETE_DONE_NO_DATE}|${SIGN_IN}"
     timeout: 20000
+- runFlow:
+    when:
+      visible: "${DELETE_DONE}|${DELETE_DONE_NO_DATE}"
+    commands:
+      - takeScreenshot: ${LANG}-37-deleted
 - extendedWaitUntil:
     visible: "${SIGN_IN}"
     timeout: 20000
 - assertNotVisible: "${TAB_TODAY}"
-- takeScreenshot: ${LANG}-37-deleted
 
 # Signing in with it again, within the week: the account comes back, and the app says so once. A
 # server from before the hold locked a deleted account instead (ACCOUNT_LOCKED): then the locked
