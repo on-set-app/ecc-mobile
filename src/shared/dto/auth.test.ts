@@ -160,6 +160,11 @@ describe('TokenPair', () => {
     expect(bare.user.fullName).toBeUndefined();
   });
 
+  it('reads accountRestored when sent, and works without it', () => {
+    expect(TokenPair.parse({ ...pair, accountRestored: true }).accountRestored).toBe(true);
+    expect(TokenPair.parse(pair).accountRestored).toBeUndefined();
+  });
+
   it('reads emailVerified when sent, and works without it', () => {
     expect(TokenPair.parse({ ...pair, user: { ...pair.user, emailVerified: false } }).user.emailVerified).toBe(false);
     expect(TokenPair.parse(pair).user.emailVerified).toBeUndefined();

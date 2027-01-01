@@ -11,7 +11,10 @@
         "offerAlreadyDecided": "This offer was already answered or withdrawn. Pull to refresh.",
         "accountSuspended": "Your account is suspended. Contact ON-SET support.",
         "threadBlocked": "This conversation is closed, so messages can't be sent here.",
-        "messageOnlyContact": "Your message was only contact details, so it wasn't sent. Contact details are shared automatically once a booking is accepted — write the rest of your message instead."
+        "messageOnlyContact": "Your message was only contact details, so it wasn't sent. Contact details are shared automatically once a booking is accepted — write the rest of your message instead.",
+        "reauthFailed": "We couldn't confirm it's you. Check what you entered and try again.",
+        "reauthMethodUnavailable": "This way of confirming isn't available for your account. Choose another one.",
+        "reauthRequired": "Update ON-SET to delete your account."
       }
     },
     "notFoundScreen": {
@@ -303,7 +306,8 @@
       "errors": {
         "unavailable": "This account type isn't open yet. Choose Talent or Producer."
       }
-    }
+    },
+    "restored": "Welcome back. Your account is restored, with everything as it was."
   },
   "funnel": {
     "skills": {
@@ -3007,9 +3011,9 @@
     "signOut": "Sign out",
     "deleteAccount": "Delete my account",
     "deleteConfirmTitle": "Delete your account?",
-    "deleteConfirmBody": "Your account will be locked and hidden from everyone. Open applications, offers and conversations close. If you change your mind, ON-SET support can restore it.",
+    "deleteConfirmBody": "You can still change your mind: sign in within 7 days to get everything back.",
     "deleteConfirmCta": "Delete account",
-    "deleteDone": "Your account is locked. Contact support if you want it back.",
+    "deleteDone": "Your account is deleted. Sign in before {{date}} to get it back.",
     "notifications": "Notifications",
     "pushHint": "When off, everything still shows up under the bell in the app.",
     "errors": {
@@ -3042,7 +3046,39 @@
     "termsPrivacy": "Terms & privacy",
     "termsPrivacyHint": "Platform rules",
     "agreementsHint": "Terms and ticks you agreed to",
-    "signOutHint": "End session"
+    "signOutHint": "End session",
+    "deleteDoneNoDate": "Your account is deleted. Sign in within 7 days to get it back."
+  },
+  "accountDeletion": {
+    "whatHappens": "What happens next",
+    "hold": "For 7 days, your applications and offers are on hold, and your profile is hidden from everyone.",
+    "holdProducer": "For 7 days, your live projects show as closed to talent, your offers are on hold, and your profile is hidden from everyone.",
+    "comeBack": "Changed your mind? Sign in within 7 days and everything comes back as it was.",
+    "erase": "After 7 days, your account and its data are erased for good, except what our privacy policy says we must keep for legal reasons.",
+    "privacyLink": "Read the privacy policy",
+    "verifyTitle": "Confirm it's you",
+    "appleLead": "After you confirm, Apple asks you to sign in. Use the Apple ID this account uses.",
+    "googleLead": "After you confirm, Google asks you to choose an account. Choose the one this account uses.",
+    "codeLead": "We'll email a 6-digit code to {{email}}.",
+    "codeLeadNoEmail": "We'll email a 6-digit code to your address.",
+    "sendCode": "Email me a code",
+    "codeSent": "We've sent a code. Check your inbox.",
+    "use": {
+      "PASSWORD": "Use my password instead",
+      "APPLE": "Use Apple instead",
+      "GOOGLE": "Use Google instead",
+      "EMAIL_CODE": "Use an email code instead"
+    },
+    "noMethod": "This account can only be confirmed with Apple or Google, which this device can't open. Try on another device, or contact ON-SET support at {{email}}.",
+    "submit": "Delete my account",
+    "errors": {
+      "load": "Couldn't load this page. Try again.",
+      "passwordWrong": "That password isn't right. Check it and try again.",
+      "codeWrong": "That code isn't right, or it has expired. Check it or ask for a new one.",
+      "appleWrong": "That Apple ID isn't the one this account uses. Try again with the right one.",
+      "googleWrong": "That Google account isn't the one this account uses. Try again with the right one.",
+      "methodUnavailable": "This way of confirming isn't available for your account any more. Choose another one."
+    }
   },
   "reminders": {
     "title": "Keep your profile current",
@@ -3914,7 +3950,7 @@
     "saved": "Preferences saved",
     "changePassword": "Change password",
     "changePasswordHint": "Get a reset code by email",
-    "deleteFooter": "Closes your account. You will be asked to confirm first."
+    "deleteFooter": "Explains what happens, then asks you to confirm it's you."
   },
   "signOutPage": {
     "question": "Sign out of ON-SET?",

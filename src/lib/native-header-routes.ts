@@ -23,6 +23,7 @@ export const NATIVE_HEADER_ROUTES: ReadonlySet<string> = new Set([
   'bookings/[id]',
   'bookings/[id]/review',
   'client-links/[id]',
+  'delete-account',
   'invitations',
   'invite-friends',
   'legal',

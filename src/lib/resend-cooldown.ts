@@ -30,6 +30,7 @@ export function resendSecondsLeft(allowedAt: number, now: number): number {
 export const CODE_SEND_KEYS = {
   reset: (email: string) => `reset:${email}`,
   verifyEmail: (userId: string) => `verify:${userId}`,
+  deleteAccount: (userId: string) => `delete:${userId}`,
 } as const;
 
 const allowedAtByKey = new Map<string, number>();

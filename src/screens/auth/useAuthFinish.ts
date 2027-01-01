@@ -1,5 +1,9 @@
 import { useNavigation, useRouter } from 'expo-router';
 import { useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { useToast } from '@/src/design/components';
+import { isAccountRestored } from '@/src/lib/account-deletion';
 
 import { storeAuthSession, updateMyName } from '@/src/lib/auth-client';
 import { AUTH_ROUTES } from '@/src/lib/auth-routes';
@@ -27,6 +31,9 @@ import { setSessionFullName } from '@/src/store/session';
 //     on the name step. If that fails the name step opens with it filled in.
 //   * A password sign-up that is not verified yet is offered Verify email
 //     once its type is chosen (src/store/email-verify-offer.ts).
+//   * A sign-in that brought back an account deleted within the week
+//     (TokenPair.accountRestored) says so once, in a toast over the first
+//     signed-in screen (src/lib/account-deletion.ts).
 // -----------------------------------------------------------------------------
 // A completion that throws (storage) keeps the pair: the server has already
 // made or signed in the account, so the screen's next press finishes it
@@ -61,6 +68,9 @@ export function isAuthFinishError(value: unknown): value is AuthFinishError {
  */
 export const AUTH_FINISH_ERROR_KEY = 'auth.errors.generic';
 
+/** The restored-account toast stays a little longer than a plain success: it is read once. */
+const RESTORED_TOAST_MS = 8000;
+
 /** PATCH /me with Create account's name: true once the session holds it. */
 async function saveTypedName(name: string): Promise<boolean> {
   try {
@@ -75,13 +85,21 @@ async function saveTypedName(name: string): Promise<boolean> {
 }
 
 export function useAuthFinish() {
+  const { t } = useTranslation();
   const router = useRouter();
   const navigation = useNavigation();
+  const toast = useToast();
   const pending = useRef<{ pair: TokenPair; options: FinishOptions } | null>(null);
+  const restoredSaid = useRef<TokenPair | null>(null);
 
   async function complete(pair: TokenPair, options: FinishOptions): Promise<void> {
     let destination = postAuthDestination({ pair, passwordSignUp: options.passwordSignUp });
     await storeAuthSession(pairForStorage(pair, destination));
+    // Said once the session is stored, and once per answer (a retried completion keeps quiet).
+    if (isAccountRestored(pair) && restoredSaid.current !== pair) {
+      restoredSaid.current = pair;
+      toast.showSuccess(t('auth.restored'), { durationMs: RESTORED_TOAST_MS });
+    }
     if (options.passwordSignUp && pair.user.emailVerified === false) await offerEmailVerify(pair.user.id);
     // A draft from an earlier attempt belongs to nobody once the type is
     // confirmed; until then Choose your account still reads its referral code.

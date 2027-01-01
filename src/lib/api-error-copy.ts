@@ -74,6 +74,13 @@ export const API_ERROR_CODE_COPY: Readonly<Record<string, string>> = {
   // B7 (guardian switch on): a KID role, a child whose guardian's ID
   // verification (the consent) is not approved yet.
   TALENT_MINOR_CONSENT_REQUIRED: 'guardian.errors.consentRequired',
+  // Account deletion (server draft 1, 2027-01). The delete screen says a
+  // wrong password, code, Apple ID or Google account more exactly
+  // (account-deletion.ts); these are the lines anywhere else.
+  REAUTH_FAILED: 'common.errors.codes.reauthFailed',
+  REAUTH_METHOD_UNAVAILABLE: 'common.errors.codes.reauthMethodUnavailable',
+  // DELETE /v1/me once the server turns the old call off: only an update helps.
+  REAUTH_REQUIRED: 'common.errors.codes.reauthRequired',
 };
 
 /**

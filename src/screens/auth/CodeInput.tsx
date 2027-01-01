@@ -16,15 +16,17 @@ import { NUMBER_KEYBOARD } from '@/src/design/number-keyboard';
 // Codes read left to right in both languages.
 // =============================================================================
 
-interface Props extends Omit<TextInputProps, 'value' | 'onChangeText' | 'style'> {
+interface Props extends Omit<TextInputProps, 'value' | 'onChangeText' | 'style' | 'testID'> {
   value: string;
   onChangeText: (next: string) => void;
   error?: string;
   helper?: string;
+  /** The e2e id; the sign-in and setup screens keep auth-code-input. */
+  testID?: string;
 }
 
 export const CodeInput = forwardRef<TextInputInstance, Props>(function CodeInput(
-  { value, onChangeText, error, helper, ...rest },
+  { value, onChangeText, error, helper, testID = 'auth-code-input', ...rest },
   ref,
 ) {
   const { t } = useTranslation();
@@ -33,7 +35,7 @@ export const CodeInput = forwardRef<TextInputInstance, Props>(function CodeInput
       ref={ref}
       {...rest}
       // The backend's end-to-end tests find the field by this id.
-      testID="auth-code-input"
+      testID={testID}
       label={t('auth.code.label')}
       value={value}
       onChangeText={(next) => onChangeText(oneTimeCodeFieldValue(next))}
