@@ -31,17 +31,12 @@ jobs:
   ci:
     uses: ./.github/workflows/ci.yml
 
-  # The end-to-end regression on the iOS simulator against a local backend (e2e.yml). A failure
-  # stops the upload; its screenshots and videos are kept with this run.
-  e2e:
-    uses: ./.github/workflows/e2e.yml
-    # Only the read-only ecc-backend key, which the check needs once ecc-backend is private.
-    secrets:
-      ECC_BACKEND_DEPLOY_KEY: ${{ secrets.ECC_BACKEND_DEPLOY_KEY }}
+  # Build ahead of the 41 flows (Mario's call): the end-to-end job is left out on this throwaway
+  # branch only; the 41 run on main separately.
 
   ios:
     name: Build and upload to TestFlight
-    needs: [ci, e2e]
+    needs: [ci]
     runs-on: macos-26
     timeout-minutes: 60
     env:
