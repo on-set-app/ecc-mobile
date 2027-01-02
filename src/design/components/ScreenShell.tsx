@@ -37,7 +37,8 @@ import { NavBarInset } from './nav-bar-inset';
 // below the bar (NavBarInset), unless `underNavBar` says the child is the
 // page's scroll view, which insets itself (useScrollUnderNavBar) and runs
 // beneath the bar. On a tab root the bar is translucent on iOS and the list
-// insets itself beneath it (contentInsetAdjustmentBehavior="automatic").
+// insets itself beneath it (contentInsetAdjustmentBehavior="automatic"), in
+// TabRootScroll so the large title follows it.
 // =============================================================================
 
 const ALL_EDGES = ['top', 'right', 'bottom', 'left'] as const;

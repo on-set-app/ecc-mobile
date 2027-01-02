@@ -68,6 +68,15 @@ name: 41-producer-tour
     timeout: 20000
 - assertVisible: "${FILTERS}.*"
 - takeScreenshot: ${LANG}-41-talent
+# The large title collapses as the results scroll; then back up to the search box.
+- runFlow:
+    file: common/large-title-collapses.yaml
+    env:
+      TITLE: ${TALENT_TITLE}
+- scrollUntilVisible:
+    element: "${TALENT_SEARCH_PH}"
+    direction: UP
+    timeout: 20000
 # A card reads the name, then its other facts. TALENT_SEARCH is a part of the applicant's Latin
 # name that no one else has.
 - tapOn: "${TALENT_SEARCH_PH}"
@@ -140,6 +149,11 @@ name: 41-producer-tour
     timeout: 90000
 - takeScreenshot: ${LANG}-41-company-profile
 - tapOn: "${BACK}"
+# Back on Account, the large title collapses as the page scrolls.
+- runFlow:
+    file: common/large-title-collapses.yaml
+    env:
+      TITLE: ${ACCOUNT_TITLE}
 - scrollUntilVisible:
     element: "${SETTINGS}"
     direction: UP

@@ -12,9 +12,12 @@ import { useNativeHeaderStyle } from './native-header-style';
 // tab bar.
 //
 //   - `largeTitle` (default): on iOS the large title, collapsing into the bar
-//     as the list scrolls. The screen's first view is its scroll view, with
-//     contentInsetAdjustmentBehavior="automatic", so the list runs beneath
-//     the bar and the tab bar and UIKit insets it for both.
+//     as the list scrolls. The screen's list takes
+//     contentInsetAdjustmentBehavior="automatic", so it runs beneath the bar
+//     and the tab bar and UIKit insets it for both, and sits in TabRootScroll,
+//     which names it to the screen as the scroll view the bar follows: the
+//     title is inset for its full height at rest and collapses on scroll only
+//     then.
 //   - `compact`: the compact title in a bar that stays opaque in the canvas
 //     colour (the `pinned` look), for a tab whose search field and filters
 //     stay pinned above the list (Messages).

@@ -55,6 +55,7 @@ export { DriftView } from './MotionBackdrop';
 export { MediaPanel } from './MediaPanel';
 export { MediaDisc, MediaRoundButton, type MediaRoundButtonProps } from './MediaRoundButton';
 export { NativeHeader, type HeaderItem, type HeaderTitleMenu, type NativeHeaderProps } from './NativeHeader';
+export { TabRootScroll } from './TabRootScroll';
 export { TabRootStack } from './TabRootStack';
 export { useNativeHeaderStyle, type NativeHeaderLook } from './native-header-style';
 export { NavBarInset, useClearNavBar, useClearNavBarHeight, useScrollUnderNavBar } from './nav-bar-inset';

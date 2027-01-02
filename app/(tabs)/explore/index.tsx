@@ -27,6 +27,7 @@ import {
   SearchField,
   Segment,
   Stack,
+  TabRootScroll,
   Text,
   useToast,
 } from '@/src/design/components';
@@ -639,6 +640,8 @@ function SearchScreen() {
       {bar}
       {/* The keyboard rule (DESIGN.md, Keyboard): the list stays scrollable above the keyboard. */}
       <KeyboardAvoider>
+      {/* The bar follows this list: the large title collapses as it scrolls. */}
+      <TabRootScroll>
       <FlatList
         // The large title collapses into the bar as the list scrolls.
         contentInsetAdjustmentBehavior="automatic"
@@ -722,6 +725,7 @@ function SearchScreen() {
           ) : undefined
         }
       />
+      </TabRootScroll>
       </KeyboardAvoider>
       {filterSheet}
     </ScreenShell>

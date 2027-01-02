@@ -23,8 +23,8 @@ import { fontFamilyFor } from '../tokens';
 //     is opaque in the canvas colour, and on Android the solid Material
 //     header; the page starts below it.
 //   - Tab roots: on iOS the large title, collapsing into the bar on scroll
-//     (the list uses contentInsetAdjustmentBehavior="automatic" and runs
-//     beneath the bar). On iOS 26+ the bar's background is the system's own
+//     (the list uses contentInsetAdjustmentBehavior="automatic", runs
+//     beneath the bar, and is wrapped in TabRootScroll so the bar follows it). On iOS 26+ the bar's background is the system's own
 //     (clear at rest, its scroll-edge effect once content passes beneath);
 //     before 26 the canvas colour. Android: the solid header, compact title.
 //   - Pinned (a tab root whose search field and filters stay pinned above

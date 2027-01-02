@@ -12,6 +12,7 @@ import {
   Section,
   Segment,
   Stack,
+  TabRootScroll,
   Text,
   useNotificationBell,
 } from '@/src/design/components';
@@ -340,6 +341,8 @@ function ProjectsList() {
   }
 
   return (
+    // The bar follows this list: the large title collapses as it scrolls.
+    <TabRootScroll>
     <ScrollView
       // The large title collapses into the bar as the list scrolls.
       contentInsetAdjustmentBehavior="automatic"
@@ -415,6 +418,7 @@ function ProjectsList() {
         />
       </Section>
     </ScrollView>
+    </TabRootScroll>
   );
 }
 

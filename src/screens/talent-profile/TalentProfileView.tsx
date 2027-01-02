@@ -12,6 +12,7 @@ import {
   NavBarInset,
   Section,
   Segment,
+  TabRootScroll,
   useShellEdges,
   type ConfirmSheetAction,
 } from '@/src/design/components';
@@ -335,6 +336,9 @@ export function TalentProfileView({
         {/* Under the clear bar of iOS 26+ the page starts below the bar and
             does not run beneath it: the sticky tabs would pin under the bar. */}
         <NavBarInset>
+          {/* On the owner's tab root the bar follows this list (the large
+              title); elsewhere it renders as it is. */}
+          <TabRootScroll>
           <ScrollView
             // The owner's tab root: the list runs beneath the large title.
             contentInsetAdjustmentBehavior={owner ? 'automatic' : undefined}
@@ -356,6 +360,7 @@ export function TalentProfileView({
               <View key={block.key}>{block.node}</View>
             ))}
           </ScrollView>
+          </TabRootScroll>
         </NavBarInset>
       </SafeAreaView>
 

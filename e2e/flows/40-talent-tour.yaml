@@ -41,6 +41,11 @@ name: 40-talent-tour
     timeout: 15000
 - takeScreenshot: ${LANG}-40-offer
 - tapOn: "${BACK}"
+# Back on Today, the large title collapses as the list scrolls.
+- runFlow:
+    file: common/large-title-collapses.yaml
+    env:
+      TITLE: ${TODAY_TITLE}
 
 # Roles: search, Filters and Saved roles in reach; My applications.
 - tapOn: "${TAB_ROLES}"
@@ -61,6 +66,14 @@ name: 40-talent-tour
     timeout: 20000
 - takeScreenshot: ${LANG}-40-my-applications
 - tapOn: "${BACK}"
+# Applied, then All again: each segment mounts its own list, and the large title follows the one
+# showing.
+- tapOn: "${ROLES_APPLIED}"
+- tapOn: "${APPS_ALL}"
+- runFlow:
+    file: common/large-title-collapses.yaml
+    env:
+      TITLE: ${ROLES_TITLE}
 
 # Messages: a chat and its composer.
 - tapOn: "${TAB_MESSAGES}"
@@ -94,6 +107,11 @@ name: 40-talent-tour
     timeout: 20000
 - takeScreenshot: ${LANG}-40-edit-profile
 - tapOn: "${BACK}"
+# The loaded profile replaced a spinner after the screen opened; the large title follows it.
+- runFlow:
+    file: common/large-title-collapses.yaml
+    env:
+      TITLE: ${MY_PROFILE}
 # The profile's header scrolls with it.
 - scrollUntilVisible:
     element: "${SETTINGS}"

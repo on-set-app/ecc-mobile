@@ -1,0 +1,27 @@
+# A tab root's large title collapses into its bar when the list scrolls (TabRootScroll, DESIGN.md:
+# Navigation rules). Needs TITLE, the tab's title.
+#
+# iOS reports the navigation bar as an element whose id is the title. With the large title out, the
+# bar holds it: 106 pt tall on the test iPhone (the title under a 54 pt compact bar). Once the list
+# scrolls by more than the title's height the bar is the compact one. A bar that follows no scroll
+# view keeps the large title out over the page whatever it scrolls (the iOS 26 bug this guards:
+# also the page then starts under the compact bar, beneath the title). The check is only that the
+# bar is no longer that tall: at the largest text size the expanded bar is taller still, and the
+# check then only passes.
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "${TITLE}"
+          timeout: 20000
+      - scroll
+      - extendedWaitUntil:
+          notVisible:
+            id: "${TITLE}"
+            height: 106
+            tolerance: 24
+          timeout: 10000

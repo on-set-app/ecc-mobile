@@ -36,9 +36,11 @@ import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 //   Up next — a Section of icon rows, ending with My applications;
 //   Roles for you — a Section of role tiles in two columns, "See all".
 // An empty section shows its sample instead (talent-home's homeSamples):
-// one made-up item in an outlined slot (Surface `bordered`, the empty-slot
-// look), the neutral "Example" tag first, never pressable, and under it a
-// secondary button to somewhere real. Screen readers hear "Example" first.
+// one made-up item on the same filled card as the real ones (Surface), told
+// apart by the neutral "Example" tag first and its quieter title, never
+// pressable, and under it a tinted button (the plain amber fill: a glass or
+// white button would fade on the white card) to somewhere real. Screen
+// readers hear "Example" first.
 // =============================================================================
 
 /** The sample role's project type: a drama series, as its title says. */
@@ -284,7 +286,7 @@ function SampleSlot({
 }) {
   const { t } = useTranslation();
   return (
-    <Surface bordered padding={4} testID={testID}>
+    <Surface padding={4} testID={testID}>
       <View
         accessible
         accessibilityLabel={`${accessibilityLabel}. ${caption}`}
@@ -298,7 +300,7 @@ function SampleSlot({
       </View>
       <Button
         label={cta}
-        variant="secondary"
+        variant="tinted"
         size="md"
         fullWidth
         accessibilityHint={ctaHint}
@@ -331,7 +333,7 @@ export function SampleOfferCard({
       <Text variant="subhead" tone="secondary" tabular numberOfLines={1}>
         {sample.label}
       </Text>
-      <Text variant="title2" numberOfLines={2}>
+      <Text variant="title2" tone="secondary" numberOfLines={2}>
         {sample.title}
       </Text>
       <Text variant="subhead" tone="secondary" tabular numberOfLines={2}>
@@ -358,7 +360,7 @@ export function SampleRoles({ sample, onCta }: { sample: SampleRoleModel; onCta:
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <ProjectTypeTile type={SAMPLE_ROLE_TYPE} size="md" />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text variant="rowTitle" numberOfLines={2}>
+            <Text variant="rowTitle" tone="secondary" numberOfLines={2}>
               {sample.title}
             </Text>
             <Text variant="footnote" tone="secondary" numberOfLines={1}>
