@@ -440,5 +440,9 @@
   "TODAY_TITLE": "home.title",
   "// 13 samples": "Flow 13: a new talent's empty Today shows a sample per empty section, tagged Example.",
   "HOME_EXAMPLE": "home.samples.tag",
-  "SAMPLE_OFFER_CTA": "home.samples.offer.cta"
+  "SAMPLE_OFFER_CTA": "home.samples.offer.cta",
+  "// large titles": "Flows 40 and 41: a tab root's large title collapses as its list scrolls (common/large-title-collapses.yaml); iOS names the bar by the title.",
+  "ROLES_TITLE": "search.title",
+  "ROLES_APPLIED": "search.segment.applied",
+  "TALENT_TITLE": "discover.title"
 }

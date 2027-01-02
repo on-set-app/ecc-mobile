@@ -145,9 +145,10 @@ by hand can also pick either one for itself.
 | 37-delete-account | A throwaway talent deletes their account: the warning (Cancel keeps it), then the account is locked and signing in with it is refused |
 | 38-help-and-legal | Help & support: an FAQ answer, the contact form's messages (empty, too short) then a request sent; Report a concern's messages, then a report sent; Terms & privacy (both documents); Your agreements lists the report's tick |
 | 39-links-and-lost-connection | Old and invite links through the app's scheme open the right page (signed out and in), an unknown path shows the not-found page; with the backend stopped, Your agreements shows the connection error, and Try again works once it is back |
-| 40-talent-tour | Every main talent screen opens and its main button is in reach: Today, the bell and an offer; Roles, Filters, Saved roles and My applications; Messages and a chat; Profile, Edit profile and Settings. Also at the largest text size |
-| 41-producer-tour | The same for the producer: Projects, New project, the bell, a project and its applicants; Talent, a search and a profile's Invite to project; Messages and a chat; Account, Company profile and Settings. Also at the largest text size |
+| 40-talent-tour | Every main talent screen opens and its main button is in reach: Today, the bell and an offer; Roles, Filters, Saved roles and My applications; Messages and a chat; Profile, Edit profile and Settings. The large title collapses as the list scrolls on Today, Roles (after Applied and back to All) and Profile. Also at the largest text size |
+| 41-producer-tour | The same for the producer: Projects, New project, the bell, a project and its applicants; Talent, a search and a profile's Invite to project; Messages and a chat; Account, Company profile and Settings. The large title collapses as the list scrolls on Talent and Account. Also at the largest text size |
 
+- **Large titles:** `flows/common/large-title-collapses.yaml` scrolls a tab root and checks its navigation bar (iOS names it by the title) is no longer the expanded bar's height (106 pt on the test iPhone). At the largest text size the expanded bar is taller than that, so the check passes there without proving anything; the default size run is the one that counts.
 - Arabic runs 01–07, 12, 13, 14, 17, 21, 27, 35, 40 and 41.
 - **Large text:** a flow with the line `# e2e: large-text` (40 and 41) runs a second time with
   the simulator's text at the largest accessibility size (`xcrun simctl ui … content_size
