@@ -1,10 +1,14 @@
+import { Host, Picker, Text as SwiftText } from '@expo/ui/swift-ui';
+import { labelsHidden, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
 import { useCallback, useState } from 'react';
-import { Pressable, View, type LayoutChangeEvent } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { Platform, Pressable, Text as RNText, View, type LayoutChangeEvent } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { MaterialSurface } from '@/components/ui/chrome-material';
 
-import { segmentLayout, SegmentWidthModes } from '../segment-layout';
+import { useLayoutDirection } from '../../i18n/layout-direction-context';
+import { segmentLayout, SegmentWidthModes, systemSegmentFits, usesSystemSegment } from '../segment-layout';
 import { MIN_TOUCH_TARGET, radius, space } from '../tokens';
 import { useTheme } from '../theme';
 import { usePressFeedback } from './Ripple';
@@ -14,7 +18,16 @@ import { Text } from './Text';
 // Segment — the segmented tabs (DESIGN.md, Shared parts): an exclusive choice
 // between a few views of the same content ("All / Invited / Applied").
 // -----------------------------------------------------------------------------
-// A plain `chip` track, 3 pt inside it the selected option on a plain
+// On iOS in English it is the system segmented control (@expo/ui's SwiftUI Picker in
+// the segmented style): Liquid Glass on iOS 26, with the system's own thumb,
+// touch response, VoiceOver and selected state. The system control always
+// splits its width evenly and would cut a label that does not fit its share,
+// so it is drawn only while every label fits (systemSegmentFits); otherwise,
+// in Arabic (which keeps the app's Arabic face; the system control would
+// draw the system one), and on Android and the web, the Segment draws its
+// own track below (usesSystemSegment).
+//
+// The drawn track: a plain `chip` track, 3 pt inside it the selected option on a plain
 // `button` thumb with an ink label; the others muted. Content, so opaque in
 // every material. Each option's hit box is 48 pt; the extra height hangs over
 // the track through a negative margin, so the control keeps its drawn size.
@@ -53,7 +66,102 @@ interface Props<T extends string> {
   widths?: 'auto' | 'equal' | 'content';
 }
 
-export function Segment<T extends string>({
+export function Segment<T extends string>(props: Props<T>) {
+  const { i18n } = useTranslation();
+  return usesSystemSegment(Platform.OS, i18n.language) ? <SystemSegment {...props} /> : <DrawnSegment {...props} />;
+}
+
+/** The system face's size the labels are measured at, a little above the control's own. */
+const SYSTEM_LABEL_SIZE = 15;
+
+/**
+ * iOS: the system segmented control, while every label fits an even share;
+ * the drawn track when one would be cut. Until both are measured the system
+ * control shows (the common case), so most screens never switch.
+ */
+function SystemSegment<T extends string>(props: Props<T>) {
+  const { value, onChange, options, fullWidth = true } = props;
+  const theme = useTheme();
+  const direction = useLayoutDirection();
+  const [trackWidth, setTrackWidth] = useState(0);
+  const [labelWidths, setLabelWidths] = useState<Record<string, number>>({});
+  const onTrackLayout = useCallback((e: LayoutChangeEvent) => {
+    const next = e.nativeEvent.layout.width;
+    setTrackWidth((prev) => (Math.abs(prev - next) < 0.5 ? prev : next));
+  }, []);
+  const onLabelLayout = useCallback((label: string, width: number) => {
+    setLabelWidths((prev) => (Math.abs((prev[label] ?? 0) - width) < 0.5 ? prev : { ...prev, [label]: width }));
+  }, []);
+  // Not full width: the control takes its labels' width, so nothing is cut.
+  const fits = fullWidth ? systemSegmentFits(trackWidth, options.map((opt) => labelWidths[opt.label] ?? 0)) : true;
+
+  return (
+    <View onLayout={fullWidth ? onTrackLayout : undefined} style={{ alignSelf: fullWidth ? 'stretch' : 'flex-start' }}>
+      {fits === false ? (
+        <DrawnSegment {...props} />
+      ) : (
+        <Host
+          matchContents={fullWidth ? { vertical: true } : true}
+          colorScheme={theme.scheme}
+          layoutDirection={direction === 'rtl' ? 'rightToLeft' : 'leftToRight'}
+          style={fullWidth ? { alignSelf: 'stretch' } : undefined}
+        >
+          <Picker<string>
+            label=""
+            selection={value ?? undefined}
+            onSelectionChange={(next) => {
+              const picked = options.find((opt) => opt.value === next);
+              if (picked && picked.value !== value) onChange(picked.value);
+            }}
+            modifiers={[pickerStyle('segmented'), labelsHidden()]}
+          >
+            {options.map((opt) => (
+              <SwiftText key={opt.value} modifiers={[tag(opt.value)]}>
+                {opt.label}
+              </SwiftText>
+            ))}
+          </Picker>
+        </Host>
+      )}
+      {fullWidth ? <SystemLabelMeasures labels={options.map((opt) => opt.label)} onMeasure={onLabelLayout} /> : null}
+    </View>
+  );
+}
+
+/**
+ * The labels laid out unseen in the system face, semibold, scaled with the
+ * text size as the system control's are, so the check knows whether an even
+ * share would cut one.
+ */
+function SystemLabelMeasures({
+  labels,
+  onMeasure,
+}: {
+  labels: string[];
+  onMeasure: (label: string, width: number) => void;
+}) {
+  return (
+    <View
+      pointerEvents="none"
+      accessible={false}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      aria-hidden
+      style={{ position: 'absolute', top: 0, start: 0, opacity: 0, alignItems: 'flex-start' }}
+    >
+      {labels.map((label) => (
+        <View key={label} onLayout={(e) => onMeasure(label, e.nativeEvent.layout.width)}>
+          <RNText numberOfLines={1} style={{ fontSize: SYSTEM_LABEL_SIZE, fontWeight: '600' }}>
+            {label}
+          </RNText>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Our own track: Android, the web, and iOS when a label would not fit the system control. */
+function DrawnSegment<T extends string>({
   value,
   onChange,
   options,

@@ -64,3 +64,37 @@ export function segmentLayout({
     labelWidths.reduce((sum, w) => sum + Math.max(minOption, w + side * 2 + SLACK), 0);
   return { widths: SegmentWidthModes.Content, inset: need(inset) <= inner ? inset : tightInset };
 }
+
+// -----------------------------------------------------------------------------
+// The system segmented control (iOS, @expo/ui's segmented Picker) always
+// splits its width evenly and cuts a label that does not fit its share; it
+// cannot size its segments to their labels. So it is drawn only while every
+// label fits an even share with room to spare, and the Segment falls back to
+// its own drawn track otherwise (the rule above keeps every label whole).
+// The labels are measured in the system face at a size a little above the
+// control's own, so the check errs towards the fallback.
+// -----------------------------------------------------------------------------
+
+/** The system control's metrics, rounded up: its track padding and a segment's side inset. */
+export const SYSTEM_SEGMENT = { padding: 2, inset: 12 } as const;
+
+/**
+ * Whether the system segmented control shows every label whole: `null` until
+ * the track and every label have been measured.
+ */
+export function systemSegmentFits(trackWidth: number, labelWidths: readonly number[]): boolean | null {
+  const measured = labelWidths.length > 0 && trackWidth > 0 && labelWidths.every((w) => w > 0);
+  if (!measured) return null;
+  const share = (trackWidth - SYSTEM_SEGMENT.padding * 2) / labelWidths.length;
+  return Math.max(...labelWidths) + SYSTEM_SEGMENT.inset * 2 + SLACK <= share;
+}
+
+/**
+ * Whether the Segment is the system segmented control: on iOS, in English
+ * only. The system control draws its labels in the system face, and Arabic
+ * keeps the app's own Arabic face (IBM Plex Sans Arabic), so in Arabic the
+ * Segment draws its own track.
+ */
+export function usesSystemSegment(platform: string, language: string | undefined): boolean {
+  return platform === 'ios' && language === 'en';
+}

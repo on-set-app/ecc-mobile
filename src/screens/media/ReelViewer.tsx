@@ -12,10 +12,10 @@ import {
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MediaRoundButton } from '@/src/design/components';
 import { color, space } from '@/src/design/tokens';
 import { useLayoutDirection } from '@/src/i18n/layout-direction-context';
 
-import { MediaChromeButton } from './MediaChromeButton';
 import { CloseGlyph } from './ReelGlyphs';
 import { ReelVideo, type ReelCaption } from './ReelVideo';
 import { useReelGestures } from './useReelGestures';
@@ -199,9 +199,9 @@ function ReelStage({
 
         {/* Close, at the top leading edge. */}
         <View style={{ position: 'absolute', top: insets.top + space[2], start: space[2] }}>
-          <MediaChromeButton onPress={onClose} accessibilityLabel={t('reel.closeA11y')}>
+          <MediaRoundButton onPress={onClose} accessibilityLabel={t('reel.closeA11y')}>
             <CloseGlyph size={16} />
-          </MediaChromeButton>
+          </MediaRoundButton>
         </View>
       </Animated.View>
     </View>

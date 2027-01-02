@@ -5,21 +5,18 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  Animated,
   AppState,
   Pressable,
   StyleSheet,
   View,
   type AccessibilityActionEvent,
 } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { Text } from '@/src/design/components';
+import { MediaDisc, MediaRoundButton, Text } from '@/src/design/components';
 import { color, motion, space } from '@/src/design/tokens';
 import { REEL_PLAYBACK } from '@/src/lib/reel-playback';
 
-import { MediaChromeButton } from './MediaChromeButton';
 import { PauseMark, PlayMark, ReplayMark, SpeakerMark } from './ReelGlyphs';
 import { configureReelPlayer, seekReel, setReelMuted } from './reel-player';
 import { ReelTimeline } from './ReelTimeline';
@@ -82,10 +79,8 @@ export interface ReelVideoProps {
 
 /** Overlay text grows with Dynamic Type up to this, then the video keeps the room. */
 const REEL_OVERLAY_MAX_SCALE = 2;
-const CENTRE_DISC = 72;
 const CENTRE_GLYPH = 32;
 const SCRIM_HEIGHT = 200;
-const PAUSE_FLASH_FADE_MS = motion.duration.base;
 
 type Intent = 'play' | 'pause';
 
@@ -299,12 +294,12 @@ function ActiveReel({
       <BottomChrome bottomInset={bottomInset}>
         <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space[3] }}>
           {caption ? <CaptionBlock caption={caption} /> : <View style={{ flex: 1 }} />}
-          <MediaChromeButton
+          <MediaRoundButton
             onPress={onToggleMute}
             accessibilityLabel={muted ? t('reel.unmuteA11y') : t('reel.muteA11y')}
           >
             <SpeakerMark size={18} muted={muted} />
-          </MediaChromeButton>
+          </MediaRoundButton>
         </View>
         {failed ? null : (
           <ReelTimeline
@@ -337,57 +332,27 @@ function Poster({ uri, width, height }: { uri: string | null; width: number; hei
   );
 }
 
+/** The play, pause or replay mark in the middle of the frame: the media glass (MediaDisc). */
 function CentreDisc({ children }: { children: ReactNode }) {
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        width: CENTRE_DISC,
-        height: CENTRE_DISC,
-        borderRadius: CENTRE_DISC / 2,
-        backgroundColor: color.scrim.overlay,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      {children}
-    </View>
-  );
+  return <MediaDisc>{children}</MediaDisc>;
 }
 
-/** The pause mark shown briefly after a tap resumes playback. */
+/**
+ * The pause mark shown briefly after a tap resumes playback. It goes after
+ * the beat without a fade, with or without Reduce Motion: glass is not
+ * faded (a fading glass view shows its effect drop out before the rest).
+ */
 function PauseFlash() {
-  const reduceMotion = useReducedMotion();
-  const [opacity] = useState(() => new Animated.Value(1));
   const [done, setDone] = useState(false);
-
   useEffect(() => {
-    // Reduce Motion: the mark simply disappears after the same time.
-    if (reduceMotion) {
-      const timer = setTimeout(() => setDone(true), REEL_PLAYBACK.TAP_GLYPH_MS);
-      return () => clearTimeout(timer);
-    }
-    const animation = Animated.sequence([
-      Animated.delay(REEL_PLAYBACK.TAP_GLYPH_MS - PAUSE_FLASH_FADE_MS),
-      Animated.timing(opacity, {
-        toValue: 0,
-        duration: PAUSE_FLASH_FADE_MS,
-        useNativeDriver: true,
-      }),
-    ]);
-    animation.start(({ finished }) => {
-      if (finished) setDone(true);
-    });
-    return () => animation.stop();
-  }, [opacity, reduceMotion]);
-
+    const timer = setTimeout(() => setDone(true), REEL_PLAYBACK.TAP_GLYPH_MS);
+    return () => clearTimeout(timer);
+  }, []);
   if (done) return null;
   return (
-    <Animated.View pointerEvents="none" style={{ opacity }}>
-      <CentreDisc>
-        <PauseMark size={CENTRE_GLYPH} />
-      </CentreDisc>
-    </Animated.View>
+    <CentreDisc>
+      <PauseMark size={CENTRE_GLYPH} />
+    </CentreDisc>
   );
 }
 
@@ -413,19 +378,24 @@ function ReplayButton({ onPress }: { onPress: () => void }) {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={t('reel.replay')}
-      style={({ pressed }) => ({ alignItems: 'center', gap: space[2], opacity: pressed ? 0.7 : 1 })}
+      // The disc is glass, which is never faded: the press shows on the label.
+      style={{ alignItems: 'center', gap: space[2] }}
     >
-      <CentreDisc>
-        <ReplayMark size={CENTRE_GLYPH} />
-      </CentreDisc>
-      <Text
-        variant="label"
-        compact
-        accessible={false}
-        style={{ color: color.onMedia.primary }}
-      >
-        {t('reel.replay')}
-      </Text>
+      {({ pressed }) => (
+        <>
+          <CentreDisc>
+            <ReplayMark size={CENTRE_GLYPH} />
+          </CentreDisc>
+          <Text
+            variant="label"
+            compact
+            accessible={false}
+            style={{ color: pressed ? color.onMedia.secondary : color.onMedia.primary }}
+          >
+            {t('reel.replay')}
+          </Text>
+        </>
+      )}
     </Pressable>
   );
 }

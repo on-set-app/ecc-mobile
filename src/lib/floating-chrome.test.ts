@@ -100,16 +100,9 @@ describe('floatingActionBarInset', () => {
 });
 
 describe('roundButtonMetrics', () => {
-  it('is a 44 circle at the top of a screen, in a full hit box', () => {
+  it('is a 44 circle, in a full hit box', () => {
     expect(roundButtonMetrics(RoundButtonSizes.Regular)).toEqual({
       diameter: 44,
-      hitBox: MIN_TOUCH_TARGET,
-    });
-  });
-
-  it('is a 36 circle over a photo, still in a full hit box', () => {
-    expect(roundButtonMetrics(RoundButtonSizes.Compact)).toEqual({
-      diameter: 36,
       hitBox: MIN_TOUCH_TARGET,
     });
   });

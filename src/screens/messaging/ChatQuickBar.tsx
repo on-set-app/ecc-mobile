@@ -22,7 +22,7 @@ import { COMPOSER_SIDE_INSET } from './composer-metrics';
 // for.
 //
 //   - Replies only. Producer actions (Send an offer) are rows of the
-//     Conversation sheet behind the header's "…".
+//     Conversation menu behind the bar's "…".
 //   - The design shows the chips only above an empty composer: they go as
 //     soon as anything is typed or picked, and after the person's first
 //     sent message (`quickReplyStripState`). Reduce Motion: no fade.

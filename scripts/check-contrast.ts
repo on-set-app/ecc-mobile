@@ -160,6 +160,13 @@ const glassInks: Record<
   pageChipOn: { solid: ['accentText'], onGlass: ['accentText'], level: 'normal' },
   searchField: { solid: ['text.primary', 'text.secondary'], onGlass: ['text.primary', 'text.secondary'], level: 'normal' },
   toast: { solid: ['text.primary'], onGlass: ['text.primary'], level: 'normal' },
+  // The chat composer floats over the conversation: the typed text, the
+  // placeholder and the quoted reply, with its amber reply mark.
+  composer: {
+    solid: ['text.primary', 'text.secondary', 'accentText'],
+    onGlass: ['text.primary', 'text.secondary', 'accentText'],
+    level: 'normal',
+  },
 };
 const inks: Record<string, Duo> = {
   ...textOnGrounds,

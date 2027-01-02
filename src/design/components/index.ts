@@ -15,6 +15,7 @@ export { BottomBar, SCREEN_EDGES_ABOVE_BOTTOM_BAR } from './BottomBar';
 export { BookingStatusBadge, type BookingStatusBadgeProps } from './BookingStatusBadge';
 export { Button } from './Button';
 export { Chip, ChipRow } from './Chip';
+export { ComposerCapsule, type ComposerCapsuleProps } from './ComposerCapsule';
 export {
   DateField,
   DateRangeField,
@@ -54,6 +55,7 @@ export {
 } from './ListGroup';
 export { DriftView, MotionBackdrop, type MotionBackdropProps } from './MotionBackdrop';
 export { MediaPanel } from './MediaPanel';
+export { MEDIA_DISC_SIZE, MediaDisc, MediaRoundButton, type MediaRoundButtonProps } from './MediaRoundButton';
 export { NativeHeader, type HeaderItem, type HeaderTitleMenu, type NativeHeaderProps } from './NativeHeader';
 export { TabRootStack } from './TabRootStack';
 export { useNativeHeaderStyle, type NativeHeaderLook } from './native-header-style';

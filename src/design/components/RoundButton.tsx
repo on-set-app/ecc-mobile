@@ -3,20 +3,16 @@ import { Pressable, View, type PressableProps, type StyleProp, type ViewStyle } 
 import Animated from 'react-native-reanimated';
 
 import { MaterialSurface, useSystemPressResponse } from '@/components/ui/chrome-material';
-import {
-  roundButtonMetrics,
-  RoundButtonSizes,
-  type RoundButtonSize,
-} from '../../lib/floating-chrome';
+import { roundButtonMetrics, RoundButtonSizes } from '../../lib/floating-chrome';
 import { mirrorForDirection } from '../../i18n/direction';
 import { useLayoutDirection } from '../../i18n/layout-direction-context';
 import { useTheme } from '../theme';
 import { usePressFeedback } from './Ripple';
 
 // =============================================================================
-// RoundButton — the round glass button of the screen header (back, settings,
-// more, share, filters; a 44 circle in a 48 hit box), and the previous /
-// next arrows over a photo (`size="compact"`, 36 in a 48 box). The
+// RoundButton — the round glass button: in the page (the dock's save and
+// share) and the previous / next arrows over a photo. A 44 circle in a 48
+// hit box, the size of the navigation bar's own glass buttons. The
 // `roundButton` glass tone (DESIGN.md, Materials): the system's regular
 // Liquid Glass on iOS 26+, interactive, so the glass itself answers the
 // finger; its veil alone inside other glass; the solid twin elsewhere.
@@ -38,8 +34,6 @@ export interface RoundButtonProps
   /** What the button does, spoken by screen readers. Required: the button has no text. */
   accessibilityLabel: string;
   children: ReactNode | ((state: ChromeIconState) => ReactNode);
-  /** `compact` only for the arrows laid over a photo. */
-  size?: RoundButtonSize;
   /** Flip the icon in right-to-left layouts (directional chevrons). */
   mirrored?: boolean;
   /** Placement (position, margins). Width and height stay the hit box. */
@@ -50,7 +44,6 @@ const PRESSED_SCALE = 0.94;
 export function RoundButton({
   accessibilityLabel,
   children,
-  size = RoundButtonSizes.Regular,
   mirrored = false,
   disabled,
   style,
@@ -61,7 +54,7 @@ export function RoundButton({
 }: RoundButtonProps) {
   const theme = useTheme();
   const direction = useLayoutDirection();
-  const { diameter, hitBox } = roundButtonMetrics(size);
+  const { diameter, hitBox } = roundButtonMetrics(RoundButtonSizes.Regular);
   const press = usePressFeedback(diameter / 2, PRESSED_SCALE);
   const inactive = Boolean(disabled);
   // On its own glass the system answers the touch: no ripple, no scale.

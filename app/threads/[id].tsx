@@ -8,7 +8,9 @@ import {
   Pressable,
   StyleSheet,
   TextInput,
+  type LayoutChangeEvent,
   type TextInputInstance,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
@@ -23,17 +25,18 @@ import Svg, { Path, Rect } from 'react-native-svg';
 
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
-  ActionMenu,
   Avatar,
   BookingOfferCard,
   Button,
+  ComposerCapsule,
   DisclosureChevron,
   EmptyState,
   Input,
   KeyboardAvoider,
+  NativeHeader,
+  NavBarInset,
   Notice,
   OFFER_COMPLETE_ANCHOR,
-  RoundButton,
   SendButton,
   Stack,
   Surface,
@@ -43,7 +46,7 @@ import {
   VerifiedMark,
   type ConfirmSheetAction,
 } from '@/src/design/components';
-import { BackGlyph, ReplyGlyph } from '@/src/design/icons/glyphs';
+import { ReplyGlyph } from '@/src/design/icons/glyphs';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { useMotionAllowed } from '@/hooks/use-motion-allowed';
 import { useTheme } from '@/src/design/theme';
@@ -456,6 +459,17 @@ function ThreadDetailScreen() {
     });
   }, [setBody]);
 
+  // The floating band (reply chips and composer): its height pads the
+  // list's newest end, so the last message rests above the composer and
+  // the rest scroll beneath its glass. A one-line composer until measured.
+  const [composerBandHeight, setComposerBandHeight] = useState(
+    COMPOSER_MIN_HEIGHT + 2 * COMPOSER_PADDING + COMPOSER_BAND_PADDING_TOP + COMPOSER_BAND_PADDING_BOTTOM,
+  );
+  const onComposerBandLayout = useCallback((e: LayoutChangeEvent) => {
+    const next = Math.round(e.nativeEvent.layout.height);
+    setComposerBandHeight((prev) => (prev === next ? prev : next));
+  }, []);
+
   // Sends live in src/store/chat-sends.ts, per account and thread, so they go
   // on after this screen is left and a failed one is here on return. This
   // screen shows the thread's bubbles and, while it shows that thread, hears
@@ -636,39 +650,43 @@ function ThreadDetailScreen() {
 
   if (threadLoad.status === 'loading') {
     return (
-      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: theme.bg }}>
-        <ChatHeader onBack={goBack} />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.text.secondary} />
-        </View>
-      </SafeAreaView>
+      <NavBarInset>
+        <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: theme.bg }}>
+          <ChatHeader />
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+            <ActivityIndicator color={theme.text.secondary} />
+          </View>
+        </SafeAreaView>
+      </NavBarInset>
     );
   }
 
   if (threadLoad.status === 'error') {
     return (
-      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: theme.bg }}>
-        <ChatHeader onBack={goBack} />
-        <View
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: space[6],
-          }}
-        >
-          <Stack gap={3} style={{ alignItems: 'center' }}>
-            <Text variant="headline" align="center">
-              {threadLoad.message}
-            </Text>
-            <Button
-              label={t('common.back')}
-              variant="secondary"
-              onPress={goBack}
-            />
-          </Stack>
-        </View>
-      </SafeAreaView>
+      <NavBarInset>
+        <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: theme.bg }}>
+          <ChatHeader />
+          <View
+            style={{
+              flex: 1,
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingHorizontal: space[6],
+            }}
+          >
+            <Stack gap={3} style={{ alignItems: 'center' }}>
+              <Text variant="headline" align="center">
+                {threadLoad.message}
+              </Text>
+              <Button
+                label={t('common.back')}
+                variant="secondary"
+                onPress={goBack}
+              />
+            </Stack>
+          </View>
+        </SafeAreaView>
+      </NavBarInset>
     );
   }
 
@@ -983,271 +1001,326 @@ function ThreadDetailScreen() {
   };
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* Drawn in the page: Back leading (the edge swipe stays), the other
-          side's avatar and name, the options button trailing. */}
-      <ChatHeader
-        onBack={goBack}
-        thread={thread}
-        viewerRole={viewerRole}
-        onOpenCounterparty={openCounterparty}
-        // No button when the menu would be empty.
-        menu={menuActions.length > 0 ? { title: t('messaging.menu.title'), actions: threadMenuActions } : undefined}
-      />
-      <ThreadContextBar thread={thread} viewerRole={viewerRole} onPress={openContext} />
-
-      {/* The keyboard rule (DESIGN.md, Keyboard): the list shrinks above
-          the keyboard and the composer, pinned under it, rides on it. The
-          SafeAreaView's bottom inset sits under the keyboard while it is
-          open, so there is no double gap above the composer. */}
-      <KeyboardAvoider>
-        <Animated.FlatList
-          data={entries}
-          inverted
-          // The messages are a log region (ARIA `log`): assistive tech reads
-          // what lands at its end as it arrives.
-          role="log"
-          accessibilityLabel={t('messaging.title')}
-          // A sent bubble keeps its first key once it is the server's copy,
-          // so it never remounts (or animates in a second time).
-          keyExtractor={(entry: ChatListEntry<MessageItem>) =>
-            entry.type === 'message' ? chatItemKey(entry.message) : entry.key
-          }
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="interactive"
-          renderItem={({ item: entry }: { item: ChatListEntry<MessageItem> }) => {
-            if (entry.type === 'day') {
-              return <DaySeparator iso={entry.iso} lang={lang} />;
-            }
-            const item = entry.message;
-            // The issued-booking narration for the CURRENTLY-embedded
-            // booking renders as an interactive offer card. Older or
-            // superseded booking narrations fall through to the normal
-            // SYSTEM bubble — only thread.booking is ever a live card.
-            const isLiveOffer =
-              item.kind === 'SYSTEM' &&
-              item.systemEventType === 'booking.issued' &&
-              item.bookingId != null &&
-              thread.booking != null &&
-              item.bookingId === thread.booking.id;
-            if (isLiveOffer && thread.booking) {
-              return (
-                <View style={{ marginVertical: space[3] }}>
-                  {/* The design's booking card: the one place the chat
-                      states the offer's or booking's status. */}
-                  <BookingOfferCard
-                    booking={thread.booking}
-                    viewerRole={viewerRole}
-                    actionable={!threadClosed}
-                    busyAction={busyAction}
-                    onAccept={() => setAcceptOpen(true)}
-                    onDecline={() => setReasonMode('decline')}
-                    onRequestChanges={handleRequestChanges}
-                    onCancel={() => setReasonMode('cancel')}
-                    onComplete={handleComplete}
-                  />
-                </View>
-              );
-            }
-            return (
-              <MessageBubble
-                message={item}
-                placement={messagePlacement(item, viewerRole, myUserId)}
-                showRedactionNote={item.id === newestRedactedMineId}
-                theme={theme}
-                lang={lang}
-                animateOnMount={!initialIdsRef.current.has(item.id)}
-                // Only a message the server has can be quoted.
-                onReply={!isArchived && item.kind === 'USER' && !item._outgoing ? () => startReply(item) : undefined}
-                onRetry={item._outgoing?.status === 'failed' && !isArchived ? () => retrySend(item) : undefined}
-                onRemove={item._outgoing?.status === 'failed' ? () => removeFailed(item) : undefined}
-              />
-            );
-          }}
-          contentContainerStyle={{
-            paddingHorizontal: space[4],
-            paddingTop: space[3],
-            paddingBottom: space[3],
-            // Let the empty state fill + center within the viewport.
-            ...(messages.length === 0 ? { flexGrow: 1 } : null),
-          }}
-          onEndReached={loadOlder}
-          onEndReachedThreshold={0.4}
-          ListEmptyComponent={
-            // Inverted lists render their empty component upside down —
-            // the scaleY flip un-mirrors it.
-            <View style={{ flex: 1, justifyContent: 'center', transform: [{ scaleY: -1 }] }}>
-              <EmptyState variant="inline" message={t('messaging.startConversation')} />
-            </View>
-          }
-          // The start of the conversation (the top of the inverted log):
-          // older pages loading, or, once all is loaded, the contact rule
-          // as the screen's one Notice. Q1 (P-37): once the booking is
-          // accepted it says the masking has lifted instead.
-          ListFooterComponent={
-            loadingOlder ? (
-              <View style={{ paddingVertical: space[3] }}>
-                <ActivityIndicator color={theme.text.secondary} />
-              </View>
-            ) : olderCursor === null && !isArchived ? (
-              <Notice
-                style={{ marginBottom: space[3] }}
-                message={
-                  contactSharingOpen ? t('messaging.contactSharingOpen') : t('messaging.contactRedactionRule')
-                }
-              />
-            ) : undefined
-          }
+    <NavBarInset>
+      <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: theme.bg }}>
+        {/* The native bar: the system Back (the edge swipe stays), the other
+            side's photo and name as its title, the options menu trailing. */}
+        <ChatHeader
+          thread={thread}
+          viewerRole={viewerRole}
+          onOpenCounterparty={openCounterparty}
+          // No button when the menu would be empty.
+          menu={menuActions.length > 0 ? { title: t('messaging.menu.title'), actions: threadMenuActions } : undefined}
         />
+        <ThreadContextBar thread={thread} viewerRole={viewerRole} onPress={openContext} />
 
-        {/* ON-SET Phase 9: the reply chips, only above an empty composer
-            (the design). A quick reply FILLS the composer (caret at the
-            end) and the chips go; it never sends, so the sender reads their
-            own words first. */}
-        {!isArchived ? (
-          <ChatQuickBar
-            replyContext={{
-              viewerRole,
-              conversationStatus: thread.conversationStatus,
-              viewerHasSpoken: viewerHasSpoken,
-            }}
-            draft={body}
-            onPickReply={fillComposer}
+        {/* The keyboard rule (DESIGN.md, Keyboard): the area shrinks above
+            the keyboard and the composer, floating at its bottom over the
+            list, rides on it. The SafeAreaView's bottom inset sits under the
+            keyboard while it is open, so there is no double gap above the
+            composer. */}
+        <KeyboardAvoider>
+          <View style={{ flex: 1 }}>
+            <Animated.FlatList
+              data={entries}
+              inverted
+              // The messages are a log region (ARIA `log`): assistive tech reads
+              // what lands at its end as it arrives.
+              role="log"
+              accessibilityLabel={t('messaging.title')}
+              // A sent bubble keeps its first key once it is the server's copy,
+              // so it never remounts (or animates in a second time).
+              keyExtractor={(entry: ChatListEntry<MessageItem>) =>
+                entry.type === 'message' ? chatItemKey(entry.message) : entry.key
+              }
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="interactive"
+              renderItem={({ item: entry }: { item: ChatListEntry<MessageItem> }) => {
+                if (entry.type === 'day') {
+                  return <DaySeparator iso={entry.iso} lang={lang} />;
+                }
+                const item = entry.message;
+                // The issued-booking narration for the CURRENTLY-embedded
+                // booking renders as an interactive offer card. Older or
+                // superseded booking narrations fall through to the normal
+                // SYSTEM bubble — only thread.booking is ever a live card.
+                const isLiveOffer =
+                  item.kind === 'SYSTEM' &&
+                  item.systemEventType === 'booking.issued' &&
+                  item.bookingId != null &&
+                  thread.booking != null &&
+                  item.bookingId === thread.booking.id;
+                if (isLiveOffer && thread.booking) {
+                  return (
+                    <View style={{ marginVertical: space[3] }}>
+                      {/* The design's booking card: the one place the chat
+                          states the offer's or booking's status. */}
+                      <BookingOfferCard
+                        booking={thread.booking}
+                        viewerRole={viewerRole}
+                        actionable={!threadClosed}
+                        busyAction={busyAction}
+                        onAccept={() => setAcceptOpen(true)}
+                        onDecline={() => setReasonMode('decline')}
+                        onRequestChanges={handleRequestChanges}
+                        onCancel={() => setReasonMode('cancel')}
+                        onComplete={handleComplete}
+                      />
+                    </View>
+                  );
+                }
+                return (
+                  <MessageBubble
+                    message={item}
+                    placement={messagePlacement(item, viewerRole, myUserId)}
+                    showRedactionNote={item.id === newestRedactedMineId}
+                    theme={theme}
+                    lang={lang}
+                    animateOnMount={!initialIdsRef.current.has(item.id)}
+                    // Only a message the server has can be quoted.
+                    onReply={!isArchived && item.kind === 'USER' && !item._outgoing ? () => startReply(item) : undefined}
+                    onRetry={item._outgoing?.status === 'failed' && !isArchived ? () => retrySend(item) : undefined}
+                    onRemove={item._outgoing?.status === 'failed' ? () => removeFailed(item) : undefined}
+                  />
+                );
+              }}
+              contentContainerStyle={{
+                paddingHorizontal: space[4],
+                // Inverted: the top padding is the newest end, under the
+                // floating composer, so the last message rests above it.
+                paddingTop: space[3] + (isArchived ? 0 : composerBandHeight),
+                paddingBottom: space[3],
+                // Let the empty state fill + center within the viewport.
+                ...(messages.length === 0 ? { flexGrow: 1 } : null),
+              }}
+              onEndReached={loadOlder}
+              onEndReachedThreshold={0.4}
+              ListEmptyComponent={
+                // Inverted lists render their empty component upside down —
+                // the scaleY flip un-mirrors it.
+                <View style={{ flex: 1, justifyContent: 'center', transform: [{ scaleY: -1 }] }}>
+                  <EmptyState variant="inline" message={t('messaging.startConversation')} />
+                </View>
+              }
+              // The start of the conversation (the top of the inverted log):
+              // older pages loading, or, once all is loaded, the contact rule
+              // as the screen's one Notice. Q1 (P-37): once the booking is
+              // accepted it says the masking has lifted instead.
+              ListFooterComponent={
+                loadingOlder ? (
+                  <View style={{ paddingVertical: space[3] }}>
+                    <ActivityIndicator color={theme.text.secondary} />
+                  </View>
+                ) : olderCursor === null && !isArchived ? (
+                  <Notice
+                    style={{ marginBottom: space[3] }}
+                    message={
+                      contactSharingOpen ? t('messaging.contactSharingOpen') : t('messaging.contactRedactionRule')
+                    }
+                  />
+                ) : undefined
+              }
+            />
+
+            {/* The floating band: the reply chips and the composer, over the
+                list's newest end. ON-SET Phase 9: the reply chips show only
+                above an empty composer (the design). A quick reply FILLS the
+                composer (caret at the end) and the chips go; it never sends, so
+                the sender reads their own words first. */}
+            {!isArchived ? (
+              <View
+                pointerEvents="box-none"
+                onLayout={onComposerBandLayout}
+                style={{ position: 'absolute', start: 0, end: 0, bottom: 0 }}
+              >
+                <ChatQuickBar
+                  replyContext={{
+                    viewerRole,
+                    conversationStatus: thread.conversationStatus,
+                    viewerHasSpoken: viewerHasSpoken,
+                  }}
+                  draft={body}
+                  onPickReply={fillComposer}
+                />
+                <Composer
+                  value={body}
+                  onChange={setBody}
+                  onSend={onSend}
+                  disabled={false}
+                  inputRef={composerRef}
+                  quoting={
+                    quote ? (
+                      <ReplyStrip
+                        quote={quote}
+                        name={quote.fromId !== null && quote.fromId === myUserId ? null : thread.counterparty.displayName}
+                        onCancel={() => clearQuote()}
+                      />
+                    ) : null
+                  }
+                  placeholder={t('messaging.composerPlaceholder')}
+                />
+              </View>
+            ) : null}
+          </View>
+
+          {isArchived ? <ArchivedLockBar copyKey={lockKey ?? THREAD_LOCK_COPY_KEYS.archived} /> : null}
+        </KeyboardAvoider>
+
+        {viewerRole === 'TALENT' && thread.booking?.status === 'ISSUED' ? (
+          <AcceptOfferSheet
+            visible={acceptOpen}
+            booking={thread.booking}
+            busy={busyAction === 'accept'}
+            producerName={thread.counterparty.displayName}
+            onCancel={() => setAcceptOpen(false)}
+            onAccept={() => void handleAccept()}
           />
         ) : null}
 
-        {isArchived ? (
-          <ArchivedLockBar copyKey={lockKey ?? THREAD_LOCK_COPY_KEYS.archived} />
-        ) : (
-          <Composer
-            value={body}
-            onChange={setBody}
-            onSend={onSend}
-            disabled={false}
-            inputRef={composerRef}
-            quoting={
-              quote ? (
-                <ReplyStrip
-                  quote={quote}
-                  name={quote.fromId !== null && quote.fromId === myUserId ? null : thread.counterparty.displayName}
-                  onCancel={() => clearQuote()}
-                />
-              ) : null
-            }
-            placeholder={t('messaging.composerPlaceholder')}
+        <BookingReasonSheet
+          mode={reasonMode}
+          busy={busyAction === 'decline' || busyAction === 'cancel'}
+          onClose={() => setReasonMode(null)}
+          onConfirm={(reason) =>
+            void (reasonMode === 'decline'
+              ? handleDeclineConfirm(reason)
+              : handleCancelConfirm(reason))
+          }
+        />
+
+        <SendOfferSheet
+          visible={offerSheetOpen}
+          busy={sendingOffer}
+          roleTitle={thread.context.roleTitle}
+          projectTitle={thread.context.projectTitle}
+          pay={offerPay}
+          usageServerIssue={offerUsageError}
+          onUsageEdited={() => setOfferUsageError(null)}
+          onClose={closeOfferSheet}
+          onConfirm={(offer) => void handleSendOffer(offer)}
+        />
+
+        {reportSubject ? (
+          <ReportSheet
+            visible={reportOpen}
+            subjectType={reportSubject.type}
+            subjectId={reportSubject.id}
+            subjectLabel={t('messaging.menu.reportLabel', { name: isolate(thread.counterparty.displayName) })}
+            onClose={() => setReportOpen(false)}
           />
-        )}
-      </KeyboardAvoider>
+        ) : null}
 
-      {viewerRole === 'TALENT' && thread.booking?.status === 'ISSUED' ? (
-        <AcceptOfferSheet
-          visible={acceptOpen}
-          booking={thread.booking}
-          busy={busyAction === 'accept'}
-          producerName={thread.counterparty.displayName}
-          onCancel={() => setAcceptOpen(false)}
-          onAccept={() => void handleAccept()}
-        />
-      ) : null}
-
-      <BookingReasonSheet
-        mode={reasonMode}
-        busy={busyAction === 'decline' || busyAction === 'cancel'}
-        onClose={() => setReasonMode(null)}
-        onConfirm={(reason) =>
-          void (reasonMode === 'decline'
-            ? handleDeclineConfirm(reason)
-            : handleCancelConfirm(reason))
-        }
-      />
-
-      <SendOfferSheet
-        visible={offerSheetOpen}
-        busy={sendingOffer}
-        roleTitle={thread.context.roleTitle}
-        projectTitle={thread.context.projectTitle}
-        pay={offerPay}
-        usageServerIssue={offerUsageError}
-        onUsageEdited={() => setOfferUsageError(null)}
-        onClose={closeOfferSheet}
-        onConfirm={(offer) => void handleSendOffer(offer)}
-      />
-
-      {reportSubject ? (
-        <ReportSheet
-          visible={reportOpen}
-          subjectType={reportSubject.type}
-          subjectId={reportSubject.id}
-          subjectLabel={t('messaging.menu.reportLabel', { name: isolate(thread.counterparty.displayName) })}
-          onClose={() => setReportOpen(false)}
-        />
-      ) : null}
-
-      {blockableProducerId !== undefined ? <BlockProducerSheet {...producerBlock.sheetProps} /> : null}
-    </SafeAreaView>
+        {blockableProducerId !== undefined ? <BlockProducerSheet {...producerBlock.sheetProps} /> : null}
+      </SafeAreaView>
+    </NavBarInset>
   );
 }
 
 // =============================================================================
-// ChatHeader — drawn in the page (DESIGN.md, Navigation rules).
-// -----------------------------------------------------------------------------
-// The round Back button leading (read first), the other side's avatar, their
-// name (the screen's header, never inside a button, so screen readers find
-// it by heading) and the round options button trailing. When their page can
-// be opened, the avatar is that button (a 48 pt box, announced on its own).
+// ChatHeader — the native bar (DESIGN.md, Navigation rules), as every pushed
+// screen has: the system Back (Liquid Glass on iOS 26+, the solid Material
+// header on Android), the "…" options menu trailing, and in the title's
+// place the other side's photo and name. When their page can be opened the
+// photo is that button (announced on its own); the name is the screen's
+// header, never inside a button, so screen readers find it by heading.
 // While the thread loads only Back shows. B7 (guardian switch on): with a
 // guardian-managed child, the producer reads under the name who they are
 // writing to: "Guardian-managed · via Mona". The child is never contacted.
 // =============================================================================
 
-const HEADER_AVATAR_SIZE = 40;
+const HEADER_AVATAR_SIZE = 32;
+/** The photo's button fits the bar's height, still a full touch target. */
+const HEADER_AVATAR_BOX = 44;
+/** Room the title leaves for Back and the menu on each side of the bar. */
+const HEADER_SIDE_ROOM = 96;
+const HEADER_GLYPH_SIZE = 22;
 
 function ChatHeader({
-  onBack,
   thread,
   viewerRole,
   onOpenCounterparty,
   menu,
 }: {
-  onBack: () => void;
   thread?: ThreadDetailView;
   viewerRole?: 'TALENT' | 'PRODUCER';
   onOpenCounterparty?: () => void;
   menu?: { title: string; actions: ConfirmSheetAction[] };
 }) {
   const { t } = useTranslation();
-  const theme = useTheme();
-  const name = thread ? isolate(thread.counterparty.displayName) : '';
   const guardianMinors = useGuardianMinors();
   const guardianName =
     thread && viewerRole === 'PRODUCER' ? counterpartyGuardianName(thread.counterparty, guardianMinors) : null;
   const guardianLine = guardianName
     ? `${t('guardian.mark')} · ${t('guardian.via', { name: isolate(guardianName) })}`
     : null;
-  const avatar = thread ? (
-    <Avatar
-      photoUrl={thread.counterparty.avatarUrl}
-      name={thread.counterparty.displayName}
-      size={HEADER_AVATAR_SIZE}
+  const name = thread ? isolate(thread.counterparty.displayName) : '';
+  const titleView = thread
+    ? {
+        key: [
+          thread.id,
+          name,
+          thread.counterparty.avatarUrl ?? '',
+          thread.counterparty.verified ? 1 : 0,
+          guardianLine ?? '',
+          onOpenCounterparty ? 1 : 0,
+        ].join('§'),
+        element: (
+          <ChatTitle
+            thread={thread}
+            name={name}
+            guardianLine={guardianLine}
+            onOpenCounterparty={onOpenCounterparty}
+          />
+        ),
+      }
+    : undefined;
+  return (
+    <NativeHeader
+      title={name}
+      backFallback="/(tabs)/messages"
+      titleView={titleView}
+      items={[
+        menu && {
+          type: 'menu',
+          label: t('block.moreA11y'),
+          sf: 'ellipsis',
+          glyph: (color) => <MoreIcon size={HEADER_GLYPH_SIZE} color={color} />,
+          title: menu.title,
+          actions: menu.actions,
+        },
+      ]}
     />
-  ) : null;
+  );
+}
 
+/** The bar's title: the other side's photo (their page's button) and name. */
+function ChatTitle({
+  thread,
+  name,
+  guardianLine,
+  onOpenCounterparty,
+}: {
+  thread: ThreadDetailView;
+  name: string;
+  guardianLine: string | null;
+  onOpenCounterparty?: () => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const window = useWindowDimensions();
+  const avatar = (
+    <Avatar photoUrl={thread.counterparty.avatarUrl} name={thread.counterparty.displayName} size={HEADER_AVATAR_SIZE} />
+  );
   return (
     <View
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: space[2],
-        minHeight: MIN_TOUCH_TARGET,
-        paddingHorizontal: space[3],
-        paddingTop: space[1],
-        paddingBottom: space[2],
+        gap: space[1],
+        maxWidth: Math.max(0, window.width - 2 * HEADER_SIDE_ROOM),
       }}
     >
-      <RoundButton accessibilityLabel={t('common.back')} onPress={onBack} mirrored>
-        {({ color: ink }) => <BackGlyph color={ink} />}
-      </RoundButton>
-      {thread && onOpenCounterparty ? (
+      {onOpenCounterparty ? (
         <Pressable
           onPress={onOpenCounterparty}
           accessibilityRole="button"
@@ -1257,11 +1330,11 @@ function ChatHeader({
               : t('messaging.openProducerA11y', { name })
           }
           style={({ pressed }) => ({
-            width: MIN_TOUCH_TARGET,
-            height: MIN_TOUCH_TARGET,
+            width: HEADER_AVATAR_BOX,
+            height: HEADER_AVATAR_BOX,
             alignItems: 'center',
             justifyContent: 'center',
-            borderRadius: MIN_TOUCH_TARGET / 2,
+            borderRadius: HEADER_AVATAR_BOX / 2,
             backgroundColor: pressed ? theme.pressedFill : undefined,
           })}
         >
@@ -1272,30 +1345,19 @@ function ChatHeader({
           {avatar}
         </View>
       )}
-      <View style={{ flex: 1 }}>
+      <View style={{ flexShrink: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-          {thread ? (
-            <>
-              <Text variant="headline" numberOfLines={1} accessibilityRole="header" style={{ flexShrink: 1 }}>
-                {name}
-              </Text>
-              {thread.counterparty.verified ? <VerifiedMark label={t('explore.verified')} /> : null}
-            </>
-          ) : null}
+          <Text variant="headline" numberOfLines={1} accessibilityRole="header" style={{ flexShrink: 1 }}>
+            {name}
+          </Text>
+          {thread.counterparty.verified ? <VerifiedMark label={t('explore.verified')} /> : null}
         </View>
         {guardianLine ? (
-          <Text variant="footnote" tone="secondary" numberOfLines={1}>
+          <Text variant="footnote" tone="secondary" compact numberOfLines={1}>
             {guardianLine}
           </Text>
         ) : null}
       </View>
-      {menu ? (
-        <ActionMenu title={menu.title} actions={menu.actions}>
-          <RoundButton accessibilityLabel={t('block.moreA11y')}>
-            {({ color: ink }) => <MoreIcon color={ink} />}
-          </RoundButton>
-        </ActionMenu>
-      ) : null}
     </View>
   );
 }
@@ -1822,13 +1884,17 @@ function ReplyStrip({
 }
 
 // =============================================================================
-// Composer — the design's one pill: the reply being quoted (if any) on top,
-// then the text line and the gold send disc with its up arrow, inside the
-// same card. The pinned bottom action of the keyboard rule: it rides on the
-// keyboard as the KeyboardAvoider's last child.
+// Composer — the design's one capsule: the reply being quoted (if any) on
+// top, then the text line and the gold send disc with its up arrow, in the
+// same glass (ComposerCapsule). It floats over the conversation at the
+// bottom of the KeyboardAvoider, so it rides on the keyboard and the
+// messages scroll beneath it (the list pads its newest end by its height).
 // =============================================================================
 
 const COMPOSER_MAX_HEIGHT = 110;
+/** The floating band's room above the capsule (the chips' hit area tucks into it) and below it. */
+const COMPOSER_BAND_PADDING_TOP = space[1];
+const COMPOSER_BAND_PADDING_BOTTOM = space[2];
 
 function Composer({
   value,
@@ -1860,14 +1926,14 @@ function Composer({
     <View
       style={{
         paddingHorizontal: COMPOSER_SIDE_INSET,
-        paddingTop: space[1],
-        paddingBottom: space[2],
+        paddingTop: COMPOSER_BAND_PADDING_TOP,
+        paddingBottom: COMPOSER_BAND_PADDING_BOTTOM,
         // The reply chips above tuck their lower hit area into this row's
         // top padding; let those taps through to them.
         pointerEvents: 'box-none',
       }}
     >
-      <Surface padding={0} cornerRadius={COMPOSER_RADIUS} style={{ padding: COMPOSER_PADDING }}>
+      <ComposerCapsule cornerRadius={COMPOSER_RADIUS} style={{ padding: COMPOSER_PADDING }}>
         {quoting}
         <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
           <TextInput
@@ -1900,7 +1966,7 @@ function Composer({
           />
           <SendButton onPress={onSend} canSend={canSend} sending={false} />
         </View>
-      </Surface>
+      </ComposerCapsule>
     </View>
   );
 }

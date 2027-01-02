@@ -227,6 +227,20 @@ const material = {
       { light: 'rgba(250, 248, 244, 0.52)', dark: 'rgba(48, 47, 44, 0.73)' },
     ],
   },
+  /**
+   * The chat composer: a glass capsule floating over the conversation, which
+   * scrolls beneath it. It carries the typed text, the muted placeholder and
+   * the quoted reply (secondary ink, an amber reply mark), over bubbles of
+   * any colour, so its veil is held over pure black and white.
+   */
+  composer: {
+    solid: SURFACE,
+    edge: { light: 'rgba(255, 255, 255, 0.88)', dark: DARK_RIM },
+    veil: [
+      { light: 'rgba(255, 255, 255, 0.92)', dark: 'rgba(53, 52, 49, 0.88)' },
+      { light: 'rgba(250, 248, 244, 0.92)', dark: 'rgba(48, 47, 44, 0.88)' },
+    ],
+  },
   /** A message with Undo: a glass capsule above the tab bar or the bottom bar. */
   toast: {
     solid: { light: '#FFFFFF', dark: '#363532' },
@@ -253,6 +267,7 @@ export const GLASS_TONES = [
   'pageChipOn',
   'searchField',
   'toast',
+  'composer',
 ] as const;
 export type GlassMaterialTone = (typeof GLASS_TONES)[number];
 

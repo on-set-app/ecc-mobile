@@ -212,10 +212,11 @@ export const FLOATING_CHROME_LAYER = 10;
 // -----------------------------------------------------------------------------
 
 export const RoundButtonSizes = {
-  /** Top-of-screen buttons (back, settings, more, share). */
+  /**
+   * Every round glass button: in the page, the photo arrows and the media
+   * viewers' controls, the size of the navigation bar's glass buttons.
+   */
   Regular: 'regular',
-  /** Previous / next arrows laid over a photo. */
-  Compact: 'compact',
 } as const;
 
 export type RoundButtonSize = (typeof RoundButtonSizes)[keyof typeof RoundButtonSizes];
@@ -229,11 +230,10 @@ export interface RoundButtonMetrics {
 
 const ROUND_BUTTON_DIAMETER: Record<RoundButtonSize, number> = {
   regular: 44,
-  compact: 36,
 };
 
 /**
- * A smaller circle keeps the full hit area through its own padded box, not
+ * The circle keeps the full hit area through its own padded box, not
  * `hitSlop` (react-native-web ignores it; tokens, MIN_TOUCH_TARGET).
  */
 export function roundButtonMetrics(sizeName: RoundButtonSize): RoundButtonMetrics {
