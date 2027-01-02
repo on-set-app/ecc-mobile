@@ -2663,6 +2663,33 @@
       "failed": "Not sent",
       "retry": "Try again",
       "remove": "Remove"
+    },
+    "edit": {
+      "menuTitle": "Message",
+      "edit": "Edit",
+      "delete": "Delete",
+      "editing": "Editing message",
+      "cancel": "Cancel editing",
+      "save": "Save edit",
+      "editedLabel": "Edited",
+      "deletedBody": "This message was deleted",
+      "editA11y": "Edit message",
+      "deleteA11y": "Delete message",
+      "deleteConfirm": {
+        "title": "Delete this message?",
+        "message": "It's deleted for both of you. You'll both see \"This message was deleted\" in its place.",
+        "cta": "Delete"
+      },
+      "notAvailable": "Editing and deleting messages isn't available yet.",
+      "errors": {
+        "editFailed": "Couldn't save your edit.",
+        "deleteFailed": "Couldn't delete the message.",
+        "windowExpired": "Messages can be edited for 15 minutes after sending. This one can't be edited any more.",
+        "moderated": "This message can't be edited.",
+        "deleted": "This message was deleted, so it can't be edited.",
+        "notYours": "You can only edit or delete your own messages.",
+        "notFound": "This message isn't available any more."
+      }
     }
   },
   "discover": {
@@ -3363,7 +3390,6 @@
       }
     },
     "title": "Today",
-    "allClear": "Nothing needs you right now.",
     "allClearCta": "Browse roles",
     "partialError": "Part of Today didn't load.",
     "offers": {
@@ -3396,6 +3422,26 @@
       "title": "Roles for you",
       "seeAll": "See all",
       "seeAllA11y": "See all roles"
+    },
+    "samples": {
+      "tag": "Example",
+      "offer": {
+        "role": "Lead",
+        "project": "Juice commercial",
+        "caption": "Offers from producers will show here.",
+        "cta": "See what's waiting for you",
+        "ctaHint": "Opens My applications"
+      },
+      "upNext": {
+        "caption": "Your shoots and closing dates will show here."
+      },
+      "role": {
+        "role": "Supporting role",
+        "project": "Family drama series",
+        "caption": "Roles that suit your profile will show here.",
+        "cta": "Search roles",
+        "ctaHint": "Opens the Roles tab"
+      }
     }
   },
   "schedule": {

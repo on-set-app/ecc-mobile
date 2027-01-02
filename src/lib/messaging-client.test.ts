@@ -3,6 +3,10 @@
 import { MessageView, SendMessageInput } from '../shared/dto/messaging';
 import { apiRequest } from './api';
 import {
+  deleteThreadMessage,
+  editThreadMessage,
+  listChangedMessages,
+  listThreadMessages,
   listThreads,
   markAllThreadsRead,
   pinThread,
@@ -128,5 +132,40 @@ describe('sendThreadMessage', () => {
     };
     expect(MessageView.parse({ ...base, clientMessageId: 'abcd_123' }).clientMessageId).toBe('abcd_123');
     expect(MessageView.parse(base).clientMessageId).toBeUndefined();
+  });
+});
+
+describe('edit and delete', () => {
+  it('asks for the changed messages with changedSince', async () => {
+    await listChangedMessages('t1', '2026-12-21T10:00:00.000Z');
+    const [path, options] = mockApiRequest.mock.calls[0];
+    const [route, query] = path.split('?');
+    expect(route).toBe('/threads/t1/messages');
+    const params = new URLSearchParams(query);
+    expect(params.get('changedSince')).toBe('2026-12-21T10:00:00.000Z');
+    expect(params.get('limit')).toBe('100');
+    expect(options).toEqual({ method: 'GET' });
+  });
+
+  it('never sends changedSince on a plain page', async () => {
+    await listThreadMessages('t1', { limit: 20 });
+    expect(mockApiRequest).toHaveBeenCalledWith('/threads/t1/messages?limit=20', { method: 'GET' });
+  });
+
+  it('edits with PATCH and only the body', async () => {
+    await editThreadMessage('t 1', 'm/2', { body: 'Fixed' });
+    expect(mockApiRequest).toHaveBeenCalledWith('/threads/t%201/messages/m%2F2', {
+      method: 'PATCH',
+      body: { body: 'Fixed' },
+      nonJsonErrorAsApiError: true,
+    });
+  });
+
+  it('deletes with DELETE and no body', async () => {
+    await deleteThreadMessage('t1', 'm2');
+    expect(mockApiRequest).toHaveBeenCalledWith('/threads/t1/messages/m2', {
+      method: 'DELETE',
+      nonJsonErrorAsApiError: true,
+    });
   });
 });

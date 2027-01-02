@@ -21,6 +21,9 @@ import {
   HOME_ROLE_FETCH_LIMIT,
   homeRoleSuggestions,
   offerCard,
+  sampleOffer,
+  sampleRole,
+  sampleUpNextRow,
   todayLayout,
   upNextRows,
   type UpNextRow,
@@ -35,6 +38,8 @@ import {
   OfferCard,
   RetryLine,
   RolesForYou,
+  SampleOfferCard,
+  SampleRoles,
   TodaySkeleton,
   UpNextCard,
 } from '@/src/screens/hub/TodaySections';
@@ -60,6 +65,10 @@ import { markProfileMissing, useSession } from '@/src/store/session';
 //   3. one-time profile questions (round 4 set 3), answered in place,
 //   4. "Roles for you": four role tiles in two columns, "See all" (the
 //      Roles tab).
+// A section with nothing real shows one sample instead, tagged "Example"
+// and never opened as a real item, with a button to somewhere real: the
+// offer's goes to My applications, the role's to the Roles tab; Up next's
+// sample row sits above My applications (talent-home's homeSamples).
 // The ordering and wording live in src/lib/talent-home.ts (tested).
 //
 // `GET /talents/me/hub` answers the shoot, the deadline and the invitations;
@@ -189,6 +198,7 @@ function HubScreen() {
     [router],
   );
   const openRolesTab = useCallback(() => router.navigate('/(tabs)/explore'), [router]);
+  const openApplications = useCallback(() => router.push('/my-applications' as never), [router]);
 
   const openUpNext = useCallback(
     (row: UpNextRow) => {
@@ -228,6 +238,15 @@ function HubScreen() {
           )
         : [],
     [hub, profile, lang, t],
+  );
+  // The samples are dated from today, so they never look old.
+  const samples = useMemo(
+    () => ({
+      offer: sampleOffer(lang, t),
+      upNext: sampleUpNextRow(lang, t),
+      role: sampleRole(lang, t),
+    }),
+    [lang, t],
   );
   const promptCount = profile ? promptsToShow(profile, resolvedPrompts).length : 0;
   const layout =
@@ -283,7 +302,11 @@ function HubScreen() {
           />
         ) : (
           <>
-            {offer ? <OfferCard offer={offer} onOpen={openBooking} /> : null}
+            {offer ? (
+              <OfferCard offer={offer} onOpen={openBooking} />
+            ) : layout.samples.offer ? (
+              <SampleOfferCard sample={samples.offer} onCta={openApplications} />
+            ) : null}
 
             {/* The hub read failed: its retry stands above Up next, which
                 keeps the way to My applications (it needs no read). */}
@@ -296,8 +319,9 @@ function HubScreen() {
             <UpNextCard
               rows={layout.upNextError ? [] : upNext}
               newInvitations={badges.roles}
+              sample={layout.samples.upNext ? samples.upNext : null}
               onPress={openUpNext}
-              onOpenApplications={() => router.push('/my-applications' as never)}
+              onOpenApplications={openApplications}
             />
 
             {profile ? (
@@ -316,16 +340,15 @@ function HubScreen() {
               />
             ) : null}
 
-            <RolesForYou roles={roles} lang={lang} onOpen={openRole} onSeeAll={openRolesTab} />
+            {layout.samples.roles ? (
+              <SampleRoles sample={samples.role} onCta={openRolesTab} />
+            ) : (
+              <RolesForYou roles={roles} lang={lang} onOpen={openRole} onSeeAll={openRolesTab} />
+            )}
 
-            {/* Nothing needs the talent: say so once, quietly, with the one
-                place to go next. Never while a read failed: then retry. */}
-            {layout.footer === 'allClear' ? (
-              <EmptyState
-                message={t('home.allClear')}
-                action={{ label: t('home.allClearCta'), onPress: openRolesTab }}
-              />
-            ) : layout.footer === 'retry' ? (
+            {/* Nothing real drawn because a side read failed: say so, with
+                Retry. (Nothing failed: the samples are the empty Today.) */}
+            {layout.footer === 'retry' ? (
               <RetryLine message={t('home.partialError')} onRetry={retryInline} />
             ) : null}
           </>

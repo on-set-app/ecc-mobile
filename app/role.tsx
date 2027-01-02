@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo, ActivityIndicator, Platform } from 'react-native';
 
 import type { IconSymbolName } from '@/components/ui/icon-symbol';
-import { FormMessage, HeaderTextButton, ListGroup, ListRow, Tag } from '@/src/design/components';
+import { Button, FormMessage, ListGroup, ListRow, Tag } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { refreshSessionNow } from '@/src/lib/api';
 import { chooseAccountType } from '@/src/lib/auth-client';
@@ -130,7 +130,14 @@ export default function ChooseAccountTypeScreen() {
   return (
     <SetupScreen
       title={t('auth.accountType.title')}
-      actions={<HeaderTextButton label={t('common.signOut')} onPress={() => void signOutToWelcome(router)} />}
+      actions={
+        <Button
+          variant="secondary"
+          size="sm"
+          label={t('common.signOut')}
+          onPress={() => void signOutToWelcome(router)}
+        />
+      }
     >
       <ListGroup>
         {choices.map(({ type, available }) => {

@@ -1,8 +1,8 @@
 # A throwaway talent the set-up made for this try alone (scripts/setup.mjs; never a seeded account)
 # deletes their account from Settings → Privacy & security. The warning comes first, and Cancel
-# keeps the account; Delete account then says the account is locked and lands on Welcome. Signing
-# in with it again is refused: the backend locks a deleted account (ACCOUNT_LOCKED, until support
-# restores it or the erasure job removes it), and the app says so.
+# keeps the account; Delete account then lands on Welcome. Signing in with it again: a server with
+# the deletion hold (ecc-backend #85) brings the account back, and the app goes on to Today; an
+# older server locked a deleted account (ACCOUNT_LOCKED), and the app says so.
 appId: ${APP_ID}
 name: 37-delete-account
 ---
@@ -69,22 +69,44 @@ name: 37-delete-account
 - tapOn:
     text: "${DELETE_CONFIRM}"
     below: "${DELETE_QUESTION}"
+# Welcome, signed out, is the proof. The done message is a toast over it: Maestro can spend most of
+# its time settling after the confirm tap, so it is checked only while it is still up.
 - extendedWaitUntil:
-    visible: "${DELETE_DONE}"
+    visible: "${DELETE_DONE}|${SIGN_IN}"
     timeout: 20000
+- runFlow:
+    when:
+      visible: "${DELETE_DONE}"
+    commands:
+      - takeScreenshot: ${LANG}-37-deleted
 - extendedWaitUntil:
     visible: "${SIGN_IN}"
     timeout: 20000
 - assertNotVisible: "${TAB_TODAY}"
-- takeScreenshot: ${LANG}-37-deleted
 
-# Signing in with the deleted account: refused with the locked message, and no Today.
+# Signing in with the deleted account. A server with the deletion hold (ecc-backend #85) brings
+# the account back and the app goes on to Today; an older one refused it with the locked message.
 - runFlow:
     file: common/sign-in-form.yaml
     env:
       EMAIL: ${TALENT_EMAIL}
 - extendedWaitUntil:
-    visible: "${ERR_ACCOUNT_LOCKED}"
-    timeout: 20000
-- assertNotVisible: "${TAB_TODAY}"
-- takeScreenshot: ${LANG}-37-sign-in-refused
+    visible: "${ERR_ACCOUNT_LOCKED}|${NAME_TITLE}|${PRIMER_NOTE}|${TAB_TODAY}"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "${ERR_ACCOUNT_LOCKED}"
+    commands:
+      - assertNotVisible: "${TAB_TODAY}"
+      - takeScreenshot: ${LANG}-37-sign-in-refused
+- runFlow:
+    when:
+      notVisible: "${ERR_ACCOUNT_LOCKED}"
+    commands:
+      - runFlow:
+          file: common/after-sign-in.yaml
+          env:
+            TAB: ${TAB_TODAY}
+            SHOT: "37"
+      - assertVisible: "${TAB_TODAY}"
+      - takeScreenshot: ${LANG}-37-restored

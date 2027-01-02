@@ -8,7 +8,6 @@ import {
   Button,
   FieldError,
   FormMessage,
-  HeaderTextButton,
   Input,
   Text,
   useToast,
@@ -322,7 +321,14 @@ export default function ProducerOnboardingScreen() {
     <SetupScreen
       title={t('setup.producer.title')}
       scrollRef={scrollRef}
-      actions={<HeaderTextButton label={t('common.signOut')} onPress={() => void signOutToWelcome(router)} />}
+      actions={
+        <Button
+          variant="secondary"
+          size="sm"
+          label={t('common.signOut')}
+          onPress={() => void signOutToWelcome(router)}
+        />
+      }
     >
       {/* The company mark: uploaded once the profile exists. */}
       <ProducerLogoRow

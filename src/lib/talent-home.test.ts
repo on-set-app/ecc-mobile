@@ -9,8 +9,12 @@ import type { HubInvitation, HubNextDeadline, HubNextShoot } from '../shared/dto
 import { pendingOffersOf } from './pending-offers';
 import {
   homeRoleSuggestions,
+  homeSamples,
   isTalentHomeEmpty,
   offerCard,
+  sampleOffer,
+  sampleRole,
+  sampleUpNextRow,
   todayLayout,
   upNextRows,
   type UpNextInput,
@@ -399,30 +403,130 @@ describe('todayLayout', () => {
 
   it('puts an inline error where Up next would be when the hub read failed', () => {
     const layout = todayLayout({ ...ok, hubFailed: true }, { ...none, offers: 1, roles: 2 });
-    expect(layout).toEqual({ kind: 'list', upNextError: true, footer: null });
-    // Nothing else drawn: the inline retry is the only message, no all clear.
-    expect(todayLayout({ ...ok, hubFailed: true }, none)).toEqual({
+    expect(layout).toMatchObject({ kind: 'list', upNextError: true, footer: null });
+    // Nothing else drawn: the inline retry is the only message.
+    expect(todayLayout({ ...ok, hubFailed: true }, none)).toMatchObject({
       kind: 'list',
       upNextError: true,
       footer: null,
     });
   });
 
-  it('says all clear only when nothing is drawn and nothing failed', () => {
-    expect(todayLayout(ok, none)).toEqual({ kind: 'list', upNextError: false, footer: 'allClear' });
+  it('draws an empty Today as its samples, with no footer, when nothing failed', () => {
+    expect(todayLayout(ok, none)).toEqual({
+      kind: 'list',
+      upNextError: false,
+      samples: { offer: true, upNext: true, roles: true },
+      footer: null,
+    });
     expect(todayLayout(ok, { ...none, upNext: 1 })).toEqual({
       kind: 'list',
       upNextError: false,
+      samples: { offer: true, upNext: false, roles: true },
       footer: null,
     });
   });
 
-  it('offers a retry line instead of all clear when a side read failed', () => {
+  it('offers a retry line when nothing real is drawn and a side read failed', () => {
     expect(todayLayout({ ...ok, offersFailed: true }, none)).toMatchObject({ footer: 'retry' });
     expect(todayLayout({ ...ok, rolesFailed: true }, none)).toMatchObject({ footer: 'retry' });
     // Something is drawn: no footer, even with a failed side read.
     expect(todayLayout({ ...ok, rolesFailed: true }, { ...none, offers: 1 })).toMatchObject({
       footer: null,
     });
+  });
+});
+
+describe('homeSamples', () => {
+  const ok = { hubFailed: false, offersFailed: false, rolesFailed: false };
+  const none = { offers: 0, upNext: 0, roles: 0, prompts: 0 };
+
+  it('gives every empty section its sample', () => {
+    expect(homeSamples(ok, none)).toEqual({ offer: true, upNext: true, roles: true });
+  });
+
+  it('drops a sample as soon as its section has something real', () => {
+    expect(homeSamples(ok, { ...none, offers: 1 })).toEqual({ offer: false, upNext: true, roles: true });
+    expect(homeSamples(ok, { ...none, upNext: 2 })).toEqual({ offer: true, upNext: false, roles: true });
+    expect(homeSamples(ok, { ...none, roles: 4 })).toEqual({ offer: true, upNext: true, roles: false });
+    expect(homeSamples(ok, { offers: 1, upNext: 1, roles: 1, prompts: 0 })).toEqual({
+      offer: false,
+      upNext: false,
+      roles: false,
+    });
+  });
+
+  it('shows no sample where the read failed: nothing is known there', () => {
+    expect(homeSamples({ ...ok, offersFailed: true }, none)).toEqual({
+      offer: false,
+      upNext: true,
+      roles: true,
+    });
+    expect(homeSamples({ ...ok, hubFailed: true }, none)).toEqual({
+      offer: true,
+      upNext: false,
+      roles: true,
+    });
+    expect(homeSamples({ ...ok, rolesFailed: true }, none)).toEqual({
+      offer: true,
+      upNext: true,
+      roles: false,
+    });
+  });
+
+  it('is not changed by the one-time prompts', () => {
+    expect(homeSamples(ok, { ...none, prompts: 2 })).toEqual({ offer: true, upNext: true, roles: true });
+  });
+
+  it('travels with the layout', () => {
+    const layout = todayLayout({ ...ok, rolesFailed: true }, { ...none, offers: 1 });
+    expect(layout).toMatchObject({ samples: { offer: false, upNext: true, roles: false } });
+  });
+});
+
+describe('samples', () => {
+  const ARABIC_INDIC_DIGIT = /[\u0660-\u0669]/;
+
+  it('words a sample offer dated from today, never a real "View offer"', () => {
+    const sample = sampleOffer('en', tEn, NOW);
+    // Sat 2 Jan: answer in 3 days, shoot in 12.
+    expect(plain(sample.label)).toBe('Offer · answer by Tue 5 Jan');
+    expect(plain(sample.title)).toBe('Lead in Juice commercial');
+    expect(plain(sample.terms)).toBe('EGP 5,000 · Thu 14 Jan · Giza');
+    expect(plain(sample.accessibilityLabel)).toBe(
+      'Example, Offer · answer by Tue 5 Jan, Lead in Juice commercial, EGP 5,000 · Thu 14 Jan · Giza',
+    );
+    expect(sample.accessibilityLabel).not.toContain(tEn('home.offers.cta'));
+  });
+
+  it('words the sample offer in formal Arabic with Latin digits', () => {
+    const sample = sampleOffer('ar', tAr, NOW);
+    expect(plain(sample.accessibilityLabel).startsWith('مثال, ')).toBe(true);
+    expect(plain(sample.title)).toBe('دور رئيسي في إعلان عصير');
+    expect(plain(sample.terms)).toContain('5,000');
+    expect(plain(sample.terms)).toContain('الجيزة');
+    expect(ARABIC_INDIC_DIGIT.test(sample.label + sample.terms)).toBe(false);
+  });
+
+  it('words the sample Up next row as a shoot, "Example" said first', () => {
+    const en = sampleUpNextRow('en', tEn, NOW);
+    expect(plain(en.title)).toBe('Shoot Thu 14 Jan');
+    expect(plain(en.subtitle)).toBe('Lead · Juice commercial · Giza');
+    expect(plain(en.accessibilityLabel)).toBe('Example, Shoot Thu 14 Jan, Lead · Juice commercial · Giza');
+    const ar = sampleUpNextRow('ar', tAr, NOW);
+    expect(plain(ar.accessibilityLabel).startsWith('مثال, ')).toBe(true);
+    expect(ARABIC_INDIC_DIGIT.test(ar.title)).toBe(false);
+  });
+
+  it('words the sample role as a role tile', () => {
+    const en = sampleRole('en', tEn);
+    expect(plain(en.title)).toBe('Supporting role · Family drama series');
+    expect(plain(en.subtitle)).toBe('Actor · Cairo');
+    expect(plain(en.meta)).toBe('EGP 3,000');
+    expect(plain(en.accessibilityLabel).startsWith('Example, ')).toBe(true);
+    const ar = sampleRole('ar', tAr);
+    expect(plain(ar.title)).toBe('دور مساعد · مسلسل درامي عائلي');
+    expect(plain(ar.accessibilityLabel).startsWith('مثال, ')).toBe(true);
+    expect(ARABIC_INDIC_DIGIT.test(ar.meta)).toBe(false);
   });
 });

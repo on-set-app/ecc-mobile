@@ -8,7 +8,6 @@ import {
   DateField,
   FieldError,
   FormMessage,
-  HeaderTextButton,
   Input,
   Segment,
   Text,
@@ -154,7 +153,14 @@ export function BasicsStep({ draft, onChange, onDone, onSignOut }: BasicsStepPro
     <SetupScreen
       title={t('setup.basics.title')}
       scrollRef={scrollRef}
-      actions={<HeaderTextButton label={t('common.signOut')} onPress={onSignOut} />}
+      actions={
+        <Button
+          variant="secondary"
+          size="sm"
+          label={t('common.signOut')}
+          onPress={onSignOut}
+        />
+      }
     >
       <Input
         // The end-to-end flows find these fields by id: each label reads the

@@ -74,6 +74,12 @@ export const API_ERROR_CODE_COPY: Readonly<Record<string, string>> = {
   // B7 (guardian switch on): a KID role, a child whose guardian's ID
   // verification (the consent) is not approved yet.
   TALENT_MINOR_CONSENT_REQUIRED: 'guardian.errors.consentRequired',
+  // Editing and deleting one's own chat message (server #84).
+  // MESSAGE_EDIT_WINDOW_CLOSED's reasons are below.
+  MESSAGE_NOT_FOUND: 'messaging.edit.errors.notFound',
+  MESSAGE_NOT_YOURS: 'messaging.edit.errors.notYours',
+  MESSAGE_EDIT_WINDOW_CLOSED: 'messaging.edit.errors.windowExpired',
+  MESSAGE_DELETED: 'messaging.edit.errors.deleted',
 };
 
 /**
@@ -88,6 +94,11 @@ export const API_ERROR_REASON_COPY: Readonly<Record<string, Readonly<Record<stri
   BOOKING_NOT_ALLOWED: {
     ROLE_FOR_MINORS: 'guardian.errors.offerRoleForMinors',
     ROLE_FOR_ADULTS: 'guardian.errors.offerRoleForAdults',
+  },
+  // The 15 minutes have passed, or a moderator hid the message.
+  MESSAGE_EDIT_WINDOW_CLOSED: {
+    EXPIRED: 'messaging.edit.errors.windowExpired',
+    MODERATED: 'messaging.edit.errors.moderated',
   },
   // INVITATION_NOT_ALLOWED's reasons (AGE_GROUP_MISMATCH among them) name
   // the talent, so the invite sheet says them (invite-roles.ts).

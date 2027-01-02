@@ -52,6 +52,7 @@ import { useMotionAllowed } from '@/hooks/use-motion-allowed';
 import { useTheme } from '@/src/design/theme';
 import {
   fontFamilyFor,
+  latinItalicFontFamily,
   MIN_TOUCH_TARGET,
   motion,
   radius,
@@ -126,13 +127,30 @@ import {
 } from '@/src/store/chat-sends';
 import { quoteOf, replyRefusalCopyKey } from '@/src/lib/message-reply';
 import {
+  bubbleActions,
+  bubbleNeedsMenu,
+  editRefusalEndsEditing,
+  isDeletedMessage,
+  isEditedMessage,
+  isEditRouteMissing,
+  mergeChangedMessages,
+  MESSAGE_EDIT_COPY_KEYS,
+  nextChangedSince,
+  quoteLine,
+  supportsMessageChanges,
+  type BubbleAction,
+} from '@/src/lib/message-edit';
+import {
   issueBookingBody,
   offerFieldErrors,
   usageTermsIssue,
   type UsageTermsIssue,
 } from '@/src/lib/offer-extras';
 import {
+  deleteThreadMessage,
+  editThreadMessage,
   getThread,
+  listChangedMessages,
   listThreadMessages,
   markThreadRead,
   pinThread,
@@ -192,6 +210,17 @@ type BookingBusyAction = 'accept' | 'decline' | 'cancel' | 'complete' | null;
 // carries its clock time; a separator marks each local calendar day. The
 // live offer or booking is the design's booking card inside the log. Reply
 // chips show only above an empty composer.
+//
+// Editing and deleting (server #84, src/lib/message-edit.ts): a long press on
+// the viewer's own message opens the message menu: Reply, Edit (only while
+// the server's editableUntil is ahead, so never on an older server) and
+// Delete (asks first, destructive). The other side's message still quotes
+// at once on a long press. Edit puts the text in the composer under an
+// "Editing message" strip with Cancel; Send saves it. A deleted message is
+// the muted "This message was deleted" bubble with no actions, an edited
+// one says "Edited" by its time. The poll also asks for the messages
+// changed since the last it saw (changedSince), once the server has shown
+// it knows the fields.
 //
 // Sanitization footnote: when a sent message returns a sanitization
 // report, render a one-line caption below that bubble explaining what
@@ -288,6 +317,12 @@ function ThreadDetailScreen() {
   const clearQuote = useCallback((quoteId?: string) => {
     setReply((prev) => (prev === null || quoteId === undefined || prev.quote.id === quoteId ? null : prev));
   }, []);
+  // The viewer's own message being edited in the composer, with its new
+  // text. Held with its thread like the quote. The draft stays as it was
+  // and comes back when editing ends.
+  const [editDraft, setEditDraft] = useState<{ threadId: string; messageId: string; text: string } | null>(null);
+  const editing = editDraft !== null && editDraft.threadId === id ? editDraft : null;
+  const [savingEdit, setSavingEdit] = useState(false);
   // Inline booking-action state: which mutation is in flight, and whether
   // the reason-capture modal is open (decline/cancel both need a reason).
   const [busyAction, setBusyAction] = useState<BookingBusyAction>(null);
@@ -316,6 +351,11 @@ function ThreadDetailScreen() {
   // not the entire history when the screen mounts. We seed this set with
   // the initial fetch and check membership in the renderItem callback.
   const initialIdsRef = useRef<Set<string>>(new Set());
+  // Edit and delete: the poll asks for the messages changed since this
+  // server time, once the server has shown it knows the fields (an older
+  // server never does, and gets no extra request).
+  const changesSinceRef = useRef<string | null>(null);
+  const changesSupportedRef = useRef(false);
 
   // ---------------------------------------------------------------------------
   // Initial load + poll
@@ -338,6 +378,8 @@ function ThreadDetailScreen() {
       }
       setOlderCursor(msgs.nextCursor);
       knownIds.current = new Set(msgs.items.map((m) => m.id));
+      changesSinceRef.current = nextChangedSince(null, msgs.items);
+      changesSupportedRef.current = supportsMessageChanges(msgs.items);
       // Snapshot the ids that exist at first paint so they render
       // without arrival animation. Anything added later (poll +
       // own-send) animates in.
@@ -363,7 +405,26 @@ function ThreadDetailScreen() {
   const pollNewMessages = useCallback(async () => {
     if (!id) return;
     try {
-      const result = await listThreadMessages(id, { limit: 20 });
+      // Piggybacked on the same tick: the bubbles edited or deleted since the
+      // last change seen. Its failure never stops the new messages.
+      const since = changesSupportedRef.current ? changesSinceRef.current : null;
+      const [result, changes] = await Promise.all([
+        listThreadMessages(id, { limit: 20 }),
+        since ? listChangedMessages(id, since).catch(() => null) : Promise.resolve(null),
+      ]);
+      if (!changesSupportedRef.current && supportsMessageChanges(result.items)) {
+        changesSupportedRef.current = true;
+        changesSinceRef.current = nextChangedSince(changesSinceRef.current, result.items);
+      }
+      if (changes && changes.items.length > 0) {
+        // Only the changes move the cursor: a new message's time could pass
+        // an edit this request did not see yet.
+        changesSinceRef.current = nextChangedSince(changesSinceRef.current, changes.items);
+        setMessages((prev) => mergeChangedMessages(prev, changes.items));
+        // The message being edited was deleted (on another device): stop.
+        const gone = new Set(changes.items.filter(isDeletedMessage).map((m) => m.id));
+        setEditDraft((prev) => (prev !== null && gone.has(prev.messageId) ? null : prev));
+      }
       // Merge any messages we don't already know about. listThreadMessages
       // returns newest-first, so we prepend new entries (FlatList is
       // inverted so prepend = visually-bottom new bubble). A bubble's stored
@@ -580,6 +641,109 @@ function ThreadDetailScreen() {
       if (myUserId && item._clientKey) removeChatMessage(myUserId, item.threadId, item._clientKey);
     },
     [myUserId],
+  );
+
+  // ---------------------------------------------------------------------------
+  // Edit and delete the viewer's own message (src/lib/message-edit.ts)
+  // ---------------------------------------------------------------------------
+
+  // Edit: the message's text goes into the composer, caret at the end, under
+  // the "Editing message" strip. The draft waits until editing ends.
+  const startEdit = useCallback(
+    (message: MessageItem) => {
+      if (!id) return;
+      setEditDraft({ threadId: id, messageId: message.id, text: message.body });
+      composerRef.current?.focus();
+      requestAnimationFrame(() => {
+        const caret = caretAtEnd(message.body);
+        composerRef.current?.setSelection(caret.start, caret.end);
+      });
+    },
+    [id],
+  );
+  const setEditText = useCallback((text: string) => {
+    setEditDraft((prev) => (prev === null ? prev : { ...prev, text }));
+  }, []);
+  const cancelEdit = useCallback(() => setEditDraft(null), []);
+  /** Stop offering Edit on a message the server will no longer let be edited. */
+  const closeEditWindow = useCallback((messageId: string) => {
+    setMessages((prev) => prev.map((m) => (m.id === messageId && m.editableUntil ? { ...m, editableUntil: null } : m)));
+  }, []);
+
+  // Send while editing saves the edit. The composer keeps the words until
+  // the server has them; a refusal that can never go through (the window
+  // closed, the message is gone) ends editing, anything else keeps the
+  // words to try again.
+  const saveEdit = useCallback(async () => {
+    if (!editing || savingEdit) return;
+    const trimmed = editing.text.trim();
+    if (trimmed.length === 0) return;
+    const { threadId, messageId } = editing;
+    const held = messages.find((m) => m.id === messageId);
+    if (held && held.body === trimmed) {
+      setEditDraft(null);
+      return;
+    }
+    setSavingEdit(true);
+    try {
+      const updated = await editThreadMessage(threadId, messageId, { body: trimmed });
+      if (shownThreadRef.current === threadId) setMessages((prev) => mergeChangedMessages(prev, [updated]));
+      setEditDraft((prev) => (prev !== null && prev.messageId === messageId ? null : prev));
+    } catch (err) {
+      if (isEditRouteMissing(err)) {
+        toast.showInfo(t(MESSAGE_EDIT_COPY_KEYS.notAvailable));
+      } else {
+        toast.showError(apiErrorCopy(err, t, { fallbackKey: 'messaging.edit.errors.editFailed', audience: errorAudience }));
+      }
+      if (editRefusalEndsEditing(err)) {
+        setEditDraft((prev) => (prev !== null && prev.messageId === messageId ? null : prev));
+        closeEditWindow(messageId);
+      }
+    } finally {
+      setSavingEdit(false);
+    }
+  }, [closeEditWindow, editing, errorAudience, messages, savingEdit, t, toast]);
+
+  // Delete: no time limit, also in a closed chat. On an older server (no
+  // route) it says "not available yet" and changes nothing.
+  const deleteMessage = useCallback(
+    async (message: MessageItem) => {
+      try {
+        const deleted = await deleteThreadMessage(message.threadId, message.id);
+        if (shownThreadRef.current === message.threadId) setMessages((prev) => mergeChangedMessages(prev, [deleted]));
+        setEditDraft((prev) => (prev !== null && prev.messageId === message.id ? null : prev));
+        clearQuote(message.id);
+      } catch (err) {
+        if (isEditRouteMissing(err)) {
+          toast.showInfo(t(MESSAGE_EDIT_COPY_KEYS.notAvailable));
+        } else {
+          toast.showError(
+            apiErrorCopy(err, t, { fallbackKey: 'messaging.edit.errors.deleteFailed', audience: errorAudience }),
+          );
+        }
+      }
+    },
+    [clearQuote, errorAudience, t, toast],
+  );
+  // Asks first: the other side sees "This message was deleted" too. The
+  // question follows a long press or a menu, so on iOS it rises from the
+  // bottom centre (DESIGN.md, Materials).
+  const confirmDelete = useCallback(
+    (message: MessageItem) => {
+      confirmSheet.show({
+        title: t('messaging.edit.deleteConfirm.title'),
+        message: t('messaging.edit.deleteConfirm.message'),
+        actions: [
+          {
+            label: t('messaging.edit.deleteConfirm.cta'),
+            variant: 'destructive',
+            onPress: () => void deleteMessage(message),
+          },
+        ],
+        cancelLabel: t('common.cancel'),
+      });
+    },
+    [confirmSheet, deleteMessage, t],
   );
 
   // Pin / unpin from the options sheet: the header's state flips at once and
@@ -960,9 +1124,56 @@ function ThreadDetailScreen() {
       : thread.counterparty.role;
     const next = quoteOf(message, side);
     if (!next) return;
+    // A reply is a new message: it ends an edit in progress.
+    setEditDraft(null);
     setReply({ threadId: thread.id, quote: next });
     void Haptics.selectionAsync().catch(() => undefined);
     composerRef.current?.focus();
+  };
+
+  // A long press on a bubble, or the screen reader's action on it. The
+  // other side's message offers only Reply, so it quotes at once as before;
+  // the viewer's own opens the message menu (Reply, Edit while the server
+  // allows it, Delete) on the bottom-sheet menu the chat's other long-press
+  // menus use.
+  const runBubbleAction = (action: BubbleAction, message: MessageItem) => {
+    if (action === 'reply') startReply(message);
+    else if (action === 'edit') startEdit(message);
+    else confirmDelete(message);
+  };
+  const bubbleActionLabel = (action: BubbleAction) =>
+    action === 'reply'
+      ? t('messaging.reply.action')
+      : action === 'edit'
+        ? t('messaging.edit.edit')
+        : t('messaging.edit.delete');
+  const openBubbleMenu = (message: MessageItem) => {
+    // Read now, so Edit goes once the 15 minutes have passed.
+    const actions = bubbleActions(message, { myUserId, chatOpen: !isArchived });
+    const [only] = actions;
+    if (only === undefined) return;
+    if (!bubbleNeedsMenu(actions)) {
+      runBubbleAction(only, message);
+      return;
+    }
+    void Haptics.selectionAsync().catch(() => undefined);
+    confirmSheet.show({
+      presentation: 'menu',
+      title: t('messaging.edit.menuTitle'),
+      cancelLabel: t('common.cancel'),
+      actions: actions.map((action) => ({
+        label: bubbleActionLabel(action),
+        icon: BUBBLE_ACTION_ICONS[action],
+        ...(action === 'delete' ? { variant: 'destructive' as const } : null),
+        onPress: () => runBubbleAction(action, message),
+      })),
+    });
+  };
+
+  // The quote in the composer reads "deleted" once its message is deleted.
+  const quotedNowDeleted = (q: MessageQuote): MessageQuote => {
+    const held = messages.find((m) => m.id === q.id);
+    return held && isDeletedMessage(held) && q.deleted !== true ? { ...q, deleted: true } : q;
   };
 
   const closeOfferSheet = () => {
@@ -1078,8 +1289,14 @@ function ThreadDetailScreen() {
                     theme={theme}
                     lang={lang}
                     animateOnMount={!initialIdsRef.current.has(item.id)}
-                    // Only a message the server has can be quoted.
-                    onReply={!isArchived && item.kind === 'USER' && !item._outgoing ? () => startReply(item) : undefined}
+                    // Only a message the server has can be quoted, edited or
+                    // deleted; a deleted one offers nothing.
+                    actions={bubbleActions(item, { myUserId, chatOpen: !isArchived }).map((action) => ({
+                      name: action,
+                      label: bubbleActionLabel(action),
+                    }))}
+                    onLongPress={() => openBubbleMenu(item)}
+                    onAction={(action) => runBubbleAction(action, item)}
                     onRetry={item._outgoing?.status === 'failed' && !isArchived ? () => retrySend(item) : undefined}
                     onRemove={item._outgoing?.status === 'failed' ? () => removeFailed(item) : undefined}
                   />
@@ -1134,25 +1351,38 @@ function ThreadDetailScreen() {
                 onLayout={onComposerBandLayout}
                 style={{ position: 'absolute', start: 0, end: 0, bottom: 0 }}
               >
-                <ChatQuickBar
-                  replyContext={{
-                    viewerRole,
-                    conversationStatus: thread.conversationStatus,
-                    viewerHasSpoken: viewerHasSpoken,
-                  }}
-                  draft={body}
-                  onPickReply={fillComposer}
-                />
+                {/* No reply chips while editing: the chips start a new message. */}
+                {editing ? null : (
+                  <ChatQuickBar
+                    replyContext={{
+                      viewerRole,
+                      conversationStatus: thread.conversationStatus,
+                      viewerHasSpoken: viewerHasSpoken,
+                    }}
+                    draft={body}
+                    onPickReply={fillComposer}
+                  />
+                )}
+                {/* While editing, the composer holds the message's new text
+                    under the "Editing message" strip, and Send saves it; the
+                    draft and the quote come back when editing ends. */}
                 <Composer
-                  value={body}
-                  onChange={setBody}
-                  onSend={onSend}
+                  value={editing ? editing.text : body}
+                  onChange={editing ? setEditText : setBody}
+                  onSend={editing ? () => void saveEdit() : onSend}
                   disabled={false}
+                  sending={editing !== null && savingEdit}
+                  sendLabel={editing ? t('messaging.edit.save') : undefined}
                   inputRef={composerRef}
                   quoting={
-                    quote ? (
+                    editing ? (
+                      <EditStrip
+                        original={messages.find((m) => m.id === editing.messageId)?.body ?? ''}
+                        onCancel={cancelEdit}
+                      />
+                    ) : quote ? (
                       <ReplyStrip
-                        quote={quote}
+                        quote={quotedNowDeleted(quote)}
                         name={quote.fromId !== null && quote.fromId === myUserId ? null : thread.counterparty.displayName}
                         onCancel={() => clearQuote()}
                       />
@@ -1455,8 +1685,8 @@ const SENT_TICK_SIZE = 11;
 // the chat past a bubble never flashes it; a long press still shows it.
 const BUBBLE_PRESS_DELAY_MS = 130;
 const QUOTE_MAX_LINES = 3;
-/** The screen reader's reply action on a message. */
-const REPLY_ACTION = 'reply';
+/** The message menu's icons (SF Symbols; Material on Android). */
+const BUBBLE_ACTION_ICONS = { reply: 'arrow.uturn.backward', edit: 'pencil', delete: 'trash' } as const;
 
 function MessageBubble({
   message,
@@ -1465,7 +1695,9 @@ function MessageBubble({
   theme,
   lang,
   animateOnMount,
-  onReply,
+  actions,
+  onLongPress,
+  onAction,
   onRetry,
   onRemove,
 }: {
@@ -1475,8 +1707,12 @@ function MessageBubble({
   theme: ReturnType<typeof useTheme>;
   lang: 'en' | 'ar';
   animateOnMount: boolean;
-  /** Quote this message in the composer; left out where no reply is possible. */
-  onReply?: () => void;
+  /** What the message offers (Reply, Edit, Delete), also as screen reader actions; empty for none. */
+  actions: readonly { name: BubbleAction; label: string }[];
+  /** A long press: Reply at once, or the message menu. Only used when there are actions. */
+  onLongPress: () => void;
+  /** The screen reader's action on the message. */
+  onAction: (action: BubbleAction) => void;
   /** Send a failed message again. */
   onRetry?: () => void;
   /** Remove a failed message. */
@@ -1526,11 +1762,20 @@ function MessageBubble({
 
   // The viewer's side: their own messages and their teammates'.
   const isMine = placement.onViewerSide;
+  const pressable = actions.length > 0;
+  // Deleted: the app's own words, muted on the plain bubble, italic in
+  // English (Arabic has no italic), with no quote and no actions.
+  const deleted = isDeletedMessage(message);
+  const edited = isEditedMessage(message);
+  const bodyText = deleted ? t(MESSAGE_EDIT_COPY_KEYS.deleted) : message.body;
+  const quoteText = message.replyTo && !deleted ? quoteLine(message.replyTo, t) : null;
+  const mutedFace = lang === 'en' ? { fontFamily: latinItalicFontFamily() } : null;
+  const editedLabel = edited ? t(MESSAGE_EDIT_COPY_KEYS.edited) : null;
   const tailCorner = isMine
     ? { borderBottomEndRadius: BUBBLE_TAIL_RADIUS }
     : { borderBottomStartRadius: BUBBLE_TAIL_RADIUS };
-  const ink = isMine ? theme.bubbleMineInk : theme.text.primary;
-  const timeInk = isMine ? theme.bubbleMineInk : theme.text.secondary;
+  const ink = deleted ? theme.text.secondary : isMine ? theme.bubbleMineInk : theme.text.primary;
+  const timeInk = isMine && !deleted ? theme.bubbleMineInk : theme.text.secondary;
   // A message sent from this screen that the server does not have yet.
   const outgoing = message._outgoing?.status ?? null;
   const statusLabel =
@@ -1562,27 +1807,34 @@ function MessageBubble({
         </Text>
       ) : null}
       <Pressable
-        onLongPress={onReply}
+        onLongPress={pressable ? onLongPress : undefined}
         unstable_pressDelay={BUBBLE_PRESS_DELAY_MS}
         accessible
         accessibilityLabel={[
-          message.replyTo ? t('messaging.reply.quoteA11y', { excerpt: isolate(message.replyTo.excerpt) }) : null,
-          isolate(message.body),
+          quoteText !== null ? t('messaging.reply.quoteA11y', { excerpt: isolate(quoteText) }) : null,
+          isolate(bodyText),
+          editedLabel,
           time,
           statusLabel,
         ]
           .filter(Boolean)
           .join('. ')}
-        accessibilityActions={onReply ? [{ name: REPLY_ACTION, label: t('messaging.reply.action') }] : undefined}
+        accessibilityActions={pressable ? actions.map(({ name, label }) => ({ name, label })) : undefined}
         onAccessibilityAction={(e) => {
-          if (e.nativeEvent.actionName === REPLY_ACTION) onReply?.();
+          const picked = actions.find((action) => action.name === e.nativeEvent.actionName);
+          if (picked) onAction(picked.name);
         }}
         // Pressed (a long press starting): the pressed fill, with ink text on
         // either side's bubble so the words stay readable.
         style={({ pressed }) => [
           {
             maxWidth: BUBBLE_MAX_WIDTH,
-            backgroundColor: pressed && onReply ? theme.pressedFill : isMine ? theme.bubbleMine : theme.surface,
+            backgroundColor:
+              pressed && pressable
+                ? theme.pressedFill
+                : isMine && !deleted
+                  ? theme.bubbleMine
+                  : theme.surface,
             borderRadius: BUBBLE_RADIUS,
             paddingHorizontal: space[3] + 2,
             paddingTop: space[3] - 1,
@@ -1592,10 +1844,11 @@ function MessageBubble({
         ]}
       >
         {({ pressed }) => {
-          const textInk = pressed && onReply ? theme.text.primary : ink;
+          const textInk = pressed && pressable ? theme.text.primary : ink;
+          const stampInk = pressed && pressable ? theme.text.secondary : timeInk;
           return (
             <>
-              {message.replyTo ? (
+              {message.replyTo && quoteText !== null ? (
                 <View
                   style={{
                     marginBottom: space[2] - 1,
@@ -1607,14 +1860,22 @@ function MessageBubble({
                     borderStartColor: theme.accent,
                   }}
                 >
-                  <Text variant="footnote" numberOfLines={QUOTE_MAX_LINES} style={{ color: textInk }}>
-                    {isolate(message.replyTo.excerpt)}
+                  <Text
+                    variant="footnote"
+                    numberOfLines={QUOTE_MAX_LINES}
+                    style={[{ color: textInk }, message.replyTo.deleted === true ? mutedFace : null]}
+                  >
+                    {isolate(quoteText)}
                   </Text>
                 </View>
               ) : null}
-              <Text variant="body" style={{ flexShrink: 1, color: textInk }}>
+              <Text
+                variant="body"
+                style={[{ flexShrink: 1, color: textInk }, deleted ? mutedFace : null]}
+                testID={deleted ? 'chat-message-deleted' : undefined}
+              >
                 {/* Typed text keeps its own direction (first-strong isolate). */}
-                {isolate(message.body)}
+                {isolate(bodyText)}
               </Text>
               {time ? (
                 <View
@@ -1629,15 +1890,22 @@ function MessageBubble({
                     marginTop: space[1],
                   }}
                 >
-                  <Text variant="footnote" tabular style={{ color: pressed && onReply ? theme.text.secondary : timeInk }}>
+                  {/* "Edited" by the time, in the time's ink. */}
+                  {editedLabel ? (
+                    <Text variant="footnote" style={{ color: stampInk }} testID="chat-message-edited">
+                      {editedLabel}
+                    </Text>
+                  ) : null}
+                  <Text variant="footnote" tabular style={{ color: stampInk }}>
                     {time}
                   </Text>
                   {/* Sending: a clock where the tick goes. Failed: neither;
-                      the line under the bubble says so. */}
+                      the line under the bubble says so. A deleted message
+                      has no tick. */}
                   {outgoing === 'sending' ? (
                     <SendingClock color={timeInk} />
-                  ) : outgoing === null && isMine ? (
-                    <SentTick color={pressed && onReply ? theme.text.secondary : timeInk} />
+                  ) : outgoing === null && isMine && !deleted ? (
+                    <SentTick color={stampInk} />
                   ) : null}
                 </View>
               ) : null}
@@ -1835,6 +2103,7 @@ function ReplyStrip({
   const who = name
     ? t('messaging.reply.toThem', { name: isolate(name) })
     : t('messaging.reply.toYou');
+  const excerpt = quoteLine(quote, t);
   return (
     <View
       style={{
@@ -1855,20 +2124,80 @@ function ReplyStrip({
       </View>
       <View
         accessible
-        accessibilityLabel={`${who}: ${isolate(quote.excerpt)}`}
+        accessibilityLabel={`${who}: ${isolate(excerpt)}`}
         style={{ flex: 1 }}
       >
         <Text variant="footnote" weight="600" tone="secondary" numberOfLines={1}>
           {who}
         </Text>
         <Text variant="footnote" tone="secondary" numberOfLines={1}>
-          {isolate(quote.excerpt)}
+          {isolate(excerpt)}
         </Text>
       </View>
       <Pressable
         onPress={onCancel}
         accessibilityRole="button"
         accessibilityLabel={t('messaging.reply.cancel')}
+        style={({ pressed }) => ({
+          width: MIN_TOUCH_TARGET,
+          height: MIN_TOUCH_TARGET,
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: MIN_TOUCH_TARGET / 2,
+          backgroundColor: pressed ? theme.pressedFill : undefined,
+        })}
+      >
+        <IconSymbol name="xmark.circle.fill" size={CANCEL_GLYPH_SIZE} color={theme.text.secondary} />
+      </Pressable>
+    </View>
+  );
+}
+
+// =============================================================================
+// EditStrip — the viewer's own message being edited, at the top of the
+// composer pill, drawn like the ReplyStrip: a pencil, "Editing message" and
+// the message as it was, and "Cancel editing" (a 44 pt target), over the
+// same hairline.
+// =============================================================================
+
+function EditStrip({ original, onCancel }: { original: string; onCancel: () => void }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const title = t('messaging.edit.editing');
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space[2],
+        paddingStart: space[3],
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: theme.border,
+      }}
+    >
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <IconSymbol name="pencil" size={REPLY_GLYPH_SIZE} color={theme.accentText} />
+      </View>
+      <View
+        accessible
+        accessibilityLabel={original ? `${title}: ${isolate(original)}` : title}
+        style={{ flex: 1 }}
+        testID="chat-editing"
+      >
+        <Text variant="footnote" weight="600" tone="secondary" numberOfLines={1}>
+          {title}
+        </Text>
+        {original ? (
+          <Text variant="footnote" tone="secondary" numberOfLines={1}>
+            {isolate(original)}
+          </Text>
+        ) : null}
+      </View>
+      <Pressable
+        onPress={onCancel}
+        accessibilityRole="button"
+        accessibilityLabel={t('messaging.edit.cancel')}
+        testID="chat-edit-cancel"
         style={({ pressed }) => ({
           width: MIN_TOUCH_TARGET,
           height: MIN_TOUCH_TARGET,
@@ -1905,6 +2234,8 @@ function Composer({
   placeholder,
   inputRef,
   quoting,
+  sending = false,
+  sendLabel,
 }: {
   value: string;
   onChange: (s: string) => void;
@@ -1912,14 +2243,18 @@ function Composer({
   disabled: boolean;
   placeholder: string;
   inputRef?: React.RefObject<TextInputInstance | null>;
-  /** The reply being quoted, drawn at the top of the pill. */
+  /** The reply being quoted, or the "Editing message" strip, drawn at the top of the pill. */
   quoting?: React.ReactNode;
+  /** An edit is being saved: the send disc shows it and takes no second tap. */
+  sending?: boolean;
+  /** The send disc's label for screen readers ("Save edit" while editing). */
+  sendLabel?: string;
 }) {
   const { i18n } = useTranslation();
   const locale = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(locale);
   const direction = useLayoutDirection();
-  const canSend = !disabled && value.trim().length > 0;
+  const canSend = !disabled && !sending && value.trim().length > 0;
   // Send clears the box at once and the message goes on in its bubble, so
   // the field always takes typing: nothing a later answer does clears it.
   const type = typography.scale.body;
@@ -1965,7 +2300,7 @@ function Composer({
               textAlignVertical: 'top',
             }}
           />
-          <SendButton onPress={onSend} canSend={canSend} sending={false} />
+          <SendButton onPress={onSend} canSend={canSend} sending={sending} label={sendLabel} />
         </View>
       </ComposerCapsule>
     </View>

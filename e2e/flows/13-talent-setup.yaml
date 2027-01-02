@@ -4,7 +4,8 @@
 # under 18, so its under-18 message can't be reached: the flow checks that the day after the last
 # one can't be picked and that the message never shows. The display name is Latin in both runs:
 # Arabic typed through the simulator's English keyboard came out with its letters out of order.
-# Talent types: none picked says so, then two. Photos skipped: Account ready, then Today.
+# Talent types: none picked says so, then two. Photos skipped: Account ready, then Today, whose
+# empty offer slot shows its "Example" sample.
 appId: ${APP_ID}
 name: 13-talent-setup
 ---
@@ -163,3 +164,11 @@ name: 13-talent-setup
       TAB: ${TAB_TODAY}
       SHOT: "13"
 - takeScreenshot: ${LANG}-13-today
+# A new talent has no offer yet: in its place Today shows one sample, tagged "Example" (said first)
+# and never a real offer, with its button to My applications instead of "View offer".
+- extendedWaitUntil:
+    visible: "${HOME_EXAMPLE}, .*"
+    timeout: 20000
+- assertVisible: "${SAMPLE_OFFER_CTA}"
+- assertNotVisible: "${OFFER_CTA}"
+- takeScreenshot: ${LANG}-13-today-samples

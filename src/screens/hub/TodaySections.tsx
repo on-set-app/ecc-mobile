@@ -1,14 +1,30 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import type { IconSymbolName } from '@/components/ui/icon-symbol';
-import { Button, CountBadge, ListGroup, ListRow, Section, Surface, Tag, Text } from '@/src/design/components';
+import {
+  Button,
+  CountBadge,
+  ListGroup,
+  ListRow,
+  ProjectTypeTile,
+  Section,
+  Surface,
+  Tag,
+  Text,
+} from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, size, space } from '@/src/design/tokens';
 import { spokenCount } from '@/src/lib/badges';
 import { inPairs } from '@/src/lib/role-tile';
-import type { OfferCardModel, UpNextRow } from '@/src/lib/talent-home';
+import type {
+  OfferCardModel,
+  SampleOfferModel,
+  SampleRoleModel,
+  SampleRowModel,
+  UpNextRow,
+} from '@/src/lib/talent-home';
 import { RoleTile, TileGridRow } from '@/src/screens/search/RoleTile';
 import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 
@@ -19,7 +35,14 @@ import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 //     role, its terms and the screen's one primary, "View offer";
 //   Up next — a Section of icon rows, ending with My applications;
 //   Roles for you — a Section of role tiles in two columns, "See all".
+// An empty section shows its sample instead (talent-home's homeSamples):
+// one made-up item in an outlined slot (Surface `bordered`, the empty-slot
+// look), the neutral "Example" tag first, never pressable, and under it a
+// secondary button to somewhere real. Screen readers hear "Example" first.
 // =============================================================================
+
+/** The sample role's project type: a drama series, as its title says. */
+const SAMPLE_ROLE_TYPE = 'TV';
 
 const SKELETON_HEADER_WIDTH = '30%';
 const SKELETON_HEADER_HEIGHT = 24;
@@ -126,11 +149,17 @@ export function OfferCard({
  */
 export function UpNextCard({
   rows,
+  sample,
   onPress,
   onOpenApplications,
   newInvitations,
 }: {
   rows: readonly UpNextRow[];
+  /**
+   * No rows: one sample row, tagged "Example" and not pressable, above My
+   * applications (which stays the way on), and a line saying what comes here.
+   */
+  sample?: SampleRowModel | null;
   onPress: (row: UpNextRow) => void;
   onOpenApplications: () => void;
   newInvitations?: number | null;
@@ -139,7 +168,17 @@ export function UpNextCard({
   const newCount = spokenCount(newInvitations);
   return (
     <Section title={t('home.upNext.title')}>
-      <ListGroup>
+      <ListGroup footer={sample ? t('home.samples.upNext.caption') : undefined}>
+        {sample ? (
+          <ListRow
+            key="sample"
+            icon="calendar"
+            title={sample.title}
+            subtitle={sample.subtitle}
+            trailing={<Tag label={t('home.samples.tag')} testID="home-sample-up-next" />}
+            accessibilityLabel={sample.accessibilityLabel}
+          />
+        ) : null}
         {rows.map((row) => {
           const count = row.kind === 'invitations' ? newCount : null;
           return (
@@ -211,6 +250,126 @@ export function RolesForYou({
           </TileGridRow>
         ))}
       </View>
+    </Section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Samples of empty sections
+// ---------------------------------------------------------------------------
+
+/**
+ * One sample in its outlined slot: the "Example" tag, the sample's lines
+ * and what will show here, read as one element that starts with "Example",
+ * then the button. Nothing in the slot is pressable but the button.
+ */
+function SampleSlot({
+  testID,
+  accessibilityLabel,
+  caption,
+  cta,
+  ctaHint,
+  ctaTestID,
+  onCta,
+  children,
+}: {
+  testID: string;
+  accessibilityLabel: string;
+  caption: string;
+  cta: string;
+  ctaHint: string;
+  ctaTestID: string;
+  onCta: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Surface bordered padding={4} testID={testID}>
+      <View
+        accessible
+        accessibilityLabel={`${accessibilityLabel}. ${caption}`}
+        style={{ gap: space[2], marginBottom: space[4] }}
+      >
+        <Tag label={t('home.samples.tag')} alignSelf="flex-start" />
+        {children}
+        <Text variant="footnote" tone="secondary">
+          {caption}
+        </Text>
+      </View>
+      <Button
+        label={cta}
+        variant="secondary"
+        size="md"
+        fullWidth
+        accessibilityHint={ctaHint}
+        testID={ctaTestID}
+        onPress={onCta}
+      />
+    </Surface>
+  );
+}
+
+/** No offer waits: a sample offer, and the way to what the talent applied to. */
+export function SampleOfferCard({
+  sample,
+  onCta,
+}: {
+  sample: SampleOfferModel;
+  onCta: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <SampleSlot
+      testID="home-sample-offer"
+      accessibilityLabel={sample.accessibilityLabel}
+      caption={t('home.samples.offer.caption')}
+      cta={t('home.samples.offer.cta')}
+      ctaHint={t('home.samples.offer.ctaHint')}
+      ctaTestID="home-sample-offer-cta"
+      onCta={onCta}
+    >
+      <Text variant="subhead" tone="secondary" tabular numberOfLines={1}>
+        {sample.label}
+      </Text>
+      <Text variant="title2" numberOfLines={2}>
+        {sample.title}
+      </Text>
+      <Text variant="subhead" tone="secondary" tabular numberOfLines={2}>
+        {sample.terms}
+      </Text>
+    </SampleSlot>
+  );
+}
+
+/** No role to suggest: "Roles for you" with a sample role and Search roles. */
+export function SampleRoles({ sample, onCta }: { sample: SampleRoleModel; onCta: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Section title={t('home.roles.title')}>
+      <SampleSlot
+        testID="home-sample-roles"
+        accessibilityLabel={sample.accessibilityLabel}
+        caption={t('home.samples.role.caption')}
+        cta={t('home.samples.role.cta')}
+        ctaHint={t('home.samples.role.ctaHint')}
+        ctaTestID="home-sample-roles-cta"
+        onCta={onCta}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+          <ProjectTypeTile type={SAMPLE_ROLE_TYPE} size="md" />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text variant="rowTitle" numberOfLines={2}>
+              {sample.title}
+            </Text>
+            <Text variant="footnote" tone="secondary" numberOfLines={1}>
+              {sample.subtitle}
+            </Text>
+            <Text variant="footnote" tone="secondary" tabular numberOfLines={1}>
+              {sample.meta}
+            </Text>
+          </View>
+        </View>
+      </SampleSlot>
     </Section>
   );
 }

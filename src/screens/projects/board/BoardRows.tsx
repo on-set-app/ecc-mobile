@@ -12,7 +12,14 @@ import {
 } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
-import { Avatar, ConfirmAnchor, DisclosureChevron, HeaderTextButton, Text } from '@/src/design/components';
+import { IconSymbol } from '@/components/ui/icon-symbol';
+import {
+  Avatar,
+  DisclosureChevron,
+  FloatingActionBar,
+  Text,
+  type FloatingActionSecondary,
+} from '@/src/design/components';
 import { CheckGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { motion, space } from '@/src/design/tokens';
@@ -376,17 +383,24 @@ function SwipeRow({
 }
 
 // -----------------------------------------------------------------------------
-// Select mode toolbar (HIG edit-mode toolbar): plain text actions, no amber:
-// Compare, Shortlist and Not this time.
-// Compare leads; the destructive Not this time sits at the trailing end,
-// only for those who may decide (no onReject: Compare alone).
+// Select mode toolbar: the app's floating glass dock (FloatingActionBar,
+// DESIGN.md, Materials), as on the applicant page. Shortlist is the gold
+// primary; Compare and the destructive Not this time are its round
+// secondaries (Compare leads, Not this time sits beside the primary, as on
+// the applicant page), each named for screen readers. Not this time is there
+// only for those who may decide, Shortlist only for those who may shortlist
+// on an open call (with neither, the dock is the compact capsule of the
+// secondaries at the trailing edge). While a bulk change runs, the primary
+// shows its spinner and the secondaries are inert.
 // -----------------------------------------------------------------------------
 
 /** The ConfirmAnchor around the toolbar's Not this time: its question grows from it. */
 export const BULK_REJECT_ANCHOR = 'bulk-reject';
 
+/** The dock's glyph size (the applicant page's dock). */
+const DOCK_ICON = 22;
+
 export function SelectToolbar({
-  bottomInset,
   busy,
   compareEnabled,
   shortlistEnabled,
@@ -395,7 +409,6 @@ export function SelectToolbar({
   onShortlist,
   onReject,
 }: {
-  bottomInset: number;
   busy: boolean;
   compareEnabled: boolean;
   shortlistEnabled: boolean;
@@ -407,55 +420,39 @@ export function SelectToolbar({
   onReject?: () => void;
 }) {
   const { t } = useTranslation();
-  const theme = useTheme();
+  const secondary: FloatingActionSecondary[] = [
+    {
+      key: 'compare',
+      accessibilityLabel: t('applications.producer.select.compareCta'),
+      icon: ({ color }) => <IconSymbol name="square.split.2x1" size={DOCK_ICON} color={color} />,
+      onPress: onCompare,
+      disabled: !compareEnabled || busy,
+    },
+  ];
+  if (onReject) {
+    secondary.push({
+      key: 'reject',
+      accessibilityLabel: t('applications.rejectCta'),
+      icon: ({ color }) => <IconSymbol name="xmark" size={DOCK_ICON} color={color} />,
+      onPress: onReject,
+      disabled: !rejectEnabled || busy,
+      anchor: BULK_REJECT_ANCHOR,
+    });
+  }
   return (
-    <View
-      style={{
-        position: 'absolute',
-        start: 0,
-        end: 0,
-        bottom: 0,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: space[3],
-        paddingTop: space[2],
-        paddingBottom: bottomInset + space[2],
-        backgroundColor: theme.bg,
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: theme.border,
-      }}
-    >
-      <HeaderTextButton
-        label={t('applications.producer.select.compareCta')}
-        onPress={onCompare}
-        disabled={!compareEnabled || busy}
-      />
-      {busy ? (
-        <ActivityIndicator color={theme.text.secondary} />
-      ) : (
-        <>
-          {onShortlist ? (
-            <HeaderTextButton
-              label={t('applications.shortlistCta')}
-              onPress={onShortlist}
-              disabled={!shortlistEnabled}
-              emphasized
-            />
-          ) : null}
-          {onReject ? (
-            <ConfirmAnchor id={BULK_REJECT_ANCHOR}>
-              <HeaderTextButton
-                label={t('applications.rejectCta')}
-                onPress={onReject}
-                disabled={!rejectEnabled}
-                tone="danger"
-              />
-            </ConfirmAnchor>
-          ) : null}
-        </>
-      )}
-    </View>
+    <FloatingActionBar
+      secondary={secondary}
+      primary={
+        onShortlist
+          ? {
+              label: t('applications.shortlistCta'),
+              onPress: onShortlist,
+              loading: busy,
+              disabled: !shortlistEnabled && !busy,
+            }
+          : undefined
+      }
+    />
   );
 }
 

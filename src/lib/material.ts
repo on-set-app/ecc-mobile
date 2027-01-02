@@ -104,3 +104,15 @@ export function putsChildrenOnGlass(kind: MaterialKind): boolean {
 export function systemPressResponse(kind: MaterialKind, interactive: boolean): boolean {
   return interactive && kind === MaterialKinds.Glass;
 }
+
+/**
+ * Whether the app draws a hairline rim round a surface of this kind. The
+ * system's glass draws its own edge, so a surface on its own glass takes
+ * none (a second line over Apple's reads as a double outline). Solid
+ * surfaces (Android, iOS before 26, Reduce Transparency, Increase Contrast,
+ * and every plain tone) keep their rim, and so does a veil on another
+ * surface's glass: the system's edge runs round that surface, not round it.
+ */
+export function drawsRim(kind: MaterialKind): boolean {
+  return kind !== MaterialKinds.Glass;
+}

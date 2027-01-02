@@ -156,6 +156,13 @@
   "CANCEL": "common.cancel",
   "MSG_SENDING": "messaging.outgoing.sending",
   "MSG_FAILED": "messaging.outgoing.failed",
+  "MSG_EDIT": "messaging.edit.edit",
+  "MSG_SAVE_EDIT": "messaging.edit.save",
+  "MSG_EDITED": "messaging.edit.editedLabel",
+  "MSG_DELETE": "messaging.edit.delete",
+  "MSG_DELETE_TITLE": "messaging.edit.deleteConfirm.title",
+  "MSG_DELETE_CTA": "messaging.edit.deleteConfirm.cta",
+  "MSG_DELETED": "messaging.edit.deletedBody",
   "// 17-26": "Flows 17 to 26: the producer's projects, talent search, saved talent, invitations, client links, the project team and verification.",
   "TAB_TALENT": "tabs.talent",
   "NEW_PROJECT": "projects.addA11y",
@@ -430,5 +437,8 @@
   "TAB_ACCOUNT": "tabs.account",
   "ACCOUNT_TITLE": "profile.accountTitle",
   "COMPANY_PROFILE": "profile.producer.companyProfile",
-  "TODAY_TITLE": "home.title"
+  "TODAY_TITLE": "home.title",
+  "// 13 samples": "Flow 13: a new talent's empty Today shows a sample per empty section, tagged Example.",
+  "HOME_EXAMPLE": "home.samples.tag",
+  "SAMPLE_OFFER_CTA": "home.samples.offer.cta"
 }

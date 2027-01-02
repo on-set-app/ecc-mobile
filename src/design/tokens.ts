@@ -509,6 +509,17 @@ const ARABIC_FACES: Record<FontWeight, string> = {
   '700': 'IBMPlexSansArabic_700Bold',
 };
 
+/**
+ * Inter's regular italic: only for a deleted chat message's line in English.
+ * Arabic has no italic; Plex Sans Arabic stays upright.
+ */
+const LATIN_ITALIC_FACE = 'Inter_400Regular_Italic';
+
+/** The italic Inter face (one weight, 400). */
+export function latinItalicFontFamily(): string {
+  return LATIN_ITALIC_FACE;
+}
+
 /** Plex Sans Arabic's line box in em (hhea ascender + descender). */
 export const ARABIC_LINE_BOX_EM = 1.5;
 
@@ -617,7 +628,7 @@ export const radius = {
   segment: 22,
   /** Cards and list groups. */
   lg: 23,
-  /** Buttons: a pill at their 50 pt height. */
+  /** A pill at the 50 pt button height (the shared Button measures its own capsule: useCapsuleRadius). */
   button: 25,
   /** Hero photos. */
   hero: 25,
