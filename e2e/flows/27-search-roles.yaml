@@ -80,7 +80,7 @@ name: 27-search-roles
     direction: DOWN
     timeout: 15000
 - tapOn: "${CITY_ALEXANDRIA}"
-# Apply filters is under the City page too.
+# Apply filters is the round check on the City page too (its spoken name).
 - tapOn: "${ROLE_APPLY_FILTERS}"
 - extendedWaitUntil:
     visible: "${ROLES_EMPTY_FILTERED}"

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { Chip, Input, Stack, Text, useToast } from '@/src/design/components';
+import { Chip, Input, SheetHeading, Stack, Text, useToast } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { CONSENT_TICKS_FOR } from '@/src/lib/consent-ticks';
@@ -18,7 +18,8 @@ import {
 // =============================================================================
 // ReportSheet — form sheet for submitting a safety report.
 // -----------------------------------------------------------------------------
-// Modal grammar: Cancel leading, Send trailing (enabled once a reason is
+// It sends something (DESIGN.md, Sheets): the round close alone in the bar,
+// and one full-width "Send report" at the foot (enabled once a reason is
 // picked and the good-faith tick, contract B5, is ticked). Reason chips are
 // a picker, so chips are right here; selection is ink. Optional notes
 // (anti-leakage runs server-side; the field's helper nudges the user to keep
@@ -95,12 +96,12 @@ export function ReportSheet({
       cancelLabel={t('common.cancel', { defaultValue: 'Cancel' })}
       onCancel={handleClose}
       busy={busy}
-      verb={{
-        label: t('report.submit', { defaultValue: 'Send' }),
+      action={{
+        label: t('report.submit', { defaultValue: 'Send report' }),
         onPress: () => void handleSubmit(),
         disabled: !reason || !goodFaith.complete,
-        // A reason is plainly missing (the chips sit right under the bar);
-        // the tick at the end of the sheet may be out of view.
+        // A reason is plainly missing (the chips sit near the top); the tick
+        // just above the button may be out of view.
         accessibilityHint: reason && !goodFaith.complete ? t('consents.tickToContinue') : undefined,
       }}
     >
@@ -111,9 +112,7 @@ export function ReportSheet({
       ) : null}
 
       <Stack gap={2}>
-        <Text variant="footnote" tone="secondary" accessibilityRole="header">
-          {t('report.reasonLabel', { defaultValue: 'What happened?' })}
-        </Text>
+        <SheetHeading label={t('report.reasonLabel', { defaultValue: 'What happened?' })} />
         <View
           accessibilityRole="radiogroup"
           style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}
@@ -123,7 +122,6 @@ export function ReportSheet({
               key={r}
               label={t(`report.reasons.${r}`, { defaultValue: r })}
               selected={reason === r}
-              size="sm"
               disabled={busy}
               onPress={() => setReason(r)}
             />

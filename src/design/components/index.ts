@@ -38,7 +38,7 @@ export {
 } from './FloatingActionBar';
 export { FieldError, FieldFootnote, FormMessage } from './FormErrors';
 export { FormCard, FormCardInput } from './FormCard';
-export { FormSheet, type FormSheetProps, type FormSheetVerb } from './FormSheet';
+export { FormSheet, type FormSheetAction, type FormSheetProps, type FormSheetVerb } from './FormSheet';
 export { HeaderTextButton } from './HeaderTextButton';
 export { Hero, type HeroProps } from './Hero';
 export { Input } from './Input';
@@ -83,6 +83,8 @@ export { RoundButton, type ChromeIconState, type RoundButtonProps } from './Roun
 export { ScreenShell, useShellEdges } from './ScreenShell';
 export { Section, type SectionProps } from './Section';
 export { SheetCloseButton } from './SheetCloseButton';
+export { SheetConfirmButton } from './SheetConfirmButton';
+export { SheetHeading } from './SheetHeading';
 export { SheetHeader, type HeaderAction } from './SheetHeader';
 export { SearchField, type SearchFieldProps } from './SearchField';
 export { SendButton } from './SendButton';

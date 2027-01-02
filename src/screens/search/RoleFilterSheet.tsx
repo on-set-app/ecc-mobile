@@ -10,8 +10,8 @@ import {
   ListRow,
   SearchField,
   Segment,
+  SheetHeading,
   Stack,
-  Text,
   ToggleSwitch,
 } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
@@ -30,14 +30,14 @@ import { ProjectTypeFilterSection } from './ProjectTypeFilterSection';
 
 // =============================================================================
 // RoleFilterSheet — "Filter roles", the Roles tab's filter sheet, laid out
-// like Talent's (the approved search plan): Cancel at the top, then
-// "Only roles that fit my profile" first (shown once the server takes
-// fitsMe), City (one row that opens the City page inside the sheet, with
-// its own search and Back, as Talent's does), Talent type, Pay, Project
-// type and the feed's order; the footer holds the gold "Apply filters" and
-// "Clear filters" under it, on both pages.
+// like Talent's (the approved search plan): the round close leading and the
+// round gold check ("Apply filters") trailing the bar, then "Only roles that
+// fit my profile" first (shown once the server takes fitsMe), City (one row
+// that opens the City page inside the sheet, with its own search, the round
+// Back and the same check), Talent type, Pay, Project type and the feed's
+// order, and "Clear filters" at the end of the list.
 // Clear filters empties the sheet; nothing reaches the feed until Apply.
-// There is no count for roles, so Apply carries no number.
+// There is no count for roles, so the bar carries no number.
 //
 // City and Talent type hold lists; until the server takes several
 // (RoleSearchCaps.multiValue) a pick replaces the one held.
@@ -112,25 +112,9 @@ export function RoleFilterSheet({ visible, initial, initialSort, caps, onApply, 
         : { ...p, categories: togglePick(p.categories, c, caps.multiValue) },
     );
 
-  const footer = (
-    <Stack gap={2}>
-      <Button
-        label={t('search.filters.apply')}
-        variant="primary"
-        size="lg"
-        fullWidth
-        onPress={() => onApply(filters, sort)}
-      />
-      <Button
-        label={t('search.filters.resetAll')}
-        variant="ghost"
-        size="md"
-        fullWidth
-        disabled={empty}
-        onPress={() => setFilters(EMPTY_ROLE_FILTERS)}
-      />
-    </Stack>
-  );
+  // The round gold check, on both pages: its label is what screen readers
+  // and the e2e flows find.
+  const verb = { label: t('search.filters.apply'), onPress: () => onApply(filters, sort) };
 
   if (cityPage) {
     return (
@@ -142,6 +126,7 @@ export function RoleFilterSheet({ visible, initial, initialSort, caps, onApply, 
         leadingAction={{ label: t('common.back'), onPress: () => setCityPage(false) }}
         fill
         gap={4}
+        verb={verb}
         header={
           <SearchField
             value={cityQuery}
@@ -153,7 +138,6 @@ export function RoleFilterSheet({ visible, initial, initialSort, caps, onApply, 
             returnKeyType="search"
           />
         }
-        footer={footer}
       >
         <CityFilterPage
           query={cityQuery}
@@ -182,7 +166,7 @@ export function RoleFilterSheet({ visible, initial, initialSort, caps, onApply, 
       title={t('search.filters.sheetTitle')}
       onCancel={onCancel}
       scrimLabel={t('search.filters.closeA11y')}
-      footer={footer}
+      verb={verb}
     >
       <ListGroup>
         {caps.fitsMe ? (
@@ -216,7 +200,6 @@ export function RoleFilterSheet({ visible, initial, initialSort, caps, onApply, 
             key={c}
             label={talentCategoryLabel(t, c)}
             selected={categoryPicked(c)}
-            size="sm"
             onPress={() => toggleCategory(c)}
           />
         ))}
@@ -228,7 +211,6 @@ export function RoleFilterSheet({ visible, initial, initialSort, caps, onApply, 
             key={ps}
             label={t(`projects.role.payStatus.${ps}`, { defaultValue: ps })}
             selected={filters.payStatus === ps}
-            size="sm"
             onPress={() =>
               setFilters((p) => ({
                 ...p,
@@ -255,6 +237,16 @@ export function RoleFilterSheet({ visible, initial, initialSort, caps, onApply, 
           options={SORTS.map((o) => ({ value: o.value, label: t(o.key) }))}
         />
       </FilterSection>
+
+      {/* The end of the list: empties the sheet; Apply still sends it. */}
+      <Button
+        label={t('search.filters.resetAll')}
+        variant="secondary"
+        size="md"
+        fullWidth
+        disabled={empty}
+        onPress={() => setFilters(EMPTY_ROLE_FILTERS)}
+      />
     </FormSheet>
   );
 }
@@ -270,10 +262,8 @@ function FilterSection({
   children: React.ReactNode;
 }) {
   return (
-    <Stack gap={2}>
-      <Text variant="headline" accessibilityRole="header">
-        {label}
-      </Text>
+    <Stack gap={3}>
+      <SheetHeading label={label} />
       {stacked ? (
         children
       ) : (

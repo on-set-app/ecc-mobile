@@ -32,6 +32,9 @@ import { Text } from './Text';
 //   tinted      — the plain amber `chipAccent` tone with the amber ink label.
 //   ghost       — a text button: amber ink, no fill, never underlined.
 //   destructive — the soft danger fill with the danger label.
+//   danger      — the solid red fill with its light label: the one button
+//                 that ends something at the foot of a sheet (Block,
+//                 Decline offer, Cancel booking; DESIGN.md, Sheets).
 //   success     — the success morph ("Saved"): green soft fill and ink.
 //   media       — on a photo, inside the media panel (Welcome's Sign in):
 //                 clear glass, a light rim and a white label, in every theme.
@@ -61,6 +64,7 @@ type Variant =
   | 'outline'
   | 'ghost'
   | 'destructive'
+  | 'danger'
   | 'success'
   | 'media'
   | 'mediaPill';
@@ -121,7 +125,9 @@ export function Button({
       ? theme.accentContrast
       : variant === 'tinted' || variant === 'ghost'
         ? theme.accentText
-        : variant === 'destructive'
+        : variant === 'danger'
+          ? theme.dangerContrast
+          : variant === 'destructive'
           ? theme.danger
           : variant === 'success'
             ? theme.successInk
@@ -199,7 +205,9 @@ export function Button({
       ? variant === 'ghost'
         ? 'transparent'
         : theme.chip
-      : variant === 'destructive'
+      : variant === 'danger'
+        ? theme.danger
+        : variant === 'destructive'
         ? theme.dangerSoft
         : variant === 'success'
           ? theme.successSoft

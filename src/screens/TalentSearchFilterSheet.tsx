@@ -13,6 +13,7 @@ import {
   ListRow,
   SearchField,
   Segment,
+  SheetHeading,
   Stack,
   Text,
   ToggleSwitch,
@@ -66,9 +67,11 @@ import { NUMBER_KEYBOARD } from '@/src/design/number-keyboard';
 // Playing age and Gender. Then "Skills and languages", a row that opens a
 // page inside the sheet with its own search, and "Appearance &
 // availability", a disclosure that opens in place: height, build, hair
-// colour, "Free on my dates" and "Has a showreel". The footer holds the gold
-// "Apply filters" (with the live count once the server sends one) and
-// "Clear filters"; the bar holds Cancel, or Back on an inner page.
+// colour, "Free on my dates" and "Has a showreel", and "Clear filters" at the
+// end of the list. The bar holds the round close (or the round Back on an
+// inner page) and the round gold check ("Apply filters"); the live count,
+// once the server sends one, is the footnote under the title ("24 talent"),
+// and the check's spoken label carries it too.
 //
 // A control whose filter the server does not take yet is not drawn
 // (TalentSearchCaps, src/lib/search-seams.ts). Lists hold one value until
@@ -197,33 +200,15 @@ export function TalentSearchFilterSheet({ visible, initial, caps, onApply, onCan
   };
 
   // While a count loads (it counted another draft), or if it failed, the
-  // button carries no number.
+  // bar carries no number.
   const count = counted && counted.key === settledKey ? counted.n : null;
+  const shown = count !== null && !rangeInvalid ? formatResultCount(count) : null;
   const applyLabel =
-    count !== null && !rangeInvalid
-      ? t('discover.filters.applyWithCount', { shown: formatResultCount(count) })
-      : t('discover.filters.apply');
+    shown !== null ? t('discover.filters.applyWithCount', { shown }) : t('discover.filters.apply');
+  const countLine = shown !== null ? t('discover.filters.countLine', { shown }) : undefined;
 
-  const footer = (
-    <Stack gap={2}>
-      <Button
-        label={applyLabel}
-        variant="primary"
-        size="lg"
-        fullWidth
-        disabled={rangeInvalid}
-        onPress={() => onApply(settled)}
-      />
-      <Button
-        label={t('discover.filters.resetAll')}
-        variant="ghost"
-        size="md"
-        fullWidth
-        disabled={draftCount === 0}
-        onPress={clearAll}
-      />
-    </Stack>
-  );
+  // The round gold check, on every page.
+  const verb = { label: applyLabel, onPress: () => onApply(settled), disabled: rangeInvalid };
 
   if (page !== 'main') {
     return (
@@ -233,6 +218,8 @@ export function TalentSearchFilterSheet({ visible, initial, caps, onApply, onCan
         onCancel={onCancel}
         scrimLabel={t('discover.filters.closeA11y')}
         leadingAction={{ label: t('common.back'), onPress: () => setPage('main') }}
+        verb={verb}
+        subtitle={countLine}
         fill
         gap={4}
         header={
@@ -248,7 +235,6 @@ export function TalentSearchFilterSheet({ visible, initial, caps, onApply, onCan
             returnKeyType="search"
           />
         }
-        footer={footer}
       >
         {page === 'city' ? (
           <CityFilterPage
@@ -294,7 +280,8 @@ export function TalentSearchFilterSheet({ visible, initial, caps, onApply, onCan
       title={t('discover.filters.sheetTitle')}
       onCancel={onCancel}
       scrimLabel={t('discover.filters.closeA11y')}
-      footer={footer}
+      verb={verb}
+      subtitle={countLine}
     >
       <ListGroup>
         <ListRow
@@ -453,6 +440,16 @@ export function TalentSearchFilterSheet({ visible, initial, caps, onApply, onCan
           />
         </Stack>
       ) : null}
+
+      {/* The end of the list: empties the sheet; Apply still sends it. */}
+      <Button
+        label={t('discover.filters.resetAll')}
+        variant="secondary"
+        size="md"
+        fullWidth
+        disabled={draftCount === 0}
+        onPress={clearAll}
+      />
     </FormSheet>
   );
 }
@@ -623,11 +620,7 @@ function RangeInputs({
 }
 
 function FilterLabel({ label }: { label: string }) {
-  return (
-    <Text variant="headline" accessibilityRole="header">
-      {label}
-    </Text>
-  );
+  return <SheetHeading label={label} />;
 }
 
 function FilterSection({ label, children }: { label: string; children: React.ReactNode }) {

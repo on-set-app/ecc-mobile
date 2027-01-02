@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import {
-  Button,
   EmptyState,
   FormMessage,
   FormSheet,
@@ -140,17 +139,11 @@ export function InviteToApplySheet({ visible, talentId, talentName, roles, onRel
       onCancel={onClose}
       scrimLabel={t('invitations.closeA11y')}
       busy={busy}
-      footer={
-        <Button
-          label={t('invitations.sendVerb')}
-          variant="primary"
-          size="lg"
-          fullWidth
-          disabled={!selected || busy}
-          loading={busy}
-          onPress={() => void handleSubmit()}
-        />
-      }
+      action={{
+        label: t('invitations.sendVerb'),
+        disabled: !selected,
+        onPress: () => void handleSubmit(),
+      }}
     >
       <Text variant="callout" tone="secondary">
         {t('invitations.sheetSubtitle', { name })}

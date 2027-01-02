@@ -19,6 +19,10 @@ import { usePressFeedback } from './Ripple';
 // Pressed, where the glass does not answer: the pressed fill, a ripple and a
 // slight scale (the last two only with motion allowed).
 //
+// `tinted` is a sheet's close button (SheetCloseButton): no glass of its
+// own, the sheet's one warm tint (`sheetTint`) laid flat on the sheet's glass
+// or on a modal page, with no rim and no lift (DESIGN.md, Sheets).
+//
 // The icon is the child. Pass a function to get the icon colour for the
 // current state (ink, tertiary when disabled). `mirrored` flips a
 // directional glyph (back, previous, next chevrons) in right-to-left layouts.
@@ -36,6 +40,8 @@ export interface RoundButtonProps
   children: ReactNode | ((state: ChromeIconState) => ReactNode);
   /** Flip the icon in right-to-left layouts (directional chevrons). */
   mirrored?: boolean;
+  /** A sheet's close button: the flat warm tint, no glass of its own. */
+  tinted?: boolean;
   /** Placement (position, margins). Width and height stay the hit box. */
   style?: StyleProp<ViewStyle>;
 }
@@ -45,6 +51,7 @@ export function RoundButton({
   accessibilityLabel,
   children,
   mirrored = false,
+  tinted = false,
   disabled,
   style,
   onPressIn,
@@ -58,7 +65,7 @@ export function RoundButton({
   const press = usePressFeedback(diameter / 2, PRESSED_SCALE);
   const inactive = Boolean(disabled);
   // On its own glass the system answers the touch: no ripple, no scale.
-  const systemPress = useSystemPressResponse('roundButton');
+  const systemPress = useSystemPressResponse('roundButton', !tinted);
 
   const iconState: ChromeIconState = {
     color: inactive ? theme.text.tertiary : theme.text.primary,
@@ -91,6 +98,8 @@ export function RoundButton({
             tone="roundButton"
             pressed={isPressed}
             interactive
+            tinted={tinted}
+            ownGlass={!tinted}
             shadow="float"
             cornerRadius={diameter / 2}
             style={{ width: diameter, height: diameter, alignItems: 'center', justifyContent: 'center' }}

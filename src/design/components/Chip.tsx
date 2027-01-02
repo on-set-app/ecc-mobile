@@ -3,7 +3,7 @@ import { Pressable, View, type PressableProps, type StyleProp, type ViewStyle } 
 import Svg, { Path } from 'react-native-svg';
 import Animated from 'react-native-reanimated';
 
-import { GlassGroup, MaterialSurface, useSystemPressResponse } from '@/components/ui/chrome-material';
+import { GlassGroup, MaterialSurface, useInsideSheet, useSystemPressResponse } from '@/components/ui/chrome-material';
 
 import { MIN_TOUCH_TARGET, radius, space } from '../tokens';
 import { useTheme } from '../theme';
@@ -24,7 +24,13 @@ import { Text } from './Text';
 //   removable — a small cross after the label: the tap takes the value
 //               out (the picked skills on the Skills page)
 // Visual height 32 (28 for sm); the hit area always reaches 48.
+// Inside a sheet every chip is the sheet chip (DESIGN.md, Sheets): 34 high,
+// 13 semibold, the sheet's warm tint at rest and the gold soft fill when
+// chosen, whatever `size` asks for, so every sheet's chips match.
 // =============================================================================
+
+/** The one chip of a sheet: height, side padding and label. */
+const SHEET_CHIP = { height: 34, paddingHorizontal: space[3] + 1 } as const;
 
 interface Props extends Omit<PressableProps, 'style' | 'children'> {
   label: string;
@@ -51,7 +57,9 @@ export function Chip({
   const tone = selected ? 'pageChipOn' : 'pageChip';
   // On its own glass the system answers the touch: no ripple, no scale.
   const systemPress = useSystemPressResponse(disabled ? undefined : tone);
-  const height = size === 'sm' ? 28 : 32;
+  const inSheet = useInsideSheet();
+  const height = inSheet ? SHEET_CHIP.height : size === 'sm' ? 28 : 32;
+  const paddingHorizontal = inSheet ? SHEET_CHIP.paddingHorizontal : size === 'sm' ? space[2] + 2 : space[3] - 1;
   const ink = disabled ? theme.text.tertiary : selected ? theme.accentText : theme.text.primary;
 
   // The pill keeps its drawn height; the Pressable around it reaches the
@@ -85,13 +93,19 @@ export function Chip({
             cornerRadius={height / 2}
             style={{
               minHeight: height,
-              paddingHorizontal: size === 'sm' ? space[2] + 2 : space[3] - 1,
+              paddingHorizontal,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] + 2 }}>
-              <Text variant="caption" compact numberOfLines={1} style={{ color: ink, flexShrink: 1 }}>
+              <Text
+                variant={inSheet ? 'subhead' : 'caption'}
+                weight="600"
+                compact
+                numberOfLines={1}
+                style={{ color: ink, flexShrink: 1 }}
+              >
                 {label}
               </Text>
               {removable ? (

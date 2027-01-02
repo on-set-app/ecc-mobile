@@ -7,8 +7,11 @@ import { RoundButton } from './RoundButton';
 
 // =============================================================================
 // SheetCloseButton — the leading action of a sheet's bar (DESIGN.md, Sheets):
-// the round close button of the iOS 26 sheet, an xmark in the `roundButton`
-// glass circle (RoundButton), at the leading edge (the right in Arabic).
+// the round close button of the iOS 26 sheet, an xmark in a 44 circle
+// (RoundButton `tinted`) at the leading edge (the right in Arabic). The circle
+// is the sheet's one warm tint (`sheetTint`), the same as its chips and
+// secondary buttons, laid flat on the sheet's glass; a modal page's bar
+// (SheetHeader) draws the same button.
 // `back` draws the back chevron instead, for a sheet that steps (Back after
 // step 1), mirrored in right-to-left.
 //
@@ -42,6 +45,7 @@ export function SheetCloseButton({ label, onPress, disabled = false, kind = 'clo
       onPress={onPress}
       disabled={disabled}
       mirrored={kind === 'back'}
+      tinted
     >
       {({ color }) =>
         kind === 'back' ? (

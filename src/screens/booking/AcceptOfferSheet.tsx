@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { Button, ListGroup, ListRow } from '@/src/design/components';
+import { ListGroup, ListRow } from '@/src/design/components';
 import { FormSheet } from '@/src/design/components/FormSheet';
 import { isolate } from '@/src/lib/bidi';
 import { ConflictNotice } from '@/src/screens/schedule/ConflictNotice';
@@ -20,8 +20,9 @@ import { bookingDates, bookingFee, bookingPlace } from './booking-facts';
 //     shared automatically; either side can now type them);
 //   • the talent sees the shoot's street address;
 //   • other open offers stay open (accepting never declines them).
-// Modal grammar: "Not yet" leads the bar; the commitment is one big footer
-// button. The caller owns the request, its busy flag and its errors.
+// It commits (DESIGN.md, Sheets): the round close ("Not yet") alone in the
+// bar; the commitment is one full-width "Accept offer" at the foot. The
+// caller owns the request, its busy flag and its errors.
 // =============================================================================
 
 interface AcceptOfferSheetProps {
@@ -63,18 +64,12 @@ export function AcceptOfferSheet({
       onDismissed={onDismissed}
       busy={busy}
       gap={5}
-      footer={
-        <Button
-          label={t('offerCard.accept')}
-          size="lg"
-          fullWidth
-          loading={busy}
-          disabled={busy}
-          onPress={onAccept}
-          // The page under the sheet has its own "Accept offer", which opened it.
-          testID="accept-offer-confirm"
-        />
-      }
+      action={{
+        label: t('offerCard.accept'),
+        onPress: onAccept,
+        // The page under the sheet has its own "Accept offer", which opened it.
+        testID: 'accept-offer-confirm',
+      }}
     >
       {/* The terms, said once: the role leads, then label/value facts. */}
       <ListGroup>

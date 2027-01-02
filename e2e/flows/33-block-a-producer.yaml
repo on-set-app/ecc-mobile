@@ -39,7 +39,7 @@ name: 33-block-a-producer
     direction: DOWN
     timeout: 15000
 - takeScreenshot: ${LANG}-33-block-notice
-# The sheet's verb (the menu is gone).
+# The sheet's red Block button at its foot (the menu is gone).
 - tapOn: "${BLOCK_CTA}"
 - extendedWaitUntil:
     visible: "${BLOCKED_TOAST} ${BLOCK_CANCELLED_ONE}.*"

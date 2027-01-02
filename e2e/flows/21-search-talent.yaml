@@ -43,6 +43,7 @@ name: 21-search-talent
     direction: DOWN
     timeout: 15000
 - tapOn: "${GENDER_FEMALE}"
+# The round check in the bar: its spoken name is "Apply filters", with the count once there is one.
 - tapOn: "${APPLY_FILTERS}.*"
 - extendedWaitUntil:
     visible: "${REMOVE_FILTER}${GENDER_FEMALE}"

@@ -972,12 +972,12 @@ function ProfileUnavailable({
 }
 
 // =============================================================================
-// OfferSheet — Send offer (R-15; UI/UX step 4b layout). The modal grammar
-// keeps one big footer button here ("Send offer") and Cancel in the sheet
-// header. A fat-finger on the dock's primary never fires the offer: this
+// OfferSheet — Send offer (R-15; UI/UX step 4b layout). It sends something
+// (DESIGN.md, Sheets): one full-width "Send offer" at the foot, above the
+// keyboard, and only the round close in the sheet's bar. A fat-finger on the dock's primary never fires the offer: this
 // sheet is the confirmation. Who and what first (the talent, the role and
 // project), then the terms the booking takes from the role as they stand
-// (pay, shoot dates), the optional note, and under the button the sentence
+// (pay, shoot dates), the optional note, and above the button the sentence
 // that ON-SET does not handle payments or contracts.
 //
 // B8: an optional Reply by day (the calendar the app uses for dates, from
@@ -1071,18 +1071,12 @@ function OfferSheet({
       onDismissed={onDismissed}
       scrimLabel={t('common.cancel')}
       busy={busy}
-      footer={
-        <Button
-          label={t('applications.producer.sendOfferCta')}
-          variant="primary"
-          size="lg"
-          fullWidth
-          disabled={!canSend}
-          loading={busy}
-          accessibilityHint={offerTick.complete ? undefined : t('consents.tickToContinue')}
-          onPress={() => onConfirm({ note, replyBy, usageTerms, consents: offerTick.consents() })}
-        />
-      }
+      action={{
+        label: t('applications.producer.sendOfferCta'),
+        disabled: !canSend,
+        accessibilityHint: offerTick.complete ? undefined : t('consents.tickToContinue'),
+        onPress: () => onConfirm({ note, replyBy, usageTerms, consents: offerTick.consents() }),
+      }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
         <Avatar name={talentName} photoUrl={talentPhotoUrl} size={48} />

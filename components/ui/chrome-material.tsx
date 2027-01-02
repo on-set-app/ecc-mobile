@@ -57,6 +57,10 @@ import {
 //                         the veil alone (never glass on glass)
 //   everything else       opaque: the plain tone's fill, or the glass tone's
 //                         solid twin, with its rim and its shadow
+//   inside a sheet        its round close button, chips at rest and secondary
+//                         buttons wear the sheet's one warm tint (`sheetTint`)
+//                         over its veil or solid fill, flat, with no rim but
+//                         the Increase Contrast outline (DESIGN.md, Sheets)
 //
 // The decision is src/lib/material.ts (tested); this reads the live settings
 // and draws it. src/design/glass-usage.test.ts holds the rules. The
@@ -125,6 +129,23 @@ const InsideGlassContext = createContext(false);
  * a field or a sheet. A page control there is solid (src/lib/material.ts).
  */
 const InsideContentContext = createContext(false);
+
+/**
+ * Whether the surface being drawn sits inside a sheet (SheetPanel). Its round
+ * close button, chips at rest and secondary buttons there take the sheet's
+ * one warm tint (`sheetTint`, DESIGN.md Sheets), and its chips the sheet size.
+ */
+const InsideSheetContext = createContext(false);
+
+/** Whether the part being drawn sits inside a sheet (the sheet chip size). */
+export function useInsideSheet(): boolean {
+  return use(InsideSheetContext);
+}
+
+/** The tones that take the sheet's warm tint inside a sheet. */
+const SHEET_TINTED_TONES: ReadonlySet<MaterialTone> = new Set<MaterialTone>(['roundButton', 'pageButton', 'pageChip']);
+/** The tones drawn without a rim inside a sheet (the tinted ones and a chosen chip), as the design draws them. */
+const SHEET_RIMLESS_TONES: ReadonlySet<MaterialTone> = new Set<MaterialTone>([...SHEET_TINTED_TONES, 'pageChipOn']);
 
 /** The tones that hold content: every plain tone, and the sheet. */
 function holdsContent(tone: MaterialTone): boolean {
@@ -241,6 +262,13 @@ export interface MaterialSurfaceProps extends Omit<ViewProps, 'style' | 'childre
    */
   openEdges?: { top?: boolean; bottom?: boolean };
   /**
+   * The sheet's warm tint in place of the tone's own fill and veil, and no
+   * rim but the Increase Contrast outline. Automatic for a round button, a
+   * chip at rest or a secondary button inside a sheet; a sheet's close button
+   * asks for it on a modal page too, so both bars look the same.
+   */
+  tinted?: boolean;
+  /**
    * A glass-tone part that always sits inside another glass surface (the
    * dock's round secondaries) passes false: it never mounts a glass view of
    * its own, and draws its veil on the glass it sits in.
@@ -284,6 +312,7 @@ export function MaterialSurface({
   rimless = false,
   corners = 'all',
   openEdges,
+  tinted = false,
   ownGlass = true,
   style,
   children,
@@ -292,6 +321,11 @@ export function MaterialSurface({
   const theme = useTheme();
   const kind = useMaterialKind(tone, ownGlass);
   const insideContent = use(InsideContentContext);
+  const insideSheet = use(InsideSheetContext);
+  // Inside a sheet its controls wear the one warm tint, flat, with no rim
+  // of their own (Increase Contrast keeps the outline) and no lift.
+  const sheetTinted = tinted || (insideSheet && SHEET_TINTED_TONES.has(tone));
+  const sheetRimless = sheetTinted || (insideSheet && SHEET_RIMLESS_TONES.has(tone));
   const { increaseContrast } = useAccessibilitySettings();
   const rimWidth = useRimWidth();
   const rtl = useIsRtl();
@@ -317,7 +351,7 @@ export function MaterialSurface({
   // glass takes no rim of ours (src/lib/material.ts, drawsRim); a veil on
   // another surface's glass keeps the tone's light edge.
   const rim: ViewStyle =
-    rimless || !drawsRim(kind)
+    rimless || !drawsRim(kind) || (sheetRimless && !increaseContrast)
       ? {}
       : {
           borderWidth: rimWidth,
@@ -335,7 +369,9 @@ export function MaterialSurface({
   // its own glass a touch target is answered by the glass, not by a fill.
   const pressedFill = onMedia ? spec.solid : theme.pressedFill;
   const showsPressed = pressed && !systemPressResponse(kind, interactive);
-  const flatFill = showsPressed ? pressedFill : (fill ?? (solid ? spec.solid : undefined));
+  const flatFill = showsPressed
+    ? pressedFill
+    : (fill ?? (sheetTinted ? theme.sheetTint : solid ? spec.solid : undefined));
   const ends = gradientEnds(rtl);
   const glassProps =
     Frame === GlassView
@@ -360,7 +396,7 @@ export function MaterialSurface({
         shape,
         rim,
         solid ? { backgroundColor: flatFill } : null,
-        solid && shadow ? shadowStyle(theme, shadow) : null,
+        solid && shadow && !sheetTinted ? shadowStyle(theme, shadow) : null,
         style,
       ]}
     >
@@ -375,9 +411,11 @@ export function MaterialSurface({
           style={[StyleSheet.absoluteFill, shape]}
         />
       ) : null}
-      <InsideContentContext value={holdsContent(tone) || insideContent}>
-        <InsideGlassContext value={putsChildrenOnGlass(kind)}>{children}</InsideGlassContext>
-      </InsideContentContext>
+      <InsideSheetContext value={tone === 'sheet' || insideSheet}>
+        <InsideContentContext value={holdsContent(tone) || insideContent}>
+          <InsideGlassContext value={putsChildrenOnGlass(kind)}>{children}</InsideGlassContext>
+        </InsideContentContext>
+      </InsideSheetContext>
     </Frame>
   );
 }
