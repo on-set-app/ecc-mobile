@@ -3363,7 +3363,6 @@
       }
     },
     "title": "Today",
-    "allClear": "Nothing needs you right now.",
     "allClearCta": "Browse roles",
     "partialError": "Part of Today didn't load.",
     "offers": {
@@ -3396,6 +3395,26 @@
       "title": "Roles for you",
       "seeAll": "See all",
       "seeAllA11y": "See all roles"
+    },
+    "samples": {
+      "tag": "Example",
+      "offer": {
+        "role": "Lead",
+        "project": "Juice commercial",
+        "caption": "Offers from producers will show here.",
+        "cta": "See what's waiting for you",
+        "ctaHint": "Opens My applications"
+      },
+      "upNext": {
+        "caption": "Your shoots and closing dates will show here."
+      },
+      "role": {
+        "role": "Supporting role",
+        "project": "Family drama series",
+        "caption": "Roles that suit your profile will show here.",
+        "cta": "Search roles",
+        "ctaHint": "Opens the Roles tab"
+      }
     }
   },
   "schedule": {

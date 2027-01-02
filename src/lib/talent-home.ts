@@ -12,8 +12,10 @@ import { daysBetween, toCalendarDay } from './calendar-days';
 import { formatWeekdayDay, joinList, type DateLang } from './date-format';
 import { deadlineStateOf, hasShootEnded } from './discover-chips';
 import { cityLabel } from './location-labels';
+import { formatEgp } from './pay-display';
 import { missingItemRoute, PROFILE_GALLERY_ROUTE } from './profile-edit-routes';
 import { shootWindowDays } from './shoot-window';
+import { talentCategoryLabel } from './talent-types';
 
 // =============================================================================
 // Talent Today (simplification step 5).
@@ -23,6 +25,8 @@ import { shootWindowDays } from './shoot-window';
 //   2. "Up next": the next shoot, invitations to apply, the saved role
 //      closing soonest, the profile nudge; each row only when it has data,
 //   3. "Roles for you": a few matched roles.
+// A section with nothing real in it shows one sample of what will appear
+// there (homeSamples, below), marked "Example", never a real item.
 // Every decision and every string is built here, away from the screen, so
 // the ordering, the omissions and the en/ar wording are tested in Jest.
 // =============================================================================
@@ -321,26 +325,139 @@ export interface TodayReads {
 }
 
 /**
+ * Which sections show their sample: one made-up item, marked "Example",
+ * standing in for what will appear there, with a button to somewhere real.
+ * A section gets its sample when its read succeeded and came back empty; a
+ * failed read shows no sample (nothing is known about it, and its retry
+ * says so). The sample goes as soon as the section has something real.
+ * Prompts have no sample: they are questions, not something that arrives.
+ */
+export interface HomeSamples {
+  readonly offer: boolean;
+  readonly upNext: boolean;
+  readonly roles: boolean;
+}
+
+export function homeSamples(reads: TodayReads, content: TalentHomeContent): HomeSamples {
+  return {
+    offer: !reads.offersFailed && content.offers === 0,
+    upNext: !reads.hubFailed && content.upNext === 0,
+    roles: !reads.rolesFailed && content.roles === 0,
+  };
+}
+
+/**
  * What the screen draws below the title once the reads have settled:
  *   error — every list read failed: the full-screen error with Retry.
- *   list  — the sections that loaded. `upNextError` puts an inline error
- *           with Retry where "Up next" would be (the hub read failed).
- *           `footer` is the all-clear state only when nothing is drawn and
- *           nothing failed; when nothing is drawn because a side read
- *           failed, a retry line instead, never "Nothing needs you".
+ *   list  — the sections that loaded, and the samples of the empty ones
+ *           (homeSamples). `upNextError` puts an inline error with Retry
+ *           where "Up next" would be (the hub read failed). `footer` is a
+ *           retry line when nothing real is drawn because a side read
+ *           failed. With nothing failed, an empty Today is its samples:
+ *           they say what will come and where to go, so no all-clear line.
  */
 export type TodayLayout =
   | { readonly kind: 'error' }
   | {
       readonly kind: 'list';
       readonly upNextError: boolean;
-      readonly footer: 'allClear' | 'retry' | null;
+      readonly samples: HomeSamples;
+      readonly footer: 'retry' | null;
     };
 
 export function todayLayout(reads: TodayReads, content: TalentHomeContent): TodayLayout {
   if (reads.hubFailed && reads.offersFailed && reads.rolesFailed) return { kind: 'error' };
   const empty = isTalentHomeEmpty(content);
   // A failed hub read already shows its own retry in the Up next slot.
-  const footer = !empty || reads.hubFailed ? null : reads.offersFailed || reads.rolesFailed ? 'retry' : 'allClear';
-  return { kind: 'list', upNextError: reads.hubFailed, footer };
+  const footer = empty && !reads.hubFailed && (reads.offersFailed || reads.rolesFailed) ? 'retry' : null;
+  return { kind: 'list', upNextError: reads.hubFailed, samples: homeSamples(reads, content), footer };
+}
+
+// ---------------------------------------------------------------------------
+// Samples: made-up, generic, worded here in en and ar
+// ---------------------------------------------------------------------------
+
+/** The sample offer's reply-by day and the sample shoot, days from today. */
+const SAMPLE_REPLY_IN_DAYS = 3;
+const SAMPLE_SHOOT_IN_DAYS = 12;
+const SAMPLE_OFFER_FEE_EGP = 5000;
+const SAMPLE_ROLE_FEE_EGP = 3000;
+/** Cities stored as the API stores them (cityLabel translates). */
+const SAMPLE_OFFER_CITY = 'Giza';
+const SAMPLE_ROLE_CITY = 'Cairo';
+const SAMPLE_ROLE_CATEGORY = 'ACTOR';
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function daysAhead(now: Date, days: number): Date {
+  return new Date(now.getTime() + days * DAY_MS);
+}
+
+/** "Example, …": the sample tag is said first, so it is never taken for a real item. */
+function exampleLabel(t: TFunction, parts: readonly string[]): string {
+  return [t('home.samples.tag'), ...parts].filter(Boolean).join(', ');
+}
+
+export interface SampleOfferModel {
+  /** "Offer · answer by Tue 5 Jan": dated from today, so it never looks old. */
+  readonly label: string;
+  /** "Lead in Juice commercial" */
+  readonly title: string;
+  /** "EGP 5,000 · Thu 14 Jan · Giza" */
+  readonly terms: string;
+  readonly accessibilityLabel: string;
+}
+
+/** The sample offer card: the same three lines a real offer has. */
+export function sampleOffer(lang: DateLang, t: TFunction, now: Date = new Date()): SampleOfferModel {
+  const label = t('home.offers.answerBy', {
+    date: formatWeekdayDay(daysAhead(now, SAMPLE_REPLY_IN_DAYS), lang),
+  });
+  const title = t('home.offers.roleIn', {
+    role: isolate(t('home.samples.offer.role')),
+    project: isolate(t('home.samples.offer.project')),
+  });
+  const terms = dotted([
+    isolate(formatEgp(SAMPLE_OFFER_FEE_EGP, lang)),
+    isolate(formatWeekdayDay(daysAhead(now, SAMPLE_SHOOT_IN_DAYS), lang)),
+    isolate(cityLabel(SAMPLE_OFFER_CITY, lang)),
+  ]);
+  return { label, title, terms, accessibilityLabel: exampleLabel(t, [label, title, terms]) };
+}
+
+export interface SampleRowModel extends RowText {
+  readonly accessibilityLabel: string;
+}
+
+/** The sample "Up next" row: a shoot, as a booked offer becomes one. */
+export function sampleUpNextRow(lang: DateLang, t: TFunction, now: Date = new Date()): SampleRowModel {
+  const title = t('home.upNext.shoot', {
+    when: formatWeekdayDay(daysAhead(now, SAMPLE_SHOOT_IN_DAYS), lang),
+  });
+  const subtitle = dotted([
+    isolate(t('home.samples.offer.role')),
+    isolate(t('home.samples.offer.project')),
+    isolate(cityLabel(SAMPLE_OFFER_CITY, lang)),
+  ]);
+  return { title, subtitle, accessibilityLabel: exampleLabel(t, [title, subtitle]) };
+}
+
+export interface SampleRoleModel {
+  /** "Supporting role · Family drama series", as a role tile's title. */
+  readonly title: string;
+  /** "Actor · Cairo" */
+  readonly subtitle: string;
+  /** "EGP 3,000" */
+  readonly meta: string;
+  readonly accessibilityLabel: string;
+}
+
+/** The sample role: a role tile's three lines (role-tile.ts). */
+export function sampleRole(lang: DateLang, t: TFunction): SampleRoleModel {
+  const title = dotted([isolate(t('home.samples.role.role')), isolate(t('home.samples.role.project'))]);
+  const subtitle = dotted([
+    talentCategoryLabel(t, SAMPLE_ROLE_CATEGORY),
+    cityLabel(SAMPLE_ROLE_CITY, lang),
+  ]);
+  const meta = isolate(formatEgp(SAMPLE_ROLE_FEE_EGP, lang));
+  return { title, subtitle, meta, accessibilityLabel: exampleLabel(t, [title, subtitle, meta]) };
 }
