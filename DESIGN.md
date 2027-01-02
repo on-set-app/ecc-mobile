@@ -177,4 +177,6 @@ Hand-drawn glass outside the material component, glass on what is read (cards, t
 
 ## Verification
 
+**Light, dark and the system's parts.** Settings → Appearance can pin the app to light or dark. On iOS the app's windows are told the same (`nativeColorSchemeOverride` in `src/lib/theme-preference.ts`), so the system's own parts (the tab bar, navigation bar, menus, confirmation dialogs and the keyboard) match the app, not the phone. "System" clears it. Android's bars take the app's colours directly.
+
 Screens are judged on a 393×852 frame in both languages and both themes, then on devices with Dark Mode, a large Dynamic Type size, Reduce Transparency, Increase Contrast, Reduce Motion and Liquid Glass set to Clear and to Tinted before any release: an iPhone on iOS 26+, an iPhone on an older iOS, and an Android phone.
