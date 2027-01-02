@@ -10,7 +10,7 @@ A read-only list of every stored tick and Terms / Privacy acceptance the account
 - Settings → **Your agreements** (the row after Terms & privacy).
 
 ## UI structure
-- In-page header with Back.
+- The native navigation bar (`NativeHeader`) with the system Back.
 - One list group: a row per agreement, the short name of what was agreed to ("Available for the shoot dates", "Terms of Service") and under it the date and what it was given for ("For an application"). Footer: "Every agreement you've given, newest first."
 - A kind this build does not know reads "Another agreement"; an unknown context type is left out.
 - "Show more" while the server has another page.

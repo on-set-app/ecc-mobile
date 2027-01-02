@@ -1,46 +1,12 @@
-import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { Text } from '@/src/design/components';
-import { color, radius } from '@/src/design/tokens';
+import { color } from '@/src/design/tokens';
 
 // =============================================================================
-// Media badges shared by the profile and the gallery editor: the photo age
-// badge, the play mark on a video poster, and the m:ss duration text.
+// Media badges shared by the profile and the gallery editor: the play mark
+// on a video poster and the m:ss duration text.
 // =============================================================================
-
-/**
- * "Nmo" freshness overlay for photo tiles — dark pill at a logical corner
- * (flips in RTL). Defaults to bottom-start; Manage media passed
- * other corners where that spot hosts the reorder controls.
- */
-export function AgeBadge({
-  months,
-  position = { bottom: 4, start: 4 },
-}: {
-  months: number;
-  position?: { top?: number; bottom?: number; start?: number; end?: number };
-}) {
-  const { t } = useTranslation();
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        ...position,
-        paddingHorizontal: 6,
-        paddingVertical: 1,
-        borderRadius: radius.pill,
-        backgroundColor: color.scrim.overlay,
-      }}
-    >
-      <Text variant="caption" compact style={{ color: color.onMedia.primary }}>
-        {t('profile.gallery.ageBadge', { defaultValue: '{{count}} months old', count: months })}
-      </Text>
-    </View>
-  );
-}
 
 export function PlayGlyph({ size }: { size: number }) {
   return (

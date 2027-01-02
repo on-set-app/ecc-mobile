@@ -6,7 +6,6 @@ import { RefreshControl, ScrollView } from 'react-native';
 import { EmptyState, NativeHeader, ScreenShell, useNotificationBell } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
-import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { useBookingDataChanged } from '@/src/lib/booking-data-events';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -87,7 +86,6 @@ function HubScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language.startsWith('ar') ? 'ar' : 'en';
   const theme = useTheme();
-  const tabBar = useTabBarInset();
   const bell = useNotificationBell();
   const router = useRouter();
   const session = useSession();
@@ -259,11 +257,10 @@ function HubScreen() {
       <ScrollView
         // The large title collapses into the bar as the list scrolls.
         contentInsetAdjustmentBehavior="automatic"
-        scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],
-          paddingBottom: space[16] + tabBar.overlap,
+          paddingBottom: space[16],
           gap: space[6],
         }}
         refreshControl={

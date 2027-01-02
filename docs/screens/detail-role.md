@@ -21,10 +21,10 @@ Shows one open role with its project so a talent can decide whether to apply, th
 - **What to submit**: "Your profile, a recent headshot and a short introduction."
 - **Project owner** (`ProducerTrustRow`; opens the producer profile).
 - Footnotes: compensation is indicative, the paid-on-time disclaimer (when a percentage shows), and "Free to apply…" or the address note.
-- **FloatingActionBar**: Save (bookmark toggle, optimistic) and the one amber primary "Apply for this role". Applied → inert "You applied · <status>"; shoot over or deadline passed → a disabled label (`roleDetailActions`).
+- Save is the bar's bookmark item (toggle, optimistic). The one amber primary "Apply for this role" is a button at the end of the page. Applied → inert "You applied · <status>"; shoot over or deadline passed → a disabled label (`roleDetailActions`).
 
 ## UI structure — Apply to role
-- Header "Apply to role" with Back to the role.
+- The native bar: "Apply to role" and the system Back to the role.
 - The role and project, once; the calendar clash (`ConflictNotice`, a warning, never a block).
 - "Your application": "Optional message" (500 characters, counter), the hint that the producer sees it with the headshot.
 - "Your contact details stay private until you choose to share them."

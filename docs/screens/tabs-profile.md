@@ -7,7 +7,7 @@
 The user's own profile. Talent gets `TalentProfileView` in owner mode (see `profile-talent-public.md`); producer gets a classic framed pane with verification status.
 
 ## Entry points
-- "Profile" tab (both tab bars). If session is not `signed-in`, renders a bare `GlassBackdrop` (blank).
+- "Profile" tab (both tab bars). If session is not `signed-in`, renders a bare `ScreenShell` (blank).
 
 ## UI structure
 **Talent** (`TalentPane` → `TalentProfileView mode="owner"`, full layout in `profile-talent-public.md`):

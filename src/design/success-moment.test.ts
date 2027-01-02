@@ -26,7 +26,6 @@ describe('successEntrance', () => {
     expect(entrance?.duration).toBeLessThanOrEqual(250);
     // Nothing but opacity: no scale, no spring, no drawing.
     expect(Object.keys(entrance ?? {}).sort()).toEqual(['duration', 'easing', 'fromOpacity']);
-    expect(entrance?.easing).not.toEqual(motion.easing.spring);
   });
 
   it('shows the moment at once under the system Reduce Motion setting', () => {

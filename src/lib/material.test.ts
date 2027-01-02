@@ -132,7 +132,7 @@ describe('the tones', () => {
       expect(isGlassTone(plain)).toBe(false);
       expect('veil' in color.material[plain]).toBe(false);
     }
-    for (const chrome of ['roundButton', 'bar', 'sheet', 'overlay', 'goldButton', 'pageButton', 'pageChip', 'pageChipOn', 'searchField', 'toast'] as const) {
+    for (const chrome of ['roundButton', 'sheet', 'overlay', 'goldButton', 'pageButton', 'pageChip', 'pageChipOn', 'searchField', 'toast'] as const) {
       expect(isGlassTone(chrome)).toBe(true);
     }
   });

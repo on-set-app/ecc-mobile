@@ -17,7 +17,7 @@ Where one application stands, what happens next, and the way to the offer or boo
 - **Timeline** (`StatusTimeline`): one card of icon rows built by `src/lib/application-timeline.ts`: a check for a done step (with its date), a clock for the current one, a calendar for a step still to come ("Not yet", muted). "Seen" appears only once the producer has looked.
 - **What you sent**: the note, when there is one.
 - Message producer (secondary; the chat exists from the shortlist on), View role (secondary), Withdraw application (destructive; SUBMITTED / SHORTLISTED only).
-- **FloatingActionBar**: the next step when there is one: View offer or View booking (both open `/bookings/[id]`).
+- The next step when there is one is the timeline's last row: View offer or View booking (both open `/bookings/[id]`).
 
 ## States
 - The tapped row paints at once (`application-cache`); spinner otherwise; an error line when the application is not found or the read fails.

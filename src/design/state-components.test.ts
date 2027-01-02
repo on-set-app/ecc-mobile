@@ -112,13 +112,12 @@ describe('SuccessScreen', () => {
   });
 });
 
-describe('MotionBackdrop (Welcome)', () => {
-  const backdrop = code('src/design/components/MotionBackdrop.tsx');
+describe('DriftView (Welcome)', () => {
+  const drift = code('src/design/components/MotionBackdrop.tsx');
 
   it('is still under the system Reduce Motion setting alone', () => {
-    expect(backdrop).toMatch(/const allowed = useMotionAllowed\(\);/);
-    expect(backdrop).not.toMatch(/use-motion-effects/);
-    expect(backdrop).toMatch(/source=\{allowed \? source : \(stillSource \?\? source\)\}/);
-    expect(backdrop).toMatch(/autoplay=\{allowed\}/);
+    expect(drift).toMatch(/const allowed = useMotionAllowed\(\);/);
+    expect(drift).not.toMatch(/use-motion-effects/);
+    expect(drift).toMatch(/style=\{\[style, allowed \? driftStyle : null\]\}/);
   });
 });

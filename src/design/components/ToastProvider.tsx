@@ -178,11 +178,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Cleanup timers on unmount.
+  // Cleanup timers on unmount. The map is never replaced, only emptied.
   useEffect(() => {
+    const timers = timersRef.current;
     return () => {
-      timersRef.current.forEach(clearTimeout);
-      timersRef.current.clear();
+      timers.forEach(clearTimeout);
+      timers.clear();
     };
   }, []);
 

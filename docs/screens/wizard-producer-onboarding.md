@@ -10,7 +10,7 @@ Three-step wizard that creates the producer profile: archetype, name + location 
 - Redirect from `app/index.tsx` when role is PRODUCER and profile is missing.
 
 ## UI structure
-- Header row: "Sign out" (step 1) / "Back" (steps 2–3) + "Step {{current}} of 3" caption; `ProgressBar`.
+- Header (`SetupScreen`, drawn in the page as on every setup step, DESIGN.md): the round glass Back where a step is behind, the large title, and "Sign out" trailing where the account is all there is behind.
 - Step 1 "Role" — "How do you cast?": OptionRows for the four company types — "Production studio", "Casting agency", "Freelance producer", "Brand or advertiser".
 - Step 2 "Profile" — "Tell us about you": name input (label switches to "Your professional name" for freelance, else "Company name"), Governorate chips (popular 4 + "Show all"), City chips (after governorate), optional "Website or link" input (helper: "IMDb, Instagram, Behance, or your own site.").
 - Step 3 "Review" — "Looks good?": Surface card with Type / Name / Location / Website rows.

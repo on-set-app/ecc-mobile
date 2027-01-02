@@ -129,7 +129,7 @@ type SubmitParams = Partial<Record<typeof VERIFY_SUBMIT_KIND_PARAM | typeof VERI
 type Gate = { status: 'checking' } | { status: 'pending' } | { status: 'form'; form: SubmitForm };
 
 function VerifyProducerScreen() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const router = useRouter();
   const params = useLocalSearchParams<SubmitParams>();
   const [route] = useState(() => ({

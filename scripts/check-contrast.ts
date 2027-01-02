@@ -144,8 +144,6 @@ const glassInks: Record<
 > = {
   // Icons only (back, settings, bell, the dock's save and share).
   roundButton: { solid: ['text.primary'], onGlass: ['text.primary'], level: 'ui' },
-  // The tab labels: muted on the solid twin, full ink on glass.
-  bar: { solid: ['text.primary', 'text.secondary'], onGlass: ['text.primary'], level: 'normal' },
   sheet: {
     solid: ['text.primary', 'text.secondary', 'accentText'],
     onGlass: ['text.primary', 'text.secondary', 'accentText'],
@@ -297,21 +295,6 @@ const pairs: Pair[] = schemes.flatMap((sc) => [
       ),
     ];
   }),
-  // The tab lens rides on the bar: its ink over the lens composited on each
-  // bar fill (veil stops over black and white with the glass fully clear,
-  // and the solid twin), and on the lens's own solid twin.
-  ...[
-    color.material.bar.solid[sc],
-    ...color.material.bar.veil.flatMap((stop) => BACKDROPS.map((photo) => over(stop[sc], photo))),
-  ].flatMap((bar, i) =>
-    [color.lens.start[sc], color.lens.end[sc]].map((lens, j) => ({
-      label: `lens.ink on lens[${j}] over bar fill ${i} (${sc})`,
-      fg: color.lens.ink[sc],
-      bg: over(lens, bar),
-      level: 'normal' as const,
-    })),
-  ),
-  { label: `lens.ink on lens.solid (${sc})`, fg: color.lens.ink[sc], bg: color.lens.solid[sc], level: 'normal' as const },
   // The amber primary: its label on both ends of the gradient.
   { label: `accentContrast on accentGradient.start (${sc})`, fg: color.accentContrast[sc], bg: color.accentGradient.start[sc], level: 'normal' as const },
   { label: `accentContrast on accentGradient.end (${sc})`, fg: color.accentContrast[sc], bg: color.accentGradient.end[sc], level: 'normal' as const },

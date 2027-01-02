@@ -100,7 +100,7 @@ export interface TalentProfileViewProps {
   readonly more?: { readonly title: string; readonly actions: readonly ConfirmSheetAction[] };
   /** Producer: Trust & safety's "Report profile". Absent in the preview. */
   readonly onReport?: () => void;
-  /** Bottom padding for a bar over the scroll (tab bar, floating action bar). */
+  /** Bottom padding for the floating action bar over the scroll. */
   readonly bottomInset?: number;
   /** Keeps the scroll indicator clear of a bar that floats over the scroll. */
   readonly scrollIndicatorInsets?: { bottom: number };

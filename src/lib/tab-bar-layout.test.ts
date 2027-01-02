@@ -3,7 +3,6 @@ import en from '../i18n/locales/en.json';
 import {
   NATIVE_TAB_BAR_HEIGHT,
   nativeTabBarClearance,
-  nativeTabContentInset,
   PRODUCER_TAB_ROUTES,
   screenShellKeepsBottomEdge,
   TAB_SYMBOLS,
@@ -73,21 +72,6 @@ describe('nativeTabBarClearance', () => {
   it('treats a bad inset as none, and lifts nothing on web', () => {
     expect(nativeTabBarClearance('ios', Number.NaN)).toBe(NATIVE_TAB_BAR_HEIGHT.ios);
     expect(nativeTabBarClearance('web', 0)).toBeNull();
-  });
-});
-
-describe('nativeTabContentInset', () => {
-  it('is 0 on iOS: the tab root’s list insets itself for both bars (automatic)', () => {
-    expect(nativeTabContentInset({ platform: 'ios', inNativeTab: true, safeAreaBottom: 83 })).toBe(0);
-  });
-
-  it('is 0 on Android, where NativeTabs insets the screen itself', () => {
-    expect(nativeTabContentInset({ platform: 'android', inNativeTab: true, safeAreaBottom: 24 })).toBe(0);
-  });
-
-  it('is 0 outside the tabs and on web', () => {
-    expect(nativeTabContentInset({ platform: 'ios', inNativeTab: false, safeAreaBottom: 34 })).toBe(0);
-    expect(nativeTabContentInset({ platform: 'web', inNativeTab: true, safeAreaBottom: 0 })).toBe(0);
   });
 });
 

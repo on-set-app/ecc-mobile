@@ -33,7 +33,6 @@ import {
 import { BookmarkGlyph, FilterGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { size, space } from '@/src/design/tokens';
-import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { isolate } from '@/src/lib/bidi';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import {
@@ -128,7 +127,6 @@ function SearchScreen() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
-  const tabBar = useTabBarInset();
   const router = useRouter();
 
   const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
@@ -598,7 +596,7 @@ function SearchScreen() {
   const contentStyle = {
     paddingHorizontal: space[4],
     paddingTop: space[2],
-    paddingBottom: space[16] + tabBar.overlap,
+    paddingBottom: space[16],
   };
 
   // Invited / Applied: the talent's own lists, narrowed by the search text.
@@ -612,7 +610,6 @@ function SearchScreen() {
           lang={lang}
           header={header}
           contentContainerStyle={contentStyle}
-          scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
         />
         {filterSheet}
       </ScreenShell>
@@ -633,7 +630,6 @@ function SearchScreen() {
         keyExtractor={(pair) => pair[0].id}
         renderItem={renderRow}
         keyboardShouldPersistTaps="handled"
-        scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
         contentContainerStyle={contentStyle}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />

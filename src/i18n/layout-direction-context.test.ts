@@ -37,7 +37,7 @@ function DirectionProbe(): ReactElement {
     androidPush: forwardAnimationFor(direction, 'android'),
     // Input, SearchField, thread composer, bio
     inputAlign: inputTextAlign(direction),
-    // BackLink, ListGroup chevron, send button
+    // ListGroup chevron, send button
     mirrored: mirrorForDirection(direction) !== undefined,
     // sides reader: an English paragraph inside the current layout
     readerLatinAlign: readerTextAlign('ltr', { web: false, layoutRtl: isRtl }),

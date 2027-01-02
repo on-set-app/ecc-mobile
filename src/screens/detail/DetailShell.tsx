@@ -8,13 +8,13 @@ import { useTheme } from '@/src/design/theme';
 // =============================================================================
 // DetailShell — the canvas of a pushed talent screen under the platform
 // navigation bar (NativeHeader): the paper ground, the side safe areas (the
-// top one too where no bar is shown), the screen enter, and the floating dock
-// as the root's last child, where it positions itself above the home
-// indicator. Under the clear bar of iOS 26+ the children start below the
-// bar, unless `underNavBar`: the child is the page's scroll view, which
-// takes useScrollUnderNavBar and runs beneath the bar.
+// top one too where no bar is shown) and the screen enter. Under the clear
+// bar of iOS 26+ the children start below the bar, unless `underNavBar`: the
+// child is the page's scroll view, which takes useScrollUnderNavBar and runs
+// beneath the bar. The committing action is a button in the page (DESIGN.md,
+// Navigation: the dock rule).
 //
-//   <DetailShell dock={<FloatingActionBar primary={…} />}>
+//   <DetailShell>
 //     <NativeHeader title={…} backFallback="/(tabs)/explore" />
 //     <ScrollView …>…</ScrollView>
 //   </DetailShell>
@@ -24,11 +24,9 @@ const DETAIL_EDGES = ['top', 'left', 'right'] as const;
 
 export function DetailShell({
   children,
-  dock,
   underNavBar = false,
 }: {
   children: ReactNode;
-  dock?: ReactNode;
   /** The child is the page's scroll view (useScrollUnderNavBar): it runs beneath a clear bar. */
   underNavBar?: boolean;
 }) {
@@ -41,7 +39,6 @@ export function DetailShell({
           <EnterView style={{ flex: 1 }}>{children}</EnterView>
         </NavBarInset>
       </SafeAreaView>
-      {dock}
     </View>
   );
 }

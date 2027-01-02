@@ -5,7 +5,7 @@ import { SafeAreaView as BarSafeAreaView } from 'react-native-screens/experiment
 
 import { systemBarsAreGlass } from '@/components/ui/chrome-material';
 
-import { useInNativeTab } from '../use-tab-bar-inset';
+import { useInNativeTab } from '../use-in-native-tab';
 
 // =============================================================================
 // The clear navigation bar of a pushed screen on iOS 26+ (DESIGN.md,

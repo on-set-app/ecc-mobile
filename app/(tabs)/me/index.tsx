@@ -21,7 +21,6 @@ import {
 import { SettingsGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { radius, space } from '@/src/design/tokens';
-import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { isolate } from '@/src/lib/bidi';
@@ -148,7 +147,6 @@ type OwnCredits = { items: CreditView[]; total: number };
 function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
   const { t } = useTranslation();
   const theme = useTheme(lang);
-  const tabBar = useTabBarInset();
   const router = useRouter();
   const [load, setLoad] = useState<TalentLoad>({ status: 'loading' });
   const [credits, setCredits] = useState<OwnCredits | undefined>(undefined);
@@ -231,9 +229,6 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
       profile={profile}
       mode="owner"
       credits={credits}
-      // Room for the tab bar (0: the list insets itself on iOS, Android insets the tab).
-      bottomInset={tabBar.overlap}
-      scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
       onEdit={onEdit}
       onEditProfile={() => router.push(PROFILE_EDIT_ROUTE as never)}
       // "Producer preview": the producer layout of this same profile, with no actions.
@@ -255,7 +250,6 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
 function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
   const { t } = useTranslation();
   const theme = useTheme(lang);
-  const tabBar = useTabBarInset();
   const router = useRouter();
   const [load, setLoad] = useState<ProducerLoad>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
@@ -337,11 +331,10 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
         <ScrollView
           // The large title collapses into the bar as the list scrolls.
           contentInsetAdjustmentBehavior="automatic"
-          scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
           contentContainerStyle={{
             paddingHorizontal: space[4],
             paddingTop: space[2],
-            paddingBottom: space[16] + tabBar.overlap,
+            paddingBottom: space[16],
             gap: space[8],
           }}
           refreshControl={

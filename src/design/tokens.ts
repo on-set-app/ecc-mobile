@@ -4,8 +4,8 @@
 // One set of tokens for the whole app, taken from the approved design: warm
 // ivory grounds, ink text, one amber (a gradient fill on the primary button,
 // a deep amber ink for text), the system's Liquid Glass on the chrome over
-// the content (round buttons, the tab bar, the floating dock, sheets, the
-// controls over a photo) with a solid fallback, and opaque content. DESIGN.md
+// the content (round buttons, the floating dock, sheets, the controls over
+// a photo) with a solid fallback, and opaque content. DESIGN.md
 // is the short, binding version.
 //
 // The token NAMES of the previous system were kept and given the new values,
@@ -14,7 +14,8 @@
 //   1. Amber is a FILL. Text on it is `accentContrast` (dark ink). Amber as
 //      text is `accentText`, never the raw fill.
 //   2. Glass is for the chrome that floats over the content (round buttons,
-//      the tab bar, the floating dock, sheets, the controls over a photo),
+//      the floating dock, sheets, the controls over a photo; the tab and
+//      navigation bars are the system's own),
 //      never for the content itself: cards, tiles, chips, fields and in-page
 //      buttons are plain tones, always opaque. Every glass tone has a solid
 //      twin (`glass.<tone>.solid`) for Reduce Transparency, Increase
@@ -97,22 +98,13 @@ const material = {
   // ---------------------------------------------------------------------------
   // Glass tones: chrome over the content.
   // ---------------------------------------------------------------------------
-  /** Round buttons (header, detail top bar, photo arrows) and the dock's round secondaries. Icons only. */
+  /** Round buttons (in the page, photo arrows) and the dock's round secondaries. Icons only. */
   roundButton: {
     solid: { light: '#FFFFFF', dark: '#363532' },
     edge: { light: '#DCD8D0', dark: '#595651' },
     veil: [
       { light: 'rgba(255, 255, 255, 0.41)', dark: 'rgba(54, 53, 50, 0.58)' },
       { light: 'rgba(250, 248, 244, 0.41)', dark: 'rgba(48, 47, 44, 0.56)' },
-    ],
-  },
-  /** The tab bar and the floating dock. Tab labels on glass are `text.primary`. */
-  bar: {
-    solid: SURFACE,
-    edge: { light: 'rgba(255, 255, 255, 0.88)', dark: DARK_RIM },
-    veil: [
-      { light: 'rgba(255, 255, 255, 0.51)', dark: 'rgba(53, 52, 49, 0.72)' },
-      { light: 'rgba(250, 248, 244, 0.52)', dark: 'rgba(34, 33, 31, 0.66)' },
     ],
   },
   /**
@@ -255,7 +247,6 @@ const material = {
 /** The tones drawn as glass where glass is allowed: chrome over the content. */
 export const GLASS_TONES = [
   'roundButton',
-  'bar',
   'sheet',
   'overlay',
   'mediaPanel',
@@ -439,20 +430,6 @@ export const color = {
   // ==========================================================================
   material,
 
-  /**
-   * The tab bar's sliding highlight. It rides on the bar, so its label is
-   * contrast-checked over the bar's veil and its solid twin.
-   */
-  lens: {
-    start: { light: 'rgba(255, 240, 214, 0.8)', dark: 'rgba(236, 200, 143, 1)' },
-    end: { light: 'rgba(233, 195, 141, 0.53)', dark: 'rgba(236, 200, 143, 1)' },
-    edge: { light: 'rgba(255, 255, 255, 0.9)', dark: 'rgba(255, 255, 255, 0.2)' },
-    /** Solid twin: the amber selection fill (light) and the gold lens (dark). */
-    solid: { light: '#F0E6D5', dark: '#ECC88F' },
-    /** The selected tab's label and icon. */
-    ink: { light: '#211D16', dark: '#241B12' },
-  },
-
   /** The ripple that spreads from a touch on glass and on the amber primary. */
   ripple: { light: 'rgba(255, 255, 255, 0.4)', dark: 'rgba(255, 255, 255, 0.14)' },
 
@@ -597,8 +574,6 @@ const ramp = {
   figure: style(15, 20, 24, '600'),
   /** Chips, tags, segment labels. */
   caption: style(12, 16, 19, '600'),
-  /** Tab bar labels. */
-  tabLabel: style(11, 14, 17, '500', -0.1),
   /** Booking references and codes: Latin and digits, tabular. */
   slate: style(13, 16, 20, '600', 0.5),
 } as const satisfies Record<string, TypeStyle>;
@@ -622,7 +597,7 @@ export const space = {
   16: 64,
 } as const;
 
-// Soft, generous corners; pills for chips, buttons and the tab bar.
+// Soft, generous corners; pills for chips and buttons.
 export const radius = {
   /** Checkboxes, tiny thumbnails. */
   xs: 6,
@@ -652,8 +627,6 @@ export const radius = {
   sheet: 38,
   /** The frosted panel over a photo (Welcome). */
   panel: 32,
-  /** The tab bar and the floating dock. */
-  bar: 35,
   pill: 999,
 } as const;
 
@@ -690,8 +663,8 @@ export const shadows = {
   card: { color: 'sm', radius: 4, offset: { width: 0, height: 2 }, elevation: 1 },
   /** Buttons, round buttons, toasts. */
   float: { color: 'md', radius: 12, offset: { width: 0, height: 6 }, elevation: 4 },
-  /** The tab bar and the floating dock. */
-  bar: { color: 'lg', radius: 15, offset: { width: 0, height: 10 }, elevation: 8 },
+  /** The frosted panel over a photo (Welcome). */
+  panel: { color: 'lg', radius: 15, offset: { width: 0, height: 10 }, elevation: 8 },
   /** Sheets, floating off the screen's edges. */
   sheet: { color: 'lg', radius: 25, offset: { width: 0, height: 4 }, elevation: 16 },
 } as const satisfies Record<
@@ -714,8 +687,6 @@ export const motion = {
     base: 240,
     /** The screen enter animation. */
     slow: 380,
-    /** The lens sliding between tabs. */
-    lens: 440,
     /** A ripple spreading from the touch. */
     ripple: 650,
     /** One leg of the moving background's drift. */
@@ -727,8 +698,6 @@ export const motion = {
     emphasized: [0.16, 1, 0.3, 1] as const,
     /** The screen enter animation. */
     enter: [0.17, 0.8, 0.22, 1] as const,
-    /** The glass spring: a small overshoot (the lens). */
-    spring: [0.2, 0.9, 0.22, 1.15] as const,
   },
   /** Where the screen enter animation starts: a short rise and a hair of scale. */
   enter: { translateY: 12, scale: 0.988 },

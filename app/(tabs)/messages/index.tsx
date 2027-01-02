@@ -27,7 +27,6 @@ import {
 import { PushPinGlyph, ReadAllGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { radius, size, space } from '@/src/design/tokens';
-import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { afterThreadRead } from '@/src/lib/notification-sync';
 import { isolate } from '@/src/lib/bidi';
@@ -126,7 +125,6 @@ export default function MessagesTab() {
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
-  const tabBar = useTabBarInset();
   const router = useRouter();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
@@ -522,10 +520,9 @@ export default function MessagesTab() {
         renderItem={renderItem}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
         contentContainerStyle={{
           paddingHorizontal: space[4],
-          paddingBottom: space[16] + tabBar.overlap,
+          paddingBottom: space[16],
           flexGrow: 1,
         }}
         refreshControl={

@@ -1,33 +1,31 @@
 # Tab bar (bottom navigation)
 
-**Route:** `/(tabs)` · **File:** `app/(tabs)/_layout.tsx` · **Bar:** `src/design/components/TabBar.tsx`
+**Route:** `/(tabs)` · **File:** `app/(tabs)/_layout.tsx` · **Tabs:** `src/lib/tab-bar-layout.ts`
 **Who sees it:** all signed-in users; role decides which tabs the bar shows
 
 ## Purpose
-The bottom tab bar for the whole signed-in app: a floating glass capsule (docked on web) with a 25 pt symbol over an 11 pt label. The selected tab sits on the **lens**, a warm highlight one tab wide that glides to it (it jumps when motion is reduced); its symbol fills and its label and symbol take the lens ink.
+The bottom tab bar for the whole signed-in app. It is the platform's own (expo-router `NativeTabs`): the Liquid Glass tab bar on iOS 26+, the translucent bar on older iOS, the Material bottom navigation bar on Android. SF Symbols on iOS (outline, filled when selected), Material Symbols on Android (`TAB_SYMBOLS`); the selected tab takes the amber ink (`accentText`).
 
 ## Entry points
-Rendered by expo-router for every `/(tabs)/*` route once the user is signed in.
+Rendered by expo-router for every `/(tabs)/*` route once the user is signed in (the layout carries the route guard).
 
 ## UI structure
-Bars (in order; the row follows the layout direction, so it runs right to left in Arabic):
+Bars (in order; the bar mirrors for Arabic, Today at the right):
 - Talent: `hub` "Today" · `explore` "Roles" · `messages` "Messages" · `me` "Profile"
 - Producer: `projects` "Projects" · `discover` "Talent" · `messages` "Messages" · `me` "Account"
 
-Registered but never in a bar (redirects, so stored routes resolve):
-- `applications` — the retired talent Applications tab → `/my-applications` (keeps `?segment`)
-- `bookings` — the retired Bookings tab → Projects (producer) or My applications (talent)
-- `index` — alias for Me
+Each tab is its own stack (`TabRootStack`, `app/(tabs)/<tab>/_layout.tsx`) with the native navigation bar and, on iOS, the large title. The URL stays `/<tab>`.
+
+Registered but never in a bar: the other role's tabs, `applications`, `bookings` and `index`. NativeTabs shows the role's first tab for them; stored routes naming them are rewritten first (`RETIRED_TAB_ROUTES`, `src/lib/notice-route.ts`).
 
 ## States
-- Role read from `useSession()`; `isProducer` only true when `status === 'signed-in'` and `role === Roles.PRODUCER`, so during session hydration the talent bar shows.
-- With focus on a route that has no tab (a redirect), the lens hides.
+- Role read from `useSession()`; `isProducer` only true when `status === 'signed-in'` and `role === Roles.PRODUCER`, so during session hydration the talent bar shows. A role change rebuilds the bar.
 
 ## Actions & navigation out
-- A tab press emits `tabPress` and switches tab unless prevented; a long press emits `tabLongPress`. A light haptic on press-in (iOS).
-- Each item is a `tab` with its selected state and label for screen readers.
+- The system handles presses, selection, haptics and accessibility; each item's accessibility label is its tab label (the e2e flows tap it).
+- My applications, Saved roles, Saved talent and Notifications are root stack screens pushed over the tabs: they cover the bar and Back returns to the tab.
 
 ## Notes
-- Material: a `MaterialSurface` in the `bar` tone, so Liquid Glass on iOS 26+ and its solid twin under Reduce Transparency, Increase Contrast, on older iOS, Android and web (DESIGN.md, Materials). The lens is a gradient over glass and the flat `lens.solid` on the solid twin.
-- Geometry and the lens maths are `src/lib/tab-bar-layout.ts` (tested): 66 high, 5 padding, 16 from the sides, lifted onto the safe-area line. The bar reports its height to the navigator, and tab screens leave room with `useTabBarInset()`.
-- Not `NativeTabs`: see DESIGN.md, Materials.
+- Labels ask for the app's faces (Inter Medium, Plex Sans Arabic Medium) through the bar's label style.
+- Insets: a tab root's list takes `contentInsetAdjustmentBehavior="automatic"` on iOS, so UIKit insets it for both bars; Android insets the tab screen above the bar. Nothing pads for the bar by hand.
+- The toast clears the bar by a fixed height (`nativeTabBarClearance`: 49 pt iOS, 80 dp Android), since NativeTabs reports no height.

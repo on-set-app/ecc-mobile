@@ -122,7 +122,7 @@ flowchart TD
 ### Settings: plan and agreements
 | Doc | Route | Audience |
 |---|---|---|
-| [account-plan](account-plan.md) | `/plan`, `/plan/confirm`, `/plan/updated` | both roles |
+| [account-plan](account-plan.md) | `/plan/*` (retired: opens Settings) | nobody |
 | [account-agreements](account-agreements.md) | `/agreements` | both roles |
 
 ## Guardian-managed minors: the switch
@@ -137,13 +137,13 @@ Everything for guardian-managed minors (B7) is **off** until the safety and lega
 ## Shared surfaces (not routes, but user-visible)
 
 Bottom sheets and overlays owned by screens above, documented inside them:
-ReportSheet (public profiles), ConsentTicks (the stored ticks on apply, project review, both offer sheets, the report sheet and the plan confirmation), InviteToApplySheet (talent public profile), TalentSearchFilterSheet (discover), BookConfirmSheet (application detail), ReasonSheet (booking detail), RoleFilterSheet (Roles), SendOfferSheet + CancelDeclineSheet (thread), MediaViewerModal (talent profile gallery), DateField sheet (forms), rating input (booking detail).
+ReportSheet (public profiles), ConsentTicks (the stored ticks on apply, project review, both offer sheets and the report sheet), InviteToApplySheet (talent public profile), TalentSearchFilterSheet (discover), BookConfirmSheet (application detail), ReasonSheet (booking detail), RoleFilterSheet (Roles), SendOfferSheet + CancelDeclineSheet (thread), MediaViewerModal (talent profile gallery), DateField sheet (forms), rating input (booking detail).
 
 ## Conventions that apply everywhere
 
-- **Design system:** ON-SET 2 tokens (`src/design/tokens.ts`), light + dark first-class, solid surfaces. Glass only on floating chrome (the tab bar and the chrome kit: round buttons, the floating action bar, photo overlays), never on content (DESIGN.md, Materials; guarded by `src/design/glass-usage.test.ts`). Older screen docs that mention glass cards, pills or sheets predate the glass trim: those are solid surfaces in the code.
+- **Design system:** the tokens (`src/design/tokens.ts`), light + dark first-class. The tab bar (`NativeTabs`), the navigation bar (`NativeHeader`), menus and confirmation dialogs are the system's own; glass on what you tap that sits on the page or floats (round buttons, the dock, sheets, photo overlays, the gold primary, page buttons, chips, search, the chat composer), never on content (DESIGN.md, Materials; guarded by `src/design/glass-usage.test.ts`).
 - **i18n:** every string via react-i18next, EN + AR (RTL) with CLDR Arabic plurals.
-- **Back navigation:** all detail screens use `safeBack()` (deep-link-safe fallbacks).
+- **Back navigation:** the native bar's system Back; with nothing under the screen it goes to the screen's `backFallback` (`safeBack()`).
 - **Status colors:** single source `src/design/status-tones.ts` — declined-by-counterparty = danger, cancelled-by-requester = neutral.
 - **Lists:** FlatList + cursor pagination (PAGE_SIZE 20), pull-to-refresh, loading/empty/error-with-retry states.
-- **Feedback:** ToastProvider severities (success/info/warning/error); destructive confirms via sheet or Alert.
+- **Feedback:** ToastProvider severities (success/info/warning/error); confirmations are the system confirmation dialog on iOS and the bottom sheet on Android and web (`useConfirmSheet`).

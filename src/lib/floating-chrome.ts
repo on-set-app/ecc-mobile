@@ -1,9 +1,9 @@
 import { MIN_TOUCH_TARGET, size, space, typography } from '../design/tokens';
 
 // =============================================================================
-// Floating chrome geometry — the controls that float over content: the round
-// buttons at the top of a screen, the floating dock and the controls laid
-// over photos. Pure: no React, no native modules. Their material (glass or
+// Floating chrome geometry — the controls that float over content: the
+// floating dock and the round glass buttons (in the page, over photos, in
+// the media viewers). Pure: no React, no native modules. Their material (glass or
 // its solid twin) is src/lib/material.ts, the same rule as every glass
 // surface.
 // =============================================================================
@@ -14,7 +14,7 @@ import { MIN_TOUCH_TARGET, size, space, typography } from '../design/tokens';
 // committing action sits in the page (src/design/dock-usage.test.ts).
 // -----------------------------------------------------------------------------
 
-/** Widest a floating capsule grows (iPad, landscape); shared with the tab bar. */
+/** Widest the dock grows (iPad, landscape). */
 export const FLOATING_CHROME_MAX_WIDTH = 480;
 
 /** Inner buttons: the round secondaries and the primary's height (the dock's 50). */
@@ -29,8 +29,6 @@ export const FLOATING_ACTION_BAR_MAX_SECONDARY = 2;
 const SIDE_GUTTER = space[4];
 /** Lift above the bottom edge on devices with no home indicator. */
 const MIN_BOTTOM_GAP = space[3];
-/** Gap above the tab bar when the bar is drawn on a tab screen. */
-const GAP_ABOVE_TAB_BAR = space[3];
 /** Breathing room between the last line of content and the bar's top edge. */
 const CONTENT_CLEARANCE = space[4];
 
@@ -56,25 +54,15 @@ export function floatingActionBarFrame(input: {
   safeAreaBottom: number;
   safeAreaLeft: number;
   safeAreaRight: number;
-  /**
-   * What the tab bar covers on this screen (useTabBarInset().overlap); 0
-   * outside the tab navigator. Above 0 the bar sits on top of the tab bar
-   * instead of the home indicator.
-   */
-  tabBarOverlap: number;
 }): FloatingActionBarFrame {
   const sideSafeArea = Math.max(
     finiteOrZero(input.safeAreaLeft),
     finiteOrZero(input.safeAreaRight),
   );
   const centredInset = (finiteOrZero(input.windowWidth) - FLOATING_CHROME_MAX_WIDTH) / 2;
-  const tabBarOverlap = finiteOrZero(input.tabBarOverlap);
   return {
     height: FLOATING_ACTION_BAR_HEIGHT,
-    bottom:
-      tabBarOverlap > 0
-        ? tabBarOverlap + GAP_ABOVE_TAB_BAR
-        : Math.max(finiteOrZero(input.safeAreaBottom), MIN_BOTTOM_GAP),
+    bottom: Math.max(finiteOrZero(input.safeAreaBottom), MIN_BOTTOM_GAP),
     sideInset: Math.max(SIDE_GUTTER + sideSafeArea, centredInset),
     cornerRadius: FLOATING_ACTION_BAR_HEIGHT / 2,
     padding: ACTION_BAR_PADDING,
@@ -197,17 +185,6 @@ export function floatingActionPrimaryLayout(input: {
 }
 
 // -----------------------------------------------------------------------------
-// Layering
-// -----------------------------------------------------------------------------
-
-/**
- * zIndex (iOS, web) and elevation (Android, which orders siblings by
- * elevation before zIndex) for chrome floating above a screen's scroll
- * content: the floating top row and the StatusBarBackdrop.
- */
-export const FLOATING_CHROME_LAYER = 10;
-
-// -----------------------------------------------------------------------------
 // Round buttons
 // -----------------------------------------------------------------------------
 
@@ -239,48 +216,4 @@ const ROUND_BUTTON_DIAMETER: Record<RoundButtonSize, number> = {
 export function roundButtonMetrics(sizeName: RoundButtonSize): RoundButtonMetrics {
   const diameter = ROUND_BUTTON_DIAMETER[sizeName];
   return { diameter, hitBox: Math.max(diameter, MIN_TOUCH_TARGET) };
-}
-
-// -----------------------------------------------------------------------------
-// Round buttons at the top of a detail screen (RoleDetail board)
-// -----------------------------------------------------------------------------
-
-/** Gap between the status bar (safe area) and the round buttons' hit boxes. */
-const TOP_BAR_GAP = space[2];
-/** Room between the buttons' hit boxes and the first line of content. */
-const TOP_BAR_CONTENT_CLEARANCE = space[2];
-
-export interface FloatingTopBarFrame {
-  /** Distance from the window's top edge to the buttons' hit boxes. */
-  readonly top: number;
-  /** Equal inset from each side (the same in LTR and RTL). */
-  readonly sideInset: number;
-  /** Height of the row: one regular round button's hit box. */
-  readonly height: number;
-  /** Top padding for the scroll content so its first line starts below the buttons. */
-  readonly contentPaddingTop: number;
-}
-
-/**
- * Where the round back / share / more buttons float over a pushed detail
- * screen that hides the navigation bar, and how far its scroll content
- * starts below them. The content still scrolls up beneath them (they float).
- */
-export function floatingTopBarFrame(input: {
-  safeAreaTop: number;
-  safeAreaLeft: number;
-  safeAreaRight: number;
-}): FloatingTopBarFrame {
-  const { hitBox } = roundButtonMetrics(RoundButtonSizes.Regular);
-  const top = finiteOrZero(input.safeAreaTop) + TOP_BAR_GAP;
-  const sideSafeArea = Math.max(
-    finiteOrZero(input.safeAreaLeft),
-    finiteOrZero(input.safeAreaRight),
-  );
-  return {
-    top,
-    sideInset: SIDE_GUTTER + sideSafeArea,
-    height: hitBox,
-    contentPaddingTop: top + hitBox + TOP_BAR_CONTENT_CLEARANCE,
-  };
 }

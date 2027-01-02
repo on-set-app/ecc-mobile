@@ -25,7 +25,7 @@ const { join, dirname, relative, sep } = require('path');
 // Glass on what you tap, through the material component (DESIGN.md, Materials).
 // -----------------------------------------------------------------------------
 // You tap it and it sits on the page or floats: glass (round buttons, the
-// tab bar, the dock's pieces, sheets, the controls over a photo, the gold
+// dock's pieces, sheets, the controls over a photo, the gold
 // primary, the toast, and on the page the secondary buttons, chips and the
 // search field). You tap it inside a card or a sheet: solid (the gold
 // primary excepted). You read it: solid (cards, tiles, list groups, tags,
@@ -98,7 +98,6 @@ const CHROME_PARTS: [path: string, tone: string, interactive: boolean][] = [
 /** The glass tones, by name (src/design/tokens.ts GLASS_TONES). */
 const GLASS_TONE_NAMES = [
   'roundButton',
-  'bar',
   'sheet',
   'overlay',
   'mediaPanel',

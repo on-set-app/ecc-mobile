@@ -10,7 +10,7 @@ Three-step wizard that creates the talent profile with the essentials (bio, extr
 - Redirect from `app/index.tsx` when role is TALENT and profile is missing.
 
 ## UI structure
-- Header row: "Sign out" (step 1) / "Back" (steps 2–3) + "Step {{current}} of 3" caption; `ProgressBar` beneath.
+- Header (`SetupScreen`, drawn in the page as on every setup step, DESIGN.md): the round glass Back where a step is behind, the large title, and "Sign out" trailing where the account is all there is behind.
 - Step 1 "Identity" — "Tell us about yourself": Display name input, Date of birth (`DateField`, max date = today − 18y), Gender segment (Male/Female/Other), Governorate chips (Cairo/Giza/Alexandria/Qalyubia + "Show all" for the full list), City chips (appear after governorate), "Open to travel for shoots" toggle row.
 - Step 2 "Craft" — "What do you do?": Categories chips (max 4, others disable at limit + "Max 4 selected" caption), Skills chips (max 30, from `TalentSkillVocabulary`), Dialects chips (multi-select, hint about upcoming voice samples), optional Height (cm) input.
 - Step 3 "Review" — "Looks good?": read-only rows for Name, Born (computed age in years), Gender, Location, Categories, Skills.

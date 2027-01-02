@@ -172,13 +172,14 @@ type BookingBusyAction = 'accept' | 'decline' | 'cancel' | 'complete' | null;
 // messages. Mark-as-read fires on focus + when new messages land while
 // the user is looking at them.
 //
-// The design's chat: the header is drawn in the page (round Back, the other
-// side's avatar and name, the round "…" that opens the Conversation sheet:
-// Pin / Unpin, Project details, Send an offer for the producer, Report
+// The design's chat: the native bar (ChatHeader: system Back, the other
+// side's photo and name as the title, the "…" Conversation menu: Pin /
+// Unpin, Project details, Send an offer for the producer, Report
 // conversation, then Block / Unblock last for the talent), then the project
 // bar (a card with "Project · Role" in gold; it opens the role for the
 // talent, the project for the producer), then the chat, then one composer
-// pill holding the reply being quoted, the text and the gold send disc. A
+// capsule floating over it, holding the reply being quoted, the text and
+// the gold send disc. A
 // long press on a USER message (or the screen reader's Reply action) quotes
 // it in the composer; the reply carries the quote, drawn above its text.
 // Mine: amber bubbles with dark ink, end-aligned. Theirs: surface bubbles,

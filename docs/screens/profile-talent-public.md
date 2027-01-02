@@ -5,8 +5,8 @@
 
 ## Modes
 - **owner**: the talent's own Profile tab. Large title "My profile" with the Settings bar item.
-- **producer**: a pushed screen with a round back button (mirrored in RTL) and a round "more" button (Report, the ReportSheet with its good-faith tick that Send waits for) floating over the top. The route draws the `FloatingActionBar`.
-- **preview**: the owner's "Preview profile", `/profiles/talent/[id]?preview=1`. Same as producer, but with no actions (no more button, no action bar, no report sheet). The projection is done on the device with `asProducerSees` (age hidden when the talent hides it, using the age switches from the owner's own `/talents/me` profile; governorate-only city hidden; owner-only fields removed). Back falls back to `/(tabs)/me`.
+- **producer**: a pushed screen with the native navigation bar: the system Back and the "…" bar item (Profile options: Report, the ReportSheet with its good-faith tick that Send waits for). The route draws the `FloatingActionBar`.
+- **preview**: the owner's "Preview profile", `/profiles/talent/[id]?preview=1`. Same as producer, but with no actions (no "…" item, no action bar, no report sheet). The projection is done on the device with `asProducerSees` (age hidden when the talent hides it, using the age switches from the owner's own `/talents/me` profile; governorate-only city hidden; owner-only fields removed). Back falls back to `/(tabs)/me`.
 
 ## UI structure (top to bottom)
 - **Hero pager** (`ProfileHeroPager`): width follows the screen, height 420/358 (owner) or 440/358 (producer), corners `radius.hero`. Shows the shot label and month chip, the "1/4" counter, compact previous/next RoundButtons (mirrored in RTL), page dots, and the owner's "Edit photos" pill (goes to the gallery editor). It pages with a swipe in reading direction (rules in `src/lib/hero-swipe.ts`) and preloads the neighbouring photos. For screen readers it is an adjustable element: the name is the label, and the position and shot are the value, announced on every page change. The cover always leads. A tap opens the full-screen `MediaViewerModal`.

@@ -16,13 +16,6 @@ import { useToastBottomBar } from './ToastProvider';
 // is tied to no field.
 // =============================================================================
 
-/**
- * Edges for a full-screen SafeAreaView whose content ends in a BottomBar.
- * The bar pads the bottom inset itself; a screen that pads it too doubles
- * it, because both read the same inset from the provider.
- */
-export const SCREEN_EDGES_ABOVE_BOTTOM_BAR: readonly Edge[] = ['top', 'left', 'right'];
-
 const BAR_EDGES: readonly Edge[] = ['bottom'];
 const NO_EDGES: readonly Edge[] = [];
 

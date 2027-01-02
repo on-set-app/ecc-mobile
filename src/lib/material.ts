@@ -14,7 +14,7 @@
 // (Android, web, older iOS) the same shape is drawn solid, so no screen
 // depends on glass.
 //
-// Glass tones: round buttons, the tab bar, the dock's pieces, sheets, the
+// Glass tones: round buttons, the dock's pieces, sheets, the
 // controls laid over a photo, the gold primary and the toast are glass
 // wherever they sit. The page controls (secondary buttons, chips, search)
 // are glass on the page itself and solid inside content: a card or a sheet.

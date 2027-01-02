@@ -19,7 +19,6 @@ import {
   useScrollUnderNavBar,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
-import { useTabBarInset } from '@/src/design/use-tab-bar-inset';
 import { space } from '@/src/design/tokens';
 
 // The bottom inset belongs to the BottomBar, which pads it itself.
@@ -76,10 +75,8 @@ export function SettingsPage({
   children,
 }: SettingsPageProps) {
   const theme = useTheme();
-  // On a tab screen the scrolling body runs beneath the tab bar's glass; a
-  // state that does not scroll stays above it. Off the tabs (every page
-  // using this today) the bar covers nothing and this changes nothing.
-  const tabBar = useTabBarInset();
+  // Under the clear bar of iOS 26+ the body scrolls beneath it (UIKit insets
+  // it by the bar); a state that does not scroll starts below the bar.
   const underNavBar = useScrollUnderNavBar();
   const page = (
     <ScreenShell
@@ -93,13 +90,12 @@ export function SettingsPage({
         <KeyboardAvoider>
           <KeyboardScrollView
             ref={scrollRef}
-            scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
             {...underNavBar}
             {...scrollProps}
             contentContainerStyle={{
               paddingHorizontal: space[4],
               paddingTop: space[3],
-              paddingBottom: (bottomBar ? space[4] : space[16]) + tabBar.overlap,
+              paddingBottom: bottomBar ? space[4] : space[16],
               gap: space[6],
             }}
           >

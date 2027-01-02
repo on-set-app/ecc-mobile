@@ -5,17 +5,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { screenShellKeepsBottomEdge } from '../../lib/tab-bar-layout';
 import { useTheme } from '../theme';
-import { useInNativeTab } from '../use-tab-bar-inset';
+import { useInNativeTab } from '../use-in-native-tab';
 import { EnterView } from './EnterView';
 import { NavBarInset } from './nav-bar-inset';
 
 // =============================================================================
 // ScreenShell — the ON-SET screen canvas: theme.bg + safe area + enter.
 // -----------------------------------------------------------------------------
-// Replaces the glass-era GlassBackdrop, which carried an ambient gradient
-// wash that ON-SET does not have. Six tab screens had grown byte-identical
-// private copies of this; they now share this one.
-//
 // `react-native-safe-area-context`'s SafeAreaView is the cross-platform
 // canonical — RN's built-in is iOS-only (a no-op on Android), which is what
 // let the chat header overlap the Android status bar.

@@ -47,7 +47,7 @@ export interface ToastViewProps {
   onDismiss: () => void;
 }
 
-const STACK_OFFSETS: Array<{ translateY: number; scale: number; opacity: number }> = [
+const STACK_OFFSETS: { translateY: number; scale: number; opacity: number }[] = [
   { translateY: 0, scale: 1, opacity: 1 },
   { translateY: -6, scale: 0.96, opacity: 0.85 },
   { translateY: -12, scale: 0.92, opacity: 0.7 },
