@@ -103,6 +103,10 @@ export const ListMessagesQuery = z.object({
   // implicit: backwards in time.
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
+  // Edit and delete (server #84): only the messages edited or deleted after
+  // this time, so an open chat can refresh the bubbles that changed. An
+  // older server ignores it and answers the newest page.
+  changedSince: z.string().datetime().optional(),
 });
 export type ListMessagesQuery = z.infer<typeof ListMessagesQuery>;
 
@@ -230,6 +234,10 @@ export const MessageQuoteSchema = z.object({
   fromId: z.string().nullable(),
   fromSide: z.enum(['TALENT', 'PRODUCER']).nullable(),
   excerpt: z.string(),
+  // Edit and delete: the quoted message was deleted. The excerpt is then the
+  // server's "deleted" line, never the original; the app shows its own.
+  // Optional so an older backend still parses.
+  deleted: z.boolean().optional(),
 });
 export type MessageQuote = z.infer<typeof MessageQuoteSchema>;
 
@@ -278,8 +286,46 @@ export const MessageView = z.object({
   // own messages only (in the send's answer and in the list); null on
   // everyone else's and when none was sent. Absent on an older server.
   clientMessageId: z.string().nullable().optional(),
+  // Edit and delete (server #84). All three optional so an older backend
+  // still parses; an older backend sends none of them.
+  // When the sender last edited the text; null when never edited.
+  editedAt: z.string().datetime().nullable().optional(),
+  // When the sender deleted it. The body is then the server's "This message
+  // was deleted" line in the reader's language (older apps show that);
+  // newer apps show their own label. flagged false, replyTo null.
+  deletedAt: z.string().datetime().nullable().optional(),
+  // On the reader's own USER message while it can still be edited (sent
+  // less than MESSAGE_EDIT_WINDOW_MINUTES ago, not deleted, not hidden by a
+  // moderator); null otherwise.
+  editableUntil: z.string().datetime().nullable().optional(),
 });
 export type MessageView = z.infer<typeof MessageView>;
+
+/** How long after sending the sender may edit a message (the server's rule). */
+export const MESSAGE_EDIT_WINDOW_MINUTES = 15;
+
+/**
+ * `PATCH /v1/threads/:threadId/messages/:messageId` — new text for the
+ * caller's own USER message, inside the edit window. The same text rules as
+ * sending. Answers the MessageView.
+ */
+export const EditMessageInputSchema = z.object({
+  body: z.string().trim().min(1).max(2000),
+});
+export type EditMessageInput = z.infer<typeof EditMessageInputSchema>;
+
+/** 404: the message is not in this thread (or the caller cannot see it). */
+export const MESSAGE_NOT_FOUND = 'MESSAGE_NOT_FOUND';
+/** 403: an edit or delete of someone else's message. */
+export const MESSAGE_NOT_YOURS = 'MESSAGE_NOT_YOURS';
+/** 409: an edit after the window, or of a message a moderator hid. */
+export const MESSAGE_EDIT_WINDOW_CLOSED = 'MESSAGE_EDIT_WINDOW_CLOSED';
+/** 409: an edit of a deleted message. */
+export const MESSAGE_DELETED = 'MESSAGE_DELETED';
+
+/** `params.reason` of MESSAGE_EDIT_WINDOW_CLOSED. */
+export const EditWindowClosedReasonValues = ['EXPIRED', 'MODERATED'] as const;
+export type EditWindowClosedReason = (typeof EditWindowClosedReasonValues)[number];
 
 export const MessageListResult = z.object({
   items: z.array(MessageView),

@@ -275,3 +275,43 @@ describe('guardian-managed minors (B7) refusals', () => {
     }
   });
 });
+
+describe('editing and deleting a chat message', () => {
+  const lookup = (dict: unknown, key: string): unknown =>
+    key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], dict);
+
+  it('says why an edit was refused, from the reason', () => {
+    const expired = new ApiError(409, 'MESSAGE_EDIT_WINDOW_CLOSED', 'Closed', undefined, { reason: 'EXPIRED' });
+    expect(apiErrorCopy(expired, t, { lang: 'en', fallbackKey: 'x' })).toBe('t:messaging.edit.errors.windowExpired');
+    const hidden = new ApiError(409, 'MESSAGE_EDIT_WINDOW_CLOSED', 'Closed', undefined, { reason: 'MODERATED' });
+    expect(apiErrorCopy(hidden, t, { lang: 'en', fallbackKey: 'x' })).toBe('t:messaging.edit.errors.moderated');
+    const noReason = new ApiError(409, 'MESSAGE_EDIT_WINDOW_CLOSED', 'Closed');
+    expect(apiErrorCopy(noReason, t, { lang: 'ar', fallbackKey: 'x' })).toBe('t:messaging.edit.errors.windowExpired');
+  });
+
+  it('gives each edit and delete code its own line, never the server text', () => {
+    expect(apiErrorCopy(new ApiError(409, 'MESSAGE_DELETED', 'Deleted'), t, { lang: 'en', fallbackKey: 'x' })).toBe(
+      't:messaging.edit.errors.deleted',
+    );
+    expect(apiErrorCopy(new ApiError(403, 'MESSAGE_NOT_YOURS', 'No'), t, { lang: 'en', fallbackKey: 'x' })).toBe(
+      't:messaging.edit.errors.notYours',
+    );
+    expect(apiErrorCopy(new ApiError(404, 'MESSAGE_NOT_FOUND', 'No'), t, { lang: 'en', fallbackKey: 'x' })).toBe(
+      't:messaging.edit.errors.notFound',
+    );
+  });
+
+  it('has every line in English and Arabic', () => {
+    const keys = [
+      API_ERROR_CODE_COPY.MESSAGE_NOT_FOUND,
+      API_ERROR_CODE_COPY.MESSAGE_NOT_YOURS,
+      API_ERROR_CODE_COPY.MESSAGE_EDIT_WINDOW_CLOSED,
+      API_ERROR_CODE_COPY.MESSAGE_DELETED,
+      ...Object.values(API_ERROR_REASON_COPY.MESSAGE_EDIT_WINDOW_CLOSED ?? {}),
+    ];
+    for (const key of keys) {
+      expect(typeof lookup(en, key)).toBe('string');
+      expect(typeof lookup(ar, key)).toBe('string');
+    }
+  });
+});

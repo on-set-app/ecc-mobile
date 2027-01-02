@@ -100,6 +100,8 @@ const MAPPING = {
   // The project board's select dock: Compare.
   'square.split.2x1': 'compare',
   'note.text': 'sticky-note-2',
+  // A chat message's long-press menu (Reply uses 'arrow.uturn.backward', Edit 'pencil').
+  'trash': 'delete-outline',
 } satisfies IconMapping;
 
 /**

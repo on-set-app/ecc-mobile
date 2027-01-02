@@ -1,4 +1,6 @@
 import {
+  EditMessageInputSchema,
+  ListMessagesQuery,
   ListThreadsQuery,
   MarkAllThreadsReadResultSchema,
   MessageView,
@@ -77,5 +79,34 @@ describe('messaging DTOs (UX B2)', () => {
 
   it('parses the mark-all-read answer', () => {
     expect(MarkAllThreadsReadResultSchema.parse({ count: 0 })).toEqual({ count: 0 });
+  });
+
+  it('parses edit and delete fields, and a message from an older server without them', () => {
+    const old = MessageView.parse(message);
+    expect(old.editedAt).toBeUndefined();
+    expect(old.deletedAt).toBeUndefined();
+    expect(old.editableUntil).toBeUndefined();
+    const edited = MessageView.parse({
+      ...message,
+      editedAt: '2026-12-21T10:05:00.000Z',
+      deletedAt: null,
+      editableUntil: '2026-12-21T10:15:00.000Z',
+    });
+    expect(edited.editableUntil).toBe('2026-12-21T10:15:00.000Z');
+    const quoted = MessageView.parse({
+      ...message,
+      replyTo: { id: 'm0', kind: 'USER', fromId: 'u2', fromSide: 'PRODUCER', excerpt: 'This message was deleted', deleted: true },
+    });
+    expect(quoted.replyTo?.deleted).toBe(true);
+  });
+
+  it('takes changedSince as a time and bounds the edited text', () => {
+    expect(ListMessagesQuery.parse({ changedSince: '2026-12-21T10:00:00.000Z' }).changedSince).toBe(
+      '2026-12-21T10:00:00.000Z',
+    );
+    expect(ListMessagesQuery.safeParse({ changedSince: 'yesterday' }).success).toBe(false);
+    expect(EditMessageInputSchema.safeParse({ body: '  ' }).success).toBe(false);
+    expect(EditMessageInputSchema.safeParse({ body: 'x'.repeat(2001) }).success).toBe(false);
+    expect(EditMessageInputSchema.parse({ body: ' Fixed ' }).body).toBe('Fixed');
   });
 });
