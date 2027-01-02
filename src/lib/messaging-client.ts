@@ -13,6 +13,7 @@ import type {
   ThreadView,
 } from '../shared/dto/messaging';
 import { apiRequest } from './api';
+import { thenBadgesChanged } from './badge-events';
 import { threadSearchParam } from './inbox';
 
 // =============================================================================
@@ -134,9 +135,8 @@ export function deleteThreadMessage(threadId: string, messageId: string): Promis
 }
 
 export function markThreadRead(threadId: string): Promise<ThreadView> {
-  return apiRequest<ThreadView>(
-    `/threads/${encodeURIComponent(threadId)}/read`,
-    { method: 'POST', body: {} },
+  return thenBadgesChanged(
+    apiRequest<ThreadView>(`/threads/${encodeURIComponent(threadId)}/read`, { method: 'POST', body: {} }),
   );
 }
 
@@ -161,8 +161,10 @@ export function unpinThread(threadId: string): Promise<ThreadView> {
 
 /** Mark every thread the caller can list as read; answers how many were unread. */
 export function markAllThreadsRead(): Promise<MarkAllThreadsReadResult> {
-  return apiRequest<MarkAllThreadsReadResult>('/threads/mark-all-read', {
-    method: 'POST',
-    body: {},
-  });
+  return thenBadgesChanged(
+    apiRequest<MarkAllThreadsReadResult>('/threads/mark-all-read', {
+      method: 'POST',
+      body: {},
+    }),
+  );
 }

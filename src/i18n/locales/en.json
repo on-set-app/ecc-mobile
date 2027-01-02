@@ -4236,5 +4236,12 @@
     "work": {
       "more": "More about your work"
     }
+  },
+  "badges": {
+    "newA11y": "{{label}}, {{count}} new",
+    "unreadChatsA11y_one": "{{label}}, {{count}} unread chat",
+    "unreadChatsA11y_other": "{{label}}, {{count}} unread chats",
+    "newApplicantsA11y_one": "{{count}} new applicant",
+    "newApplicantsA11y_other": "{{count}} new applicants"
   }
 }

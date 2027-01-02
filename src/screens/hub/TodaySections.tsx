@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import type { IconSymbolName } from '@/components/ui/icon-symbol';
 import {
   Button,
+  CountBadge,
   ListGroup,
   ListRow,
   ProjectTypeTile,
@@ -15,6 +16,7 @@ import {
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { radius, size, space } from '@/src/design/tokens';
+import { spokenCount } from '@/src/lib/badges';
 import { inPairs } from '@/src/lib/role-tile';
 import type {
   OfferCardModel,
@@ -141,13 +143,16 @@ export function OfferCard({
 
 /**
  * "Up next": one icon row per thing coming, then My applications, which is
- * always there (the talent's way to everything they applied to).
+ * always there (the talent's way to everything they applied to). The
+ * invitations row carries the Roles tab's number, the invitations new since
+ * the list was last opened, as the gold count before its chevron.
  */
 export function UpNextCard({
   rows,
   sample,
   onPress,
   onOpenApplications,
+  newInvitations,
 }: {
   rows: readonly UpNextRow[];
   /**
@@ -157,8 +162,10 @@ export function UpNextCard({
   sample?: SampleRowModel | null;
   onPress: (row: UpNextRow) => void;
   onOpenApplications: () => void;
+  newInvitations?: number | null;
 }) {
   const { t } = useTranslation();
+  const newCount = spokenCount(newInvitations);
   return (
     <Section title={t('home.upNext.title')}>
       <ListGroup footer={sample ? t('home.samples.upNext.caption') : undefined}>
@@ -172,16 +179,26 @@ export function UpNextCard({
             accessibilityLabel={sample.accessibilityLabel}
           />
         ) : null}
-        {rows.map((row) => (
-          <ListRow
-            key={row.kind}
-            icon={UP_NEXT_ICONS[row.kind]}
-            title={row.title}
-            subtitle={row.subtitle}
-            accessibilityHint={row.kind === 'invitations' ? t('home.upNext.invitesHint') : undefined}
-            onPress={() => onPress(row)}
-          />
-        ))}
+        {rows.map((row) => {
+          const count = row.kind === 'invitations' ? newCount : null;
+          return (
+            <ListRow
+              key={row.kind}
+              icon={UP_NEXT_ICONS[row.kind]}
+              title={row.title}
+              subtitle={row.subtitle}
+              trailing={count !== null ? <CountBadge count={count} testID="invitations-new-count" /> : undefined}
+              chevron
+              accessibilityLabel={
+                count !== null
+                  ? t('badges.newA11y', { label: [row.title, row.subtitle].filter(Boolean).join(', '), count })
+                  : undefined
+              }
+              accessibilityHint={row.kind === 'invitations' ? t('home.upNext.invitesHint') : undefined}
+              onPress={() => onPress(row)}
+            />
+          );
+        })}
         <ListRow
           key="applications"
           icon="folder"

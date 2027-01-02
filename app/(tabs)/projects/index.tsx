@@ -63,7 +63,8 @@ import { useSession } from '@/src/store/session';
 // project's bookings live on its board's Booked segment.
 //
 // Then one segmented control, Live · Drafts · Finished, and a card per
-// project (ProjectRow) with its status chip; an archived draft says
+// project (ProjectRow) with its status chip and, when there are any, its new
+// applicants as the gold count (the Projects tab's number, per project); an archived draft says
 // Archived. A card opens the project page. Finishing or archiving a project
 // is in that page's "…" menu, which lands back here on the shelf it moved to
 // (`?segment=drafts|finished`, applied once). Last, "Create a project".
@@ -147,6 +148,9 @@ function ProjectsList() {
   // UX phase B6: pending invitations onto other producers' projects. A row
   // above the list while there are any; best-effort, like the stats.
   const [projectInvites, setProjectInvites] = useState(0);
+  // Each project's new applicants (its stats' newCount), shown on its card.
+  // Kept from the last read that answered.
+  const [newByProject, setNewByProject] = useState<ReadonlyMap<string, number>>(() => new Map());
   const hasLoadedRef = useRef(false);
 
   const onCreate = useCallback(() => router.push('/projects/new' as never), [router]);
@@ -190,6 +194,7 @@ function ProjectsList() {
       ]);
       setLoad({ status: 'ready', projects });
       setProjectInvites(inviteCount);
+      if (statRows) setNewByProject(new Map(statRows.map((row) => [row.projectId, row.newCount])));
       // "Needs you" needs the projects (live ones only) and the stats. Read
       // after the list paints, into its held slot; each row settles on its
       // own and the read never throws.
@@ -371,8 +376,8 @@ function ProjectsList() {
         <EmptyState message={t('projects.empty')} />
       ) : (
         <Stack gap={3}>
-          {/* No counts on the segments or the cards (the design): an empty
-              shelf says so in its own line. */}
+          {/* No counts on the segments: an empty shelf says so in its own
+              line. A card carries its project's new applicants. */}
           <Segment
             value={segment}
             onChange={setSegment}
@@ -389,6 +394,7 @@ function ProjectsList() {
                 <ProjectRow
                   key={p.id}
                   project={p}
+                  newCount={newByProject.get(p.id)}
                   onPress={() => onOpen(p.id)}
                 />
               ))}

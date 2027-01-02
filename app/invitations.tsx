@@ -17,6 +17,7 @@ import {
 } from '@/src/screens/my-application/rows';
 import type { InvitationView } from '@/src/shared/dto/invitation';
 import { InvitationStatuses } from '@/src/shared/enums';
+import { markBadgesSeenForTab } from '@/src/store/badges';
 
 // =============================================================================
 // Invitations — the producers' invitations to apply, one step in from Roles
@@ -26,7 +27,8 @@ import { InvitationStatuses } from '@/src/shared/enums';
 // and shows the note whole, and where applying answers it; the row's "…"
 // declines, after a confirm. "Other invitations"
 // follows, as the design draws it. Stored links to My applications on its
-// old Invitations segment (?segment=invitations) land here.
+// old Invitations segment (?segment=invitations) land here. Opening it
+// marks the new invitations seen, which clears the Roles tab's number.
 // =============================================================================
 
 type Load =
@@ -43,6 +45,9 @@ function InvitationsScreen() {
   const refresh = useCallback(async () => {
     try {
       const result = await listMyInvitations();
+      // The list reached the screen: the Roles count clears (POST
+      // /v1/me/badges/seen; nothing on an older server).
+      void markBadgesSeenForTab({ tab: 'roles' });
       // The /me endpoint is the pending inbox; filter defensively so a
       // just-declined row racing a refresh never comes back.
       setLoad({

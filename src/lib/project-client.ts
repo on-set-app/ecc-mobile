@@ -12,6 +12,7 @@ import type {
   UpdateProjectInput,
 } from '../shared/dto/project';
 import { apiRequest } from './api';
+import { thenBadgesChanged } from './badge-events';
 
 // Producer-side project SDK. Admin endpoints stay off the mobile client —
 // moderation will live on a future admin web console / CLI.
@@ -175,8 +176,11 @@ export function markApplicationsSeen(
   id: string,
   input: MarkApplicationsSeenInput = {},
 ): Promise<MarkApplicationsSeenResult> {
-  return apiRequest<MarkApplicationsSeenResult>(
-    `/projects/${encodeURIComponent(id)}/applications/seen`,
-    { method: 'POST', body: input },
+  // The same mark now clears the Projects tab's count too.
+  return thenBadgesChanged(
+    apiRequest<MarkApplicationsSeenResult>(`/projects/${encodeURIComponent(id)}/applications/seen`, {
+      method: 'POST',
+      body: input,
+    }),
   );
 }

@@ -6,6 +6,7 @@ import type {
   ListProjectApplicationsQuery,
 } from '../shared/dto/application';
 import { apiRequest } from './api';
+import { thenBadgesChanged } from './badge-events';
 import { rejectApplicationsInBulk, type BulkRejectSummary } from './bulk-reject';
 
 // =============================================================================
@@ -26,12 +27,12 @@ export function applyToRole(
   roleId: string,
   input: CreateApplicationInput,
 ): Promise<ApplicationView> {
-  return apiRequest<ApplicationView>(
-    `/roles/${encodeURIComponent(roleId)}/applications`,
-    {
+  // Applying answers an invitation to the role: the Roles count may drop.
+  return thenBadgesChanged(
+    apiRequest<ApplicationView>(`/roles/${encodeURIComponent(roleId)}/applications`, {
       method: 'POST',
       body: input,
-    },
+    }),
   );
 }
 

@@ -13,6 +13,7 @@ import {
 import {
   Avatar,
   Button,
+  CountBadge,
   EmptyState,
   KeyboardAvoider,
   ListGroupCell,
@@ -26,9 +27,10 @@ import {
 } from '@/src/design/components';
 import { PushPinGlyph, ReadAllGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
-import { radius, size, space } from '@/src/design/tokens';
+import { size, space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { afterThreadRead } from '@/src/lib/notification-sync';
+import { labelWithCount, spokenCount } from '@/src/lib/badges';
 import { isolate } from '@/src/lib/bidi';
 import { type ClosedViewer } from '@/src/lib/booking-closed';
 import { useBookingDataChanged } from '@/src/lib/booking-data-events';
@@ -64,6 +66,7 @@ import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOf
 import { VerifiedMark } from '@/src/screens/search/RoleTile';
 import { THREAD_SEARCH_MAX_LENGTH, type ThreadView } from '@/src/shared/dto/messaging';
 import { Roles } from '@/src/shared/enums';
+import { useBadges } from '@/src/store/badges';
 import { useSession } from '@/src/store/session';
 
 // =============================================================================
@@ -92,7 +95,6 @@ const INITIAL_NUM_TO_RENDER = 8;
 const WINDOW_SIZE = 7;
 
 const AVATAR_SIZE = 52;
-const COUNT_BADGE_SIZE = 20;
 const PIN_MARK_SIZE = 15;
 const HEADER_GLYPH_SIZE = 22;
 /** The row's side padding; the separator starts at the text after the avatar. */
@@ -128,6 +130,7 @@ export default function MessagesTab() {
   const router = useRouter();
   const toast = useToast();
   const confirmSheet = useConfirmSheet();
+  const badges = useBadges();
   // The inbox is shared by both roles; closed threads read by who is looking.
   const session = useSession();
   const isProducer =
@@ -424,8 +427,8 @@ export default function MessagesTab() {
     [itemCount, lang, openRowMenu, openThread, togglePin, viewer],
   );
 
-  // Tab root: the title and the one bar item. The unread counts are on the
-  // rows, said once. The bar is the compact one: the search field and the
+  // Tab root: the title and the one bar item. Each row's unread messages are
+  // on the row; the number of unread chats (the tab bar's) is on Unread. The bar is the compact one: the search field and the
   // filter stay pinned above the list.
   const bar = (
     <NativeHeader
@@ -462,7 +465,18 @@ export default function MessagesTab() {
       <Segment<InboxTab>
         value={tab}
         onChange={onTabChange}
-        options={INBOX_TABS.map((value) => ({ value, label: t(`messaging.filter.${value}`) }))}
+        options={INBOX_TABS.map((value) => {
+          const label = t(`messaging.filter.${value}`);
+          // Unread carries the tab bar's number (unread chats) in its label.
+          const count = value === InboxTabs.Unread ? spokenCount(badges.messages) : null;
+          return count === null
+            ? { value, label }
+            : {
+                value,
+                label: labelWithCount(label, count),
+                accessibilityLabel: t('badges.unreadChatsA11y', { label, count }),
+              };
+        })}
       />
       {/* C2: while notifications are off, one Notice says so. */}
       <NotificationsOffTip placement={TipPlacements.Messages} />
@@ -664,21 +678,7 @@ const ThreadRow = memo(function ThreadRow({
           </Text>
         ) : null}
         {isUnread ? (
-          <View
-            style={{
-              minWidth: COUNT_BADGE_SIZE,
-              height: COUNT_BADGE_SIZE,
-              paddingHorizontal: space[1],
-              borderRadius: radius.pill,
-              backgroundColor: theme.unread,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Text variant="caption" compact tabular style={{ color: theme.unreadInk }}>
-              {thread.unreadCount}
-            </Text>
-          </View>
+          <CountBadge count={thread.unreadCount} />
         ) : pinned ? (
           // Decorative: the row's label already says "Pinned".
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

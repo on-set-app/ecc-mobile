@@ -3,6 +3,7 @@
 //   Chip                 — interactive selectable (tap toggles it, e.g. filters)
 //   Tag                  — static display badge (status, meta); never pressable
 //   Segment              — exclusive toggle between a small set of options
+//   CountBadge           — the gold unread count (an inbox row, an in-page entry)
 // =============================================================================
 
 export { AnimatedIcon, useSelectIconTrigger } from './AnimatedIcon';
@@ -13,6 +14,7 @@ export { BottomBar } from './BottomBar';
 export { Button } from './Button';
 export { Chip, ChipRow } from './Chip';
 export { ComposerCapsule, type ComposerCapsuleProps } from './ComposerCapsule';
+export { CountBadge } from './CountBadge';
 export {
   DateField,
   DateRangeField,

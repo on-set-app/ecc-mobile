@@ -62,6 +62,8 @@ import {
 } from '@/src/lib/role-search-filters';
 import { roleCapsFor } from '@/src/lib/search-seams';
 import { useSearchSupport } from '@/src/store/search-support';
+import { labelWithCount, spokenCount } from '@/src/lib/badges';
+import { markBadgesSeenForTab, useBadges } from '@/src/store/badges';
 import { categorySources, citySources, suggestFilters } from '@/src/lib/search-suggestions';
 import { displayTalentCategory, offeredCategories, talentCategoryLabel } from '@/src/lib/talent-types';
 import { FadingResult, RefreshingMark, useResultsFade } from '@/src/screens/search/ResultsRefresh';
@@ -78,7 +80,9 @@ import { useProjectTypes } from '@/src/store/project-types';
 //   All      the open roles as tiles in two columns, ranked Best match or
 //            Newest (picked in the filter sheet), narrowed by the search
 //            text and the filter sheet. Saving a role happens on its page.
-//   Invited  the producers' invitations to apply (RolesSegmentList).
+//   Invited  the producers' invitations to apply (RolesSegmentList). Its
+//            label carries the tab bar's number, the invitations new since
+//            they were last opened ("Invited 3"); opening it marks them seen.
 //   Applied  the roles applied to (RolesSegmentList).
 // My applications and Invitations, the whole lists, sit one step in.
 // The filters applied to All show under the search field as chips that
@@ -324,11 +328,17 @@ function SearchScreen() {
     }, [tabParam, router]),
   );
 
+  // Roles' number on the tab bar: invitations new since the list was last
+  // opened. It sits in the Invited label; opening Invited marks them seen.
+  const badges = useBadges();
+  const newInvites = spokenCount(badges.roles);
+
   const segmentRef = useRef<RolesSegment>(segment);
   const onSegmentChange = useCallback(
     (next: RolesSegment) => {
       segmentRef.current = next;
       setSegment(next);
+      if (next === 'invited') void markBadgesSeenForTab({ tab: 'roles' });
       if (next !== 'all') return;
       // Back on All: apply what was typed in the other segments.
       const trimmed = queryText.trim();
@@ -550,7 +560,13 @@ function SearchScreen() {
         fullWidth
         options={[
           { value: 'all', label: t('applications.segment.all') },
-          { value: 'invited', label: t('search.segment.invited') },
+          newInvites === null
+            ? { value: 'invited', label: t('search.segment.invited') }
+            : {
+                value: 'invited',
+                label: labelWithCount(t('search.segment.invited'), newInvites),
+                accessibilityLabel: t('badges.newA11y', { label: t('search.segment.invited'), count: newInvites }),
+              },
           { value: 'applied', label: t('search.segment.applied') },
         ]}
       />
