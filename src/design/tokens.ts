@@ -108,15 +108,18 @@ const material = {
     ],
   },
   /**
-   * Sheets. They carry secondary text, amber links and form fields, so their
-   * veil stays close to opaque: the glass shows at the rim and the edges.
+   * Sheets. They carry secondary text, amber links, error text and form
+   * fields, over whatever the page shows (photos too), so their veil is as
+   * thin as those inks allow over a pure black and a pure white backdrop
+   * (scripts/check-contrast.ts), in the lightest colours the design's glass
+   * uses: the glass shows more than it did, most at the rim and the edges.
    */
   sheet: {
     solid: BG,
     edge: { light: '#FFFFFF', dark: DARK_RIM },
     veil: [
-      { light: 'rgba(252, 250, 245, 0.91)', dark: 'rgba(53, 52, 49, 0.88)' },
-      { light: 'rgba(244, 240, 233, 0.94)', dark: 'rgba(34, 33, 31, 0.88)' },
+      { light: 'rgba(255, 255, 255, 0.88)', dark: 'rgba(48, 46, 43, 0.84)' },
+      { light: 'rgba(252, 250, 245, 0.9)', dark: 'rgba(40, 39, 37, 0.81)' },
     ],
   },
   /**
@@ -419,6 +422,13 @@ export const color = {
     /** Bottom stop under text on a photo, and pills over a camera frame. */
     overlay: 'rgba(22, 21, 20, 0.60)',
   },
+  /**
+   * The one warm tint of the controls inside a sheet (DESIGN.md, Sheets): the
+   * round close button, chips at rest and secondary buttons. Laid over the
+   * sheet (its veil, or its solid fill where glass is off), and over the page
+   * for a modal page's close button. Carries `text.primary`.
+   */
+  sheetTint: { light: 'rgba(120, 100, 60, 0.12)', dark: 'rgba(255, 255, 255, 0.12)' },
   /** Dim behind a sheet or dialog. */
   scrimSheet: { light: 'rgba(22, 21, 20, 0.4)', dark: 'rgba(0, 0, 0, 0.5)' },
 
@@ -567,6 +577,8 @@ const ramp = {
   title2: style(22, 27, 34, '700', -0.65),
   /** Pushed-screen titles in the compact header. */
   title3: style(21, 26, 32, '700', -0.5),
+  /** A sheet's title, centred in its bar. */
+  sheetTitle: style(17, 22, 26, '700', -0.2),
   /** Card titles: roles, projects, people. */
   headline: style(16, 21, 26, '700', -0.15),
   /** Row titles. */

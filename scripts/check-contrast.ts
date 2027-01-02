@@ -144,9 +144,11 @@ const glassInks: Record<
 > = {
   // Icons only (back, settings, bell, the dock's save and share).
   roundButton: { solid: ['text.primary'], onGlass: ['text.primary'], level: 'ui' },
+  // Forms, secondary text, amber links and a field's error straight on the
+  // sheet. Its veil is the least these keep at AA (DESIGN.md, Sheets).
   sheet: {
-    solid: ['text.primary', 'text.secondary', 'accentText'],
-    onGlass: ['text.primary', 'text.secondary', 'accentText'],
+    solid: ['text.primary', 'text.secondary', 'accentText', 'danger'],
+    onGlass: ['text.primary', 'text.secondary', 'accentText', 'danger'],
     level: 'normal',
   },
   // A label over a photo.
@@ -233,6 +235,31 @@ function mediaPairs(sc: Scheme): Pair[] {
       'mediaButton',
     ),
     ...white(toneFills(color.material.mediaPill, sc, PHOTO_BACKDROPS), 'mediaPill'),
+  ];
+}
+
+// The sheet's one warm tint (`sheetTint`): its close button, chips at rest
+// and secondary buttons, laid flat on the sheet. Their ink label (and the
+// close button's icon) is held on the tint over every fill of the sheet: its
+// solid twin, and each veil stop over pure black and white with the glass
+// fully clear. A modal page draws the same close button straight on the page,
+// so its icon is held on the tint over the page grounds too.
+function sheetTintPairs(sc: Scheme): Pair[] {
+  const tint = color.sheetTint[sc];
+  const sheetFills = toneFills(color.material.sheet, sc, PHOTO_BACKDROPS);
+  return [
+    ...sheetFills.map(([ground, bg]) => ({
+      label: `text.primary on sheetTint over material.sheet.${ground} (${sc})`,
+      fg: color.text.primary[sc],
+      bg: over(tint, bg),
+      level: 'normal' as const,
+    })),
+    ...(['bg', 'surface'] as const).map((g) => ({
+      label: `text.primary (close icon) on sheetTint over ${g} (${sc})`,
+      fg: color.text.primary[sc],
+      bg: over(tint, grounds[g][sc]),
+      level: 'ui' as const,
+    })),
   ];
 }
 
@@ -327,6 +354,7 @@ const pairs: Pair[] = schemes.flatMap((sc) => [
   }),
   { label: `successMoment.check on successMoment.circleSolid (${sc})`, fg: color.successMoment.check[sc], bg: color.successMoment.circleSolid[sc], level: 'ui' as const },
   ...mediaPairs(sc),
+  ...sheetTintPairs(sc),
 ]);
 
 const thresholds = { normal: 4.5, large: 3.0, ui: 3.0 };

@@ -16,12 +16,14 @@ import { useTheme } from '../theme';
 // It floats like the iOS 26 sheet: SHEET_FLOAT_INSET off the sides and the
 // bottom edge (and off the top of the keyboard, which the sheet's
 // KeyboardAvoider lifts it above), all four corners round (radius.sheet),
-// the grabber on top. The surface is the `sheet` glass tone: the system's
-// regular Liquid Glass on iOS 26+ under a near-opaque veil, since sheets
-// carry forms and secondary text; the solid sheet fill with its shadow on
-// Android, on web and with Reduce Transparency. Cards, chips and fields
-// inside it stay plain and opaque; a glass-tone part inside it (a round
-// button) draws only its veil (never glass on glass).
+// the grabber on top, 10 below the top edge, with the design's 14 between
+// it and the round buttons of the bar. The surface is the `sheet` glass
+// tone: the system's regular Liquid Glass on iOS 26+ under a veil as thin as
+// its secondary text allows; the solid sheet fill with its shadow on
+// Android, on web and with Reduce Transparency. Cards and fields inside it
+// stay plain and opaque; its close button, chips and secondary buttons wear
+// the sheet's one warm tint (chrome-material, `sheetTint`), and the gold
+// primary draws only its veil (never glass on glass).
 //
 // Pull it down by its top strip (the grabber and the bar) and it follows the
 // finger; let go far or fast enough and `onDragDismiss` runs (the sheet's
@@ -32,7 +34,14 @@ import { useTheme } from '../theme';
 // bottom padding comes from useSheetBottomPadding, which counts the float.
 // =============================================================================
 
-const GRABBER = { width: 36, height: 5 } as const;
+const GRABBER = { width: 38, height: 5 } as const;
+/** From the sheet's top edge to the grabber. */
+const GRABBER_TOP = space[2] + 2;
+/**
+ * Under the grabber: with the 2 pt a 44 circle sits inside its 48 hit box,
+ * 14 from the grabber to the bar's round buttons, as the design spaces it.
+ */
+const GRABBER_BOTTOM = space[3];
 
 interface SheetPanelProps {
   /** The sheet's size and place (height, maxHeight). */
@@ -99,7 +108,7 @@ export function SheetPanel({ style, contentStyle, onDragDismiss, presence, child
         cornerRadius={radius.sheet}
         style={[{ flexGrow: 1, flexShrink: 1 }, contentStyle]}
       >
-        <View style={{ alignItems: 'center', paddingTop: space[2] }}>
+        <View style={{ alignItems: 'center', paddingTop: GRABBER_TOP, paddingBottom: GRABBER_BOTTOM }}>
           <View
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"

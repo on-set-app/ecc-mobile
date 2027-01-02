@@ -80,6 +80,8 @@ export interface Theme {
   focusRing: string;
   /** The icon box at the start of a row. */
   iconBox: string;
+  /** The warm tint of the controls inside a sheet (close button, chips, secondary buttons). */
+  sheetTint: string;
   /** Dim behind a sheet or dialog. */
   scrimSheet: string;
   /** Material tones: fill, rim and (glass tones) veil per kind of surface. */
@@ -254,6 +256,7 @@ export function useTheme(localeFontKey: 'ar' | 'en' = 'ar'): Theme {
       borderControl: color.borderControl[scheme],
       focusRing: color.focusRing[scheme],
       iconBox: color.iconBox[scheme],
+      sheetTint: color.sheetTint[scheme],
       scrimSheet: color.scrimSheet[scheme],
       material: Object.fromEntries(
         MATERIAL_TONES.map((tone) => [tone, materialTone(tone, scheme)]),

@@ -361,7 +361,7 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
           </Animated.View>
           <SheetPanel
             style={{ maxHeight: '92%', flexShrink: 1 }}
-            contentStyle={{ paddingHorizontal: space[5], paddingTop: space[3], paddingBottom: bottomPadding }}
+            contentStyle={{ paddingHorizontal: space[5], paddingBottom: bottomPadding }}
             onDragDismiss={dismiss}
             presence={presence.panel}
           >
