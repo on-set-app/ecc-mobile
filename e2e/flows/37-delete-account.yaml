@@ -72,7 +72,9 @@ name: 37-delete-account
             - extendedWaitUntil:
                 visible: "${'\u2022'.repeat(PASSWORD_VALUE.length)}"
                 timeout: 5000
-      - tapOn: "${DELETE_WHAT_HAPPENS}"
+      # Closes the keyboard: the heading just above the field (the explanation scrolls away under
+      # the bar while the keyboard is up).
+      - tapOn: "${DELETE_VERIFY_TITLE}"
       - takeScreenshot: ${LANG}-37-password
 
 # The warning, then Cancel: nothing happens.
