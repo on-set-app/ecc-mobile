@@ -17,30 +17,37 @@ import { MIN_TOUCH_TARGET, size, space, typography } from '../design/tokens';
 /** Widest the dock grows (iPad, landscape). */
 export const FLOATING_CHROME_MAX_WIDTH = 480;
 
-/** Inner buttons: the round secondaries and the primary's height (the dock's 50). */
-export const FLOATING_ACTION_ITEM_SIZE = 50;
-/** Padding inside the capsule, all round, and the gap between its buttons. */
-const ACTION_BAR_PADDING = 7;
-/** The capsule: an item plus its padding above and below (the dock's 64). */
-export const FLOATING_ACTION_BAR_HEIGHT = FLOATING_ACTION_ITEM_SIZE + 2 * ACTION_BAR_PADDING;
+/** The buttons: the round secondaries' diameter and the primary's height (the dock's 54). */
+export const FLOATING_ACTION_ITEM_SIZE = 54;
+/**
+ * The dock is its row of buttons and nothing more: no bar behind them, so
+ * no padding around them either. As tall as a button.
+ */
+export const FLOATING_ACTION_BAR_HEIGHT = FLOATING_ACTION_ITEM_SIZE;
+/** Between two buttons of the dock. */
+const ACTION_BAR_GAP = 10;
 /** Most round secondaries the bar holds next to its primary. */
 export const FLOATING_ACTION_BAR_MAX_SECONDARY = 2;
-/** Distance from each side of the screen. */
+/** Distance from each side of the screen: the page's own side margin, so the buttons line up with it. */
 const SIDE_GUTTER = space[4];
 /** Lift above the bottom edge on devices with no home indicator. */
 const MIN_BOTTOM_GAP = space[3];
-/** Breathing room between the last line of content and the bar's top edge. */
+/**
+ * Room between the last line of content and the buttons' top edge. The
+ * soft fade (where it is drawn) rises as far above the buttons, so at rest
+ * the page ends just where the fade begins.
+ */
 const CONTENT_CLEARANCE = space[4];
 
 export interface FloatingActionBarFrame {
+  /** The row's height: one button. */
   readonly height: number;
-  /** Distance from the window's bottom edge to the capsule's bottom edge. */
+  /** Distance from the window's bottom edge to the buttons' bottom edge. */
   readonly bottom: number;
   /** Equal inset from each side (the same in LTR and RTL). */
   readonly sideInset: number;
-  readonly cornerRadius: number;
-  /** Padding inside the capsule and gap between its buttons. */
-  readonly padding: number;
+  /** Between two buttons. */
+  readonly gap: number;
   /** Diameter of a round secondary and height of the primary. */
   readonly itemSize: number;
 }
@@ -64,8 +71,7 @@ export function floatingActionBarFrame(input: {
     height: FLOATING_ACTION_BAR_HEIGHT,
     bottom: Math.max(finiteOrZero(input.safeAreaBottom), MIN_BOTTOM_GAP),
     sideInset: Math.max(SIDE_GUTTER + sideSafeArea, centredInset),
-    cornerRadius: FLOATING_ACTION_BAR_HEIGHT / 2,
-    padding: ACTION_BAR_PADDING,
+    gap: ACTION_BAR_GAP,
     itemSize: FLOATING_ACTION_ITEM_SIZE,
   };
 }
@@ -73,7 +79,7 @@ export function floatingActionBarFrame(input: {
 export interface FloatingActionBarInset {
   /**
    * Bottom padding for the screen's scroll content so its last line ends
-   * above the bar: from the window bottom to the capsule's top edge, plus
+   * above the bar: from the window bottom to the buttons' top edge, plus
    * a little clearance. 0 when the bar is not shown (keep your own end
    * padding then).
    */
@@ -97,7 +103,7 @@ export function floatingActionBarInset(input: {
   shown?: boolean;
 }): FloatingActionBarInset {
   if (input.shown === false) return NO_FLOATING_ACTION_BAR_INSET;
-  // The same with or without a primary: the capsule keeps its height.
+  // The same with or without a primary: the row keeps its height.
   const top = input.frame.bottom + input.frame.height;
   return {
     contentPadding: top + CONTENT_CLEARANCE,
@@ -114,8 +120,8 @@ export function floatingActionSecondaryCount(count: number): number {
 }
 
 /**
- * Width of the compact capsule a bar draws with no primary: just its round
- * secondaries, padded like the full bar, set against the trailing edge.
+ * Width of the compact row a bar draws with no primary: just its round
+ * secondaries and the gaps between them, set against the trailing edge.
  * 0 with no secondary (nothing is drawn).
  */
 export function floatingActionSecondaryOnlyWidth(input: {
@@ -124,8 +130,71 @@ export function floatingActionSecondaryOnlyWidth(input: {
 }): number {
   const count = floatingActionSecondaryCount(input.secondaryCount);
   if (count === 0) return 0;
-  const { padding, itemSize } = input.frame;
-  return 2 * padding + count * itemSize + (count - 1) * padding;
+  const { gap, itemSize } = input.frame;
+  return count * itemSize + (count - 1) * gap;
+}
+
+// -----------------------------------------------------------------------------
+// What lifts the dock off the page (DESIGN.md, Materials): never a bar or a
+// fill beneath the buttons. On iOS 26+ the page's own scroll edge effect
+// behind them (modules/scroll-edge); elsewhere a soft fade into the canvas.
+// -----------------------------------------------------------------------------
+
+export const FloatingEdgeTreatments = {
+  /** The system's scroll edge effect, drawn by the page's scroll view. */
+  System: 'system',
+  /** A gradient from clear to the canvas colour, behind the buttons. */
+  Fade: 'fade',
+} as const;
+
+export type FloatingEdgeTreatment = (typeof FloatingEdgeTreatments)[keyof typeof FloatingEdgeTreatments];
+
+/**
+ * The system's edge effect on iOS 26+ (where the app draws Liquid Glass)
+ * in a binary that ships the native view, unless Reduce Transparency is on;
+ * the soft fade on Android, older iOS, the web, with Reduce Transparency and
+ * in a binary without the view.
+ */
+export function floatingEdgeTreatment(input: {
+  platform: string;
+  /** Liquid Glass can be rendered (iOS 26+, the Liquid Glass design). */
+  glassAvailable: boolean;
+  reduceTransparency: boolean;
+  /** This binary ships the native view (modules/scroll-edge). */
+  hasNativeView: boolean;
+}): FloatingEdgeTreatment {
+  return input.platform === 'ios' && input.glassAvailable && input.hasNativeView && !input.reduceTransparency
+    ? FloatingEdgeTreatments.System
+    : FloatingEdgeTreatments.Fade;
+}
+
+export interface FloatingActionBarFade {
+  /** From the window's bottom edge to the fade's top, which is clear. */
+  readonly height: number;
+  /** Gradient stops, top to bottom: clear, then the canvas from the buttons' middle down. */
+  readonly locations: readonly [number, number, number];
+}
+
+/**
+ * The soft fade behind the dock: it rises CONTENT_CLEARANCE above the
+ * buttons (where the resting page ends), is the full canvas colour from the
+ * buttons' middle down to the window's bottom edge, so no line of text
+ * shows sharp behind a button or between two.
+ */
+export function floatingActionBarFade(frame: FloatingActionBarFrame): FloatingActionBarFade {
+  const height = frame.bottom + frame.height + CONTENT_CLEARANCE;
+  const solidFrom = (CONTENT_CLEARANCE + frame.height / 2) / height;
+  return { height, locations: [0, solidFrom, 1] };
+}
+
+/**
+ * The fade's colours from the canvas colour: the same colour at no alpha
+ * (never `transparent`, which is clear black and greys the middle of the
+ * gradient), then the canvas twice.
+ */
+export function floatingFadeColors(bg: string): readonly [string, string, string] {
+  const clear = /^#[0-9a-f]{6}$/i.test(bg) ? `${bg}00` : 'transparent';
+  return [clear, bg, bg];
 }
 
 // -----------------------------------------------------------------------------
@@ -168,8 +237,8 @@ export function floatingActionPrimaryLayout(input: {
 }): FloatingActionPrimaryLayout {
   const { frame } = input;
   const secondaries = floatingActionSecondaryCount(input.secondaryCount);
-  const capsule = Math.max(0, finiteOrZero(input.windowWidth) - 2 * frame.sideInset);
-  const pill = capsule - 2 * frame.padding - secondaries * (frame.itemSize + frame.padding);
+  const row = Math.max(0, finiteOrZero(input.windowWidth) - 2 * frame.sideInset);
+  const pill = row - secondaries * (frame.itemSize + frame.gap);
   const text = Math.max(0, pill - 2 * PRIMARY_PADDING_HORIZONTAL);
   const showIcon = input.hasIcon && text - PRIMARY_ICON_SLOT >= MIN_LABEL_WIDTH_WITH_ICON;
   return {
