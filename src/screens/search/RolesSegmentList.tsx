@@ -11,7 +11,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { EmptyState } from '@/src/design/components';
+import { EmptyState, TabRootScroll } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -116,6 +116,9 @@ function SegmentScroll({
 }: Omit<ListProps, 'query' | 'lang'> & { refreshing: boolean; onRefresh: () => void; children: ReactNode }) {
   const theme = useTheme();
   return (
+    // Each segment mounts its own list; the wrapper names it to the screen,
+    // so the large title follows whichever segment is showing.
+    <TabRootScroll>
     <ScrollView
       // The Roles tab's large title collapses into the bar as this scrolls.
       contentInsetAdjustmentBehavior="automatic"
@@ -129,6 +132,7 @@ function SegmentScroll({
       {header}
       {children}
     </ScrollView>
+    </TabRootScroll>
   );
 }
 

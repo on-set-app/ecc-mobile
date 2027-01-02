@@ -13,6 +13,7 @@ import {
   ScreenShell,
   Section,
   Stack,
+  TabRootScroll,
   Text,
   VerifiedMark,
   pickInitials,
@@ -328,6 +329,8 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       {header}
       <SafeAreaView style={{ flex: 1 }} edges={edges}>
+        {/* The bar follows this list: the large title collapses as it scrolls. */}
+        <TabRootScroll>
         <ScrollView
           // The large title collapses into the bar as the list scrolls.
           contentInsetAdjustmentBehavior="automatic"
@@ -409,6 +412,7 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
 
           <ProducerLifetimeTiles stats={stats} />
         </ScrollView>
+        </TabRootScroll>
       </SafeAreaView>
     </View>
   );

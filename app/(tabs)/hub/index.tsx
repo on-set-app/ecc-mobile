@@ -3,7 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView } from 'react-native';
 
-import { EmptyState, NativeHeader, ScreenShell, useNotificationBell } from '@/src/design/components';
+import { EmptyState, NativeHeader, ScreenShell, TabRootScroll, useNotificationBell } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { useBookingDataChanged } from '@/src/lib/booking-data-events';
@@ -275,6 +275,8 @@ function HubScreen() {
 
   return (
     <ScreenShell underTabBar>
+      {/* The bar follows this list: the large title collapses as it scrolls. */}
+      <TabRootScroll>
       <ScrollView
         // The large title collapses into the bar as the list scrolls.
         contentInsetAdjustmentBehavior="automatic"
@@ -354,6 +356,7 @@ function HubScreen() {
           </>
         )}
       </ScrollView>
+      </TabRootScroll>
       <NativeHeader title={t('home.title')} items={[bell]} />
     </ScreenShell>
   );

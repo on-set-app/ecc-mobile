@@ -46,7 +46,9 @@ import { useSession } from '@/src/store/session';
 // Insets: on iOS each tab screen's safe area includes the bar. The system
 // is kept from changing scroll views' insets on its own
 // (`disableAutomaticContentInsets`); a tab root's list asks for them itself
-// (contentInsetAdjustmentBehavior="automatic"), for both bars at once.
+// (contentInsetAdjustmentBehavior="automatic"), for both bars at once, and
+// is wrapped in TabRootScroll, so its tab's navigation bar follows it (the
+// large title's inset at rest and its collapse on scroll).
 // Android insets the tab screens itself.
 //
 // Direction: native stays left-to-right (src/i18n/direction.ts), so the bar

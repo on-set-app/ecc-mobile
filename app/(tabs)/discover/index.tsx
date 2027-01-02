@@ -29,6 +29,7 @@ import {
   SearchField,
   Segment,
   Stack,
+  TabRootScroll,
   Text,
   useToast,
 } from '@/src/design/components';
@@ -468,6 +469,7 @@ export default function DiscoverScreen() {
       <ScreenShell>
         <TalentBar />
         {/* A scroll view, so the card starts below the large title. */}
+        <TabRootScroll>
         <ScrollView contentInsetAdjustmentBehavior="automatic">
           <EmptyState
             message={gate ? t('setup.gate.discoverBody') : t('discover.locked.body')}
@@ -478,6 +480,7 @@ export default function DiscoverScreen() {
             style={{ marginHorizontal: space[4], marginTop: space[2] }}
           />
         </ScrollView>
+        </TabRootScroll>
       </ScreenShell>
     );
   }
@@ -486,6 +489,7 @@ export default function DiscoverScreen() {
     return (
       <ScreenShell>
         <TalentBar />
+        <TabRootScroll>
         <ScrollView contentInsetAdjustmentBehavior="automatic">
           <EmptyState
             message={load.message}
@@ -499,6 +503,7 @@ export default function DiscoverScreen() {
             style={{ marginHorizontal: space[4] }}
           />
         </ScrollView>
+        </TabRootScroll>
       </ScreenShell>
     );
   }
@@ -515,6 +520,8 @@ export default function DiscoverScreen() {
       />
       {/* The keyboard rule (DESIGN.md, Keyboard): the list stays scrollable above the keyboard. */}
       <KeyboardAvoider>
+      {/* The bar follows this list: the large title collapses as it scrolls. */}
+      <TabRootScroll>
       <FlatList
         // The large title collapses into the bar as the list scrolls.
         contentInsetAdjustmentBehavior="automatic"
@@ -652,6 +659,7 @@ export default function DiscoverScreen() {
           ) : undefined
         }
       />
+      </TabRootScroll>
       </KeyboardAvoider>
       <TalentSearchFilterSheet
         visible={filterSheetOpen}
