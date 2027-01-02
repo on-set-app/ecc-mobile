@@ -10,6 +10,12 @@ import { TALENT_APPLICATIONS_ROUTE } from '@/src/lib/retired-tape-routes';
 // The route stays registered because stored notification routes and old
 // links name it. It forwards ?segment=invitations so an old invitations link
 // still opens on that segment.
+//
+// Under NativeTabs (app/(tabs)/_layout.tsx) a route with no tab is never
+// drawn: opening it shows the role's first tab, so this redirect does not
+// run on any platform. Old links are rewritten before they are opened
+// (src/lib/notice-route.ts, RETIRED_TAB_ROUTES). The file stays so the route
+// is still registered.
 // =============================================================================
 
 export default function RetiredApplicationsTab() {

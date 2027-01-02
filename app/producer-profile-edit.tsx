@@ -50,6 +50,7 @@ import {
   type ProducerEditDraft,
 } from '@/src/lib/producer-profile-update';
 import { sentProducerEntityType } from '@/src/lib/producer-verification';
+import { ACCOUNT_TAB_HREF } from '@/src/lib/route-access';
 import { safeBack } from '@/src/lib/safe-back';
 import { isFormDirty } from '@/src/lib/unsaved-changes';
 import { signOutToWelcome } from '@/src/lib/sign-out';
@@ -354,7 +355,7 @@ function ProducerProfileEditScreen() {
       );
       // Saved: leaving is not a discard.
       allowLeave();
-      safeBack(router, '/(tabs)');
+      safeBack(router, ACCOUNT_TAB_HREF);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         allowLeave();
@@ -396,7 +397,7 @@ function ProducerProfileEditScreen() {
 
   // The design's Company profile: a pushed page with the round Back, the
   // fields, then the one gold Save under them.
-  const onBack = () => safeBack(router, '/(tabs)');
+  const onBack = () => safeBack(router, ACCOUNT_TAB_HREF);
 
   if (loading || loadError || !form) {
     return (

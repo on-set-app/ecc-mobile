@@ -136,8 +136,43 @@ describe('noticeRoute', () => {
       );
     });
 
-    it('leaves the old route itself answering, for links that skip this fold', () => {
+    it('leaves the old route file registered (NativeTabs then shows the first tab)', () => {
       expect(existsSync(join(APP, '(tabs)', 'applications.tsx'))).toBe(true);
+    });
+  });
+
+  // The tab bar is NativeTabs: a route in app/(tabs) with no tab is never
+  // shown (it opens the first tab), so the old redirect routes are rewritten
+  // to where their redirect went.
+  describe('routes of the tab folder that are not tabs', () => {
+    it('opens My applications for the bare /applications, keeping its query', () => {
+      expect(noticeRoute('/applications')).toBe('/my-applications');
+      expect(noticeRoute('/applications?segment=invitations')).toBe('/my-applications?segment=invitations');
+    });
+
+    it('opens each role’s applications for the old Bookings tab, through the role-neutral redirect', () => {
+      expect(RETIRED_TAPES_ROUTE).toBe('/tapes');
+      expect(existsSync(join(APP, 'tapes', 'index.tsx'))).toBe(true);
+      expect(noticeRoute('/(tabs)/bookings')).toBe(RETIRED_TAPES_ROUTE);
+      expect(noticeRoute('/bookings')).toBe(RETIRED_TAPES_ROUTE);
+      expect(pushTapRoute({ actionRoute: '/(tabs)/bookings' })).toBe(RETIRED_TAPES_ROUTE);
+      expect(bellRowRoute({ actionRoute: '/(tabs)/bookings?folder=past' })).toBe(RETIRED_TAPES_ROUTE);
+    });
+
+    it('opens Me for the old /(tabs) and /(tabs)/index', () => {
+      expect(existsSync(join(APP, '(tabs)', 'me.tsx'))).toBe(true);
+      expect(noticeRoute('/(tabs)')).toBe('/(tabs)/me');
+      expect(noticeRoute('/(tabs)/index')).toBe('/(tabs)/me');
+      expect(pushTapRoute({ actionRoute: '/(tabs)/index' })).toBe('/(tabs)/me');
+    });
+
+    it('leaves a single application or booking, and the real tabs, alone', () => {
+      expect(noticeRoute('/applications/a1')).toBe('/applications/a1');
+      expect(noticeRoute('/bookings/b1')).toBe('/bookings/b1');
+      expect(noticeRoute('/bookings/b1?tab=call')).toBe('/bookings/b1?tab=call');
+      for (const tab of ['/(tabs)/hub', '/(tabs)/explore', '/(tabs)/projects', '/(tabs)/me']) {
+        expect(noticeRoute(tab)).toBe(tab);
+      }
     });
   });
 

@@ -28,6 +28,7 @@ import {
 } from '@/src/lib/notification-read';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { useNotificationsChanged } from '@/src/lib/use-notifications-changed';
+import { ACCOUNT_TAB_HREF } from '@/src/lib/route-access';
 import { safeBack } from '@/src/lib/safe-back';
 import { listStamp } from '@/src/screens/messaging/list-stamp';
 import { TipPlacements } from '@/src/lib/notification-tip';
@@ -55,8 +56,8 @@ import { useSession } from '@/src/store/session';
 // leading, the round "Mark all as read" check trailing), one flush card of
 // rows, newest first, each with the icon box of what it is about
 // (src/lib/notice-icon.ts), a gold dot while unread and the chevron, then
-// the screen's one Notice. The tab bar stays, with the lens on Today (or
-// Projects for a producer): NavScreenTabBar.
+// the screen's one Notice. A root stack screen pushed over the tabs: it
+// covers the tab bar, and Back returns to the tab.
 // =============================================================================
 
 type Load =
@@ -169,7 +170,7 @@ function NotificationsScreen() {
   };
 
   const unread = load.status === 'ready' ? load.unreadCount : 0;
-  const onBack = () => safeBack(router, '/(tabs)');
+  const onBack = () => safeBack(router, ACCOUNT_TAB_HREF);
 
   return (
     <SettingsPage

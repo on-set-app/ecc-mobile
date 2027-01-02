@@ -70,9 +70,9 @@ export function SettingsPage({
   children,
 }: SettingsPageProps) {
   const theme = useTheme();
-  // Where the tab bar floats over the page (Notifications), the scrolling
-  // body runs beneath its glass; a state that does not scroll stays above
-  // it. Elsewhere the bar covers nothing and this changes nothing.
+  // On a tab screen the scrolling body runs beneath the tab bar's glass; a
+  // state that does not scroll stays above it. Off the tabs (every page
+  // using this today) the bar covers nothing and this changes nothing.
   const tabBar = useTabBarInset();
   const page = (
     <ScreenShell

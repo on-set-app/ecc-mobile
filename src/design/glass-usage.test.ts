@@ -38,7 +38,7 @@ const { join, dirname, relative, sep } = require('path');
 // This test is the guard:
 //   1. Only the material file imports a glass module or draws a glass view.
 //   2. Only the shared design components import the material file, so a
-//      screen gets glass by using RoundButton, TabBar, SheetPanel… never by
+//      screen gets glass by using RoundButton, SheetPanel… never by
 //      hand.
 //   3. The material reads the live settings (once, at the root, through the
 //      accessibility settings provider), decides through materialKind, and
@@ -87,7 +87,6 @@ const CONTENT_PARTS = [
 /** The chrome, each with the glass tone it draws and whether it holds a touch target of its own. */
 const CHROME_PARTS: [path: string, tone: string, interactive: boolean][] = [
   ['src/design/components/RoundButton.tsx', 'roundButton', true],
-  ['src/design/components/TabBar.tsx', 'bar', true],
   ['src/design/components/FloatingActionBar.tsx', 'roundButton', true],
   ['src/design/components/SearchField.tsx', 'searchField', false],
   ['src/design/components/Toast.tsx', 'toast', false],
