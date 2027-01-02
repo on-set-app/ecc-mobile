@@ -17,6 +17,7 @@ import {
 } from '../../lib/floating-chrome';
 import { space } from '../tokens';
 import { useTheme } from '../theme';
+import { ConfirmAnchor } from './ConfirmSheetProvider';
 import type { ChromeIconState } from './RoundButton';
 import { useKeyboardVisible } from './KeyboardAvoider';
 import { usePressFeedback } from './Ripple';
@@ -24,10 +25,11 @@ import { Text } from './Text';
 import { useToastBottomBar } from './ToastProvider';
 
 // =============================================================================
-// FloatingActionBar — the floating dock at the bottom of the talent profile
-// and the applicant screen (DESIGN.md, Navigation): up to two round
-// secondaries (Save, Share; Message, Reject) and the amber primary (Invite
-// to project, Shortlist). With no primary it is a compact capsule of the
+// FloatingActionBar — the floating dock at the bottom of the talent profile,
+// the applicant screen and the project board in select mode (DESIGN.md,
+// Navigation): up to two round secondaries (Save, Share; Message, Reject;
+// Compare, Not this time) and the amber primary (Invite to project,
+// Shortlist). With no primary it is a compact capsule of the
 // secondaries only, against the trailing edge.
 //
 // Material (DESIGN.md, Materials): no bar behind the buttons. Each is its
@@ -63,6 +65,11 @@ export interface FloatingActionSecondary {
    */
   selected?: boolean;
   disabled?: boolean;
+  /**
+   * The id of a ConfirmAnchor around the button, for an action that asks
+   * first (the board's Not this time): its question grows from the button.
+   */
+  anchor?: string;
 }
 
 export interface FloatingActionPrimary {
@@ -208,9 +215,15 @@ export function FloatingActionBar({ primary, secondary = NO_SECONDARY }: Floatin
         gap: frame.padding,
       }}
     >
-      {items.map((item) => (
-        <SecondaryButton key={item.key} item={item} size={frame.itemSize} />
-      ))}
+      {items.map((item) =>
+        item.anchor ? (
+          <ConfirmAnchor key={item.key} id={item.anchor}>
+            <SecondaryButton item={item} size={frame.itemSize} />
+          </ConfirmAnchor>
+        ) : (
+          <SecondaryButton key={item.key} item={item} size={frame.itemSize} />
+        ),
+      )}
       {primary ? <PrimaryButton primary={primary} size={frame.itemSize} layout={layout} /> : null}
     </GlassGroup>
   );

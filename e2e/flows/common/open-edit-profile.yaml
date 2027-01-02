@@ -3,15 +3,21 @@
 # The button must end clear of both bars before the tap: the tab bar floats over the bottom of the
 # page and the tab root's large-title bar over its top, and a button under either counts as
 # visible, so a tap there lands on the bar instead (once Today, from the middle of "Edit profile";
-# once the Settings bar item). centerElement scrolls on until the button is in the middle of the
-# screen; the page goes on below it, so it can always get there.
+# once the Settings bar item; once the large-title bar after centerElement's swipe overshot to the
+# page's end with large text). So: scroll down only until the button is fully on screen (coming up
+# from below, it stops low, never under the top bar), then one slow short drag (about a tenth of
+# the screen) lifts it clear of the tab bar. A button already on screen without scrolling sits
+# under the profile's header card, far enough down that the short drag leaves it below the top bar.
 appId: ${APP_ID}
 ---
 - scrollUntilVisible:
     element:
       id: profile-edit-open
     direction: DOWN
-    centerElement: true
     timeout: 20000
+- swipe:
+    start: 50%, 70%
+    end: 50%, 60%
+    duration: 1000
 - tapOn:
     id: profile-edit-open

@@ -9,7 +9,6 @@ import {
   DateField,
   FieldError,
   FormMessage,
-  HeaderTextButton,
   Input,
   Segment,
   Stack,
@@ -113,7 +112,9 @@ function GuardianSetupForm({ accountName }: { accountName: string }) {
   }
   const formErrors = useFormErrors<Field>({ order: GUARDIAN_SETUP_FIELDS, errors, values: form, scrollRef });
 
-  const signOut = <HeaderTextButton label={t('common.signOut')} onPress={() => void signOutToWelcome(router)} />;
+  const signOut = (
+    <Button variant="secondary" size="sm" label={t('common.signOut')} onPress={() => void signOutToWelcome(router)} />
+  );
 
   async function checkAgain() {
     setChecking(true);

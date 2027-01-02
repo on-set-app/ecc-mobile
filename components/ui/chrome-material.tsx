@@ -30,6 +30,7 @@ import {
   type ShadowName,
 } from '@/src/design/tokens';
 import {
+  drawsRim,
   materialKind,
   MaterialKinds,
   putsChildrenOnGlass,
@@ -312,21 +313,24 @@ export function MaterialSurface({
           ? {}
           : { borderRadius: cornerRadius, borderCurve: 'continuous' };
   // An opaque surface carries its tone's shadow and a resting rim. Glass
-  // casts its own shadow; on glass the rim is the tone's light edge.
-  const rim: ViewStyle = rimless
-    ? {}
-    : {
-        borderWidth: rimWidth,
-        borderColor: increaseContrast
-          ? onMedia
-            ? color.onMedia.secondary
-            : theme.borderControl
-          : solid
-            ? restingEdge(theme, tone)
-            : spec.edge,
-        ...(openEdges?.top ? { borderTopWidth: 0 } : null),
-        ...(openEdges?.bottom ? { borderBottomWidth: 0 } : null),
-      };
+  // casts its own shadow and draws its own edge, so a surface on its own
+  // glass takes no rim of ours (src/lib/material.ts, drawsRim); a veil on
+  // another surface's glass keeps the tone's light edge.
+  const rim: ViewStyle =
+    rimless || !drawsRim(kind)
+      ? {}
+      : {
+          borderWidth: rimWidth,
+          borderColor: increaseContrast
+            ? onMedia
+              ? color.onMedia.secondary
+              : theme.borderControl
+            : solid
+              ? restingEdge(theme, tone)
+              : spec.edge,
+          ...(openEdges?.top ? { borderTopWidth: 0 } : null),
+          ...(openEdges?.bottom ? { borderBottomWidth: 0 } : null),
+        };
   // An opaque fill for a solid surface, a pressed one or a selected one. On
   // its own glass a touch target is answered by the glass, not by a fill.
   const pressedFill = onMedia ? spec.solid : theme.pressedFill;
@@ -440,7 +444,8 @@ export function AccentSurface({
         shape,
         {
           backgroundColor: solid ? (flat ? fill : theme.accentGradient.end) : undefined,
-          borderWidth: increaseContrast ? size.outlineStrong : StyleSheet.hairlineWidth,
+          // On its own glass the system draws the edge; ours would double it.
+          borderWidth: onOwnGlass ? 0 : increaseContrast ? size.outlineStrong : StyleSheet.hairlineWidth,
           borderColor: increaseContrast ? theme.borderControl : solid ? theme.accentGradient.edge : spec.edge,
         },
         solid && shadow && !disabled ? shadowStyle(theme, shadow) : null,

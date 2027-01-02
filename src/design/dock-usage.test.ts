@@ -21,7 +21,8 @@ const { join, relative, sep } = require('path');
 
 // =============================================================================
 // The dock rule (DESIGN.md, Navigation): the floating dock (FloatingActionBar)
-// is drawn only on the talent profile and on the applicant screen. Everywhere
+// is drawn only on the talent profile, on the applicant screen and, in select
+// mode, on the project board (its SelectToolbar). Everywhere
 // else the committing action is a button in the page: a screen not listed
 // below that renders <FloatingActionBar fails.
 // =============================================================================
@@ -30,7 +31,11 @@ const ROOT = join(__dirname, '..', '..');
 const SOURCE_DIRS = ['app', 'src', 'components'];
 
 /** Where the design draws the dock. */
-const DOCK_SCREENS = ['app/profiles/talent/[id]/index.tsx', 'app/applications/[id].tsx'];
+const DOCK_SCREENS = [
+  'app/profiles/talent/[id]/index.tsx',
+  'app/applications/[id].tsx',
+  'src/screens/projects/board/BoardRows.tsx',
+];
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -49,7 +54,7 @@ const drawsDock = files
   .filter((file) => file !== 'src/design/components/FloatingActionBar.tsx');
 
 describe('the dock rule', () => {
-  it('draws the dock only on the talent profile and the applicant screen', () => {
+  it('draws the dock only on the talent profile, the applicant screen and the board in select mode', () => {
     const outside = drawsDock.filter((file) => !DOCK_SCREENS.includes(file));
     expect(outside).toEqual([]);
   });

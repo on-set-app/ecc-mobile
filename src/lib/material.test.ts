@@ -1,5 +1,6 @@
 import { color, GLASS_TONES, isGlassTone, type MaterialTone } from '../design/tokens';
 import {
+  drawsRim,
   glassAllowed,
   materialKind,
   MaterialKinds,
@@ -86,6 +87,23 @@ describe('putsChildrenOnGlass', () => {
     expect(putsChildrenOnGlass(MaterialKinds.Glass)).toBe(true);
     expect(putsChildrenOnGlass(MaterialKinds.Veil)).toBe(true);
     expect(putsChildrenOnGlass(MaterialKinds.Solid)).toBe(false);
+  });
+});
+
+describe('drawsRim', () => {
+  it('leaves the edge to the system on its own glass, and draws it everywhere else', () => {
+    expect(drawsRim(MaterialKinds.Glass)).toBe(false);
+    expect(drawsRim(MaterialKinds.Veil)).toBe(true);
+    expect(drawsRim(MaterialKinds.Solid)).toBe(true);
+  });
+
+  it('draws the rim wherever real glass is off', () => {
+    for (const settings of everySetting(['ios', 'android', 'web'])) {
+      if (glassAllowed(settings)) continue;
+      expect(drawsRim(materialKind(settings, CHROME))).toBe(true);
+    }
+    expect(drawsRim(materialKind(IOS_GLASS, CHROME))).toBe(false);
+    expect(drawsRim(materialKind(IOS_GLASS, CONTENT))).toBe(true);
   });
 });
 

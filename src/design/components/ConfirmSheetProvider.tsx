@@ -19,7 +19,7 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Modal, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import Svg, { Path } from 'react-native-svg';
 
@@ -39,6 +39,7 @@ import { useSheetBottomPadding } from './KeyboardAvoider';
 import { ListRow } from './ListGroup';
 import { Stack } from './Stack';
 import { SheetPanel } from './SheetPanel';
+import { useSheetPresence } from './sheet-presence';
 import { Text } from './Text';
 
 // =============================================================================
@@ -319,6 +320,15 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
 
   const api = useMemo<ConfirmSheetApi>(() => ({ show: showAny }), [showAny]);
 
+  // The scrim fades, the panel slides; the Modal stays up until it has left,
+  // so iOS reports the dismissal (and the pending action runs) after the exit.
+  const presence = useSheetPresence(options !== null, sheet.generation);
+  // What the sheet says stays drawn while it leaves: the options are cleared
+  // the moment it is dismissed.
+  const [lastShown, setLastShown] = useState<ConfirmSheetOptions | null>(null);
+  if (options !== null && options !== lastShown) setLastShown(options);
+  const drawn = options ?? lastShown;
+
   return (
     <ConfirmSheetContext.Provider value={api}>
       <ConfirmAnchorContext.Provider value={SYSTEM_DIALOG ? anchorApi : null}>{children}</ConfirmAnchorContext.Provider>
@@ -332,37 +342,41 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
       ) : null}
       <Modal
         key={sheet.generation}
-        visible={options !== null}
+        visible={presence.mounted}
         transparent
-        animationType="slide"
+        animationType="none"
         onRequestClose={dismiss}
         onShow={onModalShown}
         onDismiss={WAITS_FOR_NATIVE ? onModalHidden : undefined}
       >
-        <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-          <Pressable
-            style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrimSheet }]}
-            onPress={dismiss}
-            accessibilityRole="button"
-            accessibilityLabel={options?.cancelLabel ?? options?.title ?? ''}
-          />
+        {/* Inert while it leaves: nothing in a sheet already dismissed answers. */}
+        <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents={options === null ? 'none' : 'auto'}>
+          <Animated.View style={[StyleSheet.absoluteFill, { opacity: presence.scrimOpacity }]}>
+            <Pressable
+              style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrimSheet }]}
+              onPress={dismiss}
+              accessibilityRole="button"
+              accessibilityLabel={drawn?.cancelLabel ?? drawn?.title ?? ''}
+            />
+          </Animated.View>
           <SheetPanel
             style={{ maxHeight: '92%', flexShrink: 1 }}
             contentStyle={{ paddingHorizontal: space[5], paddingTop: space[3], paddingBottom: bottomPadding }}
             onDragDismiss={dismiss}
+            presence={presence.panel}
           >
-            {options?.presentation === 'menu' ? (
+            {drawn?.presentation === 'menu' ? (
               <Stack gap={3}>
-                {options.title || options.message ? (
+                {drawn.title || drawn.message ? (
                   <Stack gap={1} style={{ paddingHorizontal: space[2] }}>
-                    {options.title ? (
+                    {drawn.title ? (
                       <Text variant="headline" tone="primary" align="center">
-                        {options.title}
+                        {drawn.title}
                       </Text>
                     ) : null}
-                    {options.message ? (
+                    {drawn.message ? (
                       <Text variant="footnote" tone="secondary" align="center">
-                        {options.message}
+                        {drawn.message}
                       </Text>
                     ) : null}
                   </Stack>
@@ -370,7 +384,7 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
                 {/* Clipped on an inner view, so the card's shadow is not cut off on iOS. */}
                 <MaterialSurface tone="card" cornerRadius={radius.lg}>
                   <View style={menuClip(rimWidth)}>
-                  {(options.actions ?? []).map((action, index) => (
+                  {(drawn.actions ?? []).map((action, index) => (
                     <View key={`${index}-${action.label}`}>
                       {index > 0 ? (
                         <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.border, marginStart: space[4] }} />
@@ -389,10 +403,10 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
                   ))}
                   </View>
                 </MaterialSurface>
-                {options.cancelLabel ? (
+                {drawn.cancelLabel ? (
                   <MaterialSurface tone="card" cornerRadius={radius.lg}>
                     <View style={menuClip(rimWidth)}>
-                      <ListRow title={options.cancelLabel} chevron={false} onPress={dismiss} />
+                      <ListRow title={drawn.cancelLabel} chevron={false} onPress={dismiss} />
                     </View>
                   </MaterialSurface>
                 ) : null}
@@ -401,16 +415,16 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
             <Stack gap={4}>
               <Stack gap={1}>
                 <Text variant="title3" tone="primary">
-                  {options?.title ?? ''}
+                  {drawn?.title ?? ''}
                 </Text>
-                {options?.message ? (
+                {drawn?.message ? (
                   <Text variant="callout" tone="secondary">
-                    {options.message}
+                    {drawn.message}
                   </Text>
                 ) : null}
               </Stack>
               <Stack gap={2}>
-                {(options?.actions ?? []).map((action, index) => (
+                {(drawn?.actions ?? []).map((action, index) => (
                   <Button
                     key={`${index}-${action.label}`}
                     label={action.label}
@@ -420,9 +434,9 @@ export function ConfirmSheetProvider({ children }: { children: ReactNode }) {
                     onPress={() => runAction(action)}
                   />
                 ))}
-                {options?.cancelLabel ? (
+                {drawn?.cancelLabel ? (
                   <Button
-                    label={options.cancelLabel}
+                    label={drawn.cancelLabel}
                     variant="secondary"
                     size="lg"
                     fullWidth

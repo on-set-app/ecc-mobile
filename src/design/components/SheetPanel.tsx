@@ -5,6 +5,7 @@ import { MaterialSurface } from '@/components/ui/chrome-material';
 
 import { SHEET_FLOAT_INSET } from '../../lib/keyboard-layout';
 import { claimsSheetDrag, sheetDragDismisses, sheetDragOffset } from '../../lib/sheet-drag';
+import type { SheetPanelPresence } from './sheet-presence';
 import { radius, space } from '../tokens';
 import { useTheme } from '../theme';
 
@@ -40,14 +41,23 @@ interface SheetPanelProps {
   contentStyle?: StyleProp<ViewStyle>;
   /** Called when the sheet is pulled down and let go past the threshold. */
   onDragDismiss?: () => void;
+  /** Its coming and going (useSheetPresence): the slide up, or the fade under Reduce Motion. */
+  presence?: SheetPanelPresence;
   children: ReactNode;
 }
 
-export function SheetPanel({ style, contentStyle, onDragDismiss, children }: SheetPanelProps) {
+export function SheetPanel({ style, contentStyle, onDragDismiss, presence, children }: SheetPanelProps) {
   const theme = useTheme();
   // The sheet's top edge in window coordinates, where touches are measured.
   const [top, setTop] = useState(0);
   const [offset] = useState(() => new Animated.Value(0));
+  // The pull and the presentation's slide add up: a sheet let go mid-pull
+  // leaves from where the finger left it.
+  const presenceY = presence?.translateY ?? 0;
+  const translateY = useMemo(
+    () => (typeof presenceY === 'number' && presenceY === 0 ? offset : Animated.add(offset, presenceY)),
+    [offset, presenceY],
+  );
 
   const responder = useMemo(() => {
     const settle = () =>
@@ -74,7 +84,12 @@ export function SheetPanel({ style, contentStyle, onDragDismiss, children }: She
       }}
       {...responder.panHandlers}
       style={[
-        { marginHorizontal: SHEET_FLOAT_INSET, marginBottom: SHEET_FLOAT_INSET, transform: [{ translateY: offset }] },
+        {
+          marginHorizontal: SHEET_FLOAT_INSET,
+          marginBottom: SHEET_FLOAT_INSET,
+          opacity: presence?.opacity ?? 1,
+          transform: [{ translateY }],
+        },
         style,
       ]}
     >

@@ -6,15 +6,19 @@ import { MIN_TOUCH_TARGET, color, space } from './tokens';
 // -----------------------------------------------------------------------------
 // A sheet's primary action is a filled pill in the brand colour: iOS 26 tints
 // only the primary action, and amber *text* on a light sheet fails contrast,
-// so it is a fill. The fill and label are the primary Button's (accent +
-// accentContrast), not a new style.
+// so it is a fill. It is the primary Button itself (AccentSurface: gold glass,
+// the gold gradient where glass is off, accentContrast label), not a new
+// style; the `accent` fill names it.
 //
-//   confirm            accent pill, ink label (pressed: accentPressed)
+//   confirm            the gold primary, ink label (pressed: accentPressed)
 //   destructive        danger pill, dangerContrast label
 //   disabled           muted pill (chip + tertiary label) — never hidden
 //   busy               the same pill with a spinner in the label colour; the
 //                      label keeps its space so the pill does not resize
-//   cancel / other     plain text, never a pill
+//   other              plain text, never a pill
+//
+// A sheet's Cancel (or Back) is not text: it is the round close (or back)
+// button at the leading edge, SheetCloseButton.
 //
 // HeaderTextButton (`prominent`), FormSheet, SheetHeader and the chat
 // SendButton all read this one table, so every sheet changes together
@@ -22,7 +26,7 @@ import { MIN_TOUCH_TARGET, color, space } from './tokens';
 // there is nothing to send).
 // =============================================================================
 
-/** Visual height of the pill and the send disc. HIG's 44 pt minimum. */
+/** Visual height of the pill, the send disc and the round close button. HIG's 44 pt minimum. */
 export const SHEET_PILL_HEIGHT = 44;
 
 export type SheetActionTone = 'primary' | 'danger';

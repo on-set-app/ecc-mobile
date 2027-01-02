@@ -79,6 +79,7 @@ export { usePressFeedback, type PressFeedback } from './Ripple';
 export { RoundButton, type ChromeIconState, type RoundButtonProps } from './RoundButton';
 export { ScreenShell, useShellEdges } from './ScreenShell';
 export { Section, type SectionProps } from './Section';
+export { SheetCloseButton } from './SheetCloseButton';
 export { SheetHeader, type HeaderAction } from './SheetHeader';
 export { SearchField, type SearchFieldProps } from './SearchField';
 export { SendButton } from './SendButton';
