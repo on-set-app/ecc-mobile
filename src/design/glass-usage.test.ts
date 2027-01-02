@@ -314,6 +314,11 @@ describe('glass only on chrome, through the material component', () => {
     expect(code).not.toMatch(/tone="bar"/);
     expect(code).toMatch(/<GlassGroup\b/);
     expect(code).toMatch(/<AccentSurface\b[^>]*\binteractive\b/);
+    // Lifted by the page's scroll edge effect (iOS 26+) or a soft fade that
+    // takes no touch, never by a fill beneath the buttons.
+    expect(code).toMatch(/NativeScrollEdgeElementsView/);
+    expect(code).toMatch(/<LinearGradient\s+(?:\/\/[^\n]*\n\s*)*pointerEvents="none"/);
+    expect(code).not.toMatch(/backgroundColor: theme\.bg/);
   });
 
   test('every switch is the shared gold one', () => {

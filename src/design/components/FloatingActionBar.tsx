@@ -1,16 +1,28 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { useIsFocused } from 'expo-router';
 import { useEffect, useMemo, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AccentSurface, GlassGroup, MaterialSurface, useSystemPressResponse } from '@/components/ui/chrome-material';
+import {
+  AccentSurface,
+  GlassGroup,
+  MaterialSurface,
+  useMaterialSettings,
+  useSystemPressResponse,
+} from '@/components/ui/chrome-material';
+import { NativeScrollEdgeElementsView } from '../../../modules/scroll-edge';
 import {
   FLOATING_ACTION_BAR_MAX_SECONDARY,
+  floatingActionBarFade,
   floatingActionBarFrame,
   floatingActionBarInset,
   floatingActionPrimaryLayout,
   floatingActionSecondaryOnlyWidth,
+  floatingEdgeTreatment,
+  FloatingEdgeTreatments,
+  floatingFadeColors,
   PRIMARY_PADDING_HORIZONTAL,
   type FloatingActionBarFrame,
   type FloatingActionPrimaryLayout,
@@ -29,8 +41,12 @@ import { useToastBottomBar } from './ToastProvider';
 // the applicant screen and the project board in select mode (DESIGN.md,
 // Navigation): up to two round secondaries (Save, Share; Message, Reject;
 // Compare, Not this time) and the amber primary (Invite to project,
-// Shortlist). With no primary it is a compact capsule of the
+// Shortlist). With no primary it is a compact row of the
 // secondaries only, against the trailing edge.
+//
+// Geometry (src/lib/floating-chrome.ts): the row lines up with the page,
+// 16 from each side; the buttons are 54 high (the round ones 54 across),
+// 10 apart, with nothing around them.
 //
 // Material (DESIGN.md, Materials): no bar behind the buttons. Each is its
 // own piece of glass, set in one glass group so they part and join as the
@@ -40,9 +56,18 @@ import { useToastBottomBar } from './ToastProvider';
 // own shadow, pressing to the pressed fill with a ripple when motion is
 // allowed.
 //
+// What lifts the buttons off the page is never a fill beneath them (Apple's
+// layout guide): on iOS 26+ the row sits in the native scroll edge view
+// (modules/scroll-edge), so the page's scroll view draws its own bottom
+// edge effect behind it; on Android, older iOS, with Reduce Transparency
+// and in a binary without the view, a soft fade from clear to the canvas
+// colour rises behind the buttons instead (floatingEdgeTreatment). Neither
+// moves. Touches between the buttons and on the fade reach the page.
+//
 // Place it as the last child of the screen's root view (it positions itself,
-// absolutely, above the home indicator), and pad the scroll content with useFloatingActionBarInset() so
-// nothing ends under it. It reports its height to the toast host while its
+// absolutely, above the home indicator; the native view finds the page's
+// scroll view among the views drawn before it), and pad the scroll content
+// with useFloatingActionBarInset() so nothing ends under it at rest. It reports its height to the toast host while its
 // screen is focused, like BottomBar, so a toast never covers the primary.
 // While the keyboard is up it steps aside instead of riding on it.
 // =============================================================================
@@ -94,7 +119,7 @@ export interface FloatingActionPrimary {
 
 export interface FloatingActionBarProps {
   /**
-   * The committing action. Without one the bar is a compact capsule of its
+   * The committing action. Without one the bar is a compact row of its
    * secondaries only, set against the trailing edge.
    */
   primary?: FloatingActionPrimary;
@@ -142,8 +167,9 @@ export interface FloatingActionBarInsetProps {
  *   />
  *
  * `shown` (default true) is whether the screen renders its bar with a
- * primary or at least one secondary. The capsule is as tall with or without
- * a primary, so the inset is the same for both.
+ * primary or at least one secondary. The row is as tall with or without
+ * a primary, so the inset is the same for both. The content ends where
+ * the fade (or the edge effect) begins.
  */
 export function useFloatingActionBarInset(
   options: { shown?: boolean } = {},
@@ -165,6 +191,8 @@ const NO_SECONDARY: readonly FloatingActionSecondary[] = [];
 export function FloatingActionBar({ primary, secondary = NO_SECONDARY }: FloatingActionBarProps) {
   const frame = useFloatingActionBarFrame();
   const { width: windowWidth } = useWindowDimensions();
+  const theme = useTheme();
+  const settings = useMaterialSettings();
   const reportHeight = useToastBottomBar();
   const focused = useIsFocused();
   // The bar does not ride the keyboard: it steps aside while the keyboard is
@@ -193,39 +221,64 @@ export function FloatingActionBar({ primary, secondary = NO_SECONDARY }: Floatin
 
   if (!shown) return null;
 
+  const treatment = floatingEdgeTreatment({
+    platform: Platform.OS,
+    glassAvailable: settings.glassAvailable,
+    reduceTransparency: settings.reduceTransparency,
+    hasNativeView: NativeScrollEdgeElementsView !== null,
+  });
+  // The system's edge effect needs the native holder; the fade a plain view.
+  const Holder =
+    treatment === FloatingEdgeTreatments.System && NativeScrollEdgeElementsView !== null
+      ? NativeScrollEdgeElementsView
+      : View;
+  const fade = treatment === FloatingEdgeTreatments.Fade ? floatingActionBarFade(frame) : null;
+
   return (
-    <GlassGroup
-      // The pieces sit `padding` apart; within half of that their glass
-      // bridges, so they part and join as the primary comes and goes.
-      spacing={frame.padding / 2}
-      // No bar behind the pieces: a touch between them reaches the page.
-      pointerEvents="box-none"
-      style={{
-        position: 'absolute',
-        // Full width with a primary; otherwise a compact capsule at the end.
-        ...(primary
-          ? { start: frame.sideInset }
-          : { width: floatingActionSecondaryOnlyWidth({ frame, secondaryCount: items.length }) }),
-        end: frame.sideInset,
-        bottom: frame.bottom,
-        height: frame.height,
-        paddingHorizontal: frame.padding,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: frame.padding,
-      }}
-    >
-      {items.map((item) =>
-        item.anchor ? (
-          <ConfirmAnchor key={item.key} id={item.anchor}>
-            <SecondaryButton item={item} size={frame.itemSize} />
-          </ConfirmAnchor>
-        ) : (
-          <SecondaryButton key={item.key} item={item} size={frame.itemSize} />
-        ),
-      )}
-      {primary ? <PrimaryButton primary={primary} size={frame.itemSize} layout={layout} /> : null}
-    </GlassGroup>
+    <>
+      {fade ? (
+        <LinearGradient
+          // Only looks: a touch on it reaches the page.
+          pointerEvents="none"
+          colors={floatingFadeColors(theme.bg)}
+          locations={fade.locations}
+          style={{ position: 'absolute', start: 0, end: 0, bottom: 0, height: fade.height }}
+        />
+      ) : null}
+      <Holder
+        // No bar behind the buttons: a touch between them reaches the page.
+        pointerEvents="box-none"
+        style={{
+          position: 'absolute',
+          // Full width with a primary; otherwise a compact row at the end.
+          ...(primary
+            ? { start: frame.sideInset }
+            : { width: floatingActionSecondaryOnlyWidth({ frame, secondaryCount: items.length }) }),
+          end: frame.sideInset,
+          bottom: frame.bottom,
+          height: frame.height,
+        }}
+      >
+        <GlassGroup
+          // The pieces sit `gap` apart; within half of that their glass
+          // bridges, so they part and join as the primary comes and goes.
+          spacing={frame.gap / 2}
+          pointerEvents="box-none"
+          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: frame.gap }}
+        >
+          {items.map((item) =>
+            item.anchor ? (
+              <ConfirmAnchor key={item.key} id={item.anchor}>
+                <SecondaryButton item={item} size={frame.itemSize} />
+              </ConfirmAnchor>
+            ) : (
+              <SecondaryButton key={item.key} item={item} size={frame.itemSize} />
+            ),
+          )}
+          {primary ? <PrimaryButton primary={primary} size={frame.itemSize} layout={layout} /> : null}
+        </GlassGroup>
+      </Holder>
+    </>
   );
 }
 

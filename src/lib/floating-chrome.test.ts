@@ -4,11 +4,15 @@ import {
   FLOATING_ACTION_BAR_MAX_SECONDARY,
   FLOATING_ACTION_ITEM_SIZE,
   FLOATING_CHROME_MAX_WIDTH,
+  floatingActionBarFade,
   floatingActionBarFrame,
   floatingActionBarInset,
   floatingActionPrimaryLayout,
   floatingActionSecondaryCount,
   floatingActionSecondaryOnlyWidth,
+  floatingEdgeTreatment,
+  FloatingEdgeTreatments,
+  floatingFadeColors,
   NO_FLOATING_ACTION_BAR_INSET,
   PRIMARY_LABEL_MAX_LINES,
   roundButtonMetrics,
@@ -18,13 +22,13 @@ import {
 describe('floatingActionBarFrame', () => {
   const PHONE = { windowWidth: 393, safeAreaBottom: 34, safeAreaLeft: 0, safeAreaRight: 0 };
 
-  it('is the floating dock: a 64 capsule holding 50 buttons with 7 padding, 16 from the sides', () => {
+  it('is the floating dock: a row of 54 buttons, 10 apart, 16 from the sides like the page', () => {
     const frame = floatingActionBarFrame(PHONE);
-    expect(frame.height).toBe(64);
-    expect(frame.itemSize).toBe(50);
-    expect(frame.padding).toBe(7);
-    expect(frame.itemSize + 2 * frame.padding).toBe(frame.height);
-    expect(frame.cornerRadius).toBe(frame.height / 2);
+    expect(frame.itemSize).toBe(54);
+    // Nothing around the buttons: the row is as tall as one.
+    expect(frame.height).toBe(frame.itemSize);
+    expect(frame.gap).toBe(10);
+    // The page's own side margin (space[4]), so the buttons line up with it.
     expect(frame.sideInset).toBe(16);
   });
 
@@ -64,7 +68,7 @@ describe('floatingActionBarFrame', () => {
 });
 
 describe('floatingActionBarInset', () => {
-  it('pads scroll content past the capsule top, with clearance', () => {
+  it('pads scroll content past the buttons’ top, with clearance', () => {
     const frame = floatingActionBarFrame({
       windowWidth: 393,
       safeAreaBottom: 34,
@@ -109,7 +113,7 @@ describe('floatingActionPrimaryLayout', () => {
       secondaryCount: 2,
       hasIcon: true,
     });
-    // 360 − 2·16 sides − 2·7 padding − 2·(50 + 7) secondaries − 2·16 label padding.
+    // 360 − 2·16 sides − 2·(54 + 10) secondaries and gaps − 2·16 label padding.
     expect(layout.labelWidth).toBe(168);
     expect(layout.showIcon).toBe(false);
   });
@@ -139,7 +143,7 @@ describe('floatingActionPrimaryLayout', () => {
     const five = floatingActionPrimaryLayout({ frame, windowWidth: 360, secondaryCount: 5, hasIcon: false });
     const none = floatingActionPrimaryLayout({ frame, windowWidth: 360, secondaryCount: Number.NaN, hasIcon: false });
     expect(five.labelWidth).toBe(two.labelWidth);
-    expect(none.labelWidth).toBe(two.labelWidth + 2 * (frame.itemSize + frame.padding));
+    expect(none.labelWidth).toBe(two.labelWidth + 2 * (frame.itemSize + frame.gap));
   });
 
   it('never reports a negative width on a tiny window', () => {
@@ -162,19 +166,19 @@ describe('a bar with no primary', () => {
     safeAreaRight: 0,
   });
 
-  it('is a round 64 capsule around one secondary', () => {
+  it('is one round 54 button alone', () => {
     const width = floatingActionSecondaryOnlyWidth({ frame, secondaryCount: 1 });
-    expect(width).toBe(64);
+    expect(width).toBe(54);
     expect(width).toBe(frame.height);
   });
 
-  it('holds two secondaries with the bar padding between them', () => {
-    // 7 + 50 + 7 + 50 + 7.
-    expect(floatingActionSecondaryOnlyWidth({ frame, secondaryCount: 2 })).toBe(121);
+  it('holds two secondaries with the gap between them', () => {
+    // 54 + 10 + 54.
+    expect(floatingActionSecondaryOnlyWidth({ frame, secondaryCount: 2 })).toBe(118);
   });
 
   it('never grows past the maximum secondaries, and draws nothing with none', () => {
-    expect(floatingActionSecondaryOnlyWidth({ frame, secondaryCount: 5 })).toBe(121);
+    expect(floatingActionSecondaryOnlyWidth({ frame, secondaryCount: 5 })).toBe(118);
     expect(floatingActionSecondaryOnlyWidth({ frame, secondaryCount: 0 })).toBe(0);
     expect(floatingActionSecondaryOnlyWidth({ frame, secondaryCount: Number.NaN })).toBe(0);
   });
@@ -205,5 +209,48 @@ describe('a bar with no primary', () => {
     expect(floatingActionBarInset({ frame, safeAreaBottom: 34, shown: false })).toEqual(
       NO_FLOATING_ACTION_BAR_INSET,
     );
+  });
+});
+
+describe('what lifts the dock off the page', () => {
+  const IOS_26 = { platform: 'ios', glassAvailable: true, reduceTransparency: false, hasNativeView: true };
+
+  it('is the system scroll edge effect on iOS 26+ with the native view', () => {
+    expect(floatingEdgeTreatment(IOS_26)).toBe(FloatingEdgeTreatments.System);
+  });
+
+  it('is the soft fade on Android, older iOS, the web and with Reduce Transparency', () => {
+    expect(floatingEdgeTreatment({ ...IOS_26, platform: 'android' })).toBe(FloatingEdgeTreatments.Fade);
+    expect(floatingEdgeTreatment({ ...IOS_26, platform: 'web' })).toBe(FloatingEdgeTreatments.Fade);
+    expect(floatingEdgeTreatment({ ...IOS_26, glassAvailable: false })).toBe(FloatingEdgeTreatments.Fade);
+    expect(floatingEdgeTreatment({ ...IOS_26, reduceTransparency: true })).toBe(FloatingEdgeTreatments.Fade);
+  });
+
+  it('falls back to the fade in a binary without the native view', () => {
+    expect(floatingEdgeTreatment({ ...IOS_26, hasNativeView: false })).toBe(FloatingEdgeTreatments.Fade);
+  });
+});
+
+describe('the soft fade', () => {
+  const frame = floatingActionBarFrame({ windowWidth: 393, safeAreaBottom: 34, safeAreaLeft: 0, safeAreaRight: 0 });
+
+  it('rises from the window bottom to where the resting page ends', () => {
+    const fade = floatingActionBarFade(frame);
+    // 34 safe area + 54 buttons + 16 clearance.
+    expect(fade.height).toBe(104);
+    expect(fade.height).toBe(floatingActionBarInset({ frame, safeAreaBottom: 34 }).contentPadding);
+  });
+
+  it('is clear at its top and the full canvas from the buttons’ middle down', () => {
+    const fade = floatingActionBarFade(frame);
+    expect(fade.locations[0]).toBe(0);
+    expect(fade.locations[2]).toBe(1);
+    // The buttons' middle: 16 clearance + 27 down from the top.
+    expect(fade.locations[1] * fade.height).toBeCloseTo(43);
+  });
+
+  it('fades to the canvas colour at no alpha, never to clear black', () => {
+    expect(floatingFadeColors('#F6F5F3')).toEqual(['#F6F5F300', '#F6F5F3', '#F6F5F3']);
+    expect(floatingFadeColors('rgb(1, 2, 3)')).toEqual(['transparent', 'rgb(1, 2, 3)', 'rgb(1, 2, 3)']);
   });
 });
