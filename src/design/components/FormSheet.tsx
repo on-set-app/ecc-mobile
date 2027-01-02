@@ -14,19 +14,22 @@ import { Stack } from './Stack';
 import { Text } from './Text';
 
 // =============================================================================
-// FormSheet — the ON-SET 2 form sheet (one implementation for every screen).
+// FormSheet — the form sheet (one implementation for every screen).
 // -----------------------------------------------------------------------------
-// DESIGN.md modal grammar: a grabber, Cancel leading and the verb trailing in
-// the sheet's own bar, swipe/scrim to dismiss. "Make an offer" and other
-// commitments keep one big footer button instead of a bar verb — pass
+// DESIGN.md, Sheets: a grabber, Cancel leading and the verb trailing in the
+// sheet's own bar, scrim tap or Android back to dismiss. "Make an offer" and
+// other commitments keep one big footer button instead of a bar verb — pass
 // `footer` and omit `verb`. The bar verb is the sheet's primary action: a
 // filled pill (round 4, E4 — decision 10), red for `tone: 'danger'`, muted
 // when disabled, never hidden. Cancel stays plain text.
 //
-// The sheet is the `sheet` glass surface (SheetPanel) with its grabber; list
-// groups and fields read as surfaces on it. Every dismiss path
-// (scrim, hardware back, Cancel) is blocked while `busy`, so a sheet cannot
-// vanish mid-request.
+// The sheet is SheetPanel: it floats off the screen's edges like the iOS 26
+// sheet, glass on iOS 26+ and solid elsewhere. It is our own sheet, not the
+// system's (@expo/ui BottomSheet), because of the keyboard: our fields keep
+// the one keyboard behaviour (KeyboardAvoider and KeyboardScrollView), so
+// the sheet rides up and floats above the keys, and the focused field and
+// the footer stay in view. Every dismiss path (scrim, hardware back, Cancel)
+// is blocked while `busy`, so a sheet cannot vanish mid-request.
 // =============================================================================
 
 const SHEET_MAX_HEIGHT = '92%';
@@ -47,7 +50,11 @@ export interface FormSheetVerb {
 
 export interface FormSheetProps {
   visible: boolean;
-  title: string;
+  /**
+   * The bar's title. Leave it out only when the sheet's first line is its
+   * own heading (a question the content asks), so it is not said twice.
+   */
+  title?: string;
   /** Cancel, scrim tap and hardware back. */
   onCancel: () => void;
   /** Leading bar label. Defaults to "Cancel". */
@@ -137,18 +144,15 @@ export function FormSheet({
           accessibilityRole="button"
           accessibilityLabel={scrimLabel ?? cancelText}
         />
-        {/* A full-height sheet shrinks when the keyboard opens; the top inset
-            keeps its bar out from under the status bar while it does. */}
-        <KeyboardAvoider
-          style={[{ justifyContent: 'flex-end' }, fill ? { paddingTop: insets.top + space[2] } : null]}
-        >
+        {/* The sheet floats above the keyboard and shrinks when it opens
+            (its content scrolls); the top inset keeps its bar out from
+            under the status bar while it does. */}
+        <KeyboardAvoider style={{ justifyContent: 'flex-end', paddingTop: insets.top + space[2] }}>
           <SheetPanel
-            style={{
-              ...(fill ? { height: SHEET_MAX_HEIGHT, flexShrink: 1 } : { maxHeight: SHEET_MAX_HEIGHT }),
-              paddingBottom: footer ? 0 : bottomPadding,
-            }}
+            style={[fill ? { height: SHEET_MAX_HEIGHT } : { maxHeight: SHEET_MAX_HEIGHT }, { flexShrink: 1 }]}
+            contentStyle={{ paddingBottom: footer ? 0 : bottomPadding }}
+            onDragDismiss={locked ? undefined : onCancel}
           >
-
             {/* Header: Cancel leading, title centred, verb trailing. */}
             <SheetBar
               leading={
@@ -159,9 +163,11 @@ export function FormSheet({
                 />
               }
               title={
-                <Text variant="headline" align="center" numberOfLines={1} accessibilityRole="header">
-                  {title}
-                </Text>
+                title ? (
+                  <Text variant="headline" align="center" numberOfLines={1} accessibilityRole="header">
+                    {title}
+                  </Text>
+                ) : null
               }
               trailing={
                 verb ? (

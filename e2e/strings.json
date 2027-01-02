@@ -333,6 +333,7 @@
   "ROLE_FILTERS": "search.filters.title",
   "ROLES_SAVED_BUTTON": "search.savedRoles",
   "ROLE_FILTER_SHEET": "search.filters.sheetTitle",
+  "ROLE_FILTER_CITY": "search.filters.city",
   "ROLE_APPLY_FILTERS": "search.filters.apply",
   "ROLES_EMPTY_FILTERED": "search.emptyFiltered",
   "ROLES_CLEAR_FILTERS": "search.clearFilters",

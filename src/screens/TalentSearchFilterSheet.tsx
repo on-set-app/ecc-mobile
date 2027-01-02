@@ -15,14 +15,12 @@ import {
   Segment,
   Stack,
   Text,
-  TickBox,
   ToggleSwitch,
 } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { todayCalendarDay } from '@/src/lib/calendar-days';
 import { joinList } from '@/src/lib/date-format';
 import { governorateLabel } from '@/src/lib/location-labels';
-import { LOCATION_PICK_MODES, searchLocations } from '@/src/lib/location-search';
 import { numericInput } from '@/src/lib/numeric-input';
 import { parseRangeInput, RANGE_INPUT_ERRORS, type RangeInputError } from '@/src/lib/role-look';
 import type { TalentSearchCaps } from '@/src/lib/search-seams';
@@ -55,9 +53,9 @@ import {
   type Dialect,
   type TalentSearchSort,
 } from '@/src/shared/enums';
-import { EgyptGovernorates, type EgyptGovernorate } from '@/src/shared/taxonomy/egypt';
 import { pickableGroups } from '@/src/shared/taxonomy/skill-taxonomy';
 import { useSkillTaxonomy } from '@/src/store/skill-taxonomy';
+import { CityFilterPage, FilterTickRow } from '@/src/screens/search/CityFilterPage';
 import { NUMBER_KEYBOARD } from '@/src/design/number-keyboard';
 
 // =============================================================================
@@ -253,9 +251,10 @@ export function TalentSearchFilterSheet({ visible, initial, caps, onApply, onCan
         footer={footer}
       >
         {page === 'city' ? (
-          <CityPage
+          <CityFilterPage
             query={query}
             lang={lang}
+            noMatchLabel={t('discover.filters.noMatch')}
             picked={draft.governorates}
             onToggle={(g) => setDraft((p) => ({ ...p, governorates: togglePick(p.governorates, g, multi) }))}
           />
@@ -462,49 +461,6 @@ export function TalentSearchFilterSheet({ visible, initial, caps, onApply, onCan
 // Inner pages
 // =============================================================================
 
-function CityPage({
-  query,
-  lang,
-  picked,
-  onToggle,
-}: {
-  query: string;
-  lang: 'en' | 'ar';
-  picked: readonly EgyptGovernorate[];
-  onToggle: (g: EgyptGovernorate) => void;
-}) {
-  const { t } = useTranslation();
-  // A city typed finds its governorate (Sheikh Zayed finds Giza): the
-  // search filters by governorate.
-  const governorates = useMemo(() => {
-    if (!query.trim()) {
-      return [...EgyptGovernorates].sort((a, b) =>
-        governorateLabel(a, lang).localeCompare(governorateLabel(b, lang), lang),
-      );
-    }
-    const seen = new Set<EgyptGovernorate>();
-    for (const hit of searchLocations(query, { lang, mode: LOCATION_PICK_MODES.GOVERNORATE })) {
-      seen.add(hit.governorate);
-    }
-    return [...seen];
-  }, [query, lang]);
-
-  if (governorates.length === 0) {
-    return (
-      <Text tone="secondary" align="center">
-        {t('discover.filters.noMatch')}
-      </Text>
-    );
-  }
-  return (
-    <ListGroup>
-      {governorates.map((g) => (
-        <TickRow key={g} label={governorateLabel(g, lang)} checked={picked.includes(g)} onToggle={() => onToggle(g)} />
-      ))}
-    </ListGroup>
-  );
-}
-
 function SkillsPage({
   query,
   lang,
@@ -547,7 +503,7 @@ function SkillsPage({
     return (
       <ListGroup>
         {hits.map((hit) => (
-          <TickRow
+          <FilterTickRow
             key={`${hit.kind}:${hit.value}`}
             label={hit.label[lang]}
             checked={isPicked(hit.kind, hit.value)}
@@ -574,7 +530,7 @@ function SkillsPage({
         initiallyOpen
       >
         {languages.sections[0].skills.map((item) => (
-          <TickRow
+          <FilterTickRow
             key={item.value}
             label={item.label[lang]}
             checked={isPicked(OPTION_KINDS.LANGUAGE, item.value)}
@@ -584,7 +540,7 @@ function SkillsPage({
       </Disclosure>
       <Disclosure title={titled(dialects.name[lang], pickedIn(DIALECT_PICKER_ORDER, OPTION_KINDS.DIALECT))}>
         {dialects.sections[0].skills.map((item) => (
-          <TickRow
+          <FilterTickRow
             key={item.value}
             label={item.label[lang]}
             checked={isPicked(OPTION_KINDS.DIALECT, item.value)}
@@ -598,7 +554,7 @@ function SkillsPage({
           <Disclosure key={group.id} title={titled(group.name[lang], pickedIn(values, OPTION_KINDS.SKILL))}>
             {group.sections.flatMap((section) =>
               section.skills.map((skill) => (
-                <TickRow
+                <FilterTickRow
                   key={skill.value}
                   label={skill.label[lang]}
                   checked={draft.skills.includes(skill.value)}
@@ -616,15 +572,6 @@ function SkillsPage({
 // =============================================================================
 // Parts
 // =============================================================================
-
-/** A tick row inside a list card: the shared TickBox, inset like a row. */
-function TickRow({ label, checked, onToggle }: { label: string; checked: boolean; onToggle: () => void }) {
-  return (
-    <View style={{ paddingHorizontal: space[4], paddingVertical: space[1] }}>
-      <TickBox label={label} checked={checked} onToggle={onToggle} />
-    </View>
-  );
-}
 
 function RangeInputs({
   fromLabel,

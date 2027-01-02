@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { Chip, HeaderTextButton, Text } from '@/src/design/components';
+import { Chip, FormSheet, Text } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 
@@ -12,8 +12,8 @@ import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 // -----------------------------------------------------------------------------
 // Used by the photo wizard to ask "when was this photo taken?" BEFORE the
 // upload starts. Year stepper + 12 month chips; future months are not
-// selectable (a photo can't be taken next month). Rises as a bottom sheet —
-// the ON-SET language has no centered dialogs. Deliberately NOT built on
+// selectable (a photo can't be taken next month). It is the app's
+// FormSheet (DESIGN.md, Sheets) — the language has no centered dialogs. Deliberately NOT built on
 // the 936-line DateField — day precision is meaningless here and the modal
 // flow (pick photo → ask month → upload) needs an imperative open/close.
 //
@@ -62,7 +62,7 @@ export function formatYearMonth(ym: YearMonth, lang: 'ar' | 'en'): string {
 
 export interface MonthFieldProps {
   visible: boolean;
-  /** Modal title — the wizard passes t('wizard.photos.capturedQ'). */
+  /** The sheet's heading — the wizard passes t('wizard.photos.capturedQ'). */
   title: string;
   /** Helper under the title — "not the upload date" clarification. */
   helper?: string;
@@ -107,109 +107,71 @@ export function MonthField({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel}>
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-        {/* Scrim — tapping outside the sheet dismisses. */}
-        <Pressable
-          onPress={onCancel}
-          style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrimSheet }]}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.cancel')}
-        />
-        <View
-          style={{
-            borderTopStartRadius: radius.xl,
-            borderTopEndRadius: radius.xl,
-            backgroundColor: theme.surface,
-            paddingHorizontal: space[4],
-            paddingTop: space[2],
-            paddingBottom: Platform.OS === 'ios' ? space[8] : space[5],
-            gap: space[4],
-          }}
-        >
-          {/* Grabber */}
-          <View style={{ alignItems: 'center' }}>
-            <View
-              style={{
-                width: 36,
-                height: 5,
-                borderRadius: radius.pill,
-                backgroundColor: theme.borderControl,
-              }}
-            />
-          </View>
-
-          {/* Form-sheet grammar: Cancel leading, the verb trailing. */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <HeaderTextButton label={t('common.cancel')} onPress={onCancel} />
-            <View style={{ flex: 1 }} />
-            <HeaderTextButton
-              label={t('common.done')}
-              onPress={confirm}
-              prominent
-              disabled={month === null}
-            />
-          </View>
-
-          <View style={{ gap: space[1] }}>
-            <Text variant="title3" accessibilityRole="header">
-              {title}
-            </Text>
-            {helper ? (
-              <Text variant="footnote" tone="secondary">
-                {helper}
-              </Text>
-            ) : null}
-          </View>
-
-          {/* Year stepper. */}
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              backgroundColor: theme.chip,
-              borderRadius: radius.pill,
-              paddingHorizontal: space[1],
-            }}
-          >
-            <StepperArrow
-              direction="down"
-              disabled={year <= minYear}
-              onPress={() => stepYear(-1)}
-              label={String(year - 1)}
-            />
-            <Text variant="headline" tabular>
-              {year}
-            </Text>
-            <StepperArrow
-              direction="up"
-              disabled={year >= currentYear}
-              onPress={() => stepYear(1)}
-              label={String(year + 1)}
-            />
-          </View>
-
-          {/* 12 month chips; future months of the current year are disabled. */}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-            {Array.from({ length: MONTHS_PER_YEAR }, (_, index) => {
-              const m = index + 1;
-              const future = isFutureMonth({ year, month: m }, now);
-              return (
-                <Chip
-                  key={m}
-                  label={MONTH_NAMES[lang][index]}
-                  size="sm"
-                  selected={month === m}
-                  disabled={future}
-                  onPress={() => setMonth(m)}
-                />
-              );
-            })}
-          </View>
-        </View>
+    <FormSheet
+      visible={visible}
+      onCancel={onCancel}
+      verb={{ label: t('common.done'), onPress: confirm, disabled: month === null }}
+      gap={4}
+    >
+      {/* The question is the sheet's heading, under its bar (the bar has no
+          title of its own, so it is said once). */}
+      <View style={{ gap: space[1] }}>
+        <Text variant="title3" accessibilityRole="header">
+          {title}
+        </Text>
+        {helper ? (
+          <Text variant="footnote" tone="secondary">
+            {helper}
+          </Text>
+        ) : null}
       </View>
-    </Modal>
+
+      {/* Year stepper. */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          backgroundColor: theme.chip,
+          borderRadius: radius.pill,
+          paddingHorizontal: space[1],
+        }}
+      >
+        <StepperArrow
+          direction="down"
+          disabled={year <= minYear}
+          onPress={() => stepYear(-1)}
+          label={String(year - 1)}
+        />
+        <Text variant="headline" tabular>
+          {year}
+        </Text>
+        <StepperArrow
+          direction="up"
+          disabled={year >= currentYear}
+          onPress={() => stepYear(1)}
+          label={String(year + 1)}
+        />
+      </View>
+
+      {/* 12 month chips; future months of the current year are disabled. */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+        {Array.from({ length: MONTHS_PER_YEAR }, (_, index) => {
+          const m = index + 1;
+          const future = isFutureMonth({ year, month: m }, now);
+          return (
+            <Chip
+              key={m}
+              label={MONTH_NAMES[lang][index]}
+              size="sm"
+              selected={month === m}
+              disabled={future}
+              onPress={() => setMonth(m)}
+            />
+          );
+        })}
+      </View>
+    </FormSheet>
   );
 }
 

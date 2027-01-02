@@ -631,8 +631,10 @@ export const radius = {
   button: 25,
   /** Hero photos. */
   hero: 25,
-  /** Sheets. */
+  /** Large marks (the producer's logo). */
   xl: 30,
+  /** Sheets: floating, all four corners, near-concentric with the screen's own. */
+  sheet: 38,
   /** The frosted panel over a photo (Welcome). */
   panel: 32,
   /** The tab bar and the floating dock. */
@@ -675,8 +677,8 @@ export const shadows = {
   float: { color: 'md', radius: 12, offset: { width: 0, height: 6 }, elevation: 4 },
   /** The tab bar and the floating dock. */
   bar: { color: 'lg', radius: 15, offset: { width: 0, height: 10 }, elevation: 8 },
-  /** Sheets, lifted from below. */
-  sheet: { color: 'lg', radius: 25, offset: { width: 0, height: -5 }, elevation: 16 },
+  /** Sheets, floating off the screen's edges. */
+  sheet: { color: 'lg', radius: 25, offset: { width: 0, height: 4 }, elevation: 16 },
 } as const satisfies Record<
   string,
   {

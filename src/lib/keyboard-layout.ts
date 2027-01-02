@@ -27,6 +27,27 @@ export function sheetBottomPadding(
   return Math.max(safeAreaBottom, minGap);
 }
 
+/**
+ * The gap between a floating sheet and the screen's edges (and the top of
+ * the keyboard), in dp: the sheet stands off the sides and the bottom, as
+ * the iOS 26 sheet does (DESIGN.md, Sheets).
+ */
+export const SHEET_FLOAT_INSET = 8;
+
+/**
+ * Bottom padding inside a floating sheet. The sheet already stands
+ * SHEET_FLOAT_INSET off the bottom edge, so only the rest of the
+ * home-indicator inset is padded inside it; with the keyboard open the sheet
+ * floats above the keys and keeps the minimum gap.
+ */
+export function floatingSheetBottomPadding(
+  safeAreaBottom: number,
+  keyboardVisible: boolean,
+  inset: number = SHEET_FLOAT_INSET,
+): number {
+  return sheetBottomPadding(Math.max(safeAreaBottom - inset, 0), keyboardVisible);
+}
+
 /** Room kept between the focused field and the keyboard (or the bar on it), in dp. */
 export const FIELD_REVEAL_MARGIN = 24;
 

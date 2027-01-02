@@ -2,10 +2,21 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { Button, Chip, FormSheet, ListGroup, ListRow, Segment, Stack, Text, ToggleSwitch } from '@/src/design/components';
+import {
+  Button,
+  Chip,
+  FormSheet,
+  ListGroup,
+  ListRow,
+  SearchField,
+  Segment,
+  Stack,
+  Text,
+  ToggleSwitch,
+} from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { RolePayStatusValues, type DiscoverSort, type TalentCategory } from '@/src/shared/enums';
-import { EgyptGovernorates } from '@/src/shared/taxonomy/egypt';
+import { joinList } from '@/src/lib/date-format';
 import { governorateLabel } from '@/src/lib/location-labels';
 import { EMPTY_ROLE_FILTERS, type RoleFilterState } from '@/src/lib/role-search-filters';
 import type { RoleSearchCaps } from '@/src/lib/search-seams';
@@ -14,14 +25,17 @@ import { displayTalentCategory, offeredCategories, talentCategoryLabel } from '@
 import { withProjectTypeFilter } from '@/src/lib/project-types';
 import { useTalentTypesServer } from '@/src/store/talent-types';
 
+import { CityFilterPage } from './CityFilterPage';
 import { ProjectTypeFilterSection } from './ProjectTypeFilterSection';
 
 // =============================================================================
 // RoleFilterSheet — "Filter roles", the Roles tab's filter sheet, laid out
 // like Talent's (the approved search plan): Cancel at the top, then
 // "Only roles that fit my profile" first (shown once the server takes
-// fitsMe), City, Talent type, Pay, Project type and the feed's order; the
-// footer holds the gold "Apply filters" and "Clear filters" under it.
+// fitsMe), City (one row that opens the City page inside the sheet, with
+// its own search and Back, as Talent's does), Talent type, Pay, Project
+// type and the feed's order; the footer holds the gold "Apply filters" and
+// "Clear filters" under it, on both pages.
 // Clear filters empties the sheet; nothing reaches the feed until Apply.
 // There is no count for roles, so Apply carries no number.
 //
@@ -35,6 +49,8 @@ import { ProjectTypeFilterSection } from './ProjectTypeFilterSection';
 // =============================================================================
 
 /** The feed's orders, in the order the Sort control lists them. */
+const SEARCH_MAX_LENGTH = 60;
+
 const SORTS: readonly { value: DiscoverSort; key: string }[] = [
   { value: 'MATCH', key: 'search.sort.match' },
   { value: 'NEWEST', key: 'search.sort.newest' },
@@ -54,6 +70,8 @@ export function RoleFilterSheet({ visible, initial, initialSort, caps, onApply, 
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const [filters, setFilters] = useState<RoleFilterState>(initial);
   const [sort, setSort] = useState<DiscoverSort>(initialSort);
+  const [cityPage, setCityPage] = useState(false);
+  const [cityQuery, setCityQuery] = useState('');
   // The design's 5 (TALENT_CATEGORY_CHOICES; on a server known to be
   // pre-set-3, the ones it knows). A filter applied before shows as the
   // chip it folds into (Fashion as Model, Extra as Actor), and the search
@@ -72,6 +90,8 @@ export function RoleFilterSheet({ visible, initial, initialSort, caps, onApply, 
     if (visible) {
       setFilters(initial);
       setSort(initialSort);
+      setCityPage(false);
+      setCityQuery('');
     }
   }
 
@@ -112,6 +132,50 @@ export function RoleFilterSheet({ visible, initial, initialSort, caps, onApply, 
     </Stack>
   );
 
+  if (cityPage) {
+    return (
+      <FormSheet
+        visible={visible}
+        title={t('search.filters.city')}
+        onCancel={onCancel}
+        scrimLabel={t('search.filters.closeA11y')}
+        leadingAction={{ label: t('common.back'), onPress: () => setCityPage(false) }}
+        fill
+        gap={4}
+        header={
+          <SearchField
+            value={cityQuery}
+            onChangeText={setCityQuery}
+            placeholder={t('search.filters.citySearch')}
+            clearLabel={t('search.filters.citySearchClear')}
+            maxLength={SEARCH_MAX_LENGTH}
+            autoCorrect={false}
+            returnKeyType="search"
+          />
+        }
+        footer={footer}
+      >
+        <CityFilterPage
+          query={cityQuery}
+          lang={lang}
+          noMatchLabel={t('search.filters.cityNoMatch')}
+          picked={filters.governorates}
+          onToggle={(g) =>
+            setFilters((p) => ({ ...p, governorates: togglePick(p.governorates, g, caps.multiValue) }))
+          }
+        />
+      </FormSheet>
+    );
+  }
+
+  const cityValue =
+    filters.governorates.length === 0
+      ? t('search.filters.anyCity')
+      : joinList(
+          filters.governorates.map((g) => governorateLabel(g, lang)),
+          lang,
+        );
+
   return (
     <FormSheet
       visible={visible}
@@ -120,8 +184,8 @@ export function RoleFilterSheet({ visible, initial, initialSort, caps, onApply, 
       scrimLabel={t('search.filters.closeA11y')}
       footer={footer}
     >
-      {caps.fitsMe ? (
-        <ListGroup>
+      <ListGroup>
+        {caps.fitsMe ? (
           <ListRow
             kind="fact"
             title={t('search.filters.fitsMe')}
@@ -134,22 +198,17 @@ export function RoleFilterSheet({ visible, initial, initialSort, caps, onApply, 
               />
             }
           />
-        </ListGroup>
-      ) : null}
-
-      <FilterSection label={t('search.filters.city')}>
-        {EgyptGovernorates.map((g) => (
-          <Chip
-            key={g}
-            label={governorateLabel(g, lang)}
-            selected={filters.governorates.includes(g)}
-            size="sm"
-            onPress={() =>
-              setFilters((p) => ({ ...p, governorates: togglePick(p.governorates, g, caps.multiValue) }))
-            }
-          />
-        ))}
-      </FilterSection>
+        ) : null}
+        <ListRow
+          title={t('search.filters.city')}
+          value={cityValue}
+          chevron
+          onPress={() => {
+            setCityQuery('');
+            setCityPage(true);
+          }}
+        />
+      </ListGroup>
 
       <FilterSection label={t('search.filters.talentType')}>
         {categoryOptions.map((c) => (
