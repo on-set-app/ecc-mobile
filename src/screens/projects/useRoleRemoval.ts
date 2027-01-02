@@ -16,6 +16,11 @@ import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 // the old Roles screen (/projects/[id]/roles), which now opens the project.
 // =============================================================================
 
+/** The ConfirmAnchor around a role's "…" button: the question it asks grows from it. */
+export function roleRemovalAnchor(role: Pick<RoleView, 'id'>): string {
+  return `role-remove-${role.id}`;
+}
+
 export interface RoleRemoval {
   /** A request is in flight: disable the controls that start one. */
   busy: boolean;
@@ -54,6 +59,9 @@ export function useRoleRemoval({ onChanged }: { onChanged: () => Promise<void> |
   const askClose = useCallback(
     (role: RoleView, afterRefusedDelete = false) => {
       confirmSheet.show({
+        // Asked by the role's button; after a refused delete it follows the
+        // server's answer, and rises from the bottom centre.
+        anchor: afterRefusedDelete ? undefined : roleRemovalAnchor(role),
         title: t('projects.roles.close.title', { name: isolate(role.title) }),
         message: t(afterRefusedDelete ? 'projects.roles.close.bodyNotDeletable' : 'projects.roles.close.body'),
         cancelLabel: t('common.cancel'),
@@ -95,6 +103,7 @@ export function useRoleRemoval({ onChanged }: { onChanged: () => Promise<void> |
   const askDelete = useCallback(
     (role: RoleView) => {
       confirmSheet.show({
+        anchor: roleRemovalAnchor(role),
         title: t('projects.roles.delete.title', { name: isolate(role.title) }),
         message: t('projects.roles.delete.subtitle'),
         cancelLabel: t('projects.roles.delete.cancel'),

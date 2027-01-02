@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 
 import {
+  ActionMenu,
   Button,
+  ConfirmAnchor,
   Hero,
   ListGroup,
   ListRow,
@@ -14,7 +16,6 @@ import {
   Stack,
   Surface,
   Text,
-  useConfirmSheet,
   type ConfirmSheetAction,
 } from '@/src/design/components';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
@@ -46,7 +47,7 @@ import { funnelSentence, roleApplicantsLabel, type FunnelLike } from '@/src/scre
 import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { ReopenApplicationsCard } from '@/src/screens/projects/ReopenApplicationsCard';
 import { useProjectActions } from '@/src/screens/projects/useProjectActions';
-import { useRoleRemoval } from '@/src/screens/projects/useRoleRemoval';
+import { roleRemovalAnchor, useRoleRemoval } from '@/src/screens/projects/useRoleRemoval';
 import type { ClientLinkView } from '@/src/shared/dto/client-link';
 import type { ProjectStats, ProjectView, RoleView } from '@/src/shared/dto/project';
 import { ProjectStatuses } from '@/src/shared/enums';
@@ -113,7 +114,6 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
   const describeType = useProjectTypeDisplay();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const router = useRouter();
-  const confirmSheet = useConfirmSheet();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [load, setLoad] = useState<Load>(
     initialProject ? { status: 'ready', project: initialProject } : { status: 'loading' },
@@ -186,26 +186,19 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
     go('/projects/[id]', { board: BOARD_PARAM_ON, roleId, ...(segment ? { segment } : {}) });
 
   const menuItems = projectMenuItems(project);
-  const openMenu = () => {
-    const run: Record<ProjectMenuItem, () => void> = {
-      [PROJECT_MENU_ITEMS.EDIT]: openEdit,
-      [PROJECT_MENU_ITEMS.FINISH]: () => void actions.finish(project),
-      [PROJECT_MENU_ITEMS.ARCHIVE]: () => void actions.archive(project),
-      [PROJECT_MENU_ITEMS.DELETE]: () => actions.deleteDraft(project),
-    };
-    confirmSheet.show({
-      presentation: 'menu',
-      title: project.title,
-      actions: menuItems.map(
-        (item): ConfirmSheetAction => ({
-          label: t(MENU_LABELS[item]),
-          variant: isDestructiveMenuItem(item) ? 'destructive' : 'secondary',
-          onPress: run[item],
-        }),
-      ),
-      cancelLabel: t('common.cancel'),
-    });
+  const run: Record<ProjectMenuItem, () => void> = {
+    [PROJECT_MENU_ITEMS.EDIT]: openEdit,
+    [PROJECT_MENU_ITEMS.FINISH]: () => void actions.finish(project),
+    [PROJECT_MENU_ITEMS.ARCHIVE]: () => void actions.archive(project),
+    [PROJECT_MENU_ITEMS.DELETE]: () => actions.deleteDraft(project),
   };
+  const menuActions = menuItems.map(
+    (item): ConfirmSheetAction => ({
+      label: t(MENU_LABELS[item]),
+      variant: isDestructiveMenuItem(item) ? 'destructive' : 'secondary',
+      onPress: run[item],
+    }),
+  );
 
   // A draft may have no location yet; locationLabel takes either half as
   // null and renders what is there.
@@ -264,9 +257,17 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
       onBack={onBack}
       actions={
         menuItems.length > 0 ? (
-          <RoundButton accessibilityLabel={t('projects.menu.a11y')} onPress={openMenu} disabled={actions.busy}>
-            {({ color }) => <MoreIcon size={22} color={color} />}
-          </RoundButton>
+          actions.busy ? (
+            <RoundButton accessibilityLabel={t('projects.menu.a11y')} disabled>
+              {({ color }) => <MoreIcon size={22} color={color} />}
+            </RoundButton>
+          ) : (
+            <ActionMenu title={project.title} actions={menuActions}>
+              <RoundButton accessibilityLabel={t('projects.menu.a11y')}>
+                {({ color }) => <MoreIcon size={22} color={color} />}
+              </RoundButton>
+            </ActionMenu>
+          )
         ) : undefined
       }
     >
@@ -379,13 +380,15 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
                       }
                       trailingAction={
                         removal === 'none' ? undefined : (
-                          <BarGlyphButton
-                            accessibilityLabel={`${removeLabel}: ${role.title}`}
-                            onPress={() => roleRemoval.request(project, role)}
-                            disabled={roleRemoval.busy}
-                          >
-                            <MoreIcon size={20} color={theme.text.secondary} />
-                          </BarGlyphButton>
+                          <ConfirmAnchor id={roleRemovalAnchor(role)}>
+                            <BarGlyphButton
+                              accessibilityLabel={`${removeLabel}: ${role.title}`}
+                              onPress={() => roleRemoval.request(project, role)}
+                              disabled={roleRemoval.busy}
+                            >
+                              <MoreIcon size={20} color={theme.text.secondary} />
+                            </BarGlyphButton>
+                          </ConfirmAnchor>
                         )
                       }
                     />

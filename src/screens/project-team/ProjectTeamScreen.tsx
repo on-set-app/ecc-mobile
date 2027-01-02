@@ -4,8 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo, ActivityIndicator, Platform, RefreshControl, View } from 'react-native';
 
 import {
+  ActionMenu,
   Avatar,
   Button,
+  ConfirmAnchor,
   ListGroup,
   ListRow,
   KeyboardScrollView,
@@ -17,6 +19,7 @@ import {
   Text,
   useConfirmSheet,
   useToast,
+  type ConfirmSheetAction,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { size, space } from '@/src/design/tokens';
@@ -252,27 +255,21 @@ export function ProjectTeamScreen() {
     });
   };
 
-  const openInviteMenu = (invite: ProjectInviteView) => {
-    confirmSheet.show({
-      presentation: 'menu',
-      title: invite.email,
-      actions: [
-        {
-          label: t('projectTeam.resendCta'),
-          variant: 'secondary',
-          onPress: () => {
-            if (!id) return;
-            void run(async () => {
-              replaceInvite(await resendProjectInvite(id, invite.id));
-              toast.showSuccess(t('projectTeam.resent'));
-            }, 'projectTeam.errors.resend');
-          },
-        },
-        { label: t('projectTeam.cancelInviteCta'), variant: 'destructive', onPress: () => confirmCancelInvite(invite) },
-      ],
-      cancelLabel: t('common.cancel'),
-    });
-  };
+  // An open invitation's menu grows from its row (ActionMenu).
+  const inviteMenuActions = (invite: ProjectInviteView): ConfirmSheetAction[] => [
+    {
+      label: t('projectTeam.resendCta'),
+      variant: 'secondary',
+      onPress: () => {
+        if (!id) return;
+        void run(async () => {
+          replaceInvite(await resendProjectInvite(id, invite.id));
+          toast.showSuccess(t('projectTeam.resent'));
+        }, 'projectTeam.errors.resend');
+      },
+    },
+    { label: t('projectTeam.cancelInviteCta'), variant: 'destructive', onPress: () => confirmCancelInvite(invite) },
+  ];
 
   // ---------------------------------------------------------------------------
   // Member: leave
@@ -280,6 +277,7 @@ export function ProjectTeamScreen() {
 
   const confirmLeave = () => {
     confirmSheet.show({
+      anchor: 'project-leave',
       title: t('projectTeam.leaveTitle'),
       message: t('projectTeam.leaveBody'),
       actions: [
@@ -403,7 +401,7 @@ export function ProjectTeamScreen() {
                 invite={invite}
                 lang={lang}
                 permissionLabel={permissionLabel(invite.permission)}
-                onPress={inviteIsOpen(invite) && !busy ? () => openInviteMenu(invite) : undefined}
+                menu={inviteIsOpen(invite) && !busy ? inviteMenuActions(invite) : undefined}
               />
             ))}
           </ListGroup>
@@ -434,14 +432,16 @@ export function ProjectTeamScreen() {
         />
 
         {canLeave ? (
-          <Button
-            label={t('projectTeam.leaveCta')}
-            variant="destructive"
-            size="md"
-            fullWidth
-            disabled={busy}
-            onPress={confirmLeave}
-          />
+          <ConfirmAnchor id="project-leave">
+            <Button
+              label={t('projectTeam.leaveCta')}
+              variant="destructive"
+              size="md"
+              fullWidth
+              disabled={busy}
+              onPress={confirmLeave}
+            />
+          </ConfirmAnchor>
         ) : null}
       </KeyboardScrollView>
 
@@ -481,12 +481,13 @@ function InviteRow({
   invite,
   lang,
   permissionLabel,
-  onPress,
+  menu,
 }: {
   invite: ProjectInviteView;
   lang: 'en' | 'ar';
   permissionLabel: string;
-  onPress?: () => void;
+  /** The open invitation's actions: the row opens them as a menu. */
+  menu?: readonly ConfirmSheetAction[];
 }) {
   const { t } = useTranslation();
   const state = inviteState(invite);
@@ -496,5 +497,10 @@ function InviteRow({
       : state === 'expired'
         ? t('projectTeam.inviteExpired', { permission: permissionLabel })
         : t('projectTeam.inviteDeclined', { permission: permissionLabel });
-  return <ListRow title={invite.email} subtitle={subtitle} chevron={Boolean(onPress)} onPress={onPress} />;
+  if (!menu) return <ListRow title={invite.email} subtitle={subtitle} chevron={false} />;
+  return (
+    <ActionMenu title={invite.email} actions={menu}>
+      <ListRow title={invite.email} subtitle={subtitle} menuTrigger />
+    </ActionMenu>
+  );
 }

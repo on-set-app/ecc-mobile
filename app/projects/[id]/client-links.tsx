@@ -4,14 +4,15 @@ import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView, View } from 'react-native';
 
 import {
+  ActionMenu,
   EmptyState,
   ListGroup,
   ListRow,
   Notice,
   RoundButton,
   Section,
-  useConfirmSheet,
   useToast,
+  type ConfirmSheetAction,
 } from '@/src/design/components';
 import { PlusGlyph } from '@/src/design/icons/glyphs';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
@@ -70,7 +71,6 @@ function ClientLinksScreen() {
   const theme = useTheme(lang);
   const router = useRouter();
   const toast = useToast();
-  const confirmSheet = useConfirmSheet();
 
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [seen, setSeen] = useState<SeenMap>({});
@@ -143,20 +143,13 @@ function ClientLinksScreen() {
     router.push({ pathname: '/projects/[id]/client-links/new', params: { id: projectId } } as never);
   };
 
-  const onInactivePress = (link: ClientLinkView) => {
-    const action = inactiveAction(link);
-    confirmSheet.show({
-      presentation: 'menu',
-      title: link.name,
-      cancelLabel: t('common.cancel'),
-      actions: [
-        action === 'extend'
-          ? { label: t('clientLinks.extend'), variant: 'secondary', onPress: () => void actions.extend(link) }
-          : { label: t('clientLinks.turnOn'), variant: 'secondary', onPress: () => void actions.turnOn(link) },
-        { label: t('clientLinks.openDetail'), variant: 'secondary', onPress: () => openLink(link) },
-      ],
-    });
-  };
+  // A link that is off: tapping it opens its menu, grown from the row.
+  const inactiveMenuActions = (link: ClientLinkView): ConfirmSheetAction[] => [
+    inactiveAction(link) === 'extend'
+      ? { label: t('clientLinks.extend'), variant: 'secondary', onPress: () => void actions.extend(link) }
+      : { label: t('clientLinks.turnOn'), variant: 'secondary', onPress: () => void actions.turnOn(link) },
+    { label: t('clientLinks.openDetail'), variant: 'secondary', onPress: () => openLink(link) },
+  ];
 
   const onBack = () => safeBack(router, (projectId ? `/projects/${projectId}` : '/(tabs)/projects') as never);
   const title = t('clientLinks.title');
@@ -176,18 +169,12 @@ function ClientLinksScreen() {
   }
 
   const empty = links.length === 0;
-  // An active link's own actions, from its "…": Copy, Share, Turn off.
-  const openActiveMenu = (link: ClientLinkView) =>
-    confirmSheet.show({
-      presentation: 'menu',
-      title: link.name,
-      cancelLabel: t('common.cancel'),
-      actions: [
-        { label: t('clientLinks.copy'), variant: 'secondary', onPress: () => void actions.copy(link) },
-        { label: t('clientLinks.share'), variant: 'secondary', onPress: () => void actions.share(link) },
-        { label: t('clientLinks.turnOff'), variant: 'destructive', onPress: () => void actions.turnOff(link) },
-      ],
-    });
+  // An active link's own actions, from its "…" (the menu grows from it): Copy, Share, Turn off.
+  const activeMenuActions = (link: ClientLinkView): ConfirmSheetAction[] => [
+    { label: t('clientLinks.copy'), variant: 'secondary', onPress: () => void actions.copy(link) },
+    { label: t('clientLinks.share'), variant: 'secondary', onPress: () => void actions.share(link) },
+    { label: t('clientLinks.turnOff'), variant: 'destructive', onPress: () => void actions.turnOff(link) },
+  ];
 
   return (
     <ProjectPage
@@ -249,13 +236,17 @@ function ClientLinksScreen() {
                     onPress={() => openLink(link)}
                     accessibilityLabel={t('clientLinks.openA11y', { name: `${link.name}, ${subtitle}` })}
                     trailingAction={
-                      <BarGlyphButton
-                        accessibilityLabel={`${t('clientLinks.moreA11y')}: ${link.name}`}
-                        onPress={() => openActiveMenu(link)}
-                        disabled={actions.isBusy(link.id)}
-                      >
-                        <MoreIcon size={20} color={theme.text.secondary} />
-                      </BarGlyphButton>
+                      actions.isBusy(link.id) ? (
+                        <BarGlyphButton accessibilityLabel={`${t('clientLinks.moreA11y')}: ${link.name}`} disabled>
+                          <MoreIcon size={20} color={theme.text.secondary} />
+                        </BarGlyphButton>
+                      ) : (
+                        <ActionMenu title={link.name} actions={activeMenuActions(link)}>
+                          <BarGlyphButton accessibilityLabel={`${t('clientLinks.moreA11y')}: ${link.name}`}>
+                            <MoreIcon size={20} color={theme.text.secondary} />
+                          </BarGlyphButton>
+                        </ActionMenu>
+                      )
                     }
                   />
                 );
@@ -267,16 +258,25 @@ function ClientLinksScreen() {
         {inactive.length > 0 ? (
           <Section title={t('clientLinks.inactiveHeader')}>
             <ListGroup>
-              {inactive.map((link) => (
-                <ListRow
-                  key={link.id}
-                  icon="link"
-                  title={link.name}
-                  subtitle={`${linkDetailLine(link, t)}\n${inactiveSubtitle(link, lang, t)}`}
-                  disabled={actions.isBusy(link.id)}
-                  onPress={() => onInactivePress(link)}
-                />
-              ))}
+              {inactive.map((link) => {
+                const row = (
+                  <ListRow
+                    key={link.id}
+                    icon="link"
+                    title={link.name}
+                    subtitle={`${linkDetailLine(link, t)}\n${inactiveSubtitle(link, lang, t)}`}
+                    disabled={actions.isBusy(link.id)}
+                    menuTrigger
+                  />
+                );
+                return actions.isBusy(link.id) ? (
+                  row
+                ) : (
+                  <ActionMenu key={link.id} title={link.name} actions={inactiveMenuActions(link)}>
+                    {row}
+                  </ActionMenu>
+                );
+              })}
             </ListGroup>
           </Section>
         ) : null}

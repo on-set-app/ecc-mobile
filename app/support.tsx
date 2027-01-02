@@ -6,6 +6,7 @@ import type { ScrollViewInstance } from 'react-native';
 import {
   BottomBar,
   Button,
+  ConfirmAnchor,
   FormMessage,
   Input,
   ListGroup,
@@ -64,6 +65,7 @@ function SupportScreen() {
 
   const openAnswer = (faq: (typeof FAQS)[number]) => {
     confirmSheet.show({
+      anchor: `faq-${faq}`,
       title: t(`support.faq.${faq}.question`),
       message: t(`support.faq.${faq}.answer`),
       cancelLabel: t('common.done'),
@@ -110,13 +112,14 @@ function SupportScreen() {
     >
       <ListGroup>
         {FAQS.map((faq) => (
-          <ListRow
-            key={faq}
-            icon="info.circle"
-            title={t(`support.faq.${faq}.question`)}
-            subtitle={t(`support.faq.${faq}.hint`)}
-            onPress={() => openAnswer(faq)}
-          />
+          <ConfirmAnchor key={faq} id={`faq-${faq}`}>
+            <ListRow
+              icon="info.circle"
+              title={t(`support.faq.${faq}.question`)}
+              subtitle={t(`support.faq.${faq}.hint`)}
+              onPress={() => openAnswer(faq)}
+            />
+          </ConfirmAnchor>
         ))}
         <ListRow
           icon="flag"

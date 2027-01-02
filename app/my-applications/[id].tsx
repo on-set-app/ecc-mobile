@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
   Button,
+  ConfirmAnchor,
   EmptyState,
   ScreenHeader,
   Section,
@@ -147,6 +148,7 @@ function MyApplicationScreen() {
 
   const onWithdraw = () => {
     confirmSheet.show({
+      anchor: 'withdraw',
       title: t('applications.withdrawConfirmTitle'),
       message: t('applications.withdrawConfirmBody'),
       cancelLabel: t('common.cancel'),
@@ -220,15 +222,17 @@ function MyApplicationScreen() {
               />
             ) : null}
             {timeline.canWithdraw ? (
-              <Button
-                label={t('applications.withdrawCta')}
-                variant="destructive"
-                size="lg"
-                fullWidth
-                loading={withdrawing}
-                disabled={withdrawing}
-                onPress={onWithdraw}
-              />
+              <ConfirmAnchor id="withdraw">
+                <Button
+                  label={t('applications.withdrawCta')}
+                  variant="destructive"
+                  size="lg"
+                  fullWidth
+                  loading={withdrawing}
+                  disabled={withdrawing}
+                  onPress={onWithdraw}
+                />
+              </ConfirmAnchor>
             ) : null}
           </View>
         ) : null}

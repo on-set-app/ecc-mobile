@@ -92,7 +92,7 @@ import { talentCategoryLabel } from '@/src/lib/talent-types';
 import type { TFunction } from 'i18next';
 import { useGuardianMinors } from '@/src/store/public-features';
 
-import { metaLine, PersonRow, SelectToolbar, type RowStatus } from './BoardRows';
+import { BULK_REJECT_ANCHOR, metaLine, PersonRow, SelectToolbar, type RowStatus } from './BoardRows';
 
 // =============================================================================
 // Project board (simplification step 4).
@@ -660,6 +660,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     const ids = rejectableIds ?? [];
     if (ids.length === 0 || bulkBusy) return;
     confirmSheet.show({
+      anchor: BULK_REJECT_ANCHOR,
       title: t('applications.producer.select.bulkTitle'),
       message: t('applications.producer.select.bulkBody', { count: ids.length }),
       actions: [
@@ -677,27 +678,21 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   // Menus
   // ---------------------------------------------------------------------------
 
-  const openRoleMenu = () => {
-    confirmSheet.show({
-      presentation: 'menu',
-      title: t('applications.producer.switchRoleTitle'),
-      actions: [
-        ...project.roles.map((role) => ({
-          label: role.title,
-          variant: 'secondary' as const,
-          selected: role.id === roleId,
-          onPress: () => router.setParams({ roleId: role.id }),
-        })),
-        {
-          label: t('applications.producer.allRoles'),
-          variant: 'secondary' as const,
-          selected: roleId === null,
-          onPress: () => router.setParams({ roleId: '' }),
-        },
-      ],
-      cancelLabel: t('common.cancel'),
-    });
-  };
+  // The role switcher grows from the title (ScreenHeader's titleMenu).
+  const roleMenuActions = [
+    ...project.roles.map((role) => ({
+      label: role.title,
+      variant: 'secondary' as const,
+      selected: role.id === roleId,
+      onPress: () => router.setParams({ roleId: role.id }),
+    })),
+    {
+      label: t('applications.producer.allRoles'),
+      variant: 'secondary' as const,
+      selected: roleId === null,
+      onPress: () => router.setParams({ roleId: '' }),
+    },
+  ];
 
   const go = (pathname: string, extra: Record<string, string> = {}) =>
     router.push({ pathname, params: { id, ...extra } } as never);
@@ -1053,7 +1048,11 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
       onBack={() => safeBack(router, '/(tabs)/projects')}
       titleMenu={
         project.roles.length > 1 && !selectMode
-          ? { onPress: openRoleMenu, accessibilityHint: t('applications.producer.switchRoleHint') }
+          ? {
+              title: t('applications.producer.switchRoleTitle'),
+              actions: roleMenuActions,
+              accessibilityHint: t('applications.producer.switchRoleHint'),
+            }
           : undefined
       }
       actions={

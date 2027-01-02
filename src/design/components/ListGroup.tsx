@@ -115,6 +115,11 @@ export interface ListRowProps {
   /** Trailing value ("07:30", "English"). */
   value?: string;
   onPress?: () => void;
+  /**
+   * The row is the trigger of an ActionMenu wrapped around it (no `onPress`:
+   * the menu answers the tap). It reads as a button and keeps its chevron.
+   */
+  menuTrigger?: boolean;
   /** Show the drill-in chevron. Defaults to true when the row is pressable and has no `trailing`. */
   chevron?: boolean;
   tone?: 'primary' | 'danger' | 'accent';
@@ -147,6 +152,7 @@ export function ListRow({
   detail,
   value,
   onPress,
+  menuTrigger = false,
   chevron,
   tone = 'primary',
   leading,
@@ -161,7 +167,7 @@ export function ListRow({
   accessibilityHint,
 }: ListRowProps) {
   const theme = useTheme();
-  const showChevron = chevron ?? (Boolean(onPress) && !trailing);
+  const showChevron = chevron ?? ((Boolean(onPress) || menuTrigger) && !trailing);
   const titleTone = tone === 'danger' ? 'danger' : tone === 'accent' ? 'accent' : 'primary';
 
   const body = (
@@ -216,6 +222,20 @@ export function ListRow({
     paddingVertical: kind === 'fact' ? space[2] + 2 : space[3] + 1,
   };
 
+  if (!onPress && menuTrigger) {
+    return (
+      <View
+        style={rowStyle}
+        accessible
+        accessibilityRole="button"
+        accessibilityState={{ disabled, selected }}
+        accessibilityLabel={accessibilityLabel ?? [title, subtitle, detail, value].filter(Boolean).join(', ')}
+        accessibilityHint={accessibilityHint}
+      >
+        {body}
+      </View>
+    );
+  }
   if (!onPress) {
     return (
       <View style={rowStyle} accessible accessibilityLabel={accessibilityLabel ?? [title, subtitle, detail, value].filter(Boolean).join(', ')}>

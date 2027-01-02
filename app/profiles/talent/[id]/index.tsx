@@ -6,7 +6,6 @@ import { View } from 'react-native';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
   FloatingActionBar,
-  useConfirmSheet,
   useFloatingActionBarInset,
   useToast,
   type FloatingActionSecondary,
@@ -112,7 +111,6 @@ function TalentPublicProfileScreen() {
   // included) that answers after it is dropped.
   const inviteRolesSeqRef = useRef(0);
   const toast = useToast();
-  const confirmSheet = useConfirmSheet();
   // The producer's Save writes for this talent id. Its shown value is
   // written into the loaded profile's `saved`.
   const saveSyncRef = useRef<{ id: string; sync: SingleFlightSync<boolean> } | null>(null);
@@ -331,14 +329,11 @@ function TalentPublicProfileScreen() {
   };
   const openReport = () => setReportOpen(true);
   // "…": Profile options. Share stays in the dock (only when the link opens
-  // for anyone); the sheet holds Report profile.
-  const openOptions = () =>
-    confirmSheet.show({
-      title: t('profile.options.title'),
-      presentation: 'menu',
-      actions: [{ label: t('profile.safety.report'), onPress: openReport }],
-      cancelLabel: t('common.cancel'),
-    });
+  // for anyone); the menu holds Report profile.
+  const options = {
+    title: t('profile.options.title'),
+    actions: [{ label: t('profile.safety.report'), onPress: openReport }],
+  };
   const onShare = () => {
     const url = buildTalentProfileUrl(load.data.id, load.data.slug);
     void shareTalentProfile(t('share.talentMessage', { name: load.data.displayName, url }));
@@ -381,7 +376,7 @@ function TalentPublicProfileScreen() {
         mode={isPreview ? ProfileModes.Preview : ProfileModes.Producer}
         credits={{ items: load.data.credits, total: load.data.creditsTotal }}
         onBack={onBack}
-        onMore={isPreview ? undefined : openOptions}
+        more={isPreview ? undefined : options}
         onReport={isPreview ? undefined : openReport}
         bottomInset={barShown ? barInset.contentPadding : 0}
         scrollIndicatorInsets={barShown ? barInset.scrollIndicatorInsets : undefined}

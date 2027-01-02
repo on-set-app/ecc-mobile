@@ -34,10 +34,25 @@ name: 38-help-and-legal
     visible: "${FAQ_ANSWER}"
     timeout: 10000
 - takeScreenshot: ${LANG}-38-faq
-# The sheet's own Done, under the answer (the dimmed backdrop is named Done too).
-- tapOn:
-    text: "${DONE}"
-    below: "${FAQ_ANSWER}"
+# The sheet's own Done, under the answer, where it has one (the bottom sheet; the dimmed
+# backdrop is named Done too). iOS 26 shows the system dialog as a popover growing from the
+# question's row, with no Cancel row: a tap outside it closes it.
+- runFlow:
+    when:
+      visible:
+        text: "${DONE}"
+        below: "${FAQ_ANSWER}"
+    commands:
+      - tapOn:
+          text: "${DONE}"
+          below: "${FAQ_ANSWER}"
+- runFlow:
+    when:
+      visible:
+        id: "PopoverDismissRegion"
+    commands:
+      - tapOn:
+          point: "50%,15%"
 - extendedWaitUntil:
     notVisible: "${FAQ_ANSWER}"
     timeout: 10000

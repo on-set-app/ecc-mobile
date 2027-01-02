@@ -11,7 +11,7 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 
-import { Button, Tag, Text } from '@/src/design/components';
+import { Button, ConfirmAnchor, Tag, Text } from '@/src/design/components';
 import { applicationStatusTone } from '@/src/design/status-tones';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
@@ -330,24 +330,26 @@ function HeadCell({
             />
           ) : null}
           {column.canReject ? (
-            <Pressable
-              onPress={onReject}
-              disabled={disabled}
-              accessibilityRole="button"
-              accessibilityState={{ disabled }}
-              accessibilityLabel={`${t('applications.rejectCta')}, ${column.name}`}
-              style={({ pressed }) => ({
-                minHeight: MIN_TOUCH_TARGET,
-                justifyContent: 'center',
-                alignItems: 'center',
-                borderRadius: radius.button,
-                backgroundColor: pressed ? theme.pressedFill : 'transparent',
-              })}
-            >
-              <Text variant="label" tone={disabled ? 'tertiary' : 'danger'} compact numberOfLines={1}>
-                {t('applications.rejectCta')}
-              </Text>
-            </Pressable>
+            <ConfirmAnchor id={`reject-${column.applicationId}`}>
+              <Pressable
+                onPress={onReject}
+                disabled={disabled}
+                accessibilityRole="button"
+                accessibilityState={{ disabled }}
+                accessibilityLabel={`${t('applications.rejectCta')}, ${column.name}`}
+                style={({ pressed }) => ({
+                  minHeight: MIN_TOUCH_TARGET,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  borderRadius: radius.button,
+                  backgroundColor: pressed ? theme.pressedFill : 'transparent',
+                })}
+              >
+                <Text variant="label" tone={disabled ? 'tertiary' : 'danger'} compact numberOfLines={1}>
+                  {t('applications.rejectCta')}
+                </Text>
+              </Pressable>
+            </ConfirmAnchor>
           ) : null}
         </View>
       )}

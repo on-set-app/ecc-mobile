@@ -7,6 +7,7 @@ import {
   BottomBar,
   Button,
   Chip,
+  ConfirmAnchor,
   Disclosure,
   FormMessage,
   Input,
@@ -334,6 +335,7 @@ function RoleBuilderScreen() {
     // cannot see it until it is approved. Warn before saving.
     if (needsReview(built.patch)) {
       confirmSheet.show({
+        anchor: `role-save-${step}`,
         title: t('projects.role.liveEdit.confirmTitle'),
         message: t(
           isEdit ? 'projects.role.liveEdit.confirmBody' : 'projects.role.liveEdit.confirmBodyAdd',
@@ -460,31 +462,35 @@ function RoleBuilderScreen() {
       />
       {addClosed ? null : (
         <>
-          <Button
-            label={
-              goesToReview
-                ? t('projects.role.reviewCta')
-                : isEdit
-                  ? t('projects.role.modal.saveEdit')
-                  : t('projects.role.modal.saveCreate')
-            }
-            variant="primary"
-            size="lg"
-            fullWidth
-            loading={submitting && nextStep === 'review'}
-            disabled={blocked || (submitting && nextStep !== 'review')}
-            onPress={() => onSubmit('review')}
-          />
-          {goesToReview ? (
+          <ConfirmAnchor id="role-save-review">
             <Button
-              label={t('projects.role.modal.saveCreate')}
-              variant="ghost"
-              size="md"
+              label={
+                goesToReview
+                  ? t('projects.role.reviewCta')
+                  : isEdit
+                    ? t('projects.role.modal.saveEdit')
+                    : t('projects.role.modal.saveCreate')
+              }
+              variant="primary"
+              size="lg"
               fullWidth
-              loading={submitting && nextStep === 'back'}
-              disabled={blocked || (submitting && nextStep !== 'back')}
-              onPress={() => onSubmit('back')}
+              loading={submitting && nextStep === 'review'}
+              disabled={blocked || (submitting && nextStep !== 'review')}
+              onPress={() => onSubmit('review')}
             />
+          </ConfirmAnchor>
+          {goesToReview ? (
+            <ConfirmAnchor id="role-save-back">
+              <Button
+                label={t('projects.role.modal.saveCreate')}
+                variant="ghost"
+                size="md"
+                fullWidth
+                loading={submitting && nextStep === 'back'}
+                disabled={blocked || (submitting && nextStep !== 'back')}
+                onPress={() => onSubmit('back')}
+              />
+            </ConfirmAnchor>
           ) : null}
         </>
       )}

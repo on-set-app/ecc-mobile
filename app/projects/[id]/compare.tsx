@@ -208,6 +208,7 @@ function ApplicantCompareScreen() {
   const onReject = (column: CompareColumn) => {
     if (busyId) return;
     confirmSheet.show({
+      anchor: `reject-${column.applicationId}`,
       title: t('applications.rejectConfirmTitle', { name: isolate(column.name) }),
       message: t('applications.rejectConfirmBody'),
       actions: [

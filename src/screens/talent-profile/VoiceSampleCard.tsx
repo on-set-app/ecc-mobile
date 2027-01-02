@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { Button, Stack, Text, useConfirmSheet, useToast } from '@/src/design/components';
+import { Button, ConfirmAnchor, Stack, Text, useConfirmSheet, useToast } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -69,6 +69,7 @@ export function VoiceSampleCard({ asset, canManage, onChanged }: Props) {
 
   const remove = (target: MediaAssetView) =>
     confirmSheet.show({
+      anchor: 'voice-sample-remove',
       title: t('profile.voiceSample.removeTitle'),
       message: t('profile.voiceSample.removeBody'),
       cancelLabel: t('common.cancel'),
@@ -117,13 +118,15 @@ export function VoiceSampleCard({ asset, canManage, onChanged }: Props) {
             disabled={upload.busy}
             onPress={() => void upload.pickAndUpload()}
           />
-          <Button
-            label={t('profile.voiceSample.remove')}
-            variant="ghost"
-            size="md"
-            disabled={upload.busy}
-            onPress={() => remove(shown)}
-          />
+          <ConfirmAnchor id="voice-sample-remove">
+            <Button
+              label={t('profile.voiceSample.remove')}
+              variant="ghost"
+              size="md"
+              disabled={upload.busy}
+              onPress={() => remove(shown)}
+            />
+          </ConfirmAnchor>
         </View>
       ) : null}
     </Stack>

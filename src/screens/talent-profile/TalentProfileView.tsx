@@ -5,6 +5,7 @@ import { RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
+  ActionMenu,
   Button,
   ListGroup,
   ListRow,
@@ -12,6 +13,7 @@ import {
   ScreenHeader,
   Section,
   Segment,
+  type ConfirmSheetAction,
 } from '@/src/design/components';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { EyeGlyph, PencilGlyph, SettingsGlyph } from '@/src/design/icons/glyphs';
@@ -93,8 +95,8 @@ export interface TalentProfileViewProps {
   readonly onEditProfile?: () => void;
   /** Producer layout: the round back button. */
   readonly onBack?: () => void;
-  /** Producer: the round "…" button (Profile options). Absent in the preview. */
-  readonly onMore?: () => void;
+  /** Producer: the round "…" button's menu (Profile options), grown from the button. Absent in the preview. */
+  readonly more?: { readonly title: string; readonly actions: readonly ConfirmSheetAction[] };
   /** Producer: Trust & safety's "Report profile". Absent in the preview. */
   readonly onReport?: () => void;
   /** Bottom padding for a bar over the scroll (tab bar, floating action bar). */
@@ -130,7 +132,7 @@ export function TalentProfileView({
   onEdit = NO_PROFILE_EDITOR,
   onEditProfile,
   onBack,
-  onMore,
+  more,
   onReport,
   bottomInset = 0,
   scrollIndicatorInsets,
@@ -203,10 +205,12 @@ export function TalentProfileView({
         onBack={onBack}
         style={{ marginBottom: 0 }}
         actions={
-          onMore ? (
-            <RoundButton accessibilityLabel={t('profile.options.openA11y')} onPress={onMore}>
-              {({ color }) => <MoreIcon size={ROUND_GLYPH_SIZE} color={color} />}
-            </RoundButton>
+          more ? (
+            <ActionMenu title={more.title} actions={more.actions}>
+              <RoundButton accessibilityLabel={t('profile.options.openA11y')}>
+                {({ color }) => <MoreIcon size={ROUND_GLYPH_SIZE} color={color} />}
+              </RoundButton>
+            </ActionMenu>
           ) : undefined
         }
       />

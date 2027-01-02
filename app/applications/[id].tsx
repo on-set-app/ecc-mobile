@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
+  ActionMenu,
   Avatar,
   Button,
   DateField,
@@ -22,7 +23,6 @@ import {
   Surface,
   Tag,
   Text,
-  useConfirmSheet,
   useFloatingActionBarInset,
   useToast,
   type ConfirmSheetAction,
@@ -551,7 +551,6 @@ function ProducerApplicationDetailScreen() {
   const shown = useMemo(() => (profileData ? withoutProducerHiddenFields(profileData) : null), [profileData]);
   const profileFailed =
     app !== null && profile !== null && profile.talentId === app.talentId && profile.status === 'error';
-  const confirmSheet = useConfirmSheet();
   const barInset = useFloatingActionBarInset();
 
   const headerTitle = positionLabel(position, t) ?? t('applications.producer.detailTitle');
@@ -604,45 +603,37 @@ function ProducerApplicationDetailScreen() {
 
   // "…": previous and next (the list the producer came from), the
   // correction Remove from shortlist, and Report profile.
-  const openMoreMenu = () => {
-    const actions: ConfirmSheetAction[] = [];
-    if (position?.prevId) {
-      actions.push({
-        label: t('applications.pager.previous'),
-        icon: 'chevron.up',
-        variant: 'secondary',
-        onPress: () => step(StepDirections.Previous),
-      });
-    }
-    if (position?.nextId) {
-      actions.push({
-        label: t('applications.pager.next'),
-        icon: 'chevron.down',
-        variant: 'secondary',
-        onPress: () => step(StepDirections.Next),
-      });
-    }
-    if (status === 'SHORTLISTED' && mayDecide) {
-      actions.push({
-        label: t('applications.unshortlistCta'),
-        icon: 'arrow.uturn.backward',
-        variant: 'secondary',
-        onPress: () => void onUnshortlist(),
-      });
-    }
-    actions.push({
-      label: t('profile.safety.report'),
-      icon: 'flag',
+  const moreActions: ConfirmSheetAction[] = [];
+  if (position?.prevId) {
+    moreActions.push({
+      label: t('applications.pager.previous'),
+      icon: 'chevron.up',
       variant: 'secondary',
-      onPress: () => setReportOpen(true),
+      onPress: () => step(StepDirections.Previous),
     });
-    confirmSheet.show({
-      presentation: 'menu',
-      title: talent.displayName,
-      actions,
-      cancelLabel: t('common.cancel'),
+  }
+  if (position?.nextId) {
+    moreActions.push({
+      label: t('applications.pager.next'),
+      icon: 'chevron.down',
+      variant: 'secondary',
+      onPress: () => step(StepDirections.Next),
     });
-  };
+  }
+  if (status === 'SHORTLISTED' && mayDecide) {
+    moreActions.push({
+      label: t('applications.unshortlistCta'),
+      icon: 'arrow.uturn.backward',
+      variant: 'secondary',
+      onPress: () => void onUnshortlist(),
+    });
+  }
+  moreActions.push({
+    label: t('profile.safety.report'),
+    icon: 'flag',
+    variant: 'secondary',
+    onPress: () => setReportOpen(true),
+  });
 
   // An offer is out unless its booking is known to be over (declined or
   // cancelled): then the producer may offer again.
@@ -758,9 +749,11 @@ function ProducerApplicationDetailScreen() {
       onBack={onBack}
       style={{ marginBottom: 0 }}
       actions={
-        <RoundButton accessibilityLabel={t('applications.producer.moreActionsA11y')} onPress={openMoreMenu}>
-          {({ color: ink }) => <MoreIcon color={ink} size={HEADER_ICON} />}
-        </RoundButton>
+        <ActionMenu title={talent.displayName} actions={moreActions}>
+          <RoundButton accessibilityLabel={t('applications.producer.moreActionsA11y')}>
+            {({ color: ink }) => <MoreIcon color={ink} size={HEADER_ICON} />}
+          </RoundButton>
+        </ActionMenu>
       }
     />
   );

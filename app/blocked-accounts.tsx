@@ -5,6 +5,7 @@ import { RefreshControl } from 'react-native';
 
 import {
   Avatar,
+  ConfirmAnchor,
   EmptyState,
   ListGroup,
   ListRow,
@@ -95,6 +96,7 @@ function BlockedAccountsScreen() {
   const confirmUnblock = (item: BlockedProducerView) => {
     if (busyId) return;
     confirmSheet.show({
+      anchor: `unblock-${item.producerId}`,
       title: t('block.unblockTitle', { name: item.companyName }),
       message: t('block.unblockBody'),
       cancelLabel: t('common.cancel'),
@@ -151,22 +153,23 @@ function BlockedAccountsScreen() {
       ) : (
         <ListGroup footer={footer}>
           {items.map((item) => (
-            <ListRow
-              key={item.producerId}
-              title={item.companyName}
-              titleAccessory={item.verified ? <VerifiedMark size={16} /> : undefined}
-              subtitle={companyTypeLabel(item.companyType, t)}
-              leading={<Avatar name={item.companyName} photoUrl={item.logoUrl} size={LOGO_SIZE} />}
-              trailing={
-                <Text variant="label" tone="accent">
-                  {t('block.unblockCta')}
-                </Text>
-              }
-              chevron={false}
-              disabled={busyId === item.producerId}
-              onPress={() => confirmUnblock(item)}
-              accessibilityLabel={t('blockedList.rowA11y', { name: item.companyName })}
-            />
+            <ConfirmAnchor key={item.producerId} id={`unblock-${item.producerId}`}>
+              <ListRow
+                title={item.companyName}
+                titleAccessory={item.verified ? <VerifiedMark size={16} /> : undefined}
+                subtitle={companyTypeLabel(item.companyType, t)}
+                leading={<Avatar name={item.companyName} photoUrl={item.logoUrl} size={LOGO_SIZE} />}
+                trailing={
+                  <Text variant="label" tone="accent">
+                    {t('block.unblockCta')}
+                  </Text>
+                }
+                chevron={false}
+                disabled={busyId === item.producerId}
+                onPress={() => confirmUnblock(item)}
+                accessibilityLabel={t('blockedList.rowA11y', { name: item.companyName })}
+              />
+            </ConfirmAnchor>
           ))}
         </ListGroup>
       )}

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo, type ScrollViewInstance } from 'react-native';
 
-import { Button, Stack, Text, useToast } from '@/src/design/components';
+import { Button, ConfirmAnchor, Stack, Text, useToast } from '@/src/design/components';
 import { useDiscardGuard } from '@/src/design/use-discard-guard';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -186,6 +186,9 @@ export function useProfileFieldEditor<D, S = TalentPublicView>(
   return { load, draft, setDraft, saving, cancel, save, submit };
 }
 
+/** The ConfirmAnchor around the frame's Save: a question Save asks grows from it. */
+export const PROFILE_SAVE_ANCHOR = 'profile-save';
+
 interface FrameProps<D, S> {
   readonly title: string;
   readonly editor: ProfileFieldEditorApi<D, S>;
@@ -248,15 +251,17 @@ export function ProfileFieldEditorFrame<D, S>({
           </Stack>
           {canSave ? (
             <Stack gap={3}>
-              <Button
-                label={t('profile.saveShort')}
-                variant="primary"
-                size="lg"
-                fullWidth
-                loading={saving}
-                disabled={saving}
-                onPress={onSave}
-              />
+              <ConfirmAnchor id={PROFILE_SAVE_ANCHOR}>
+                <Button
+                  label={t('profile.saveShort')}
+                  variant="primary"
+                  size="lg"
+                  fullWidth
+                  loading={saving}
+                  disabled={saving}
+                  onPress={onSave}
+                />
+              </ConfirmAnchor>
               {underSave}
             </Stack>
           ) : null}

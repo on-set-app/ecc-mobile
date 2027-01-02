@@ -13,7 +13,8 @@ import { MIN_TOUCH_TARGET, radius } from '@/src/design/tokens';
 
 interface Props {
   accessibilityLabel: string;
-  onPress: () => void;
+  /** Leave out inside an ActionMenu: the menu answers the tap. */
+  onPress?: () => void;
   children: ReactNode;
   disabled?: boolean;
 }

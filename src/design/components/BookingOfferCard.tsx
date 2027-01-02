@@ -15,6 +15,7 @@ import { space } from '../tokens';
 import { useTheme } from '../theme';
 import { BookingStatusBadge } from './BookingStatusBadge';
 import { Button } from './Button';
+import { ConfirmAnchor } from './ConfirmSheetProvider';
 import { Surface } from './Surface';
 import { Text } from './Text';
 
@@ -51,6 +52,7 @@ export interface BookingOfferCardProps {
   onDecline?: () => void;
   onRequestChanges?: () => void;
   onCancel?: () => void;
+  /** Asks first: pass `anchor: OFFER_COMPLETE_ANCHOR` so the question grows from the button. */
   onComplete?: () => void;
   /** Render the status pill in the head. Off where the screen already says it. */
   showStatus?: boolean;
@@ -59,6 +61,9 @@ export interface BookingOfferCardProps {
   /** Render "Cancelled because you blocked …". Off where the screen's headline says it. */
   showBlockNote?: boolean;
 }
+
+/** The ConfirmAnchor around Mark complete, for the confirmation it asks. */
+export const OFFER_COMPLETE_ANCHOR = 'offer-complete';
 
 export function BookingOfferCard({
   booking,
@@ -213,13 +218,15 @@ export function BookingOfferCard({
         ) : null}
 
         {showProducerComplete && onComplete ? (
-          <Button
-            label={t('offerCard.complete')}
-            onPress={onComplete}
-            loading={busyAction === 'complete'}
-            disabled={busy}
-            fullWidth
-          />
+          <ConfirmAnchor id={OFFER_COMPLETE_ANCHOR}>
+            <Button
+              label={t('offerCard.complete')}
+              onPress={onComplete}
+              loading={busyAction === 'complete'}
+              disabled={busy}
+              fullWidth
+            />
+          </ConfirmAnchor>
         ) : null}
         {showProducerCancel && onCancel ? (
           <Button
