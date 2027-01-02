@@ -1,4 +1,5 @@
 import { calendarDaysAgo } from './chat-time';
+import { isDeletedAccountName } from './deleted-account';
 import { formatDayYear, formatTime, type DateLang } from './date-format';
 import { AR_INTL_LOCALE } from './intl-locale';
 import {
@@ -134,5 +135,7 @@ export function withoutNote(
 export function firstName(displayName: string | null | undefined): string {
   const trimmed = (displayName ?? '').trim();
   if (!trimmed) return '';
+  // "Deleted account" (deleted-account.ts) is a label, not a name: kept whole.
+  if (isDeletedAccountName(trimmed)) return trimmed;
   return trimmed.split(/\s+/)[0];
 }

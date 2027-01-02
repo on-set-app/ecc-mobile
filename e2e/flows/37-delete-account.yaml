@@ -1,8 +1,11 @@
 # A throwaway talent the set-up made for this try alone (scripts/setup.mjs; never a seeded account)
-# deletes their account from Settings → Privacy & security. The warning comes first, and Cancel
-# keeps the account; Delete account then says the account is locked and lands on Welcome. Signing
-# in with it again is refused: the backend locks a deleted account (ACCOUNT_LOCKED, until support
-# restores it or the erasure job removes it), and the app says so.
+# deletes their account from Settings → Privacy & security. Delete my account opens its own page:
+# first what happens (a week's hold, a sign-in within it brings everything back), then the password
+# (the account signs in with one), then the warning, where Cancel keeps the account and Delete
+# account deletes it and lands on Welcome, saying until when it can come back.
+# An older server has no GET /v1/me/deletion: the app then sends today's DELETE /v1/me (no
+# password asked) but still explains the hold. The password step runs only when its field shows,
+# and the done message and the sign-in after it accept either server, so this flow passes on both.
 appId: ${APP_ID}
 name: 37-delete-account
 ---
@@ -29,8 +32,54 @@ name: 37-delete-account
     timeout: 20000
 - takeScreenshot: ${LANG}-37-privacy
 
-# The warning, then Cancel: nothing happens.
+# Its page: what happens, before anything is asked.
 - tapOn: "${DELETE_ACCOUNT}"
+- extendedWaitUntil:
+    visible: "${DELETE_WHAT_HAPPENS}"
+    timeout: 20000
+- assertVisible: "${DELETE_COME_BACK}"
+- extendedWaitUntil:
+    visible:
+      id: delete-account-submit
+    timeout: 10000
+- takeScreenshot: ${LANG}-37-explained
+
+# The password, where the server asks for it (not on a server without GET /v1/me/deletion). Checked
+# in the field (one dot per letter) and typed again once if letters were lost, as in sign-in.yaml.
+# A tap on the page's heading closes the keyboard afterwards.
+- runFlow:
+    when:
+      visible:
+        id: delete-password-input
+    commands:
+      - tapOn:
+          id: delete-password-input
+      - inputText: ${PASSWORD_VALUE}
+      - extendedWaitUntil:
+          visible: "${'\u2022'.repeat(PASSWORD_VALUE.length)}"
+          timeout: 5000
+          optional: true
+      - runFlow:
+          when:
+            notVisible: "${'\u2022'.repeat(PASSWORD_VALUE.length)}"
+          commands:
+            - tapOn:
+                id: delete-password-input
+            - eraseText:
+                charactersToErase: 80
+                label: "e2e-lost-letters: delete password"
+            - inputText: ${PASSWORD_VALUE}
+            - extendedWaitUntil:
+                visible: "${'\u2022'.repeat(PASSWORD_VALUE.length)}"
+                timeout: 5000
+      # Closes the keyboard: the heading just above the field (the explanation scrolls away under
+      # the bar while the keyboard is up).
+      - tapOn: "${DELETE_VERIFY_TITLE}"
+      - takeScreenshot: ${LANG}-37-password
+
+# The warning, then Cancel: nothing happens.
+- tapOn:
+    id: delete-account-submit
 - extendedWaitUntil:
     visible: "${DELETE_QUESTION}"
     timeout: 10000
@@ -58,33 +107,59 @@ name: 37-delete-account
 - extendedWaitUntil:
     notVisible: "${DELETE_QUESTION}"
     timeout: 10000
-- assertVisible: "${DELETE_ACCOUNT}"
+- assertVisible:
+    id: delete-account-submit
 - assertNotVisible: "${SIGN_IN}"
 
-# Delete for real.
-- tapOn: "${DELETE_ACCOUNT}"
+# Delete for real. The done message names the date on the new server, "within 30 days" on an older one.
+- tapOn:
+    id: delete-account-submit
 - extendedWaitUntil:
     visible: "${DELETE_QUESTION}"
     timeout: 10000
 - tapOn:
     text: "${DELETE_CONFIRM}"
     below: "${DELETE_QUESTION}"
+# Welcome, signed out, is the proof. The done message is an 8-second toast over it: Maestro can
+# spend most of that settling after the confirm tap (once it was gone before the check began), so
+# it is checked only while it is still up.
 - extendedWaitUntil:
-    visible: "${DELETE_DONE}"
+    visible: "${DELETE_DONE}|${DELETE_DONE_NO_DATE}|${SIGN_IN}"
     timeout: 20000
+- runFlow:
+    when:
+      visible: "${DELETE_DONE}|${DELETE_DONE_NO_DATE}"
+    commands:
+      - takeScreenshot: ${LANG}-37-deleted
 - extendedWaitUntil:
     visible: "${SIGN_IN}"
     timeout: 20000
 - assertNotVisible: "${TAB_TODAY}"
-- takeScreenshot: ${LANG}-37-deleted
 
-# Signing in with the deleted account: refused with the locked message, and no Today.
+# Signing in with it again, within the week: the account comes back, and the app says so once. A
+# server from before the hold locked a deleted account instead (ACCOUNT_LOCKED): then the locked
+# message, and no Today.
 - runFlow:
     file: common/sign-in-form.yaml
     env:
       EMAIL: ${TALENT_EMAIL}
 - extendedWaitUntil:
-    visible: "${ERR_ACCOUNT_LOCKED}"
+    visible: "${ERR_ACCOUNT_LOCKED}|${ACCOUNT_RESTORED}"
     timeout: 20000
-- assertNotVisible: "${TAB_TODAY}"
-- takeScreenshot: ${LANG}-37-sign-in-refused
+- runFlow:
+    when:
+      visible: "${ACCOUNT_RESTORED}"
+    commands:
+      - takeScreenshot: ${LANG}-37-restored
+      - runFlow:
+          file: common/after-sign-in.yaml
+          env:
+            TAB: ${TAB_TODAY}
+            SHOT: "37"
+      - assertVisible: "${TAB_TODAY}"
+- runFlow:
+    when:
+      visible: "${ERR_ACCOUNT_LOCKED}"
+    commands:
+      - assertNotVisible: "${TAB_TODAY}"
+      - takeScreenshot: ${LANG}-37-sign-in-refused

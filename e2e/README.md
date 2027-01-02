@@ -142,7 +142,7 @@ by hand can also pick either one for itself.
 | 34-notifications | Notices from real events (shortlisted, a message, an offer) read Unread; one opened goes to My applications and is read; Mark all as read; a new talent's empty bell, with nothing to mark |
 | 35-settings | Settings: the language switched to the other one and back (the page's words and direction follow at once), dark mode on and off; no plan, Pro, Upgrade or self-tape anywhere on Profile, Settings or a role page |
 | 36-privacy | A new talent hides their profile in Privacy & security: the producer's talent search no longer finds them; public again, and it does |
-| 37-delete-account | A throwaway talent deletes their account: the warning (Cancel keeps it), then the account is locked and signing in with it is refused |
+| 37-delete-account | A throwaway talent deletes their account: the page that explains the 30-day hold, the password (where the server asks for it), the warning (Cancel keeps it), then the account is deleted; signing in again brings it back (or, on an older server, is refused) |
 | 38-help-and-legal | Help & support: an FAQ answer, the contact form's messages (empty, too short) then a request sent; Report a concern's messages, then a report sent; Terms & privacy (both documents); Your agreements lists the report's tick |
 | 39-links-and-lost-connection | Old and invite links through the app's scheme open the right page (signed out and in), an unknown path shows the not-found page; with the backend stopped, Your agreements shows the connection error, and Try again works once it is back |
 | 40-talent-tour | Every main talent screen opens and its main button is in reach: Today, the bell and an offer; Roles, Filters, Saved roles and My applications; Messages and a chat; Profile, Edit profile and Settings. Also at the largest text size |
@@ -222,6 +222,9 @@ Where text alone can't pick the right element, the control carries a `testID`:
 | `support-subject` | Subject on Help & support (`app/support.tsx`); its label reads the same |
 | `support-message` | Message on Help & support (`app/support.tsx`); its label reads the same |
 | `report-details` | The details on Report a concern (`app/report.tsx`); its label reads the same |
+| `delete-password-input` | The password on Delete my account (`app/delete-account.tsx`); only where the server asks for it |
+| `delete-code-input` | The 6-digit code on Delete my account, for an account with no password, Apple or Google |
+| `delete-account-submit` | The red Delete my account button at the bottom of that page; the bar's title reads the same |
 
 Keep these IDs when redesigning those screens.
 

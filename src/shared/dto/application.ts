@@ -74,6 +74,10 @@ export const ApplicationTalentPreview = z.object({
   verifiedAt: z.string().datetime().nullable(),
   // B7: a guardian-managed child's profile (switch on). Optional.
   guardianManaged: z.boolean().optional(),
+  // The talent deleted their account (ecc-backend #86). After the erase,
+  // displayName is "" with no photo, age or gender. The app shows "Deleted
+  // account" (src/lib/deleted-account.ts). Optional.
+  accountDeleted: z.boolean().optional(),
 });
 export type ApplicationTalentPreview = z.infer<typeof ApplicationTalentPreview>;
 

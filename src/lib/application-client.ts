@@ -6,6 +6,8 @@ import type {
   ListProjectApplicationsQuery,
 } from '../shared/dto/application';
 import { apiRequest } from './api';
+import { nameDeletedApplicant } from './deleted-account';
+import i18n from '../i18n';
 import { rejectApplicationsInBulk, type BulkRejectSummary } from './bulk-reject';
 
 // =============================================================================
@@ -77,28 +79,33 @@ export function listProjectApplications(
   return apiRequest<ApplicationListResult>(
     `/projects/${encodeURIComponent(projectId)}/applications?${search.toString()}`,
     { method: 'GET' },
-  );
+  ).then((page) => ({ ...page, items: page.items.map(namedApplicant) }));
+}
+
+/** "Deleted account" as the name of an applicant who deleted their account (deleted-account.ts). */
+function namedApplicant(app: ApplicationView): ApplicationView {
+  return nameDeletedApplicant(app, i18n.t('applications.deletedAccount'));
 }
 
 export function getApplication(id: string): Promise<ApplicationView> {
   return apiRequest<ApplicationView>(
     `/applications/${encodeURIComponent(id)}`,
     { method: 'GET' },
-  );
+  ).then(namedApplicant);
 }
 
 export function shortlistApplication(id: string): Promise<ApplicationView> {
   return apiRequest<ApplicationView>(
     `/applications/${encodeURIComponent(id)}/shortlist`,
     { method: 'POST' },
-  );
+  ).then(namedApplicant);
 }
 
 export function rejectApplication(id: string): Promise<ApplicationView> {
   return apiRequest<ApplicationView>(
     `/applications/${encodeURIComponent(id)}/reject`,
     { method: 'POST' },
-  );
+  ).then(namedApplicant);
 }
 
 /**
@@ -139,5 +146,5 @@ export function unshortlistApplication(id: string): Promise<ApplicationView> {
   return apiRequest<ApplicationView>(
     `/applications/${encodeURIComponent(id)}/unshortlist`,
     { method: 'POST' },
-  );
+  ).then(namedApplicant);
 }

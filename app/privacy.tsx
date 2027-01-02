@@ -5,7 +5,6 @@ import { ActivityIndicator, View } from 'react-native';
 import {
   ActionMenu,
   Button,
-  ConfirmAnchor,
   EmptyState,
   ListGroup,
   ListRow,
@@ -21,7 +20,6 @@ import { offeredValues } from '@/src/lib/value-lists';
 import { PrivacySwitchRow } from '@/src/screens/privacy/PrivacySwitchRow';
 import { usePrivacyForm } from '@/src/screens/privacy/use-privacy-form';
 import { SettingsPage } from '@/src/screens/settings/SettingsPage';
-import { DELETE_ACCOUNT_ANCHOR, useDeleteAccount } from '@/src/screens/settings/use-delete-account';
 import { Roles } from '@/src/shared/enums';
 import { useSession } from '@/src/store/session';
 
@@ -43,7 +41,8 @@ import { useSession } from '@/src/store/session';
 // profile, project or message is reported from that screen instead) and
 // Change password (the B1 reset-code flow, with the account's email filled
 // in). Then, alone and red: Delete my account (App Store Review Guideline
-// 5.1.1(v); src/screens/settings/use-delete-account.ts).
+// 5.1.1(v)): its own page (app/delete-account.tsx) says what happens, asks
+// the person to confirm it's them, then to confirm the deletion.
 // Blocked accounts is a row on Settings itself.
 // =============================================================================
 
@@ -55,7 +54,6 @@ function PrivacyScreen() {
   const user = session.status === 'signed-in' ? session.pair.user : null;
   const isTalent = user?.role === Roles.TALENT;
   const form = usePrivacyForm(isTalent);
-  const deleteAccount = useDeleteAccount(user?.role === Roles.PRODUCER);
 
   const visibility = form.draft.visibility;
   const visibilityTitle = visibility ? t(visibilityTitleKey(visibility)) : t('privacyPage.visibilityPick');
@@ -145,17 +143,13 @@ function PrivacyScreen() {
               onPress={changePassword}
             />
           </ListGroup>
-          {/* Alone and red, with no chevron: it opens a confirmation, not a page. */}
+          {/* Alone and red; it opens its own page, which explains before it asks. */}
           <ListGroup footer={t('privacyPage.deleteFooter')}>
-            <ConfirmAnchor id={DELETE_ACCOUNT_ANCHOR}>
-              <ListRow
-                title={t('settings.deleteAccount')}
-                tone="danger"
-                chevron={false}
-                disabled={deleteAccount.deleting}
-                onPress={deleteAccount.ask}
-              />
-            </ConfirmAnchor>
+            <ListRow
+              title={t('settings.deleteAccount')}
+              tone="danger"
+              onPress={() => router.push('/delete-account' as never)}
+            />
           </ListGroup>
         </Stack>
       </Section>
