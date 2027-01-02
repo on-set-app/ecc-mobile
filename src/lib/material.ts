@@ -3,16 +3,23 @@
 // component draws (DESIGN.md, Materials). Pure: no React, no native modules;
 // the live settings are read by components/ui/chrome-material.tsx.
 // -----------------------------------------------------------------------------
-// Glass is for the chrome that floats over the content: round buttons, the
-// tab bar, the floating dock, sheets and the controls laid over a photo. It
-// is the system's regular Liquid Glass (expo-glass-effect), drawn only on
-// iOS 26+ and only while the person allows transparency: Reduce Transparency
-// and Increase Contrast both turn it off. Everywhere else (Android, web,
-// older iOS) the same shape is drawn solid, so no screen depends on glass.
+// The rule, as in Apple's own apps:
+//   you tap it, and it sits on the page or floats   glass, always
+//   you tap it, inside a card or a sheet            solid (the gold primary
+//                                                   is the one exception)
+//   you read it                                     solid
+// Glass is the system's regular Liquid Glass (expo-glass-effect), drawn
+// only on iOS 26+ and only while the person allows transparency: Reduce
+// Transparency and Increase Contrast both turn it off. Everywhere else
+// (Android, web, older iOS) the same shape is drawn solid, so no screen
+// depends on glass.
 //
-// The content layer (cards, tiles, list groups, chips, tags, fields, in-page
-// buttons) is never glass: it is drawn in a plain tone, opaque everywhere,
-// even inside a sheet.
+// Glass tones: round buttons, the tab bar, the dock's pieces, sheets, the
+// controls laid over a photo, the gold primary and the toast are glass
+// wherever they sit. The page controls (secondary buttons, chips, search)
+// are glass on the page itself and solid inside content: a card or a sheet.
+// The content layer (cards, tiles, list groups, tags, fields) is a plain
+// tone, opaque everywhere.
 //
 // Glass never sits on glass. A glass-tone part inside a glass surface (a
 // round secondary in the dock, a media button in the media panel) draws
@@ -48,6 +55,13 @@ export interface MaterialSurfaceRole {
   /** The surface sits inside another surface that is drawn on glass. */
   insideGlass?: boolean;
   /**
+   * A page control (a secondary button, a chip, the search field): glass on
+   * the page, solid inside content (a card or a sheet).
+   */
+  pageControl?: boolean;
+  /** The surface sits inside content: a card, a list group, a sheet. */
+  insideContent?: boolean;
+  /**
    * The surface may mount its own glass view. False for a glass-tone part
    * that always sits inside another glass surface (the dock's secondaries).
    */
@@ -69,8 +83,10 @@ export function glassAllowed(input: MaterialSettings): boolean {
 
 /** The material of one surface. */
 export function materialKind(input: MaterialSettings, role: MaterialSurfaceRole): MaterialKind {
-  const { glassTone, insideGlass = false, ownsGlass = true } = role;
+  const { glassTone, insideGlass = false, ownsGlass = true, pageControl = false, insideContent = false } = role;
   if (!glassTone || !glassAllowed(input)) return MaterialKinds.Solid;
+  // Tapped inside a card or a sheet: solid (no glass on content).
+  if (pageControl && insideContent) return MaterialKinds.Solid;
   if (insideGlass) return MaterialKinds.Veil;
   return ownsGlass ? MaterialKinds.Glass : MaterialKinds.Solid;
 }

@@ -98,6 +98,32 @@ describe('systemPressResponse', () => {
   });
 });
 
+describe('materialKind: page controls (secondary buttons, chips, search)', () => {
+  const PAGE = { glassTone: true, pageControl: true };
+
+  it('is glass on the page itself', () => {
+    expect(materialKind(IOS_GLASS, PAGE)).toBe(MaterialKinds.Glass);
+  });
+
+  it('is solid inside content (a card or a sheet), even where the sheet is glass', () => {
+    expect(materialKind(IOS_GLASS, { ...PAGE, insideContent: true })).toBe(MaterialKinds.Solid);
+    expect(materialKind(IOS_GLASS, { ...PAGE, insideContent: true, insideGlass: true })).toBe(MaterialKinds.Solid);
+  });
+
+  it('is the veil alone on a floating bar (glass, not content)', () => {
+    expect(materialKind(IOS_GLASS, { ...PAGE, insideGlass: true })).toBe(MaterialKinds.Veil);
+  });
+
+  it('is solid wherever glass is not allowed', () => {
+    expect(materialKind({ ...IOS_GLASS, reduceTransparency: true }, PAGE)).toBe(MaterialKinds.Solid);
+    expect(materialKind({ ...IOS_GLASS, platform: 'android' }, PAGE)).toBe(MaterialKinds.Solid);
+  });
+
+  it('leaves the other glass tones glass inside content (the gold primary, round buttons)', () => {
+    expect(materialKind(IOS_GLASS, { ...CHROME, insideContent: true })).toBe(MaterialKinds.Glass);
+  });
+});
+
 describe('the tones', () => {
   const tones = Object.keys(color.material) as MaterialTone[];
 
@@ -106,7 +132,7 @@ describe('the tones', () => {
       expect(isGlassTone(plain)).toBe(false);
       expect('veil' in color.material[plain]).toBe(false);
     }
-    for (const chrome of ['roundButton', 'bar', 'sheet', 'overlay'] as const) {
+    for (const chrome of ['roundButton', 'bar', 'sheet', 'overlay', 'goldButton', 'pageButton', 'pageChip', 'pageChipOn', 'searchField', 'toast'] as const) {
       expect(isGlassTone(chrome)).toBe(true);
     }
   });

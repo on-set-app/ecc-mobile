@@ -1,12 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import {
-  Pressable,
-  Switch,
-  View,
-  type AccessibilityActionEvent,
-} from 'react-native';
+import { Pressable, View, type AccessibilityActionEvent } from 'react-native';
 
-import { AnimatedIcon, Text, useSelectIconTrigger } from '@/src/design/components';
+import { AnimatedIcon, Text, useSelectIconTrigger, ToggleSwitch } from '@/src/design/components';
 import { CheckGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, size, space } from '@/src/design/tokens';
@@ -194,7 +189,6 @@ interface SwitchRowProps {
 }
 
 export function SwitchRow({ title, hint, value, disabled = false, onValueChange }: SwitchRowProps) {
-  const theme = useTheme();
   return (
     <View
       style={{
@@ -214,13 +208,10 @@ export function SwitchRow({ title, hint, value, disabled = false, onValueChange 
           </Text>
         ) : null}
       </View>
-      <Switch
+      <ToggleSwitch
         value={value}
         disabled={disabled}
         onValueChange={onValueChange}
-        trackColor={{ false: theme.chip, true: theme.text.primary }}
-        thumbColor={theme.surface}
-        ios_backgroundColor={theme.chip}
         accessibilityLabel={title}
         accessibilityHint={hint}
       />

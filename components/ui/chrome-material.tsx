@@ -23,6 +23,7 @@ import {
   color,
   isGlassTone,
   isMediaGlassTone,
+  isPageControlTone,
   shadows,
   size,
   type MaterialTone,
@@ -41,11 +42,13 @@ import {
 // =============================================================================
 // Material — the one place the app draws glass (DESIGN.md, Materials).
 //
-// Glass is for chrome over the content: the tab bar, the floating dock,
-// round buttons, sheets and the controls laid over a photo, each a glass
-// tone (`color.material`, src/design/tokens.ts). The content layer (cards,
-// tiles, list groups, chips, tags, fields, in-page buttons) is a plain tone:
-// its opaque fill, always.
+// What you tap is glass where it sits on the page or floats: the tab bar,
+// the dock's pieces, round buttons, sheets, the controls laid over a photo,
+// the gold primary and the toast, each a glass tone (`color.material`,
+// src/design/tokens.ts). The page controls (secondary buttons, chips, the
+// search field) are glass on the page and their solid twin inside content
+// (a card, a list group, a sheet). What you read (cards, tiles, list groups,
+// tags, fields) is a plain tone: its opaque fill, always.
 //
 //   glass tone, iOS 26+, transparency allowed
 //                         the system's regular Liquid Glass (expo-glass-
@@ -75,9 +78,10 @@ import {
 // the theme: their glass is drawn dark, their pressed fill is their own
 // solid twin and their Increase Contrast rim is light, in both themes.
 //
-// AccentSurface is the amber primary's gradient fill. It is not glass, but
-// it has a twin too: under Increase Contrast it is the flat `accent` with a
-// control outline.
+// AccentSurface is the gold primary: gold-tinted glass with its gold veil
+// where glass is allowed (the veil alone on another glass surface), and the
+// gold gradient where it is not; under Increase Contrast the flat `accent`
+// with a control outline.
 // =============================================================================
 
 let glassAvailable: boolean | undefined;
@@ -108,6 +112,17 @@ const GLASS_PLATFORM_VIEWS = Platform.OS === 'ios';
 const InsideGlassContext = createContext(false);
 
 /**
+ * Whether the surface being drawn sits inside content: a card, a list group,
+ * a field or a sheet. A page control there is solid (src/lib/material.ts).
+ */
+const InsideContentContext = createContext(false);
+
+/** The tones that hold content: every plain tone, and the sheet. */
+function holdsContent(tone: MaterialTone): boolean {
+  return !isGlassTone(tone) || tone === 'sheet';
+}
+
+/**
  * The live inputs of every material decision. The accessibility settings
  * come from the root provider (read once for the whole app), not from a
  * subscription per surface.
@@ -132,6 +147,8 @@ export function useMaterialKind(tone: MaterialTone, ownsGlass = true): MaterialK
   return materialKind(useMaterialSettings(), {
     glassTone: isGlassTone(tone),
     insideGlass: use(InsideGlassContext),
+    pageControl: isPageControlTone(tone),
+    insideContent: use(InsideContentContext),
     ownsGlass,
   });
 }
@@ -184,9 +201,11 @@ function gradientEnds(rtl: boolean) {
  * buttons' glass is drawn as one group and blends only where they touch;
  * elsewhere, and for buttons drawn solid, it is a plain row.
  */
-export function GlassGroup(props: ViewProps) {
-  // Spacing 0: the circles stay apart; they merge only if they touch.
-  return GLASS_PLATFORM_VIEWS ? <GlassContainer spacing={0} {...props} /> : <View {...props} />;
+export function GlassGroup({ spacing = 0, ...props }: ViewProps & { spacing?: number }) {
+  // Spacing 0: the circles stay apart; they merge only if they touch. A
+  // larger spacing lets neighbours blend as they come and go (the dock's
+  // pieces, a row of chips).
+  return GLASS_PLATFORM_VIEWS ? <GlassContainer spacing={spacing} {...props} /> : <View {...props} />;
 }
 
 export interface MaterialSurfaceProps extends Omit<ViewProps, 'style' | 'children'> {
@@ -268,6 +287,7 @@ export function MaterialSurface({
 }: MaterialSurfaceProps) {
   const theme = useTheme();
   const kind = useMaterialKind(tone, ownGlass);
+  const insideContent = use(InsideContentContext);
   const { increaseContrast } = useAccessibilitySettings();
   const rimWidth = useRimWidth();
   const rtl = useIsRtl();
@@ -316,6 +336,7 @@ export function MaterialSurface({
           // Regular, never clear: the variant that keeps text legible.
           glassEffectStyle: onOwnGlass ? ('regular' as const) : ('none' as const),
           isInteractive: interactive,
+          tintColor: onOwnGlass ? spec.tint : undefined,
           // The app's theme, not only the system's (dark for a media tone).
           colorScheme: onMedia ? ('dark' as const) : theme.scheme,
         }
@@ -347,7 +368,9 @@ export function MaterialSurface({
           style={[StyleSheet.absoluteFill, shape]}
         />
       ) : null}
-      <InsideGlassContext value={putsChildrenOnGlass(kind)}>{children}</InsideGlassContext>
+      <InsideContentContext value={holdsContent(tone) || insideContent}>
+        <InsideGlassContext value={putsChildrenOnGlass(kind)}>{children}</InsideGlassContext>
+      </InsideContentContext>
     </Frame>
   );
 }
@@ -355,52 +378,93 @@ export function MaterialSurface({
 export interface AccentSurfaceProps {
   cornerRadius: number;
   pressed?: boolean;
-  /** A disabled primary: the chip fill, no gradient. */
+  /** A disabled primary: the chip fill, no gradient and no glass. */
   disabled?: boolean;
+  /** A touch target: on its own glass the system answers the finger, with no pressed fill. */
+  interactive?: boolean;
   shadow?: ShadowName;
   style?: StyleProp<ViewStyle>;
   onLayout?: (e: LayoutChangeEvent) => void;
   children?: ReactNode;
 }
 
-/** The amber primary's fill: the gold gradient, or its flat twin under Increase Contrast. */
+/**
+ * The gold primary. Where glass is allowed: gold-tinted Liquid Glass under
+ * the `goldButton` tone's gold veil (the veil alone on another glass surface,
+ * never glass on glass). Elsewhere: the gold gradient, or its flat twin
+ * under Increase Contrast. Disabled is the chip fill in every material.
+ */
 export function AccentSurface({
   cornerRadius,
   pressed = false,
   disabled = false,
+  interactive = false,
   shadow,
   style,
   onLayout,
   children,
 }: AccentSurfaceProps) {
   const theme = useTheme();
+  const rtl = useIsRtl();
   const { increaseContrast } = useAccessibilitySettings();
+  const kind = useMaterialKind('goldButton');
+  const spec = theme.material.goldButton;
   const shape: ViewStyle = { borderRadius: cornerRadius, borderCurve: 'continuous' };
-  const flat = increaseContrast || pressed || disabled;
+  // Disabled is a state swap onto the chip fill, so it is drawn solid.
+  const solid = disabled || kind === MaterialKinds.Solid;
+  const onOwnGlass = !disabled && kind === MaterialKinds.Glass;
+  const showsPressed = pressed && !systemPressResponse(disabled ? MaterialKinds.Solid : kind, interactive);
+  const flat = solid && (increaseContrast || pressed || disabled);
   const fill = disabled ? theme.chip : pressed ? theme.accentPressed : theme.accent;
+  const ends = gradientEnds(rtl);
+  // One tree in every material (see MaterialSurface): a glass view on iOS
+  // whose effect is none while the primary is drawn solid.
+  const Frame = GLASS_PLATFORM_VIEWS ? GlassView : View;
+  const glassProps =
+    Frame === GlassView
+      ? {
+          glassEffectStyle: onOwnGlass ? ('regular' as const) : ('none' as const),
+          isInteractive: interactive && onOwnGlass,
+          tintColor: onOwnGlass ? spec.tint : undefined,
+          colorScheme: theme.scheme,
+        }
+      : null;
   return (
-    <View
+    <Frame
+      {...glassProps}
       onLayout={onLayout}
       style={[
         shape,
         {
-          backgroundColor: flat ? fill : theme.accentGradient.end,
+          backgroundColor: solid ? (flat ? fill : theme.accentGradient.end) : undefined,
           borderWidth: increaseContrast ? size.outlineStrong : StyleSheet.hairlineWidth,
-          borderColor: increaseContrast ? theme.borderControl : theme.accentGradient.edge,
+          borderColor: increaseContrast ? theme.borderControl : solid ? theme.accentGradient.edge : spec.edge,
         },
-        shadow && !disabled ? shadowStyle(theme, shadow) : null,
+        solid && shadow && !disabled ? shadowStyle(theme, shadow) : null,
         style,
       ]}
     >
-      {flat ? null : (
+      {solid ? (
+        flat ? null : (
+          <LinearGradient
+            pointerEvents="none"
+            colors={[theme.accentGradient.start, theme.accentGradient.end]}
+            style={[StyleSheet.absoluteFill, shape]}
+          />
+        )
+      ) : showsPressed ? (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, shape, { backgroundColor: theme.accentPressed }]} />
+      ) : spec.veil ? (
         <LinearGradient
           pointerEvents="none"
-          colors={[theme.accentGradient.start, theme.accentGradient.end]}
+          colors={spec.veil}
+          start={ends.start}
+          end={ends.end}
           style={[StyleSheet.absoluteFill, shape]}
         />
-      )}
-      {/* An opaque fill: whatever sits on it is not on glass. */}
+      ) : null}
+      {/* The label sits on the gold veil, which carries it: not on bare glass. */}
       <InsideGlassContext value={false}>{children}</InsideGlassContext>
-    </View>
+    </Frame>
   );
 }

@@ -50,6 +50,8 @@ export interface MaterialToneTheme {
   edge: string;
   /** A glass tone's veil over Liquid Glass, start to end. Absent on plain tones. */
   veil?: readonly [string, string];
+  /** A colour the glass itself is tinted with (the gold primary). */
+  tint?: string;
 }
 
 export interface LensTheme {
@@ -219,6 +221,7 @@ function materialTone(tone: MaterialTone, scheme: Scheme): MaterialToneTheme {
     solid: source.solid[scheme],
     edge: source.edge[scheme],
     ...('veil' in source ? { veil: [source.veil[0][scheme], source.veil[1][scheme]] as const } : null),
+    ...('tint' in source ? { tint: source.tint[scheme] } : null),
   };
 }
 

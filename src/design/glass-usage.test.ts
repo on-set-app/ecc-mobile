@@ -22,14 +22,16 @@ const { existsSync, readFileSync, readdirSync } = require('fs');
 const { join, dirname, relative, sep } = require('path');
 
 // =============================================================================
-// Glass only on chrome, through the material component (DESIGN.md, Materials).
+// Glass on what you tap, through the material component (DESIGN.md, Materials).
 // -----------------------------------------------------------------------------
-// Glass is for the chrome that floats over the content: round buttons, the
-// tab bar, the floating dock, sheets and the controls over a photo. It is
-// the system's regular Liquid Glass, interactive where it is a touch target,
-// under a thin veil that keeps our inks at a minimum contrast. The content
-// layer (cards, tiles, list groups, chips, tags, fields, in-page buttons) is
-// never glass: plain tones, opaque everywhere. Every glass surface turns
+// You tap it and it sits on the page or floats: glass (round buttons, the
+// tab bar, the dock's pieces, sheets, the controls over a photo, the gold
+// primary, the toast, and on the page the secondary buttons, chips and the
+// search field). You tap it inside a card or a sheet: solid (the gold
+// primary excepted). You read it: solid (cards, tiles, list groups, tags,
+// fields, plain tones, opaque everywhere). Glass is the system's regular
+// Liquid Glass, interactive where it is a touch target, under a thin veil
+// that keeps our inks at a minimum contrast. Every glass surface turns
 // solid under Reduce Transparency and Increase Contrast, on iOS before 26,
 // on Android and on web. The decision is src/lib/material.ts, tested there.
 //
@@ -74,11 +76,9 @@ const DESIGN_COMPONENTS = 'src/design/components/';
 
 /** The content layer: drawn in plain tones only, never glass. */
 const CONTENT_PARTS = [
-  'src/design/components/Chip.tsx',
   'src/design/components/ConfirmSheetProvider.tsx',
   'src/design/components/FormCard.tsx',
   'src/design/components/ListGroup.tsx',
-  'src/design/components/SearchField.tsx',
   'src/design/components/Segment.tsx',
   'src/design/components/Surface.tsx',
   'src/design/components/Tag.tsx',
@@ -88,12 +88,28 @@ const CONTENT_PARTS = [
 const CHROME_PARTS: [path: string, tone: string, interactive: boolean][] = [
   ['src/design/components/RoundButton.tsx', 'roundButton', true],
   ['src/design/components/TabBar.tsx', 'bar', true],
-  ['src/design/components/FloatingActionBar.tsx', 'bar', false],
+  ['src/design/components/FloatingActionBar.tsx', 'roundButton', true],
+  ['src/design/components/SearchField.tsx', 'searchField', false],
+  ['src/design/components/Toast.tsx', 'toast', false],
   ['src/design/components/SheetPanel.tsx', 'sheet', false],
   ['src/design/components/OverlayChip.tsx', 'overlay', true],
 ];
 /** The glass tones, by name (src/design/tokens.ts GLASS_TONES). */
-const GLASS_TONE_NAMES = ['roundButton', 'bar', 'sheet', 'overlay', 'mediaPanel', 'mediaButton', 'mediaPill'];
+const GLASS_TONE_NAMES = [
+  'roundButton',
+  'bar',
+  'sheet',
+  'overlay',
+  'mediaPanel',
+  'mediaButton',
+  'mediaPill',
+  'goldButton',
+  'pageButton',
+  'pageChip',
+  'pageChipOn',
+  'searchField',
+  'toast',
+];
 
 function sourceFiles(dir: string): string[] {
   if (!existsSync(dir)) return [];
@@ -246,10 +262,11 @@ describe('glass only on chrome, through the material component', () => {
     for (const tone of GLASS_TONE_NAMES) expect(code).not.toMatch(new RegExp(`['"]${tone}['"]`));
   });
 
-  test("Button's in-page variants are plain; only the media variants are glass", () => {
+  test("Button: secondary and outline are page controls; tinted stays plain; the primary is gold glass", () => {
     const code = codeOf('src/design/components/Button.tsx');
-    expect(code).toMatch(/secondary: 'button'/);
-    expect(code).toMatch(/outline: 'button'/);
+    expect(code).toMatch(/secondary: 'pageButton'/);
+    expect(code).toMatch(/outline: 'pageButton'/);
+    expect(code).toMatch(/<AccentSurface\b[^>]*\binteractive\b/);
     expect(code).toMatch(/tinted: 'chipAccent'/);
     expect(code).toMatch(/media: 'mediaButton'/);
     expect(code).toMatch(/mediaPill: 'mediaPill'/);
@@ -262,6 +279,49 @@ describe('glass only on chrome, through the material component', () => {
     // A touch target says so (OverlayChip's read-only label beside its pill
     // does not); a surface that only holds controls never does.
     expect(own.some((surface) => /\binteractive\b/.test(surface))).toBe(interactive);
+  });
+
+  test('a chip is a page control: glass on the page, solid inside a card or a sheet', () => {
+    const code = codeOf('src/design/components/Chip.tsx');
+    expect(code).toMatch(/selected \? 'pageChipOn' : 'pageChip'/);
+    expect(code).toMatch(/<MaterialSurface\b[^>]*\binteractive=/);
+    // Rows of chips on the page share one glass group.
+    expect(code).toMatch(/<GlassGroup\b/);
+  });
+
+  test('the page controls are glass only on the page (the decision knows them)', () => {
+    const code = codeOf(MATERIAL);
+    expect(code).toMatch(/\bpageControl: isPageControlTone\(tone\)/);
+    expect(code).toMatch(/\binsideContent: use\(InsideContentContext\)/);
+    expect(code).toMatch(/<InsideContentContext value=\{holdsContent\(tone\) \|\| insideContent\}>/);
+  });
+
+  test('the gold primary is glass, its gold gradient the solid twin, in one tree', () => {
+    const code = codeOf(MATERIAL);
+    const start = code.indexOf('export function AccentSurface(');
+    const body = code.slice(start);
+    expect(start).toBeGreaterThan(-1);
+    expect(body.match(/\breturn\b/g)).toHaveLength(1);
+    expect(body).toMatch(/useMaterialKind\('goldButton'\)/);
+    expect(body).toMatch(/const Frame = GLASS_PLATFORM_VIEWS \? GlassView : View;/);
+    expect(body).toMatch(/colors=\{\[theme\.accentGradient\.start, theme\.accentGradient\.end\]\}/);
+    expect(body).toMatch(/colors=\{spec\.veil\}/);
+  });
+
+  test('the dock has no bar behind its buttons: each is its own glass, in one group', () => {
+    const code = codeOf('src/design/components/FloatingActionBar.tsx');
+    expect(code).not.toMatch(/tone="bar"/);
+    expect(code).toMatch(/<GlassGroup\b/);
+    expect(code).toMatch(/<AccentSurface\b[^>]*\binteractive\b/);
+  });
+
+  test('every switch is the shared gold one', () => {
+    const offenders = files
+      .filter((f) => f.path !== 'src/design/components/ToggleSwitch.tsx')
+      .filter((f) => /<Switch\b/.test(f.code))
+      .map((f) => f.path);
+    expect(offenders).toEqual([]);
+    expect(codeOf('src/design/components/ToggleSwitch.tsx')).toMatch(/true: theme\.accent\b/);
   });
 
   test('only the decision and the material name the Glass kind', () => {

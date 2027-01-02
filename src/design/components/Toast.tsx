@@ -10,20 +10,25 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { motion, radius, shadows, space } from '../tokens';
+import { MaterialSurface, useCapsuleRadius } from '@/components/ui/chrome-material';
+
+import { motion, space } from '../tokens';
 import { useTheme } from '../theme';
 import { Text } from './Text';
 
 // =============================================================================
 // Toast — single-instance view. Owned by ToastProvider's queue.
 //
-// ON-SET 2: an ink capsule (text-primary fill, canvas-coloured text) with the
-// float shadow, radius 12, min 50 high — the same in every severity, so a
-// toast reads as one quiet system voice. Only an error gets a mark: a danger
+// A glass capsule (the `toast` tone: Liquid Glass under a thin veil, ink
+// text; its opaque twin with the float shadow where glass is not drawn),
+// min 50 high — the same in every severity, so a toast reads as one quiet
+// system voice. Only an error gets a mark: a danger
 // dot before the message (never colour alone: the words say what failed).
 // Tap the message to dismiss; an optional trailing action (Undo) sits beside it. Reduced-motion users get an opacity-
 // only fallback (no translate/scale).
 // =============================================================================
+
+const TOAST_MIN_HEIGHT = 50;
 
 export type ToastSeverity = 'error' | 'warning' | 'info' | 'success';
 
@@ -71,9 +76,9 @@ export function Toast({
         });
   }, [enter, reduceMotion]);
 
+  const capsule = useCapsuleRadius(TOAST_MIN_HEIGHT);
   const palette = {
-    bg: theme.text.primary,
-    ink: theme.bg,
+    ink: theme.text.primary,
     dot: severity === 'error' ? theme.tally : null,
   };
 
@@ -99,20 +104,15 @@ export function Toast({
     <Animated.View
       accessibilityRole="alert"
       accessibilityLiveRegion="assertive"
-      style={[
-        {
-          borderRadius: radius.md,
-          backgroundColor: palette.bg,
-          shadowColor: theme.shadow.md,
-          shadowOpacity: 1,
-          shadowRadius: shadows.float.radius,
-          shadowOffset: shadows.float.offset,
-          elevation: shadows.float.elevation,
-        },
-        animatedStyle,
-      ]}
+      style={animatedStyle}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'stretch' }}>
+      <MaterialSurface
+        tone="toast"
+        shadow="float"
+        cornerRadius={capsule.cornerRadius}
+        onLayout={capsule.onLayout}
+        style={{ flexDirection: 'row', alignItems: 'stretch' }}
+      >
         {/* The message area is the dismiss button; the action is its sibling,
             never nested inside it (a button in a button is invalid on web and
             VoiceOver would read them as one element). */}
@@ -122,7 +122,7 @@ export function Toast({
           accessibilityHint={t('common.dismiss')}
           style={{
             flex: 1,
-            minHeight: 50,
+            minHeight: TOAST_MIN_HEIGHT,
             paddingStart: space[4],
             paddingEnd: action ? space[2] : space[4],
             paddingVertical: space[3],
@@ -173,7 +173,7 @@ export function Toast({
             accessibilityLabel={action.label}
             hitSlop={{ top: 4, bottom: 4 }}
             style={({ pressed }) => ({
-              minHeight: 50,
+              minHeight: TOAST_MIN_HEIGHT,
               minWidth: 44,
               paddingHorizontal: space[4],
               alignItems: 'center',
@@ -186,7 +186,7 @@ export function Toast({
             </Text>
           </Pressable>
         ) : null}
-      </View>
+      </MaterialSurface>
     </Animated.View>
   );
 }

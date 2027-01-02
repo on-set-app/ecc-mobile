@@ -1,21 +1,22 @@
 import { Platform, Pressable, TextInput, type TextInputProps, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { MaterialSurface } from '@/components/ui/chrome-material';
+import { MaterialSurface, useCapsuleRadius } from '@/components/ui/chrome-material';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 
 import { inputTextAlign } from '../../i18n/direction';
 import { INPUT_MAX_FONT_SCALE, inputTextLayout } from '../input-text';
 import { useLayoutDirection } from '../../i18n/layout-direction-context';
-import { fontFamilyFor, MIN_TOUCH_TARGET, radius, space, typography } from '../tokens';
+import { fontFamilyFor, MIN_TOUCH_TARGET, space, typography } from '../tokens';
 import { useTheme } from '../theme';
 
 // =============================================================================
 // SearchField — the search field (DESIGN.md, Shared parts).
 // -----------------------------------------------------------------------------
-// The plain `control` tone (the surface with its rim; content, never glass), radius 18,
-// a leading magnifying glass and a clear button once there is text. The
-// caller owns the value and any debounce.
+// The `searchField` tone: a glass capsule on the page (its veil near opaque, for
+// the placeholder), its opaque twin inside a card or a sheet. A leading
+// magnifying glass and a clear button once there is text. The caller owns
+// the value and any debounce.
 // =============================================================================
 
 const FIELD_HEIGHT = 48;
@@ -41,11 +42,14 @@ export function SearchField({
   const lang = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
   const direction = useLayoutDirection();
+  // A true capsule at any text size: half its laid-out height.
+  const capsule = useCapsuleRadius(FIELD_HEIGHT);
 
   return (
     <MaterialSurface
-      tone="control"
-      cornerRadius={radius.search}
+      tone="searchField"
+      cornerRadius={capsule.cornerRadius}
+      onLayout={capsule.onLayout}
       style={{
         flexDirection: 'row',
         alignItems: 'center',

@@ -73,6 +73,8 @@ export interface GlassToneSpec extends PlainTone {
    * pure black and a pure white backdrop with the glass fully clear.
    */
   readonly veil: readonly [Duo, Duo];
+  /** A colour the glass itself is tinted with (the gold primary). */
+  readonly tint?: Duo;
 }
 
 const material = {
@@ -100,8 +102,8 @@ const material = {
     solid: { light: '#FFFFFF', dark: '#363532' },
     edge: { light: '#DCD8D0', dark: '#595651' },
     veil: [
-      { light: 'rgba(255, 255, 255, 0.46)', dark: 'rgba(54, 53, 50, 0.62)' },
-      { light: 'rgba(250, 248, 244, 0.44)', dark: 'rgba(48, 47, 44, 0.6)' },
+      { light: 'rgba(255, 255, 255, 0.41)', dark: 'rgba(54, 53, 50, 0.58)' },
+      { light: 'rgba(250, 248, 244, 0.41)', dark: 'rgba(48, 47, 44, 0.56)' },
     ],
   },
   /** The tab bar and the floating dock. Tab labels on glass are `text.primary`. */
@@ -109,8 +111,8 @@ const material = {
     solid: SURFACE,
     edge: { light: 'rgba(255, 255, 255, 0.88)', dark: DARK_RIM },
     veil: [
-      { light: 'rgba(255, 255, 255, 0.56)', dark: 'rgba(53, 52, 49, 0.75)' },
-      { light: 'rgba(250, 248, 244, 0.54)', dark: 'rgba(34, 33, 31, 0.72)' },
+      { light: 'rgba(255, 255, 255, 0.51)', dark: 'rgba(53, 52, 49, 0.72)' },
+      { light: 'rgba(250, 248, 244, 0.52)', dark: 'rgba(34, 33, 31, 0.66)' },
     ],
   },
   /**
@@ -145,7 +147,7 @@ const material = {
     edge: { light: 'rgba(255, 255, 255, 0.33)', dark: 'rgba(255, 255, 255, 0.33)' },
     veil: [
       { light: 'rgba(74, 56, 48, 0.8)', dark: 'rgba(74, 56, 48, 0.8)' },
-      { light: 'rgba(32, 24, 16, 0.82)', dark: 'rgba(32, 24, 16, 0.82)' },
+      { light: 'rgba(32, 24, 16, 0.74)', dark: 'rgba(32, 24, 16, 0.74)' },
     ],
   },
   /** A secondary button inside the media panel: clear glass with a light rim. */
@@ -166,15 +168,110 @@ const material = {
       { light: 'rgba(28, 22, 18, 0.62)', dark: 'rgba(28, 22, 18, 0.62)' },
     ],
   },
+
+  // ---------------------------------------------------------------------------
+  // Tapped parts on the page. The gold primary and the toast are glass
+  // wherever they sit (the veil alone on another glass surface); the page
+  // controls (PAGE_CONTROL_TONES) are glass on the page itself and their
+  // solid twin inside a card or a sheet (src/lib/material.ts). Each solid
+  // twin is the plain fill the part had before.
+  // ---------------------------------------------------------------------------
+  /** The gold primary: gold-tinted glass with the dark `accentContrast` label.
+   *  It can float over a photo (the dock), so its veil is held over pure black
+   *  and white: 0.68 is the least that keeps the label at AA there. */
+  goldButton: {
+    solid: { light: '#E6A741', dark: '#E6A741' },
+    edge: { light: 'rgba(255, 236, 196, 0.7)', dark: 'rgba(255, 236, 196, 0.55)' },
+    tint: { light: 'rgba(230, 167, 65, 0.55)', dark: 'rgba(230, 167, 65, 0.55)' },
+    veil: [
+      { light: 'rgba(244, 196, 111, 0.68)', dark: 'rgba(244, 196, 111, 0.68)' },
+      { light: 'rgba(239, 184, 91, 0.68)', dark: 'rgba(239, 184, 91, 0.68)' },
+    ],
+  },
+  /** Secondary and outline buttons on the page: clear glass, ink label. */
+  pageButton: {
+    solid: { light: '#FFFFFF', dark: '#363532' },
+    edge: { light: 'rgba(255, 255, 255, 0.8)', dark: 'rgba(255, 255, 255, 0.16)' },
+    veil: [
+      { light: 'rgba(255, 255, 255, 0.52)', dark: 'rgba(54, 53, 50, 0.73)' },
+      { light: 'rgba(250, 248, 244, 0.52)', dark: 'rgba(48, 47, 44, 0.73)' },
+    ],
+  },
+  /** A chip on the page at rest: a small glass capsule, ink label. */
+  pageChip: {
+    solid: CHIP,
+    edge: CHIP_EDGE,
+    veil: [
+      { light: 'rgba(255, 255, 255, 0.52)', dark: 'rgba(57, 54, 49, 0.73)' },
+      { light: 'rgba(250, 248, 244, 0.52)', dark: 'rgba(52, 50, 46, 0.73)' },
+    ],
+  },
+  /** A chip on the page, on: glass tinted gold, the amber `accentText` label.
+   *  A page control: its veil is held over the page it sits on (see below). */
+  pageChipOn: {
+    solid: AMBER_SOFT,
+    edge: CHIP_EDGE,
+    tint: { light: 'rgba(222, 166, 81, 0.35)', dark: 'rgba(222, 166, 81, 0.3)' },
+    veil: [
+      { light: 'rgba(255, 255, 255, 0.52)', dark: 'rgba(54, 53, 50, 0.73)' },
+      { light: 'rgba(250, 248, 244, 0.52)', dark: 'rgba(48, 47, 44, 0.73)' },
+    ],
+  },
+  /** The search field on the page: a glass capsule, as clear as a chip. A page
+   *  control: its veil is held over the page it sits on (see below). */
+  searchField: {
+    solid: SURFACE,
+    edge: CONTROL_EDGE,
+    veil: [
+      { light: 'rgba(255, 255, 255, 0.52)', dark: 'rgba(54, 53, 50, 0.73)' },
+      { light: 'rgba(250, 248, 244, 0.52)', dark: 'rgba(48, 47, 44, 0.73)' },
+    ],
+  },
+  /** A message with Undo: a glass capsule above the tab bar or the bottom bar. */
+  toast: {
+    solid: { light: '#FFFFFF', dark: '#363532' },
+    edge: { light: '#DCD8D0', dark: '#595651' },
+    veil: [
+      { light: 'rgba(255, 255, 255, 0.58)', dark: 'rgba(54, 53, 50, 0.76)' },
+      { light: 'rgba(250, 248, 244, 0.58)', dark: 'rgba(48, 47, 44, 0.76)' },
+    ],
+  },
 } as const satisfies Record<string, PlainTone | GlassToneSpec>;
 
 /** The tones drawn as glass where glass is allowed: chrome over the content. */
-export const GLASS_TONES = ['roundButton', 'bar', 'sheet', 'overlay', 'mediaPanel', 'mediaButton', 'mediaPill'] as const;
+export const GLASS_TONES = [
+  'roundButton',
+  'bar',
+  'sheet',
+  'overlay',
+  'mediaPanel',
+  'mediaButton',
+  'mediaPill',
+  'goldButton',
+  'pageButton',
+  'pageChip',
+  'pageChipOn',
+  'searchField',
+  'toast',
+] as const;
 export type GlassMaterialTone = (typeof GLASS_TONES)[number];
 
 /** Whether a tone is glass (chrome), rather than a plain content tone. */
 export function isGlassTone(tone: string): tone is GlassMaterialTone {
   return (GLASS_TONES as readonly string[]).includes(tone);
+}
+
+/**
+ * The page controls: glass tones that are glass only where they sit on the
+ * page or float, and their solid twin inside a card or a sheet (content).
+ * Everything else that is glass stays glass wherever it sits.
+ */
+export const PAGE_CONTROL_TONES = ['pageButton', 'pageChip', 'pageChipOn', 'searchField'] as const;
+export type PageControlTone = (typeof PAGE_CONTROL_TONES)[number];
+
+/** Whether a glass tone is a page control (see PAGE_CONTROL_TONES). */
+export function isPageControlTone(tone: string): tone is PageControlTone {
+  return (PAGE_CONTROL_TONES as readonly string[]).includes(tone);
 }
 
 /** The glass tones drawn on a photo: fixed in both themes, light ink, dark glass. */

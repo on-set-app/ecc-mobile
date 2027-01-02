@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 
 import {
   Button,
@@ -16,6 +16,7 @@ import {
   Stack,
   Text,
   TickBox,
+  ToggleSwitch,
 } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { todayCalendarDay } from '@/src/lib/calendar-days';
@@ -404,7 +405,7 @@ export function TalentSearchFilterSheet({ visible, initial, caps, onApply, onCan
             title={t('discover.filters.freeFrom')}
             subtitle={t('discover.filters.freeFromHint')}
             trailing={
-              <Switch
+              <ToggleSwitch
                 value={draft.freeFrom !== undefined}
                 onValueChange={(on) =>
                   setDraft((p) => ({ ...p, freeFrom: on ? todayCalendarDay() : undefined }))
@@ -429,7 +430,7 @@ export function TalentSearchFilterSheet({ visible, initial, caps, onApply, onCan
             kind="fact"
             title={t('discover.filters.hasReel')}
             trailing={
-              <Switch
+              <ToggleSwitch
                 value={draft.hasReel === true}
                 onValueChange={(on) => setDraft((p) => ({ ...p, hasReel: on ? true : undefined }))}
                 accessibilityLabel={t('discover.filters.hasReel')}

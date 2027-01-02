@@ -21,6 +21,7 @@ import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
   Button,
   Chip,
+  ChipRow,
   EmptyState,
   KeyboardAvoider,
   RoundButton,
@@ -590,22 +591,24 @@ export default function DiscoverScreen() {
                 style={{ marginHorizontal: -space[4] }}
                 contentContainerStyle={{ paddingHorizontal: space[4], gap: space[2] }}
               >
-                {chips.map((chip) => {
-                  const label = chipLabel(chip);
-                  return (
-                    <Chip
-                      key={chip.key}
-                      label={label}
-                      selected
-                      onPress={() => applyFilters(removeTalentFilterChip(filters, chip))}
-                      accessibilityLabel={t('discover.filters.removeA11y', { label })}
-                    />
-                  );
-                })}
-                <Chip
-                  label={t('discover.empty.clearFilters')}
-                  onPress={() => applyFilters(clearTalentFilters(filters))}
-                />
+                <ChipRow wrap={false}>
+                  {chips.map((chip) => {
+                    const label = chipLabel(chip);
+                    return (
+                      <Chip
+                        key={chip.key}
+                        label={label}
+                        selected
+                        onPress={() => applyFilters(removeTalentFilterChip(filters, chip))}
+                        accessibilityLabel={t('discover.filters.removeA11y', { label })}
+                      />
+                    );
+                  })}
+                  <Chip
+                    label={t('discover.empty.clearFilters')}
+                    onPress={() => applyFilters(clearTalentFilters(filters))}
+                  />
+                </ChipRow>
               </ScrollView>
             ) : null}
           </Stack>
