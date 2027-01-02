@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react';
 
-import { FormSheet as DSFormSheet, type FormSheetVerb } from '@/src/design/components/FormSheet';
+import {
+  FormSheet as DSFormSheet,
+  type FormSheetAction,
+  type FormSheetVerb,
+} from '@/src/design/components/FormSheet';
 
 // The chat and booking sheets' props, mapped onto the one design-system
 // FormSheet (tighter 16 pt gap for their single field + hint).
@@ -10,7 +14,7 @@ interface FormSheetProps {
   cancelLabel: string;
   onCancel: () => void;
   verb?: FormSheetVerb;
-  footer?: ReactNode;
+  action?: FormSheetAction;
   busy?: boolean;
   children: ReactNode;
 }

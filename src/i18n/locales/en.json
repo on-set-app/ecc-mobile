@@ -2742,6 +2742,7 @@
       "rangeOrder": "Must be at least the first number",
       "rangeBounds": "Enter a number from {{min}} to {{max}}",
       "applyWithCount": "Apply filters ({{shown}})",
+      "countLine": "{{shown}} talent",
       "anyCity": "Any",
       "citySearch": "Search a governorate or city",
       "skillsLanguages": "Skills and languages",
@@ -2804,7 +2805,7 @@
     "notesLabel": "Details (optional)",
     "notesPlaceholder": "Anything else our team should know?",
     "notesHint": "Keep contact details off the report — admins read this on-platform.",
-    "submit": "Send",
+    "submit": "Send report",
     "success": "Report submitted. Our team will review it.",
     "errors": {
       "submitFailed": "Could not submit report."

@@ -7,6 +7,7 @@ import {
   AnimatedIcon,
   FormSheet,
   SearchField,
+  SheetHeading,
   Text,
   useSelectIconTrigger,
 } from '@/src/design/components';
@@ -208,14 +209,7 @@ export function RoleSkillPicker({
           ))}
           {unlisted.length > 0 ? (
             <View style={{ gap: space[2] }}>
-              <Text
-                variant="footnote"
-                tone="secondary"
-                accessibilityRole="header"
-                style={{ paddingHorizontal: space[4] }}
-              >
-                {t('skillPicker.unlistedTitle')}
-              </Text>
+              <SheetHeading label={t('skillPicker.unlistedTitle')} />
               <View
                 style={{
                   borderRadius: radius.lg,

@@ -18,12 +18,13 @@ import { MIN_TOUCH_TARGET, color, space } from './tokens';
 //   other              plain text, never a pill
 //
 // A sheet's Cancel (or Back) is not text: it is the round close (or back)
-// button at the leading edge, SheetCloseButton.
+// button at the leading edge, SheetCloseButton. A sheet's verb is the round
+// gold check (SheetConfirmButton) or, for what sends or ends something, a
+// full-width Button at its foot (DESIGN.md, Sheets).
 //
-// HeaderTextButton (`prominent`), FormSheet, SheetHeader and the chat
-// SendButton all read this one table, so every sheet changes together
-// (the send disc's one difference: dimmed gold, not the muted chip, when
-// there is nothing to send).
+// The chat SendButton reads the pill rows of this table (its one difference:
+// dimmed gold, not the muted chip, when there is nothing to send), and
+// HeaderTextButton its plain-text rows.
 // =============================================================================
 
 /** Visual height of the pill, the send disc and the round close button. HIG's 44 pt minimum. */

@@ -8,6 +8,7 @@ import { useTheme } from '../theme';
 import { HeaderTextButton } from './HeaderTextButton';
 import { SheetBar } from './SheetBar';
 import { SheetCloseButton } from './SheetCloseButton';
+import { SheetConfirmButton } from './SheetConfirmButton';
 import { Text } from './Text';
 
 // =============================================================================
@@ -21,22 +22,23 @@ import { Text } from './Text';
 // the in-content bar is what these screens used before ON-SET 2 and worked
 // on device. src/design/modal-routes.test.ts keeps it that way.
 //
-// The trailing verb, when `emphasized`, is the sheet's primary action: the
-// shared gold primary (round 4, E4 — decision 10; see
-// src/design/sheet-action.ts). The leading action (Cancel) is the round
-// xmark button, its label spoken by screen readers.
+// The trailing verb, when `emphasized`, is the round gold check
+// (SheetConfirmButton), as in FormSheet: its label is spoken by screen
+// readers. The leading action (Cancel) is the round close button in the
+// sheets' warm tint (SheetCloseButton), its label spoken too. A page that
+// sends or ends something puts that action at its foot, not in the bar.
 // =============================================================================
 
 /** An action in a sheet's bar (Cancel leading, as the close button; the verb trailing). */
 export interface HeaderAction {
   label: string;
   onPress: () => void;
-  /** The confirming verb (Save, Send, Done). */
+  /** The confirming verb (Save, Done): drawn as the round gold check. */
   emphasized?: boolean;
   disabled?: boolean;
-  /** Request in flight (a spinner in the verb's pill). */
+  /** Request in flight (a spinner in the check). */
   busy?: boolean;
-  tone?: 'primary' | 'danger';
+  testID?: string;
 }
 
 interface SheetHeaderProps {
@@ -65,7 +67,7 @@ export function SheetHeader({ title, titleIcon, leftAction, rightAction }: Sheet
                 {titleIcon}
               </View>
               <Text
-                variant="headline"
+                variant="sheetTitle"
                 align="center"
                 numberOfLines={1}
                 accessibilityRole="header"
@@ -75,12 +77,26 @@ export function SheetHeader({ title, titleIcon, leftAction, rightAction }: Sheet
               </Text>
             </View>
           ) : (
-            <Text variant="headline" align="center" numberOfLines={1} accessibilityRole="header">
+            <Text variant="sheetTitle" align="center" numberOfLines={1} accessibilityRole="header">
               {title}
             </Text>
           )
         }
-        trailing={rightAction ? <HeaderTextButton {...rightAction} prominent={rightAction.emphasized} /> : null}
+        trailing={
+          rightAction ? (
+            rightAction.emphasized ? (
+              <SheetConfirmButton
+                label={rightAction.label}
+                onPress={rightAction.onPress}
+                disabled={rightAction.disabled}
+                busy={rightAction.busy}
+                testID={rightAction.testID}
+              />
+            ) : (
+              <HeaderTextButton label={rightAction.label} onPress={rightAction.onPress} disabled={rightAction.disabled} />
+            )
+          ) : null
+        }
       />
     </SafeAreaView>
   );

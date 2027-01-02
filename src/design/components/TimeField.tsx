@@ -17,6 +17,7 @@ import { space } from '../tokens';
 import { Chip } from './Chip';
 import { Sheet, Trigger } from './DateField';
 import { Segment } from './Segment';
+import { SheetHeading } from './SheetHeading';
 import { Text } from './Text';
 
 // =============================================================================
@@ -109,9 +110,7 @@ export function TimeField({
             { value: 'pm', label: t('common.timePicker.pm') },
           ]}
         />
-        <Text variant="subhead" tone="secondary">
-          {t('common.timePicker.hour')}
-        </Text>
+        <SheetHeading label={t('common.timePicker.hour')} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
           {HOURS_12.map((hour12) => (
             <Chip
@@ -122,9 +121,7 @@ export function TimeField({
             />
           ))}
         </View>
-        <Text variant="subhead" tone="secondary">
-          {t('common.timePicker.minute')}
-        </Text>
+        <SheetHeading label={t('common.timePicker.minute')} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], paddingBottom: space[2] }}>
           {minuteOptions(value?.minute).map((minute) => (
             <Chip

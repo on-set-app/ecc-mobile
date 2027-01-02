@@ -2310,8 +2310,8 @@ function Composer({
 // =============================================================================
 // SendOfferSheet — producer issues a booking offer from inside the thread.
 // -----------------------------------------------------------------------------
-// Modal grammar: Make an offer keeps one big footer button; Cancel leads the
-// sheet's bar. Pay terms are NOT edited here — they come from the role and
+// It sends something (DESIGN.md, Sheets): one full-width "Send offer" at the
+// foot; the round close alone leads the sheet's bar. Pay terms are NOT edited here — they come from the role and
 // freeze at issue time (said once, under the terms). The producer can attach
 // an optional note (e.g. a shoot-date confirmation) and optional Usage rights
 // (B8, the same field as the applicant screen's sheet). No Reply by day here.
@@ -2368,17 +2368,12 @@ function SendOfferSheet({
       cancelLabel={t('common.cancel')}
       onCancel={onClose}
       busy={busy}
-      footer={
-        <Button
-          label={t('offerCard.sendOffer')}
-          size="lg"
-          fullWidth
-          loading={busy}
-          disabled={busy || usageIssue !== null || !offerTick.complete}
-          accessibilityHint={offerTick.complete ? undefined : t('consents.tickToContinue')}
-          onPress={() => onConfirm({ note, usageTerms, consents: offerTick.consents() })}
-        />
-      }
+      action={{
+        label: t('offerCard.sendOffer'),
+        disabled: usageIssue !== null || !offerTick.complete,
+        accessibilityHint: offerTick.complete ? undefined : t('consents.tickToContinue'),
+        onPress: () => onConfirm({ note, usageTerms, consents: offerTick.consents() }),
+      }}
     >
       <Stack gap={1}>
         <Text variant="title3" uiDirection>

@@ -163,7 +163,6 @@ export function MonthField({
             <Chip
               key={m}
               label={MONTH_NAMES[lang][index]}
-              size="sm"
               selected={month === m}
               disabled={future}
               onPress={() => setMonth(m)}

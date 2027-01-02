@@ -9,6 +9,7 @@ import {
   FormSheet,
   Input,
   ListGroup,
+  SheetHeading,
   Stack,
   Text,
   useToast,
@@ -51,7 +52,9 @@ import { BlockReasonValues, type BlockReason } from '@/src/shared/dto/block';
 // -----------------------------------------------------------------------------
 // What happens first (so the choice is informed), then an optional reason,
 // a note (required for "Something else", its error under the field), and
-// "Also report to ON-SET". Block is the red bar verb. A refusal the talent
+// "Also report to ON-SET". Block is the red full-width button at the foot
+// (DESIGN.md, Sheets: an action that ends something); the bar holds only the
+// round close. A refusal the talent
 // can fix sits under its field; the block cap is the one form message; any
 // other failure is a toast. The result toast belongs to the caller
 // (useProducerBlock), which gets the outcome.
@@ -152,16 +155,14 @@ export function BlockProducerSheet({ visible, producerId, producerName, onClose,
       cancelLabel={t('common.cancel')}
       onCancel={close}
       busy={busy}
-      verb={{ label: t('block.blockCta'), onPress: () => void submit(), tone: 'danger' }}
+      action={{ label: t('block.blockCta'), onPress: () => void submit(), tone: 'danger' }}
     >
       <FormMessage ref={form.messageRef()} message={form.message} />
 
       <WhatHappens bookingLines={blockPreviewLines(preview, lang)} />
 
       <Stack gap={2}>
-        <Text variant="footnote" tone="secondary" accessibilityRole="header">
-          {t('block.sheet.reasonLabel')}
-        </Text>
+        <SheetHeading label={t('block.sheet.reasonLabel')} />
         <View
           ref={form.fieldRef('reason')}
           collapsable={false}
@@ -267,9 +268,7 @@ function WhatHappens({ bookingLines }: { bookingLines: readonly BlockPreviewLine
   ];
   return (
     <Stack gap={2}>
-      <Text variant="footnote" tone="secondary" accessibilityRole="header">
-        {t('block.sheet.happensTitle')}
-      </Text>
+      <SheetHeading label={t('block.sheet.happensTitle')} />
       {lines.map(({ id, text, nested }) => (
         <View
           key={id}
