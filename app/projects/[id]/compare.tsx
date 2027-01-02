@@ -1,9 +1,9 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 
-import { Button, EmptyState, Notice, Section, Text, useConfirmSheet, useToast } from '@/src/design/components';
+import { Button, EmptyState, Notice, Section, Text, useConfirmSheet, useToast, useScrollUnderNavBar } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { API_ERROR_AUDIENCES, apiErrorCopy } from '@/src/lib/api-error-copy';
 import {
@@ -43,7 +43,7 @@ import type { ProjectView, RoleView } from '@/src/shared/dto/project';
 // application read and the talent's public comp card (height, dialects,
 // languages), calls the applicant screen makes.
 //
-// UI/UX step 4b: the header is drawn in the page (round Back, "Compare
+// UI/UX step 4b: the native navigation bar (system Back, "Compare
 // talent"); the role and project the columns are measured against lead, and
 // a line under the table says the comparison uses only professional
 // profile information.
@@ -80,6 +80,7 @@ async function loadSource(applicationId: string): Promise<CompareSource | null> 
 }
 
 function ApplicantCompareScreen() {
+  const underNavBar = useScrollUnderNavBar();
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const router = useRouter();
@@ -229,11 +230,12 @@ function ApplicantCompareScreen() {
     } as never);
 
   const title = t('applications.producer.compare.title');
-  const onBack = () => safeBack(router, projectId ? `/projects/${projectId}` : '/(tabs)/projects');
+  const backHref: Href = projectId ? `/projects/${projectId}` : '/(tabs)/projects';
+  const onBack = () => safeBack(router, backHref);
 
   if (load.status !== 'ready') {
     return (
-      <ProjectPage title={title} onBack={onBack}>
+      <ProjectPage title={title} backFallback={backHref}>
         <ProjectPageState
           error={load.status === 'error' ? load.message : null}
           errorTitle={t('applications.producer.compare.loadError')}
@@ -254,8 +256,9 @@ function ApplicantCompareScreen() {
   const requirements = compareRequirements(load.role, load.project.governorate);
 
   return (
-    <ProjectPage title={title} onBack={onBack}>
+    <ProjectPage title={title} backFallback={backHref} underNavBar>
       <ScrollView
+        {...underNavBar}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],

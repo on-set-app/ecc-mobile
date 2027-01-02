@@ -13,10 +13,11 @@ import {
 import {
   Button,
   EmptyState,
-  ScreenHeader,
+  NativeHeader,
   ScreenShell,
   Text,
   useToast,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
@@ -25,7 +26,6 @@ import { isolate } from '@/src/lib/bidi';
 import { listSavedRoles, unsaveRole } from '@/src/lib/discovery-client';
 import { gridRows, type GridRow } from '@/src/lib/role-tile';
 import { withTalentRoute } from '@/src/lib/route-guard';
-import { safeBack } from '@/src/lib/safe-back';
 import {
   SAVED_UNDO_WINDOW_MS,
   appendPage,
@@ -42,7 +42,7 @@ import type { DiscoverRoleView } from '@/src/shared/dto/discovery';
 // =============================================================================
 // Saved roles — the roles a talent bookmarked.
 // -----------------------------------------------------------------------------
-// Back and the title drawn in the page, then the roles. Saved searches were
+// Back and the title in the native bar, then the roles. Saved searches were
 // removed: an old `?seg=searches` link (the retired saved-search notice) is
 // ignored and lands here on the roles (src/lib/notice-route.ts).
 //
@@ -259,13 +259,13 @@ function SavedScreen() {
     [lang, openRole, remove, t, undo],
   );
 
-  const goBack = () => safeBack(router, '/(tabs)/explore');
-  const header = <ScreenHeader title={t('savedRoles.title')} onBack={goBack} />;
+  const underNavBar = useScrollUnderNavBar();
+  const header = <NativeHeader title={t('savedRoles.title')} backFallback="/(tabs)/explore" />;
 
   if (load.status !== 'ready') {
     return (
       <ScreenShell>
-        <View style={styles.headerOnly}>{header}</View>
+        {header}
         <View style={styles.center} accessibilityLiveRegion="polite">
           {load.status === 'loading' ? (
             <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
@@ -287,14 +287,15 @@ function SavedScreen() {
   }
 
   return (
-    <ScreenShell>
+    <ScreenShell underNavBar>
+      {header}
       <FlatList
+        {...underNavBar}
         data={rows}
         keyExtractor={rowKey}
         renderItem={renderRow}
         contentContainerStyle={[styles.content, { paddingBottom: space[16] }]}
         ItemSeparatorComponent={RowGap}
-        ListHeaderComponent={<View style={styles.listHeader}>{header}</View>}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
         }
@@ -338,8 +339,6 @@ function RowGap() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', padding: space[4] },
-  headerOnly: { paddingHorizontal: space[4], paddingTop: space[2], gap: space[4] },
-  listHeader: { gap: space[4], marginBottom: space[2] },
   content: { paddingHorizontal: space[4], paddingTop: space[2], paddingBottom: space[16] },
   closedHeader: {
     flexDirection: 'row',

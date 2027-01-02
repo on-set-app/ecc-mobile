@@ -36,10 +36,15 @@ import { useSession } from '@/src/store/session';
 // stack screens pushed over the tabs: like any iOS push, they cover the
 // bar, and Back returns to the tab.
 //
-// Insets: on iOS each tab screen's safe area includes the bar, and UIKit's
-// automatic scroll-view inset is turned off so screens pad for it once
-// (useTabBarInset, ScreenShell `underTabBar`); Android insets the tab
-// screens itself.
+// Each tab is its own stack (app/(tabs)/<tab>/_layout.tsx, TabRootStack),
+// so its root has the platform's navigation bar and, on iOS, the large
+// title. The URLs stay /<tab>.
+//
+// Insets: on iOS each tab screen's safe area includes the bar. The system
+// is kept from changing scroll views' insets on its own
+// (`disableAutomaticContentInsets`); a tab root's list asks for them itself
+// (contentInsetAdjustmentBehavior="automatic"), for both bars at once.
+// Android insets the tab screens itself.
 //
 // Direction: native stays left-to-right (src/i18n/direction.ts), so the bar
 // is told the app's direction and mirrors for Arabic.
@@ -95,7 +100,7 @@ export default function TabLayout() {
             key={route}
             name={route}
             accessibilityLabel={label}
-            // iOS: screens pad for the bar themselves (useTabBarInset).
+            // iOS: a tab root's list asks UIKit for its insets itself.
             disableAutomaticContentInsets={Platform.OS === 'ios'}
           >
             <NativeTabs.Trigger.Icon sf={symbol.sf} md={symbol.md} />

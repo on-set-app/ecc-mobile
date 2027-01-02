@@ -9,14 +9,14 @@ import {
   Button,
   ListGroup,
   ListRow,
-  RoundButton,
-  ScreenHeader,
+  NativeHeader,
   ScreenShell,
   Section,
   Stack,
   Text,
   VerifiedMark,
   pickInitials,
+  useShellEdges,
 } from '@/src/design/components';
 import { SettingsGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
@@ -73,9 +73,9 @@ import { useSession } from '@/src/store/session';
 // Profile tab (talent) and Account tab (producer, R-25).
 // -----------------------------------------------------------------------------
 // The talent's tab is the shared TalentProfileView in owner mode ("My
-// profile" with the round Settings button); while loading or failed it keeps
-// the same title row. Edit profile opens from the button beside Producer preview (and from Settings). The producer's Account tab (UI/UX step 4b) draws its header
-// in the page: "Account" and a round Settings button. The company leads,
+// profile" with the Settings bar item); while loading or failed it keeps
+// the same bar. Edit profile opens from the button beside Producer preview (and from Settings). The producer's Account tab (UI/UX step 4b) has the
+// large title "Account" and the Settings bar item. The company leads,
 // then verification, then Your account (Company profile, View as talent,
 // Saved talent, Settings), what talent see, the private facts, the work so
 // far as facts (no hero metrics). Sign out lives in Settings.
@@ -93,6 +93,7 @@ type ProducerLoad =
 
 const LOGO_SIZE = 72;
 const SETTINGS_GLYPH = 22;
+const TOP_EDGE = ['top'] as const;
 
 export default function ProfileScreen() {
   const { i18n } = useTranslation();
@@ -114,37 +115,27 @@ export default function ProfileScreen() {
 // Screen chrome
 // =============================================================================
 
-/** The talent's title row while the profile loads: "My profile" and Settings. */
-function TalentTitleRow() {
-  const { t } = useTranslation();
-  const router = useRouter();
-  return (
-    <ScreenHeader
-      title={t('profile.myProfile')}
-      actions={
-        <RoundButton accessibilityLabel={t('settings.title')} onPress={() => router.push('/settings' as never)}>
-          {({ color }) => <SettingsGlyph size={SETTINGS_GLYPH} color={color} />}
-        </RoundButton>
-      }
-    />
-  );
-}
-
 /**
- * The producer's account header, drawn in the page: the large title and a
- * round Settings button. Editing the company lives in Your account.
+ * The tab's bar: the large title and the Settings item. "My profile" for the
+ * talent while the profile loads (TalentProfileView sets the same once it
+ * shows), "Account" for the producer. Editing the company lives in Your
+ * account.
  */
-function ProducerAccountHeader() {
+function AccountBar({ title }: { title: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   return (
-    <ScreenHeader
-      title={t('profile.accountTitle')}
-      actions={
-        <RoundButton accessibilityLabel={t('settings.title')} onPress={() => router.push('/settings' as never)}>
-          {({ color }) => <SettingsGlyph size={SETTINGS_GLYPH} color={color} />}
-        </RoundButton>
-      }
+    <NativeHeader
+      title={title}
+      items={[
+        {
+          type: 'button',
+          label: t('settings.title'),
+          sf: 'gearshape',
+          glyph: (color) => <SettingsGlyph size={SETTINGS_GLYPH} color={color} />,
+          onPress: () => router.push('/settings' as never),
+        },
+      ]}
     />
   );
 }
@@ -217,9 +208,7 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
 
   if (load.status !== 'ready') {
     return (
-      <TabStateShell
-        header={<TalentTitleRow />}
-      >
+      <TabStateShell header={<AccountBar title={t('profile.myProfile')} />}>
         {load.status === 'loading' ? (
           <CenteredLoader color={theme.text.secondary} />
         ) : (
@@ -242,7 +231,7 @@ function TalentPane({ lang }: { lang: 'en' | 'ar' }) {
       profile={profile}
       mode="owner"
       credits={credits}
-      // Room for the tab bar on iOS (Android insets the tab screen itself).
+      // Room for the tab bar (0: the list insets itself on iOS, Android insets the tab).
       bottomInset={tabBar.overlap}
       scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
       onEdit={onEdit}
@@ -318,7 +307,8 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
   }, [load_]);
 
   const onEdit = () => router.push('/producer-profile-edit' as never);
-  const header = <ProducerAccountHeader />;
+  const header = <AccountBar title={t('profile.accountTitle')} />;
+  const edges = useShellEdges(TOP_EDGE);
 
   if (load.status !== 'ready') {
     return (
@@ -342,8 +332,11 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+      {header}
+      <SafeAreaView style={{ flex: 1 }} edges={edges}>
         <ScrollView
+          // The large title collapses into the bar as the list scrolls.
+          contentInsetAdjustmentBehavior="automatic"
           scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
           contentContainerStyle={{
             paddingHorizontal: space[4],
@@ -355,10 +348,7 @@ function ProducerPane({ lang }: { lang: 'en' | 'ar' }) {
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
           }
         >
-          <View style={{ gap: space[4] }}>
-            {header}
-            <CompanyHeader profile={profile} lang={lang} />
-          </View>
+          <CompanyHeader profile={profile} lang={lang} />
 
           <ProducerVerificationRow
             row={producerVerificationRow(
@@ -496,18 +486,15 @@ function CompanyHeader({ profile, lang }: { profile: ProducerOwnView; lang: 'en'
 }
 
 // =============================================================================
-// Loading / error states keep the tab root's title row.
+// Loading / error states keep the tab root's bar; they sit centred.
 // =============================================================================
 function TabStateShell({ header, children }: { header: React.ReactNode; children: React.ReactNode }) {
   const theme = useTheme();
-  // Loading and error states do not scroll: keep them above the tab bar.
-  const { overlap } = useTabBarInset();
+  const edges = useShellEdges(TOP_EDGE);
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg, paddingBottom: overlap }}>
-      <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        <View style={{ paddingHorizontal: space[4], paddingTop: space[2] }}>
-          {header}
-        </View>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      {header}
+      <SafeAreaView style={{ flex: 1 }} edges={edges}>
         {children}
       </SafeAreaView>
     </View>

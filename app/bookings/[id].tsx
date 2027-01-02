@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView } from 'react-native';
+import { Platform, ScrollView } from 'react-native';
 
 import {
   Button,
@@ -13,7 +13,7 @@ import {
   RatingInput,
   RatingStars,
   Section,
-  ScreenHeader,
+  NativeHeader,
   Notice,
   Stack,
   Surface,
@@ -21,8 +21,10 @@ import {
   Text,
   useConfirmSheet,
   useToast,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
-import { space } from '@/src/design/tokens';
+import { size, space } from '@/src/design/tokens';
+import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { ApiError } from '@/src/lib/api';
 import { apiErrorAudienceFor, apiErrorCopy } from '@/src/lib/api-error-copy';
 import {
@@ -76,7 +78,6 @@ import { BookingReasonSheet, type BookingReasonMode } from '@/src/screens/bookin
 import { ShootPlanSheet } from '@/src/screens/booking/ShootPlanSheet';
 import { TalentBookingBody, talentBookingTitleKey } from '@/src/screens/booking/TalentBookingBody';
 import { DetailShell } from '@/src/screens/detail/DetailShell';
-import { DetailMoreButton, useDetailHardwareBack } from '@/src/screens/detail/DetailTopBar';
 import { findOwnApplication, recallApplication } from '@/src/screens/my-application/application-cache';
 import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import type { BookingView, UpdateShootPlanInput } from '@/src/shared/dto/booking';
@@ -109,8 +110,8 @@ import { useSession } from '@/src/store/session';
 // Reasons (for decline / cancel) are collected via a small modal sheet
 // matching the apply / book confirm sheet pattern.
 //
-// The producer's layout (UI/UX step 4b): the header is drawn in the page:
-// round Back, "Booking details" and the round "…" (Cancel). The ticket is
+// The producer's layout (UI/UX step 4b): the native navigation bar:
+// system Back, "Booking details" and the "…" bar item (Cancel). The ticket is
 // the lead card with the facts (the usage rights among them); Manage
 // booking opens the application; the payment line says the producer pays
 // directly; Mark complete is an amber button in the page
@@ -121,7 +122,7 @@ import { useSession } from '@/src/store/session';
 // marks ("Talent confirmed attendance", "Talent marked the shoot done") as
 // dated steps. Each only when set.
 //
-// The producer's layout: round Back and the round "…" (Cancel) float on
+// The producer's layout: system Back and the "…" bar item (Cancel) float on
 // top; the ticket is the lead card with the facts; Mark complete is an
 // amber button in the page (bookingDetailActions in src/lib/detail-layout.ts).
 //
@@ -208,6 +209,12 @@ function BookingDetailScreen() {
   const [reasonMode, setReasonMode] = useState<BookingReasonMode>(null);
   // T-21: Accept opens the confirmation sheet; the sheet's button accepts.
   const [acceptOpen, setAcceptOpen] = useState(false);
+  // iOS: the booked screen opens once the accept sheet has finished closing
+  // (FormSheet onDismissed); a push while its Modal is still going away is
+  // lost. The sheet stays mounted until then, though the booking is no longer
+  // ISSUED.
+  const afterAcceptRef = useRef<(() => void) | null>(null);
+  const [acceptClosing, setAcceptClosing] = useState(false);
   // B8: the talent's mark being saved, for its button's spinner.
   const [pendingStep, setPendingStep] = useState<TalentShootStep | null>(null);
   const [ratings, setRatings] = useState<BookingRatingsView | null>(null);
@@ -326,10 +333,15 @@ function BookingDetailScreen() {
     setBusy(true);
     try {
       const updated = await acceptBooking(id);
+      // The booked screen; coming back re-reads the booking on focus.
+      const openBooked = () => router.push({ pathname: '/bookings/[id]/accepted', params: { id } } as never);
+      if (Platform.OS === 'ios') {
+        afterAcceptRef.current = openBooked;
+        setAcceptClosing(true);
+      }
       setLoad({ status: 'ready', booking: updated });
       setAcceptOpen(false);
-      // The booked screen; coming back re-reads the booking on focus.
-      router.push({ pathname: '/bookings/[id]/accepted', params: { id } } as never);
+      if (Platform.OS !== 'ios') openBooked();
     } catch (err) {
       refreshIfClosed(err);
       toast.showServerError(
@@ -552,14 +564,13 @@ function BookingDetailScreen() {
 
   const viewer: 'TALENT' | 'PRODUCER' = role === 'PRODUCER' ? 'PRODUCER' : 'TALENT';
   const goBack = () => safeBack(router, backFallback);
-  // Android hardware back with no history takes the same fallback as Back.
-  useDetailHardwareBack(goBack);
 
   const pageTitle = t('bookings.detailTitle');
 
+  const underNavBar = useScrollUnderNavBar();
   if (load.status !== 'ready') {
     return (
-      <ProjectPage title={pageTitle} onBack={goBack}>
+      <ProjectPage title={pageTitle} backFallback={backFallback}>
         <ProjectPageState
           error={load.status === 'error' ? load.message : null}
           errorTitle={t('bookings.errors.load')}
@@ -645,8 +656,10 @@ function BookingDetailScreen() {
 
   if (viewer === 'TALENT') {
     return (
-      <DetailShell>
+      <DetailShell underNavBar>
+        <NativeHeader title={t(talentBookingTitleKey(booking.status))} backFallback={backFallback} />
         <ScrollView
+          {...underNavBar}
           contentContainerStyle={{
             paddingHorizontal: space[4],
             paddingTop: space[2],
@@ -654,7 +667,6 @@ function BookingDetailScreen() {
             gap: space[6],
           }}
         >
-          <ScreenHeader title={t(talentBookingTitleKey(booking.status))} onBack={goBack} />
           <TalentBookingBody
             booking={booking}
             ratings={ratings}
@@ -675,13 +687,19 @@ function BookingDetailScreen() {
             onMessage={(thread) => router.push({ pathname: '/threads/[id]', params: { id: thread } } as never)}
           />
         </ScrollView>
-        {!closed && booking.status === 'ISSUED' ? (
+        {!closed && (booking.status === 'ISSUED' || acceptClosing) ? (
           <AcceptOfferSheet
             visible={acceptOpen}
             booking={booking}
             busy={busy}
             onCancel={() => setAcceptOpen(false)}
             onAccept={() => void onAccept()}
+            onDismissed={() => {
+              const next = afterAcceptRef.current;
+              afterAcceptRef.current = null;
+              setAcceptClosing(false);
+              next?.();
+            }}
           />
         ) : null}
         <BookingReasonSheet
@@ -723,8 +741,19 @@ function BookingDetailScreen() {
   return (
     <ProjectPage
       title={pageTitle}
-      onBack={goBack}
-      actions={actions.more ? <DetailMoreButton title={t('bookings.moreTitle')} actions={moreActions} disabled={busy} /> : undefined}
+      backFallback={backFallback}
+      underNavBar
+      items={[
+        actions.more && {
+          type: 'menu',
+          label: t('block.moreA11y'),
+          sf: 'ellipsis',
+          glyph: (color) => <MoreIcon size={size.iconLg} color={color} />,
+          title: t('bookings.moreTitle'),
+          actions: moreActions,
+          disabled: busy,
+        },
+      ]}
       overlays={
         <>
           <BookingReasonSheet
@@ -749,6 +778,7 @@ function BookingDetailScreen() {
       }
     >
       <KeyboardScrollView
+        {...underNavBar}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],

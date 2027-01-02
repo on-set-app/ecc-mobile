@@ -67,13 +67,15 @@ export function AlertGlyph({ size = 14, color }: GlyphProps) {
 }
 
 /**
- * The back chevron for a round back button. Points to the leading edge in a
- * left-to-right layout; the button mirrors it in right-to-left.
+ * The back chevron of a round back button drawn in the page (the chat
+ * thread, a photo header, the sign-in and setup steps). Points to the
+ * leading edge in a left-to-right layout; the button mirrors it in
+ * right-to-left. Screens with the native bar use the system's Back.
  */
-export function BackChevronGlyph({ size = 22, color }: GlyphProps) {
+export function BackGlyph({ size = 22, color }: GlyphProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path d="M15 18l-6-6 6-6" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M15 5 8 12l7 7" stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }

@@ -10,7 +10,7 @@ Step 1 of the producer wizard (UI/UX step 4a): title, type and project brief; sa
 - "+" and New project on the Projects tab; Edit project in Project settings; the Project step on a draft's page; Edit details on Review.
 
 ## UI structure
-- Page header (`ProjectPage`): Cancel and "New project" (step 1 of the flow, DESIGN.md Modal grammar), or round Back and "Edit project".
+- Navigation bar (`ProjectPage`): Cancel and "New project" (step 1 of the flow, DESIGN.md Modal grammar), or system Back and "Edit project".
 - New: the step bar (`WizardSteps`), then the page art (script) above "Tell us about your project". Edit: the art above one line saying the rest of the call stays as it is.
 - Project title, Project type (`ProjectTypePicker`, the admin-managed list), Project brief (max 5000).
 - Bottom bar: the form message, primary "Next: dates and location" (new) or "Save changes" (edit), and on a new project "Save as draft" under it. The button pressed shows the spinner; the other waits, disabled.

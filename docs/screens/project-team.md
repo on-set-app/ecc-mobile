@@ -11,7 +11,7 @@ Who works on the project and as what. The owner invites producers as **Editor**,
 - The `PROJECT_TEAM_JOINED` notice (`actionRoute: /projects/<id>/team`).
 
 ## UI structure
-- `ScreenHeader`: Back, "Project team"; for the owner a round "+" (opens the invite sheet) while the team has room.
+- `NativeHeader`: Back, "Project team"; for the owner a "+" (opens the invite sheet) while the team has room.
 - One `ListGroup` of people: the owner first, then members by join date. Each row: logo or initials, company name, a second line (the member's email in the owner's view, or "You"), the role as a neutral `Tag`. Footer for the owner: "{used} of {max} places used, invitations included."
 - The owner's invitations (`ListGroup` "Invitations"): email, then "Role · Expires 4 Jan", "Role · Expired" or "Role · Declined".
 - A footnote: everyone acts for the project and talent sees the owner's company (the owner with no team sees how inviting works instead).

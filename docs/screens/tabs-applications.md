@@ -13,7 +13,7 @@ Every application the talent has sent, with where each stands.
 - `?segment=invitations` (an old link to the Invitations segment) redirects to [invitations](invitations.md) without reading the list.
 
 ## UI structure
-- **Header in the page**: round Back and "My applications".
+- **Navigation bar** (`NativeHeader`): system Back and "My applications".
 - `Segment`: All / Submitted / Offers (`src/lib/my-applications.ts`):
   - All: everything; "In progress" first, then "Closed" (not selected, withdrawn).
   - Submitted: SUBMITTED or SHORTLISTED with no offer yet.

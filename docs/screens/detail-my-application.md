@@ -11,7 +11,7 @@ Where one application stands, what happens next, and the way to the offer or boo
 - Notification routes for an application.
 
 ## UI structure
-- **Header in the page**: round Back (`safeBack` to `/my-applications`) and "Application details".
+- **Navigation bar** (`NativeHeader`): system Back (`safeBack` to `/my-applications`) and "Application details".
 - **Lead card**: the status `Tag` (`applicationStatusTone`), "role · project" (title2), and one sentence on what the status means.
 - Shoot dates as a fact row when the role has them.
 - **Timeline** (`StatusTimeline`): one card of icon rows built by `src/lib/application-timeline.ts`: a check for a done step (with its date), a clock for the current one, a calendar for a step still to come ("Not yet", muted). "Seen" appears only once the producer has looked.

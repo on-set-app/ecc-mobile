@@ -12,6 +12,7 @@ import {
   Stack,
   useConfirmSheet,
   useToast,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -21,7 +22,6 @@ import { isolate } from '@/src/lib/bidi';
 import { formatDayYear } from '@/src/lib/date-format';
 import { projectTeamErrorMessage } from '@/src/lib/project-team';
 import { acceptProjectInvite, declineProjectInvite, listMyProjectInvites } from '@/src/lib/project-team-client';
-import { safeBack } from '@/src/lib/safe-back';
 import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { PROJECT_TEAM_ERROR_CODES, type MyProjectInviteView } from '@/src/shared/dto/project-team';
 
@@ -43,6 +43,7 @@ type Load =
   | { status: 'ready'; emailVerified: boolean; items: MyProjectInviteView[] };
 
 export function ProjectInvitesScreen() {
+  const underNavBar = useScrollUnderNavBar();
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -158,12 +159,11 @@ export function ProjectInvitesScreen() {
     });
   };
 
-  const onBack = () => safeBack(router, '/(tabs)/projects');
   const title = t('projectInvites.title');
 
   if (load.status !== 'ready') {
     return (
-      <ProjectPage title={title} onBack={onBack}>
+      <ProjectPage title={title} backFallback="/(tabs)/projects">
         {load.status === 'loading' ? (
           <ProjectPageState error={null} errorTitle={title} />
         ) : (
@@ -185,8 +185,9 @@ export function ProjectInvitesScreen() {
   }
 
   return (
-    <ProjectPage title={title} onBack={onBack}>
+    <ProjectPage title={title} backFallback="/(tabs)/projects" underNavBar>
       <ScrollView
+        {...underNavBar}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],

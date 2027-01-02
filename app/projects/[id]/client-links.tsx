@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView, View } from 'react-native';
@@ -9,10 +9,10 @@ import {
   ListGroup,
   ListRow,
   Notice,
-  RoundButton,
   Section,
   useToast,
   type ConfirmSheetAction,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { PlusGlyph } from '@/src/design/icons/glyphs';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
@@ -33,7 +33,6 @@ import {
   type SeenMap,
 } from '@/src/lib/client-links';
 import { withProducerRoute } from '@/src/lib/route-guard';
-import { safeBack } from '@/src/lib/safe-back';
 import { BarGlyphButton } from '@/src/screens/projects/BarGlyphButton';
 import { ProjectPage, ProjectPageState } from '@/src/screens/projects/ProjectPage';
 import { useClientLinkActions } from '@/src/screens/client-links/useClientLinkActions';
@@ -65,6 +64,7 @@ type Load =
   | { status: 'ready'; links: ClientLinkView[] };
 
 function ClientLinksScreen() {
+  const underNavBar = useScrollUnderNavBar();
   const { id: projectId } = useLocalSearchParams<{ id: string }>();
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -151,12 +151,12 @@ function ClientLinksScreen() {
     { label: t('clientLinks.openDetail'), variant: 'secondary', onPress: () => openLink(link) },
   ];
 
-  const onBack = () => safeBack(router, (projectId ? `/projects/${projectId}` : '/(tabs)/projects') as never);
+  const backHref: Href = projectId ? `/projects/${projectId}` : '/(tabs)/projects';
   const title = t('clientLinks.title');
 
   if (load.status !== 'ready') {
     return (
-      <ProjectPage title={title} onBack={onBack}>
+      <ProjectPage title={title} backFallback={backHref}>
         {load.status === 'loading' ? (
           <ProjectPageState error={null} errorTitle={title} />
         ) : (
@@ -179,16 +179,20 @@ function ClientLinksScreen() {
   return (
     <ProjectPage
       title={title}
-      onBack={onBack}
-      actions={
-        empty ? undefined : (
-          <RoundButton accessibilityLabel={t('clientLinks.create')} onPress={onCreate}>
-            {({ color }) => <PlusGlyph size={20} color={color} />}
-          </RoundButton>
-        )
-      }
+      backFallback={backHref}
+      underNavBar
+      items={[
+        !empty && {
+          type: 'button',
+          label: t('clientLinks.create'),
+          sf: 'plus',
+          glyph: (color) => <PlusGlyph size={20} color={color} />,
+          onPress: onCreate,
+        },
+      ]}
     >
       <ScrollView
+        {...underNavBar}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />}
         contentContainerStyle={{
           paddingHorizontal: space[4],

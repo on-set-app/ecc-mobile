@@ -8,16 +8,15 @@ import {
   Button,
   type ConfirmSheetAction,
   EmptyState,
-  HeaderTextButton,
   ListGroup,
   Notice,
-  RoundButton,
   Section,
   Segment,
   Stack,
   Text,
   useConfirmSheet,
   useToast,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { useTheme } from '@/src/design/theme';
@@ -99,7 +98,7 @@ import { BULK_REJECT_ANCHOR, metaLine, PersonRow, SelectToolbar, type RowStatus 
 // -----------------------------------------------------------------------------
 // A project's applicants, one role at a time (UI/UX step 4b layout), opened
 // from the project page's Applicants, Bookings and role rows and from the
-// Needs you rows. The header is drawn in the page: the round Back, the role
+// Needs you rows. The native navigation bar: the system Back, the role
 // title as a menu to switch role (or all roles), Select (while there is a
 // list to pick from), and a round "…" holding sort, the cancelled and
 // declined offers, and the project's own
@@ -176,6 +175,7 @@ const SEGMENT_LABEL_KEYS: Record<BoardSegment, string> = {
 };
 
 export function ProjectBoard({ initialProject }: { initialProject: ProjectView }) {
+  const underNavBar = useScrollUnderNavBar();
   const { t, i18n } = useTranslation();
   const guardianMinors = useGuardianMinors();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -678,7 +678,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
   // Menus
   // ---------------------------------------------------------------------------
 
-  // The role switcher grows from the title (ScreenHeader's titleMenu).
+  // The role switcher grows from the bar's title (NativeHeader titleMenu).
   const roleMenuActions = [
     ...project.roles.map((role) => ({
       label: role.title,
@@ -1045,7 +1045,8 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
     <ProjectPage
       // Select mode: its title and Done take the header's place; Back stays.
       title={selectMode ? selectTitle : roleTitle}
-      onBack={() => safeBack(router, '/(tabs)/projects')}
+      backFallback="/(tabs)/projects"
+      underNavBar
       titleMenu={
         project.roles.length > 1 && !selectMode
           ? {
@@ -1055,17 +1056,20 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
             }
           : undefined
       }
-      actions={
-        selectMode ? (
-          <HeaderTextButton label={t('applications.producer.select.done')} onPress={exitSelect} emphasized />
-        ) : (
-          <>
-            {canSelect ? <HeaderTextButton label={t('applications.producer.select.cta')} onPress={enterSelect} /> : null}
-            <RoundButton accessibilityLabel={t('projects.board.moreA11y')} onPress={openMoreMenu}>
-              {({ color }) => <MoreIcon size={MORE_ICON_SIZE} color={color} />}
-            </RoundButton>
-          </>
-        )
+      items={
+        selectMode
+          ? [{ type: 'button', label: t('applications.producer.select.done'), onPress: exitSelect, emphasized: true }]
+          : [
+              canSelect && { type: 'button', label: t('applications.producer.select.cta'), onPress: enterSelect },
+              // Opens the bottom-sheet menu: it carries the sort's footnote.
+              {
+                type: 'button',
+                label: t('projects.board.moreA11y'),
+                sf: 'ellipsis',
+                glyph: (color) => <MoreIcon size={MORE_ICON_SIZE} color={color} />,
+                onPress: openMoreMenu,
+              },
+            ]
       }
       bottomBar={
         selectMode ? (
@@ -1083,6 +1087,7 @@ export function ProjectBoard({ initialProject }: { initialProject: ProjectView }
       }
     >
       <ScrollView
+        {...underNavBar}
         scrollEnabled={!swipeActive}
         contentContainerStyle={{
           paddingHorizontal: space[4],

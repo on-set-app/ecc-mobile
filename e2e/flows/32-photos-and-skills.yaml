@@ -131,15 +131,21 @@ name: 32-photos-and-skills
     visible: "${SKILLS_NO_MATCH}"
     timeout: 10000
 - takeScreenshot: ${LANG}-32-no-skill
-- tapOn: "${SKILLS_SEARCH_CLEAR}"
+# The query is erased, not cleared with the field's X: under the clear navigation bar (iOS 26) the
+# X reports a frame the bar's height above where it is drawn, so a tap there lands on the status
+# bar. The field itself reports the right frame.
 - tapOn: "${SKILLS_SEARCH_PH}"
+- eraseText:
+    charactersToErase: 10
 - inputText: swim
 - extendedWaitUntil:
     visible: "${SKILL_HIT}"
     timeout: 10000
 - tapOn: "${SKILL_HIT}"
 - takeScreenshot: ${LANG}-32-skill-search
-- tapOn: "${SKILLS_SEARCH_CLEAR}"
+- tapOn: "${SKILLS_SEARCH_PH}"
+- eraseText:
+    charactersToErase: 10
 # The keyboard's Search key closes it (the box has no submit action); Maestro's hideKeyboard
 # could not.
 - pressKey: Enter

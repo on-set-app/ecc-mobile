@@ -1,6 +1,6 @@
 # Discover (producer talent search)
 
-**Route:** `/(tabs)/discover` · **File:** `app/(tabs)/discover.tsx`
+**Route:** `/(tabs)/discover` · **File:** `app/(tabs)/discover/index.tsx`
 **Who sees it:** signed-in producers only (tab hidden for talent; talent deep-links are bounced)
 
 ## Purpose
@@ -11,7 +11,7 @@ Producer-side talent browse: cursor-paginated list of talent profiles sorted by 
 - Deep-link: a signed-in non-producer is redirected to `/` via `router.replace`
 
 ## UI structure
-- Page header (`ScreenHeader`, UI/UX step 4b): large title "Talent", a round bookmark (label "Saved talent", no selected state) that pushes [Saved talent](producer-saved-talent.md) (`/saved-talent`), shown in every state, and with results a round Filters button (its label counts the applied filters). Then the name search field.
+- Navigation bar (`NativeHeader`, UI/UX step 4b): large title "Talent" (collapsing on scroll), a bookmark bar item (label "Saved talent", no selected state) that pushes [Saved talent](producer-saved-talent.md) (`/saved-talent`), shown in every state, and with results a round Filters button (its label counts the applied filters). Then the name search field.
 - Applied-filter chip row, only with filters applied (each chip labeled "X ×"; tap removes that filter)
 - `FlatList` of `TalentRowCard` rows: `Avatar` (56, photo or initials), display name + "Verified" tag, rating line "★ 4.5 (12)" (hidden until first rating), meta line (up to 2 categories · age bucket · city/governorate · height), last-active line ("Active today" / "Active this week" / "Active this month" / "Inactive"), drill-in chevron
 - Owns `TalentSearchFilterSheet`, "Filter talent": Cancel and Apply in the sheet header, titled groups for Talent type, Gender, Age (from / to) and Location (governorate), the Open to travel switch with its hint, and Reset filters. A marked place in the sheet waits for the look and level criteria (eyes, hair, build, sizes, experience level), which are not built yet.

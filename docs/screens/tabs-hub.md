@@ -1,13 +1,13 @@
 # Today (talent)
 
-**Route:** `/(tabs)/hub` · **File:** `app/(tabs)/hub.tsx` (sections in `src/screens/hub/TodaySections.tsx`, rules in `src/lib/talent-home.ts`)
+**Route:** `/(tabs)/hub` · **File:** `app/(tabs)/hub/index.tsx` (sections in `src/screens/hub/TodaySections.tsx`, rules in `src/lib/talent-home.ts`)
 **Who sees it:** signed-in talent; their landing tab.
 
 ## Purpose
 What needs the talent today, in that order, and a few roles worth a look.
 
 ## UI structure
-- **Tab root header** (`ScreenHeader`, large title "Today") with the bell (`NotificationBell`: a round glass button, a dot while anything is unread).
+- **Navigation bar** (`NativeHeader`, the tab's own stack): large title "Today", collapsing on scroll, with the bell bar item (`useNotificationBell`: `bell`, `bell.badge` while anything is unread).
 - **Offer card** (when an offer waits): the offer tag, "role · project", the terms, "View offer" (the screen's one primary), and "N more" / "Show less" when there are several.
 - **Up next**: one card of icon rows, each left out when it has nothing to say: the next shoot (calendar), invitations to apply (paper plane; the projects they are from), the saved role closing soonest (clock), the profile nudge (camera), then My applications ("Track your applications and offers").
 - The profile prompt cards (`TalentPromptCards`).

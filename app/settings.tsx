@@ -9,7 +9,6 @@ import { PROFILE_AVAILABILITY_ROUTE, PROFILE_GALLERY_ROUTE } from '@/src/lib/pro
 import { INVITE_FRIENDS_ROUTE } from '@/src/lib/referral-routes';
 import { withAuthRoute } from '@/src/lib/route-guard';
 import { ACCOUNT_TAB_HREF } from '@/src/lib/route-access';
-import { safeBack } from '@/src/lib/safe-back';
 import { notificationsRowState } from '@/src/lib/settings-notifications';
 import { usePushPermission } from '@/src/lib/use-push-permission';
 import { VERIFY_IDENTITY_ROUTE, VERIFY_PRODUCER_ROUTE } from '@/src/lib/verification-routes';
@@ -80,7 +79,7 @@ function SettingsScreen() {
   const go = (href: string | { pathname: string; params: Record<string, string> }) => router.push(href as never);
 
   return (
-    <SettingsPage title={t('settings.title')} onBack={() => safeBack(router, ACCOUNT_TAB_HREF)}>
+    <SettingsPage title={t('settings.title')} backFallback={ACCOUNT_TAB_HREF}>
       <ListGroup>
         <ListRow
           icon="person.fill"

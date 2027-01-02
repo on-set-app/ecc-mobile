@@ -1,11 +1,9 @@
-import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { ListGroup, ListRow, Stack, Text } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { TipPlacements } from '@/src/lib/notification-tip';
 import { withAuthRoute } from '@/src/lib/route-guard';
-import { safeBack } from '@/src/lib/safe-back';
 import { usePushPermission } from '@/src/lib/use-push-permission';
 import { TIP_BUTTON_KEY } from '@/src/screens/notifications/NotificationsOffTip';
 import { useNotificationsOffTip } from '@/src/screens/notifications/use-notifications-off-tip';
@@ -50,7 +48,6 @@ const TIERS: NotificationPriority[] = [
 
 function NotificationTiersScreen() {
   const { t } = useTranslation();
-  const router = useRouter();
   const pushPermission = usePushPermission();
   const pushTip = useNotificationsOffTip(TipPlacements.Settings);
   const pushSwitch = usePushSwitch();
@@ -69,7 +66,7 @@ function NotificationTiersScreen() {
   ) : null;
 
   return (
-    <SettingsPage title={t('notifTiers.title')} onBack={() => safeBack(router, '/settings')}>
+    <SettingsPage title={t('notifTiers.title')} backFallback="/settings">
       <Stack gap={6}>
         {pushSwitch.state.kind === 'ready' || deviceRow ? (
           <ListGroup>

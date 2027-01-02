@@ -101,7 +101,7 @@ describe('noticeRoute', () => {
     });
 
     it('lands on a screen that exists: the talent Home', () => {
-      expect(existsSync(join(APP, '(tabs)', 'hub.tsx'))).toBe(true);
+      expect(existsSync(join(APP, '(tabs)', 'hub', 'index.tsx'))).toBe(true);
       expect(noticeRoute('/calendar')).toBe(TALENT_HOME);
       expect(noticeRoute('/calendar?day=2026-12-20')).toBe(TALENT_HOME);
       expect(noticeRoute('/calendar/2026-12-20')).toBe(TALENT_HOME);
@@ -160,7 +160,7 @@ describe('noticeRoute', () => {
     });
 
     it('opens Me for the old /(tabs) and /(tabs)/index', () => {
-      expect(existsSync(join(APP, '(tabs)', 'me.tsx'))).toBe(true);
+      expect(existsSync(join(APP, '(tabs)', 'me', 'index.tsx'))).toBe(true);
       expect(noticeRoute('/(tabs)')).toBe('/(tabs)/me');
       expect(noticeRoute('/(tabs)/index')).toBe('/(tabs)/me');
       expect(pushTapRoute({ actionRoute: '/(tabs)/index' })).toBe('/(tabs)/me');

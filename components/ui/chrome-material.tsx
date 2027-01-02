@@ -103,6 +103,15 @@ function canRenderGlass(): boolean {
 }
 
 /**
+ * Whether the system draws its own bars (the navigation bar, the tab bar) in
+ * Liquid Glass: iOS 26+ running the Liquid Glass design. The native header
+ * leaves its background to the system then (useNativeHeaderStyle).
+ */
+export function systemBarsAreGlass(): boolean {
+  return Platform.OS === 'ios' && canRenderGlass();
+}
+
+/**
  * Where a surface may be a glass view at all: iOS. Fixed for the life of the
  * app, so the view a surface is built from never changes with a setting.
  */

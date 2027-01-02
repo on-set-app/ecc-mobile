@@ -9,9 +9,10 @@ import {
   KeyboardScrollView,
   RatingInput,
   Notice,
-  ScreenHeader,
+  NativeHeader,
   Section,
   useToast,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -69,10 +70,12 @@ function ReviewScreen() {
     }
   };
 
+  const underNavBar = useScrollUnderNavBar();
   return (
-    <DetailShell>
+    <DetailShell underNavBar>
       <KeyboardAvoider>
         <KeyboardScrollView
+          {...underNavBar}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             paddingHorizontal: space[4],
@@ -81,7 +84,7 @@ function ReviewScreen() {
             gap: space[4],
           }}
         >
-          <ScreenHeader title={t('review.title')} onBack={goBack} />
+          <NativeHeader title={t('review.title')} backFallback="/my-applications" />
           <Section title={t('review.rating')}>
             <RatingInput value={score} onChange={setScore} disabled={busy} />
           </Section>

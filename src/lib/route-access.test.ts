@@ -132,9 +132,9 @@ describe('homeHrefForRole', () => {
   });
 
   // The role each home tab's own guard requires, written out here rather
-  // than derived from homeHrefForRole: app/(tabs)/hub.tsx exports
-  // withTalentRoute(HubScreen), app/(tabs)/projects.tsx exports
-  // withProducerRoute(ProjectsTab), and app/(tabs)/me.tsx has no role guard.
+  // than derived from homeHrefForRole: app/(tabs)/hub/index.tsx exports
+  // withTalentRoute(HubScreen), app/(tabs)/projects/index.tsx exports
+  // withProducerRoute(ProjectsTab), and app/(tabs)/me/index.tsx has no role guard.
   const HOME_GUARDS = [
     { href: '/(tabs)/hub', requiredRole: Roles.TALENT },
     { href: '/(tabs)/projects', requiredRole: Roles.PRODUCER },

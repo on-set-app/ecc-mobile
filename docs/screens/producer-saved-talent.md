@@ -7,12 +7,12 @@
 The talent a producer bookmarked (talent profile phase, M4; backend B5). Newest save first. The talent never sees who saved them.
 
 ## Entry points
-- The round bookmark in the Talent tab's header (`app/(tabs)/discover.tsx`). It shows in every state of that tab, since a producer can save from any profile they open.
+- The bookmark bar item on the Talent tab (`app/(tabs)/discover/index.tsx`). It shows in every state of that tab, since a producer can save from any profile they open.
 - Saved talent in the producer account's Your account group.
 - Saving happens on the talent profile (`/profiles/talent/[id]`): the Save button in its floating action bar.
 
 ## UI structure
-- Page header (`ProjectPage`): round Back (to the Talent tab with no history), "Saved talent".
+- Navigation bar (`ProjectPage`): system Back (to the Talent tab with no history), "Saved talent".
 - Plain list of rows on solid `surface`, hairline separators inset to the text. Each row (`src/screens/saved/SavedTalentListRow.tsx`): round headshot (52, initials until there is a photo), name with the verified check, "Actor · 25–34" and "Cairo · Active today" from `src/lib/talent-card.ts` (the Talent grid's words), drill-in chevron. One button with the Talent card's spoken label. Lines wrap at large text sizes.
 - No glass: nothing floats here.
 

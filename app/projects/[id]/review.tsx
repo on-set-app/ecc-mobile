@@ -18,6 +18,8 @@ import {
   Text,
   useConfirmSheet,
   useToast,
+  useScrollUnderNavBar,
+  useClearNavBarHeight,
 } from '@/src/design/components';
 import { usePayLabel } from '@/src/design/components/PayBadge';
 import { space } from '@/src/design/tokens';
@@ -120,6 +122,9 @@ type Load =
   | { status: 'ready'; project: ProjectView };
 
 function ReviewScreen() {
+  const underNavBar = useScrollUnderNavBar();
+  // The part of the page a clear bar covers (iOS 26+): a section lands below it.
+  const barTop = useClearNavBarHeight();
   const { t, i18n } = useTranslation();
   const describeType = useProjectTypeDisplay();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
@@ -196,10 +201,13 @@ function ReviewScreen() {
   /** Bring a section into view; say what is wrong there. */
   const revealSection = useCallback(
     (section: ReviewSection, announcement: string) => {
-      scrollRef.current?.scrollTo({ y: sectionY.current[section], animated: motionAllowed });
+      scrollRef.current?.scrollTo({
+        y: Math.max(barTop > 0 ? -barTop : 0, sectionY.current[section] - barTop),
+        animated: motionAllowed,
+      });
       AccessibilityInfo.announceForAccessibility(announcement);
     },
-    [motionAllowed],
+    [motionAllowed, barTop],
   );
 
   const revealDeadlineBlocker = useCallback(
@@ -328,7 +336,7 @@ function ReviewScreen() {
 
   if (load.status !== 'ready') {
     return (
-      <ProjectPage title={title} onBack={onBack}>
+      <ProjectPage title={title} backFallback="/(tabs)/projects">
         <ProjectPageState
           error={load.status === 'error' ? load.message : null}
           errorTitle={t('projects.errors.title')}
@@ -382,7 +390,8 @@ function ReviewScreen() {
   return (
     <ProjectPage
       title={title}
-      onBack={onBack}
+      backFallback="/(tabs)/projects"
+      underNavBar
       bottomBar={
         // The step's one committing action, in the bottom bar.
         <BottomBar style={{ gap: space[2] }}>
@@ -421,6 +430,7 @@ function ReviewScreen() {
       }
     >
       <ScrollView
+        {...underNavBar}
         ref={scrollRef}
         contentContainerStyle={{
           paddingHorizontal: space[4],

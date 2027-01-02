@@ -26,6 +26,7 @@ import {
   Text,
   useConfirmSheet,
   useToast,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -35,7 +36,6 @@ import { isolate } from '@/src/lib/bidi';
 import { appDeferredCommits, UNDO_COMMIT_DELAY_MS } from '@/src/lib/deferred-commit';
 import { listSavedTalent } from '@/src/lib/producer-client';
 import { withProducerRoute } from '@/src/lib/route-guard';
-import { safeBack } from '@/src/lib/safe-back';
 import {
   EMPTY_SAVED_TALENT,
   createSavedTalentRemovals,
@@ -56,8 +56,8 @@ import { SAVED_TALENT_PAGE_DEFAULT, type SavedTalentRow } from '@/src/shared/dto
 // Saved talent (talent profile phase, M4) — the talent a producer bookmarked.
 // -----------------------------------------------------------------------------
 // Pushed from the round bookmark in the Talent tab's header and from the
-// producer account's Saved talent row. The header is drawn in the page
-// (round Back, "Saved talent"). Newest save first, 20 at a time, more as
+// producer account's Saved talent row. The native navigation bar
+// (system Back, "Saved talent"). Newest save first, 20 at a time, more as
 // the list nears its end.
 //
 // Reloads replace the list. Pull to refresh reads page one again. Every
@@ -96,6 +96,7 @@ type ReloadMode = 'reset' | 'keepLength';
 type Status = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready' };
 
 function SavedTalentScreen() {
+  const underNavBar = useScrollUnderNavBar();
   const { t, i18n } = useTranslation();
   const lang: 'en' | 'ar' = i18n.language === 'en' ? 'en' : 'ar';
   const theme = useTheme(lang);
@@ -259,11 +260,10 @@ function SavedTalentScreen() {
   );
 
   const title = t('talentSaved.list.title');
-  const onBack = () => safeBack(router, '/(tabs)/discover');
 
   if (status.kind !== 'ready') {
     return (
-      <ProjectPage title={title} onBack={onBack}>
+      <ProjectPage title={title} backFallback="/(tabs)/discover">
         <ProjectPageState
           error={status.kind === 'error' ? status.message : null}
           errorTitle={t('talentSaved.errors.load')}
@@ -297,8 +297,9 @@ function SavedTalentScreen() {
   }
 
   return (
-    <ProjectPage title={title} onBack={onBack}>
+    <ProjectPage title={title} backFallback="/(tabs)/discover" underNavBar>
       <FlatList
+        {...underNavBar}
         data={visible}
         keyExtractor={(item) => item.id}
         renderItem={renderRow}

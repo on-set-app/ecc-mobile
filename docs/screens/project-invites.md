@@ -8,7 +8,7 @@
 - Projects tab: a row "N project invitations" above the list while any are pending.
 
 ## UI structure
-- `ScreenHeader`: Back (to Projects), "Project invitations".
+- `NativeHeader`: Back (to Projects), "Project invitations".
 - One card per invitation (`Surface`, no glass): the inviting company's logo, the project title, "{company} invited you as {role}", what that role can do and when the invitation runs out, then Accept (tinted) and Decline (ghost).
 - Empty: "No invitations right now". Unverified sign-in email (`emailVerified: false`): how to verify it, since invitations go to that address.
 

@@ -34,7 +34,7 @@ function SignOutScreen() {
   };
 
   return (
-    <SettingsPage title={t('settings.signOut')} onBack={onCancel}>
+    <SettingsPage title={t('settings.signOut')} backFallback="/settings">
       <Surface padding={4}>
         <Stack gap={2}>
           <Text variant="title1" accessibilityRole="header">

@@ -7,10 +7,10 @@
 Editor for the producer profile: company archetype, name, location, and website, saved via a single PATCH.
 
 ## Entry points
-- `router.push('/producer-profile-edit')` from the producer Account tab's Company profile row (`app/(tabs)/me.tsx`).
+- `router.push('/producer-profile-edit')` from the producer Account tab's Company profile row (`app/(tabs)/me/index.tsx`).
 
 ## UI structure
-- Page header: round Back and the compact title "Company profile". Save sits at the end of the form (the one amber fill), with its one problem message under it.
+- Navigation bar: system Back and the compact title "Company profile". Save sits at the end of the form (the one amber fill), with its one problem message under it.
 - Order (UI/UX step 4b): the logo, the name, the account group and type, the website; then the contact person (organisations), the year founded, the portfolio links and Country row (where the server sends `country`), the location, the read-only phone, and the about and social links. Save scrolls to and announces the topmost problem first (`PRODUCER_EDIT_FIELDS` is in this order).
 - The logo saves on its own as soon as it uploads; every other field saves with Save.
 - UX phase B3b (`ProducerPresenceFields.tsx`): the website must be an https link with a host (http is upgraded by the schema; a website stored before the rule is kept, and only a changed one is sent, emptied as `null`). Where the server sends `country`: up to five https portfolio links (Add a link / Remove; empty boxes are left out; a full replace) and a Country row opening a searchable sheet of the ISO 3166-1 alpha-2 countries in English and Arabic (`src/lib/country-labels.ts`; the current one on top). A stored code this build does not know is kept and shown as the code (EG is then on top of the sheet), and `country` is sent only when the producer picked one. Portfolio boxes keep stable keys as boxes are removed. The sign-in phone shows read-only under the location (`phone`, owner view only), footer "Your sign-in number. Only you see it here."

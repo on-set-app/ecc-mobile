@@ -17,7 +17,6 @@ import { space } from '@/src/design/tokens';
 import { AUTH_ROUTES } from '@/src/lib/auth-routes';
 import { visibilityBodyKey, visibilityTitleKey } from '@/src/lib/profile-visibility';
 import { withAuthRoute } from '@/src/lib/route-guard';
-import { safeBack } from '@/src/lib/safe-back';
 import { offeredValues } from '@/src/lib/value-lists';
 import { PrivacySwitchRow } from '@/src/screens/privacy/PrivacySwitchRow';
 import { usePrivacyForm } from '@/src/screens/privacy/use-privacy-form';
@@ -76,7 +75,7 @@ function PrivacyScreen() {
     } as never);
 
   return (
-    <SettingsPage title={t('settings.privacySecurity')} onBack={() => safeBack(router, '/settings')}>
+    <SettingsPage title={t('settings.privacySecurity')} backFallback="/settings">
       {isTalent ? (
         form.load.status === 'loading' ? (
           <View style={{ paddingVertical: space[6], alignItems: 'center' }}>

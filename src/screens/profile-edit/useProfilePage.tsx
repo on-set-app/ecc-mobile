@@ -292,7 +292,7 @@ interface FrameProps<F extends string> {
 
 /**
  * The frame of an Edit profile page, as the design draws its forms: the
- * round Back (asks before throwing edits away) and the compact title, the
+ * system Back (asks before throwing edits away) and the compact title, the
  * fields, then the one gold Save at the end, with a refusal no field owns
  * right under it.
  */
@@ -303,7 +303,7 @@ export function ProfilePageFrame<F extends string>({ api, intro, children }: Fra
     return (
       <SettingsPage
         title={title}
-        onBack={api.onBack}
+        backFallback={PROFILE_EDIT_ROUTE}
         state={
           <SettingsPageState
             title={api.status === 'error' ? t('profile.errors.title') : undefined}
@@ -316,7 +316,7 @@ export function ProfilePageFrame<F extends string>({ api, intro, children }: Fra
   return (
     <SettingsPage
       title={title}
-      onBack={api.onBack}
+      backFallback={PROFILE_EDIT_ROUTE}
       scrollRef={api.scrollRef as RefObject<ScrollViewInstance | null>}
       scrollProps={{ keyboardShouldPersistTaps: 'handled' }}
     >

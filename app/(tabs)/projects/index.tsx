@@ -7,14 +7,13 @@ import {
   Button,
   EmptyState,
   ListRow,
-  NotificationBell,
-  RoundButton,
-  ScreenHeader,
+  NativeHeader,
   ScreenShell,
   Section,
   Segment,
   Stack,
   Text,
+  useNotificationBell,
 } from '@/src/design/components';
 import { PlusGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
@@ -51,8 +50,8 @@ import { useSession } from '@/src/store/session';
 // =============================================================================
 // R-01 Projects — the producer's tab root and home (UI/UX step 4a).
 // -----------------------------------------------------------------------------
-// The page header (ScreenHeader): the large title leading, the bell (this is
-// the producer's home tab) and a round "+" for a new project trailing. No
+// The tab's bar: the large title, the bell (this is the producer's home tab)
+// and "+" for a new project as bar items. No
 // floating primary on a tab root (DESIGN.md).
 //
 // Then "Needs you": one inset group, led by the account's rows (verify the
@@ -120,6 +119,7 @@ function ProjectsList() {
   const { t } = useTranslation();
   const theme = useTheme();
   const tabBar = useTabBarInset();
+  const bell = useNotificationBell();
   const router = useRouter();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
@@ -280,21 +280,21 @@ function ProjectsList() {
     );
   }
 
-  // The page header: large title leading, bell and "+" trailing. "+" hides
-  // on the empty state, whose own button says the same.
-  const titleRow = (
-    <ScreenHeader
+  // The bar: the large title, the bell and "+". "+" hides on the empty
+  // state, whose own button says the same.
+  const titleBar = (
+    <NativeHeader
       title={t('projects.title')}
-      actions={
-        <>
-          <NotificationBell />
-          {projects && projects.length > 0 ? (
-            <RoundButton accessibilityLabel={t('projects.addA11y')} onPress={onCreate}>
-              {({ color }) => <PlusGlyph size={ADD_GLYPH_SIZE} color={color} />}
-            </RoundButton>
-          ) : null}
-        </>
-      }
+      items={[
+        bell,
+        projects !== null && projects.length > 0 && {
+          type: 'button',
+          label: t('projects.addA11y'),
+          sf: 'plus',
+          glyph: (color) => <PlusGlyph size={ADD_GLYPH_SIZE} color={color} />,
+          onPress: onCreate,
+        },
+      ]}
     />
   );
 
@@ -310,6 +310,7 @@ function ProjectsList() {
           paddingBottom: tabBar.overlap,
         }}
       >
+        {titleBar}
         <ActivityIndicator color={theme.text.secondary} />
       </View>
     );
@@ -325,6 +326,7 @@ function ProjectsList() {
           paddingBottom: tabBar.overlap,
         }}
       >
+        {titleBar}
         <Stack gap={3} style={{ alignItems: 'center' }}>
           <Text variant="title3" align="center">
             {t('projects.errors.title')}
@@ -340,6 +342,8 @@ function ProjectsList() {
 
   return (
     <ScrollView
+      // The large title collapses into the bar as the list scrolls.
+      contentInsetAdjustmentBehavior="automatic"
       scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
       contentContainerStyle={{
         paddingHorizontal: space[4],
@@ -356,7 +360,7 @@ function ProjectsList() {
         />
       }
     >
-      {titleRow}
+      {titleBar}
 
       {needsYou ? (
         <NeedsYou rows={needsYou.rows} capped={needsYou.capped} onOpen={onOpenNeed} accountRows={accountRows} />

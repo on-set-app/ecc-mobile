@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
-import { Button, EmptyState, ScreenHeader, ScreenShell, Segment } from '@/src/design/components';
+import { Button, EmptyState, NativeHeader, ScreenShell, Segment, useScrollUnderNavBar } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
@@ -16,7 +16,6 @@ import {
 } from '@/src/lib/my-applications';
 import { TipPlacements } from '@/src/lib/notification-tip';
 import { withTalentRoute } from '@/src/lib/route-guard';
-import { safeBack } from '@/src/lib/safe-back';
 import { rememberApplications } from '@/src/screens/my-application/application-cache';
 import { ApplicationRows } from '@/src/screens/my-application/rows';
 import { NotificationsOffTip } from '@/src/screens/notifications/NotificationsOffTip';
@@ -154,9 +153,11 @@ function MyApplicationsScreen() {
     void loadMore();
   }, [segmentStillEmpty, segment, loadMore]);
 
+  const underNavBar = useScrollUnderNavBar();
   return (
-    <ScreenShell>
+    <ScreenShell underNavBar>
       <ScrollView
+        {...underNavBar}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],
@@ -167,7 +168,7 @@ function MyApplicationsScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.secondary} />
         }
       >
-        <ScreenHeader title={t('applications.myTitle')} onBack={() => safeBack(router, '/(tabs)/explore')} />
+        <NativeHeader title={t('applications.myTitle')} backFallback="/(tabs)/explore" />
         <Segment<MyApplicationsSegment>
           value={segment}
           onChange={setSegment}

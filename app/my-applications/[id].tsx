@@ -9,13 +9,14 @@ import {
   Button,
   ConfirmAnchor,
   EmptyState,
-  ScreenHeader,
+  NativeHeader,
   Section,
   Surface,
   Tag,
   Text,
   useConfirmSheet,
   useToast,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { applicationStatusTone } from '@/src/design/status-tones';
 import { useTheme } from '@/src/design/theme';
@@ -114,12 +115,13 @@ function MyApplicationScreen() {
 
   const goBack = () => safeBack(router, '/my-applications');
 
-  const header = <ScreenHeader title={t('myApplication.title')} onBack={goBack} />;
+  const underNavBar = useScrollUnderNavBar();
+  const header = <NativeHeader title={t('myApplication.title')} backFallback="/my-applications" />;
 
   if (load.status !== 'ready') {
     return (
       <DetailShell>
-        <View style={styles.headerOnly}>{header}</View>
+        {header}
         <View style={styles.center} accessibilityLiveRegion="polite">
           {load.status === 'loading' ? (
             <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />
@@ -189,8 +191,8 @@ function MyApplicationScreen() {
       : t(`applications.status.${app.status}`, { defaultValue: app.status });
 
   return (
-    <DetailShell>
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: space[8] + safeBottom }]}>
+    <DetailShell underNavBar>
+      <ScrollView {...underNavBar} contentContainerStyle={[styles.content, { paddingBottom: space[8] + safeBottom }]}>
         {header}
 
         {/* The role and project, then the one status chip. */}
@@ -243,7 +245,6 @@ function MyApplicationScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', padding: space[4] },
-  headerOnly: { paddingHorizontal: space[4], paddingTop: space[2] },
   content: { paddingHorizontal: space[4], paddingTop: space[2], gap: space[4] },
 });
 

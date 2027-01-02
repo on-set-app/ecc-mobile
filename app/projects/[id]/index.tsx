@@ -70,7 +70,7 @@ function ProjectScreen() {
 
   const onBack = () => safeBack(router, '/(tabs)/projects');
   return (
-    <ProjectPage title={t('projects.detail.title')} onBack={onBack}>
+    <ProjectPage title={t('projects.detail.title')} backFallback="/(tabs)/projects">
       <ProjectPageState
         error={load.status === 'error' ? load.message : null}
         errorTitle={t('projects.errors.title')}

@@ -5,7 +5,7 @@
 Small pushed pages (forward animation, registered in `app/_layout.tsx`, each wrapped in `withTalentRoute(withScreenConfirmSheet(...))`), opened from the profile's "Edit" / "Add" buttons, empty states and readiness hints through `PROFILE_EDIT_TARGET_ROUTES` (`src/lib/profile-edit-routes.ts`).
 
 ## Shared behaviour
-- `SettingsPage`: round Back and the section title, an intro line, the fields, then Save at the end of the page (the screen's one amber fill).
+- `SettingsPage`: system Back and the section title, an intro line, the fields, then Save at the end of the page (the screen's one amber fill).
 - Mount → `GET /talents/me`; spinner while loading; load error with Back; 401 → sign out.
 - Save is never disabled for an untouched form: the server stamps the section as answered even when nothing changed (`sectionsSavedAt`).
 - Save → the shared update schema → `PATCH /talents/me` with that section only → "Profile saved." (or the redaction notice) → back. Errors show under their field and the first one is announced.

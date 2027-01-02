@@ -24,14 +24,15 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 // tab bar's first frame already knows whether to draw glass or the canvas.
 import '@/hooks/use-reduce-transparency';
 import { AccessibilitySettingsProvider } from '@/hooks/use-accessibility-settings';
-import { ConfirmSheetProvider, ToastProvider } from '@/src/design/components';
+import { ConfirmSheetProvider, ToastProvider, useNativeHeaderStyle } from '@/src/design/components';
 import { ThemePreferenceProvider, useTheme } from '@/src/design/theme';
-import { color, fontFamilyFor } from '@/src/design/tokens';
+import { color } from '@/src/design/tokens';
 import { setAccountTypeRequiredHandler } from '@/src/lib/account-type-required';
 import { hydrateIntroSeen, noteSessionStatus } from '@/src/lib/intro';
 import { clearLegacyMotionEffects } from '@/src/lib/legacy-motion-effects';
 import { clearLegacyTakes } from '@/src/lib/legacy-takes-device';
 import { NOTIFICATION_PRIMER_ROUTE, isPrimerMoment } from '@/src/lib/notification-primer';
+import { showsNativeHeader } from '@/src/lib/native-header-routes';
 import { useAppBadgeSync } from '@/src/lib/use-app-badge-sync';
 import { ensurePushRegistration, resolvePushAction } from '@/src/lib/push-registration';
 import { usePushTapHandler } from '@/src/lib/push-tap-handler';
@@ -300,37 +301,20 @@ function RootLayoutInner() {
  */
 function RootStack() {
   const theme = useTheme();
-  const { i18n } = useTranslation();
-  const uiLocale = i18n.language === 'en' ? 'en' : 'ar';
+  const headerStyle = useNativeHeaderStyle('pushed');
   const forwardAnimation = forwardAnimationFor(useLayoutDirection(), Platform.OS);
 
   return (
     <Stack
-      screenOptions={{
-        // Screens opt in to the native header with
-        // <Stack.Screen options={{ headerShown: true, title }} /> (DESIGN.md:
-        // the platform owns the navigation bar). These defaults make every
-        // native header ON-SET: canvas background, no hairline under it until
-        // content scrolls, ink back chevron, the app's own title face.
-        headerShown: false,
+      // The native bar shows on the routes listed in
+      // src/lib/native-header-routes.ts, decided before the screen opens;
+      // the screen sets its title and items with NativeHeader (DESIGN.md,
+      // Navigation rules). The bar's look is useNativeHeaderStyle's.
+      screenOptions={({ route }) => ({
+        ...headerStyle,
+        headerShown: showsNativeHeader(route.name),
         contentStyle: { backgroundColor: theme.bg },
-        headerStyle: { backgroundColor: theme.bg },
-        headerShadowVisible: false,
-        headerTintColor: theme.text.primary,
-        headerTitleAlign: 'center',
-        headerTitleStyle: {
-          fontFamily: fontFamilyFor(uiLocale, '600'),
-          fontSize: 17,
-          color: theme.text.primary,
-        },
-        headerLargeTitleStyle: {
-          fontFamily: fontFamilyFor(uiLocale, '700'),
-          color: theme.text.primary,
-        },
-        headerLargeTitleShadowVisible: false,
-        headerBackTitleStyle: { fontFamily: fontFamilyFor(uiLocale, '400'), fontSize: 17 },
-        headerBackButtonDisplayMode: 'minimal',
-      }}
+      })}
     >
       <Stack.Screen name="index" />
       {/* The signed-out entry: the photo slides, Get started and Sign in. */}

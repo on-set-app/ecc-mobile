@@ -15,7 +15,7 @@ One applicant against one role: their media, the deciding facts and the cover no
 - Compare, a booking's Manage booking, notification routes (`/applications/:id`).
 
 ## UI structure
-- Page header (`ProjectPage`): round Back, the talent's name, then the round up/down pager (only when arrived from a list) and, on the shortlist and for those who may decide, a round "…" with Remove from shortlist.
+- Navigation bar (`ProjectPage`): system Back, the talent's name, then the round up/down pager (only when arrived from a list) and, on the shortlist and for those who may decide, a "…" bar item with Remove from shortlist.
 - Media strip (comp-card picks, else the headshot); tap opens the full-screen viewer.
 - Identity: name with the verified check, gender · age · place (Minor flagged), the role applied for with advisory outside-range words, then the one status tag and a closing note (rejected, withdrawn, closed project, or archived project).
 - **Cover note** section (when there is one), **Profile** section (categories, skills as stacked facts), then private notes and View full profile rows.

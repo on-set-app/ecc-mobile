@@ -12,7 +12,7 @@ Shows one open role with its project so a talent can decide whether to apply, th
 - Deep links; the route still accepts a legacy `projectId` param and ignores it (the discovery endpoint embeds the project).
 
 ## UI structure — Role details
-- **Header in the page** (`ScreenHeader`): round Back (`safeBack` to `/(tabs)/explore`) and "Role details".
+- **Navigation bar** (`NativeHeader`): system Back (`safeBack` to `/(tabs)/explore`) and "Role details".
 - **Cover** (`Hero`) when the project has one.
 - **Lead card** (`Surface`): the talent type as an accent `Tag`, the role (title1), the project name as a link to `/roles/project/[id]` (`from=role`), "project type · city", then the match line ("Strong match" / "Good match") and "Apply by <date>" (`roleMatchNote`). Ended or closed roles say why here.
 - Withdraw application: a danger row while the application is SUBMITTED / SHORTLISTED and the list passed `applicationId`.

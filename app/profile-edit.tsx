@@ -19,7 +19,6 @@ import { governorateLabel } from '@/src/lib/location-labels';
 import { missingCardItems, PROFILE_EDIT_PAGES, type ProfileEditPageKey } from '@/src/lib/profile-edit-pages';
 import { profileEditSectionRoute } from '@/src/lib/profile-edit-routes';
 import { withTalentRoute } from '@/src/lib/route-guard';
-import { safeBack } from '@/src/lib/safe-back';
 import { signOutToWelcome } from '@/src/lib/sign-out';
 import { getOwnTalentProfile } from '@/src/lib/talent-client';
 import { talentCategoryLabel } from '@/src/lib/talent-types';
@@ -107,14 +106,13 @@ function ProfileEditList() {
     if (route) router.push(route as never);
   }, [section, router]);
 
-  const onBack = () => safeBack(router, '/(tabs)/me');
   const title = t('profile.editTitle');
 
   if (load.status !== 'ready') {
     return (
       <SettingsPage
         title={title}
-        onBack={onBack}
+        backFallback="/(tabs)/me"
         state={
           <SettingsPageState
             title={load.status === 'error' ? t('profile.errors.title') : undefined}
@@ -192,7 +190,7 @@ function ProfileEditList() {
   };
 
   return (
-    <SettingsPage title={title} onBack={onBack}>
+    <SettingsPage title={title} backFallback="/(tabs)/me">
       {/* The photo leads; it saves as soon as it uploads. */}
       <View style={{ alignItems: 'center', paddingTop: space[2] }}>
         <AvatarPicker

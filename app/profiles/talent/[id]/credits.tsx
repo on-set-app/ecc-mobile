@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
-import { EmptyState, ListGroup, ScreenHeader, ScreenShell } from '@/src/design/components';
+import { EmptyState, ListGroup, NativeHeader, ScreenShell, useScrollUnderNavBar } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
 import { ApiError } from '@/src/lib/api';
@@ -25,7 +25,7 @@ import type { CreditView } from '@/src/shared/dto/credits';
 // -----------------------------------------------------------------------------
 // Reached from CreditsPanel's "Show all N" when the embedded panel cap (5) is
 // exceeded. Cursor-based pagination via the public credits endpoint. Back
-// and the compact title "Credits" drawn in the page, then one card of the
+// and the compact title "Credits" in the native bar, then one card of the
 // same rows the panel uses; empty or failed reads are one EmptyState card.
 // =============================================================================
 
@@ -124,9 +124,11 @@ function TalentCreditsScreen() {
   // names (verify, publish), else Try again, else Back.
   const errorView = load.status === 'error' ? profileLoadErrorView(load.kind) : null;
 
+  const underNavBar = useScrollUnderNavBar();
   return (
-    <ScreenShell>
+    <ScreenShell underNavBar>
       <ScrollView
+        {...underNavBar}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],
@@ -145,7 +147,7 @@ function TalentCreditsScreen() {
         }}
         scrollEventThrottle={400}
       >
-        <ScreenHeader title={t('profile.credits.title')} onBack={goBack} />
+        <NativeHeader title={t('profile.credits.title')} backFallback="/(tabs)/explore" />
         {load.status === 'loading' ? (
           <View style={{ paddingVertical: space[8], alignItems: 'center' }}>
             <ActivityIndicator color={theme.text.secondary} accessibilityLabel={t('common.loading')} />

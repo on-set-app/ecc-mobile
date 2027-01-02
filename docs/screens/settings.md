@@ -1,10 +1,10 @@
 # Settings and the pages one step in
 
-All of these use the same frame, `SettingsPage` (`src/screens/settings/SettingsPage.tsx`): the canvas with the screen enter (`ScreenShell`), the header drawn in the page (round Back leading, compact title, optional round buttons trailing), and a scrolling body kept above the keyboard. The native bar stays hidden; Back uses `safeBack` so a cold deep link still lands somewhere.
+All of these use the same frame, `SettingsPage` (`src/screens/settings/SettingsPage.tsx`): the canvas with the screen enter (`ScreenShell`), the native navigation bar (system Back leading, compact title, optional bar buttons trailing), and a scrolling body kept above the keyboard. The native bar stays hidden; Back uses `safeBack` so a cold deep link still lands somewhere.
 
 ## Settings
 
-**Route:** `/settings` · **File:** `app/settings.tsx` · **Who:** any signed-in user. **Entry:** the settings round button on the Profile / Account tab.
+**Route:** `/settings` · **File:** `app/settings.tsx` · **Who:** any signed-in user. **Entry:** the Settings bar item on the Profile / Account tab.
 
 The design's grouped icon rows: each row has its icon box (41, amber ink on a warm tint), the title, a second line saying where it stands, and a chevron. Groups, in order:
 
@@ -111,5 +111,5 @@ Refusals:
 
 **Route:** `/legal` (pushed) · **File:** `app/legal.tsx`
 
-- The header drawn in the page: round Back, "Terms & privacy". Back pops; with no history it goes to `from`, else home.
+- The header drawn in the page: system Back, "Terms & privacy". Back pops; with no history it goes to `from`, else home.
 - The Platform principles card, then the sticky Terms of Service / Privacy Policy segment, the last-updated date, the section index and the document, and a Back button at the end.

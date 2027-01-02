@@ -2,7 +2,8 @@ import type { ReactNode, RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View, type ScrollViewInstance } from 'react-native';
 
-import { BackGlyph, KeyboardAvoider, KeyboardScrollView, RoundButton, ScreenShell, Stack, Text } from '@/src/design/components';
+import { KeyboardAvoider, KeyboardScrollView, RoundButton, ScreenShell, Stack, Text } from '@/src/design/components';
+import { BackGlyph } from '@/src/design/icons/glyphs';
 import { MIN_TOUCH_TARGET, space } from '@/src/design/tokens';
 
 // =============================================================================
@@ -48,8 +49,8 @@ export function AuthScreen({ title, lead, onBack, actions, scrollRef, bottom, fo
           contentContainerStyle={{
             flexGrow: 1,
             paddingHorizontal: space[4],
-            // The top row scrolls with the page, like ScreenHeader on the
-            // app's other pushed screens, so nothing passes under it.
+            // The top row scrolls with the page (the sign-in steps have no
+            // native bar), so nothing passes under it.
             paddingTop: hasTopRow ? space[2] : space[5],
             paddingBottom: space[6],
           }}

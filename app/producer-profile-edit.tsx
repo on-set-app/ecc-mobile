@@ -91,7 +91,7 @@ import { SettingsPage, SettingsPageState } from '@/src/screens/settings/Settings
 import { NUMBER_KEYBOARD } from '@/src/design/number-keyboard';
 
 // =============================================================================
-// Company profile (R-26) — the design's pushed page: the round Back, every
+// Company profile (R-26) — the design's pushed page: the system Back, every
 // field flat on the canvas in one column, then the one gold Save. UI/UX step 4b order: who the company is first, as talent read it
 // (logo, name, type, website), then the contact person, the year founded,
 // the location, and the about and social links. The logo changes here too; it saves on its own as soon as it
@@ -395,15 +395,14 @@ function ProducerProfileEditScreen() {
     }
   };
 
-  // The design's Company profile: a pushed page with the round Back, the
+  // The design's Company profile: a pushed page with the system Back, the
   // fields, then the one gold Save under them.
-  const onBack = () => safeBack(router, ACCOUNT_TAB_HREF);
 
   if (loading || loadError || !form) {
     return (
       <SettingsPage
         title={t('profile.producer.companyProfile')}
-        onBack={onBack}
+        backFallback={ACCOUNT_TAB_HREF}
         state={
           <SettingsPageState
             title={loading ? undefined : t('profile.errors.title')}
@@ -423,7 +422,7 @@ function ProducerProfileEditScreen() {
     : t('producerWizard.identity.companyName');
 
   return (
-    <SettingsPage title={t('profile.producer.companyProfile')} onBack={onBack} scrollRef={scrollRef}>
+    <SettingsPage title={t('profile.producer.companyProfile')} backFallback={ACCOUNT_TAB_HREF} scrollRef={scrollRef}>
       <Stack gap={6}>
         {/* The Account tab re-reads the profile on focus, so the new
             logo shows there as soon as this page closes. */}

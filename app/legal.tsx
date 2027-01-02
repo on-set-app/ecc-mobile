@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -12,7 +12,7 @@ import {
   Button,
   ListGroup,
   ListRow,
-  ScreenHeader,
+  NativeHeader,
   ScreenShell,
   Segment,
   Stack,
@@ -41,7 +41,7 @@ import {
 // language and its direction; the chrome goes through i18n as usual.
 //
 // The design's Terms & privacy: a pushed page with the header drawn in it
-// (round Back, "Terms & privacy"), the platform principles in one card (the
+// (system Back, "Terms & privacy"), the platform principles in one card (the
 // short version of the rules), then the full documents under a sticky
 // Terms / Privacy segment, and a Back button at the end.
 // Params: { tab?: 'terms' | 'privacy', from?: string }. Back pops the stack;
@@ -133,11 +133,7 @@ export default function LegalScreen() {
 
   return (
     <ScreenShell>
-      <ScreenHeader
-        title={t('legal.label')}
-        onBack={onBack}
-        style={{ paddingHorizontal: space[4], paddingTop: space[2] }}
-      />
+      <NativeHeader title={t('legal.label')} backFallback={(params.from ?? '/') as Href} />
       <ScrollView
         ref={scrollRef}
         style={{ flex: 1 }}

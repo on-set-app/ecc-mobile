@@ -5,18 +5,17 @@ import { Image } from 'expo-image';
 import { ActivityIndicator, RefreshControl, ScrollView, View } from 'react-native';
 
 import {
-  ActionMenu,
   EmptyState,
   ListGroup,
   ListRow,
-  RoundButton,
-  ScreenHeader,
+  NativeHeader,
   ScreenShell,
   Section,
   Surface,
   Text,
   VerifiedMark,
   pickInitials,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { useTheme } from '@/src/design/theme';
@@ -128,8 +127,9 @@ function ProducerPublicProfileScreen() {
 
   const goBack = () => safeBack(router, '/(tabs)/explore');
 
+  const underNavBar = useScrollUnderNavBar();
   return (
-    <ScreenShell>
+    <ScreenShell underNavBar>
       {id ? (
         <ReportSheet
           visible={reportOpen}
@@ -143,6 +143,7 @@ function ProducerPublicProfileScreen() {
       {isTalent ? <BlockProducerSheet {...block.sheetProps} /> : null}
 
       <ScrollView
+        {...underNavBar}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],
@@ -155,19 +156,20 @@ function ProducerPublicProfileScreen() {
           ) : undefined
         }
       >
-        {/* Back and the title; Report and Block behind the round "…". */}
-        <ScreenHeader
+        {/* Back and the title; Report and Block behind the "…" bar item. */}
+        <NativeHeader
           title={t('profile.producer.publicTitle')}
-          onBack={goBack}
-          actions={
-            id ? (
-              <ActionMenu title={t('block.menuTitle')} actions={menuActions}>
-                <RoundButton accessibilityLabel={t('block.moreA11y')}>
-                  {({ color }) => <MoreIcon size={22} color={color} />}
-                </RoundButton>
-              </ActionMenu>
-            ) : undefined
-          }
+          backFallback="/(tabs)/explore"
+          items={[
+            Boolean(id) && {
+              type: 'menu',
+              label: t('block.moreA11y'),
+              sf: 'ellipsis',
+              glyph: (color) => <MoreIcon size={22} color={color} />,
+              title: t('block.menuTitle'),
+              actions: menuActions,
+            },
+          ]}
         />
 
         {load.status === 'loading' ? (

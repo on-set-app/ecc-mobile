@@ -18,11 +18,12 @@ import { nativeTabContentInset } from '@/src/lib/tab-bar-layout';
 //     scrollIndicatorInsets={tabBar.scrollIndicatorInsets}
 //   />
 //
-// iOS: `overlap` is the tab's own bottom safe-area inset, which includes the
-// bar (src/lib/tab-bar-layout.ts, nativeTabContentInset). UIKit already
-// stops the scroll indicator above the bar, so `scrollIndicatorInsets` is
-// undefined. Android insets the whole tab screen above the bar itself, so
-// `overlap` is 0 there, as it is on web and on any screen outside the tabs.
+// iOS: 0. The tab root's list sits beneath the tab's navigation bar too, so
+// it takes contentInsetAdjustmentBehavior="automatic" and UIKit insets it
+// for both bars (src/lib/tab-bar-layout.ts, nativeTabContentInset). Android
+// insets the whole tab screen above the bar itself, so `overlap` is 0 there,
+// as it is on web and on any screen outside the tabs. The hook stays the
+// one place a tab screen asks.
 // =============================================================================
 
 export interface TabBarInsetProps {
@@ -32,12 +33,18 @@ export interface TabBarInsetProps {
   readonly scrollIndicatorInsets: { bottom: number } | undefined;
 }
 
-/** True on a screen of the tab navigator (NativeTabs keeps `tab` state), false on a pushed screen. */
+/**
+ * True on a tab's root screen, false on a pushed screen. The root sits in
+ * its tab's own stack (TabRootStack), whose parent is the tab navigator
+ * (NativeTabs keeps `tab` state); a retired tab route sits in it directly.
+ */
 export function useInNativeTab(): boolean {
   // The context, not `useNavigation`: that throws outside a navigator, and
   // shared views (ScreenShell) must not.
   const navigation = use(NavigationContext);
-  return navigation?.getState()?.type === 'tab';
+  if (!navigation) return false;
+  if (navigation.getState()?.type === 'tab') return true;
+  return navigation.getParent()?.getState()?.type === 'tab';
 }
 
 export function useTabBarInset(): TabBarInsetProps {

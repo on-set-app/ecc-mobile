@@ -255,7 +255,7 @@ describe('after a chat is read', () => {
 
   it('runs after every thread read in the app', () => {
     const thread = readFileSync(join(__dirname, '..', '..', 'app', 'threads', '[id].tsx'), 'utf8');
-    const inbox = readFileSync(join(__dirname, '..', '..', 'app', '(tabs)', 'messages.tsx'), 'utf8');
+    const inbox = readFileSync(join(__dirname, '..', '..', 'app', '(tabs)', 'messages', 'index.tsx'), 'utf8');
     const reads = thread.match(/markThreadRead\(id\)\.then\([^,]+/g) ?? [];
     expect(reads.length).toBeGreaterThan(0);
     for (const read of reads) expect(read).toMatch(/afterThreadRead/);

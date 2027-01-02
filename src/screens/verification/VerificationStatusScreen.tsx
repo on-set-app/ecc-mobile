@@ -8,7 +8,6 @@ import { useTheme } from '@/src/design/theme';
 import { verificationStateMeta } from '@/src/design/verification-state';
 import { apiErrorCopy } from '@/src/lib/api-error-copy';
 import { ACCOUNT_TAB_HREF } from '@/src/lib/route-access';
-import { safeBack } from '@/src/lib/safe-back';
 import { isNativeVerificationAvailable } from '@/src/lib/identity-verification';
 import { getOwnProducerProfile } from '@/src/lib/producer-client';
 import {
@@ -60,7 +59,7 @@ import { VerificationCheckRow } from './VerificationCheckRow';
 //
 // The model — which rows, which action — is src/lib/verification-checks.
 // The frame is the Settings page frame (Settings → Identity verification):
-// the header drawn in the page with the round Back.
+// the native navigation bar with the system Back.
 //
 // Round 4 set 2: a producer on a server with the verification summary gets
 // the CHECKLIST instead (./ProducerChecklist): the account's state, and the
@@ -192,7 +191,7 @@ export function VerificationStatusScreen({ audience }: { audience: VerificationA
   return (
     <SettingsPage
       title={t('verification.status.title')}
-      onBack={() => safeBack(router, ACCOUNT_TAB_HREF)}
+      backFallback={ACCOUNT_TAB_HREF}
       state={
         load.status === 'loading' ? (
           <SettingsPageState message={null} />

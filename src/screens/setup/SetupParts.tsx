@@ -1,9 +1,8 @@
 import type { ReactNode, RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, View, type HostInstance, type ScrollViewInstance } from 'react-native';
+import { StyleSheet, View, type HostInstance, type ScrollViewInstance } from 'react-native';
 
 import {
-  BackGlyph,
   FieldError,
   KeyboardAvoider,
   KeyboardScrollView,
@@ -11,6 +10,7 @@ import {
   ScreenShell,
   Text,
 } from '@/src/design/components';
+import { BackGlyph } from '@/src/design/icons/glyphs';
 import { useTheme } from '@/src/design/theme';
 import { MIN_TOUCH_TARGET, radius, space } from '@/src/design/tokens';
 

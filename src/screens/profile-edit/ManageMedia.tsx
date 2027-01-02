@@ -9,7 +9,6 @@ import {
   Button,
   ListGroup,
   ListRow,
-  RoundButton,
   Section,
   Stack,
   useConfirmSheet,
@@ -675,7 +674,7 @@ export function ManageMedia() {
     return (
       <SettingsPage
         title={title}
-        onBack={onBack}
+        backFallback="/profile-edit"
         state={
           <SettingsPageState
             title={failed ? t('profile.errors.title') : undefined}
@@ -751,12 +750,16 @@ export function ManageMedia() {
   return (
     <SettingsPage
       title={title}
-      onBack={onBack}
-      actions={
-        <RoundButton accessibilityLabel={t('profile.gallery.add')} onPress={() => void addPortfolioMedia()}>
-          {({ color }) => <PlusGlyph size={PLUS_SIZE} color={color} />}
-        </RoundButton>
-      }
+      backFallback="/profile-edit"
+      items={[
+        {
+          type: 'button',
+          label: t('profile.gallery.add'),
+          sf: 'plus',
+          glyph: (color) => <PlusGlyph size={PLUS_SIZE} color={color} />,
+          onPress: () => void addPortfolioMedia(),
+        },
+      ]}
     >
       {photos.length > 0 ? (
         <ProfileHeroPager

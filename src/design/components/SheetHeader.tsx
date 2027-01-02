@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 import { space } from '../tokens';
 import { useTheme } from '../theme';
 import { HeaderTextButton } from './HeaderTextButton';
-import type { HeaderAction } from './NativeHeader';
 import { SheetBar } from './SheetBar';
 import { Text } from './Text';
 
@@ -25,6 +24,18 @@ import { Text } from './Text';
 // filled pill (round 4, E4 — decision 10; see src/design/sheet-action.ts).
 // The leading action (Cancel) stays plain text.
 // =============================================================================
+
+/** A text action in a sheet's bar (Cancel leading, the verb trailing). */
+export interface HeaderAction {
+  label: string;
+  onPress: () => void;
+  /** The confirming verb (Save, Send, Done). */
+  emphasized?: boolean;
+  disabled?: boolean;
+  /** Request in flight (a spinner in the verb's pill). */
+  busy?: boolean;
+  tone?: 'primary' | 'danger';
+}
 
 interface SheetHeaderProps {
   title: string;

@@ -117,6 +117,8 @@ function SegmentScroll({
   const theme = useTheme();
   return (
     <ScrollView
+      // The Roles tab's large title collapses into the bar as this scrolls.
+      contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       scrollIndicatorInsets={scrollIndicatorInsets}
       contentContainerStyle={contentContainerStyle}

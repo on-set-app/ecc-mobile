@@ -54,7 +54,10 @@ export {
 } from './ListGroup';
 export { DriftView, MotionBackdrop, type MotionBackdropProps } from './MotionBackdrop';
 export { MediaPanel } from './MediaPanel';
-export { NativeHeader, type HeaderAction } from './NativeHeader';
+export { NativeHeader, type HeaderItem, type HeaderTitleMenu, type NativeHeaderProps } from './NativeHeader';
+export { TabRootStack } from './TabRootStack';
+export { useNativeHeaderStyle, type NativeHeaderLook } from './native-header-style';
+export { NavBarInset, useClearNavBar, useClearNavBarHeight, useScrollUnderNavBar } from './nav-bar-inset';
 export {
   KeyboardAvoider,
   KeyboardScrollView,
@@ -62,7 +65,7 @@ export {
   useKeyboardVisible,
   useSheetBottomPadding,
 } from './KeyboardAvoider';
-export { NotificationBell } from './NotificationBell';
+export { useNotificationBell } from './NotificationBell';
 export { OptionRow } from './OptionRow';
 export {
   OverlayChip,
@@ -84,10 +87,9 @@ export { usePressFeedback, type PressFeedback } from './Ripple';
 export { RoundButton, type ChromeIconState, type RoundButtonProps } from './RoundButton';
 /** zIndex and elevation for chrome floating above scroll content (top rows, StatusBarBackdrop). */
 export { FLOATING_CHROME_LAYER } from '../../lib/floating-chrome';
-export { BackGlyph, ScreenHeader, type ScreenHeaderProps } from './ScreenHeader';
-export { ScreenShell } from './ScreenShell';
+export { ScreenShell, useNativeHeaderShown, useShellEdges } from './ScreenShell';
 export { Section, type SectionProps } from './Section';
-export { SheetHeader } from './SheetHeader';
+export { SheetHeader, type HeaderAction } from './SheetHeader';
 export { SheetPanel } from './SheetPanel';
 export { SearchField, type SearchFieldProps } from './SearchField';
 export { SendButton } from './SendButton';

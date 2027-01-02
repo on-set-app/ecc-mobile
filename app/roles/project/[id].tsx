@@ -8,11 +8,12 @@ import {
   EmptyState,
   Hero,
   Notice,
-  ScreenHeader,
+  NativeHeader,
   Section,
   Stack,
   Tag,
   Text,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { useTheme } from '@/src/design/theme';
 import { space } from '@/src/design/tokens';
@@ -24,7 +25,6 @@ import { cityLabel } from '@/src/lib/location-labels';
 import { loadProjectRoles } from '@/src/lib/project-page';
 import { PROJECT_FROM_ROLE } from '@/src/lib/role-apply-gate';
 import { withTalentRoute } from '@/src/lib/route-guard';
-import { safeBack } from '@/src/lib/safe-back';
 import { getProducerPublicProfile } from '@/src/lib/profile-client';
 import { DetailShell } from '@/src/screens/detail/DetailShell';
 import { ProducerTrustRow } from '@/src/screens/detail/ProducerTrustRow';
@@ -124,8 +124,8 @@ function ProjectPageScreen() {
     }, [refresh]),
   );
 
-  const goBack = () => safeBack(router, '/(tabs)/explore');
-  const header = <ScreenHeader title={t('roles.project.title')} onBack={goBack} />;
+  const underNavBar = useScrollUnderNavBar();
+  const header = <NativeHeader title={t('roles.project.title')} backFallback="/(tabs)/explore" />;
 
   if (load.status !== 'ready') {
     return (
@@ -181,8 +181,9 @@ function ProjectPageScreen() {
   };
 
   return (
-    <DetailShell>
+    <DetailShell underNavBar>
       <ScrollView
+        {...underNavBar}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],

@@ -4,19 +4,18 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 
 import {
-  ActionMenu,
   Button,
   ConfirmAnchor,
   Hero,
   ListGroup,
   ListRow,
   ProjectStatusBadge,
-  RoundButton,
   Section,
   Stack,
   Surface,
   Text,
   type ConfirmSheetAction,
+  useScrollUnderNavBar,
 } from '@/src/design/components';
 import { MoreIcon } from '@/src/design/icons/MoreIcon';
 import { useTheme } from '@/src/design/theme';
@@ -109,6 +108,7 @@ export interface ProjectOverviewProps {
 }
 
 export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
+  const underNavBar = useScrollUnderNavBar();
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const describeType = useProjectTypeDisplay();
@@ -162,7 +162,7 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
 
   if (load.status !== 'ready') {
     return (
-      <ProjectPage title={title} onBack={onBack}>
+      <ProjectPage title={title} backFallback="/(tabs)/projects">
         <ProjectPageState
           error={load.status === 'error' ? load.message : null}
           errorTitle={t('projects.errors.title')}
@@ -254,24 +254,22 @@ export function ProjectOverview({ initialProject }: ProjectOverviewProps = {}) {
   return (
     <ProjectPage
       title={title}
-      onBack={onBack}
-      actions={
-        menuItems.length > 0 ? (
-          actions.busy ? (
-            <RoundButton accessibilityLabel={t('projects.menu.a11y')} disabled>
-              {({ color }) => <MoreIcon size={22} color={color} />}
-            </RoundButton>
-          ) : (
-            <ActionMenu title={project.title} actions={menuActions}>
-              <RoundButton accessibilityLabel={t('projects.menu.a11y')}>
-                {({ color }) => <MoreIcon size={22} color={color} />}
-              </RoundButton>
-            </ActionMenu>
-          )
-        ) : undefined
-      }
+      backFallback="/(tabs)/projects"
+      underNavBar
+      items={[
+        menuItems.length > 0 && {
+          type: 'menu',
+          label: t('projects.menu.a11y'),
+          sf: 'ellipsis',
+          glyph: (color) => <MoreIcon size={22} color={color} />,
+          title: project.title,
+          actions: menuActions,
+          disabled: actions.busy,
+        },
+      ]}
     >
       <ScrollView
+        {...underNavBar}
         contentContainerStyle={{
           paddingHorizontal: space[4],
           paddingTop: space[2],
